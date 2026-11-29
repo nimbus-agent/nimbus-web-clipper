@@ -40,6 +40,8 @@ into the submitted zip).
   what it did (`src/ledger/ledger.ts`).
 - `dora.js` — the delivery-metrics page, which reads a bound service's DORA
   metrics and trends from the local gateway (`src/dora/dora.ts`).
+- `palette.js` — the command palette overlay, injected into the current tab
+  when the user presses its keyboard shortcut (`src/palette/palette-in-page.ts`).
 
 `manifest.json` is generated from `src/manifest/manifest.ts` at build time. The
 `popup`, `options`, `brief`, `ledger` and `dora` pages' HTML and CSS, and the icons
