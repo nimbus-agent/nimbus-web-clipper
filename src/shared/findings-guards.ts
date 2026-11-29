@@ -41,6 +41,10 @@ import type {
   ImpactFindings,
   ItemUrlMap,
   LaneFindings,
+  OncallFindings,
+  OncallLink,
+  OncallNow,
+  OncallShiftView,
   OwnershipCoverage,
   OwnershipFindings,
   OwnershipOwner,
@@ -698,6 +702,261 @@ export function ownershipFindingsFrom(raw: Record<string, unknown>): OwnershipFi
     target,
     parentDirectory,
     coverage: raw["coverage"],
+  };
+}
+
+// The `oncall` guard is local: `@nimbus-dev/sdk` 2.3.0 carries no `OncallBrief`.
+// Source of truth: Nimbus `packages/gateway/src/agents/_lib/oncall-types.ts`.
+// It validates exactly the projection `OncallFindings` keeps (never `id`, `selection`,
+// `truncatedCount`, ...) and rebuilds each object field by field, so it is idempotent
+// over its own output - which `sanitiseState` relies on.
+const ONCALL_NOW_STATUSES = ["ok", "none_on_call", "no_match", "no_data"] as const;
+const ONCALL_SYNC_REASONS = ["no_sync_record", "never_synced"] as const;
+const ONCALL_SHIFT_SOURCES = ["pagerduty", "jsm"] as const;
+
+function isOneOf<T extends string>(list: readonly T[], v: unknown): v is T {
+  return typeof v === "string" && (list as readonly string[]).includes(v);
+}
+
+function isCount(v: unknown): v is number {
+  return typeof v === "number" && Number.isInteger(v) && v >= 0;
+}
+
+function oncallShiftFrom(v: unknown): OncallShiftView | undefined {
+  if (
+    !isObject(v) ||
+    typeof v["userName"] !== "string" ||
+    !isNullableString(v["scheduleName"]) ||
+    !isNullableString(v["policyName"]) ||
+    !isNullableNumber(v["level"]) ||
+    !isNullableNumber(v["endMs"]) ||
+    typeof v["isMe"] !== "boolean" ||
+    !isOneOf(ONCALL_SHIFT_SOURCES, v["source"])
+  ) {
+    return undefined;
+  }
+  return {
+    userName: v["userName"],
+    scheduleName: v["scheduleName"],
+    policyName: v["policyName"],
+    level: v["level"],
+    endMs: v["endMs"],
+    isMe: v["isMe"],
+    source: v["source"],
+  };
+}
+
+function oncallShiftsFrom(v: unknown): readonly OncallShiftView[] | undefined {
+  if (!Array.isArray(v)) {
+    return undefined;
+  }
+  const out: OncallShiftView[] = [];
+  for (const el of v) {
+    const shift = oncallShiftFrom(el);
+    if (shift === undefined) {
+      return undefined;
+    }
+    out.push(shift);
+  }
+  return out;
+}
+
+function oncallSourcesFrom(v: unknown): OncallNow["sources"] | undefined {
+  if (!Array.isArray(v)) {
+    return undefined;
+  }
+  const out: { source: "pagerduty" | "jsm"; stale: boolean }[] = [];
+  for (const el of v) {
+    if (!isObject(el) || !isOneOf(ONCALL_SHIFT_SOURCES, el["source"])) {
+      return undefined;
+    }
+    if (typeof el["stale"] !== "boolean") {
+      return undefined;
+    }
+    out.push({ source: el["source"], stale: el["stale"] });
+  }
+  return out;
+}
+
+function oncallNowFrom(v: unknown): OncallNow | undefined {
+  if (!isObject(v) || !isOneOf(ONCALL_NOW_STATUSES, v["status"]) || !isStringArray(v["gaps"])) {
+    return undefined;
+  }
+  const shifts = oncallShiftsFrom(v["shifts"]);
+  const next = oncallShiftsFrom(v["next"]);
+  const sources = oncallSourcesFrom(v["sources"]);
+  if (shifts === undefined || next === undefined || sources === undefined) {
+    return undefined;
+  }
+  return { status: v["status"], shifts, next, sources, gaps: [...v["gaps"]] };
+}
+
+function oncallLinkFrom(v: unknown): OncallLink | undefined {
+  if (!isObject(v) || typeof v["title"] !== "string" || !isNullableString(v["url"])) {
+    return undefined;
+  }
+  return { title: v["title"], url: v["url"] };
+}
+
+function oncallLinksFrom(v: unknown): readonly OncallLink[] | undefined {
+  if (!Array.isArray(v)) {
+    return undefined;
+  }
+  const out: OncallLink[] = [];
+  for (const el of v) {
+    const link = oncallLinkFrom(el);
+    if (link === undefined) {
+      return undefined;
+    }
+    out.push(link);
+  }
+  return out;
+}
+
+type OncallDeployment = NonNullable<OncallFindings["deployment"]>;
+type OncallChange = NonNullable<OncallFindings["change"]>;
+type OncallCiRun = NonNullable<OncallFindings["ciRun"]>;
+type OncallPrior = OncallFindings["priorIncidents"][number];
+
+/** `null` is a legitimate "no such lane"; `undefined` is a malformed one. */
+function oncallDeploymentFrom(v: unknown): OncallDeployment | null | undefined {
+  if (v === null) {
+    return null;
+  }
+  const link = oncallLinkFrom(v);
+  if (
+    link === undefined ||
+    !isObject(v) ||
+    typeof v["environment"] !== "string" ||
+    typeof v["startedAtMs"] !== "number" ||
+    typeof v["conclusion"] !== "string"
+  ) {
+    return undefined;
+  }
+  return {
+    ...link,
+    environment: v["environment"],
+    startedAtMs: v["startedAtMs"],
+    conclusion: v["conclusion"],
+  };
+}
+
+function oncallChangeFrom(v: unknown): OncallChange | null | undefined {
+  if (v === null) {
+    return null;
+  }
+  const link = oncallLinkFrom(v);
+  if (
+    link === undefined ||
+    !isObject(v) ||
+    !isNullableNumber(v["additions"]) ||
+    !isNullableNumber(v["deletions"]) ||
+    !isNullableNumber(v["changedFiles"])
+  ) {
+    return undefined;
+  }
+  return {
+    ...link,
+    additions: v["additions"],
+    deletions: v["deletions"],
+    changedFiles: v["changedFiles"],
+  };
+}
+
+function oncallCiRunFrom(v: unknown): OncallCiRun | null | undefined {
+  if (v === null) {
+    return null;
+  }
+  const link = oncallLinkFrom(v);
+  if (link === undefined || !isObject(v) || !isNullableString(v["conclusion"])) {
+    return undefined;
+  }
+  return { ...link, conclusion: v["conclusion"] };
+}
+
+function oncallPriorFrom(v: unknown): OncallPrior | undefined {
+  const link = oncallLinkFrom(v);
+  if (
+    link === undefined ||
+    !isObject(v) ||
+    typeof v["closed"] !== "boolean" ||
+    !isNullableNumber(v["resolvedAtMs"]) ||
+    !isNullableString(v["resolvedByEmail"])
+  ) {
+    return undefined;
+  }
+  return {
+    ...link,
+    closed: v["closed"],
+    resolvedAtMs: v["resolvedAtMs"],
+    resolvedByEmail: v["resolvedByEmail"],
+  };
+}
+
+function oncallPriorsFrom(v: unknown): readonly OncallPrior[] | undefined {
+  if (!Array.isArray(v)) {
+    return undefined;
+  }
+  const out: OncallPrior[] = [];
+  for (const el of v) {
+    const prior = oncallPriorFrom(el);
+    if (prior === undefined) {
+      return undefined;
+    }
+    out.push(prior);
+  }
+  return out;
+}
+
+/** `onCallNow` may be `null` (nothing to look up); a present-but-malformed one rejects. */
+function optionalOncallNow(v: unknown): OncallNow | null | undefined {
+  return v === null ? null : oncallNowFrom(v);
+}
+
+export function oncallFindingsFrom(raw: Record<string, unknown>): OncallFindings | undefined {
+  const { incident, syncFreshness, binding, counts } = raw;
+  if (
+    !isObject(incident) ||
+    !isNullableNumber(incident["openedAtMs"]) ||
+    !isObject(syncFreshness) ||
+    !isNullableNumber(syncFreshness["ageMs"]) ||
+    !(syncFreshness["reason"] === null || isOneOf(ONCALL_SYNC_REASONS, syncFreshness["reason"])) ||
+    !isObject(binding) ||
+    !isNullableString(binding["nimbusServiceId"]) ||
+    !isObject(counts) ||
+    !isCount(counts["messages"]) ||
+    !isCount(counts["priorIncidents"])
+  ) {
+    return undefined;
+  }
+  const onCallNow = optionalOncallNow(raw["onCallNow"]);
+  const deployment = oncallDeploymentFrom(raw["deployment"]);
+  const change = oncallChangeFrom(raw["change"]);
+  const ciRun = oncallCiRunFrom(raw["ciRun"]);
+  const messages = oncallLinksFrom(raw["messages"]);
+  const priorIncidents = oncallPriorsFrom(raw["priorIncidents"]);
+  if (
+    onCallNow === undefined ||
+    deployment === undefined ||
+    change === undefined ||
+    ciRun === undefined ||
+    messages === undefined ||
+    priorIncidents === undefined
+  ) {
+    return undefined;
+  }
+  return {
+    kind: "oncall",
+    incident: { openedAtMs: incident["openedAtMs"] },
+    syncFreshness: { ageMs: syncFreshness["ageMs"], reason: syncFreshness["reason"] },
+    onCallNow,
+    binding: { nimbusServiceId: binding["nimbusServiceId"] },
+    deployment,
+    change,
+    ciRun,
+    messages,
+    priorIncidents,
+    counts: { messages: counts["messages"], priorIncidents: counts["priorIncidents"] },
   };
 }
 

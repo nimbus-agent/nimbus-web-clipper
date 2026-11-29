@@ -257,6 +257,71 @@ export type OwnershipFindings = {
   readonly coverage: OwnershipCoverage;
 };
 
+/** One on-call shift as the `oncall` lane renders it (a projection of the gateway's `OncallNowShift`). */
+export type OncallShiftView = {
+  readonly userName: string;
+  readonly scheduleName: string | null;
+  readonly policyName: string | null;
+  readonly level: number | null;
+  readonly endMs: number | null;
+  readonly isMe: boolean;
+  readonly source: "pagerduty" | "jsm";
+};
+
+/** Who is on call, as the `oncall` lane renders it. */
+export type OncallNow = {
+  readonly status: "ok" | "none_on_call" | "no_match" | "no_data";
+  readonly shifts: readonly OncallShiftView[];
+  readonly next: readonly OncallShiftView[];
+  readonly sources: readonly {
+    readonly source: "pagerduty" | "jsm";
+    readonly stale: boolean;
+  }[];
+  readonly gaps: readonly string[];
+};
+
+/** A titled, possibly link-less row of the `oncall` brief. */
+export type OncallLink = { readonly title: string; readonly url: string | null };
+
+/**
+ * The `oncall` lane's payload: a PROJECTION of the gateway's `OncallBrief`
+ * (Nimbus `packages/gateway/src/agents/_lib/oncall-types.ts`), holding only what
+ * the renderer reads. Wire nesting is kept (`incident`, `binding`) so the guard
+ * is idempotent over its own output - `sanitiseState` re-runs it on every read.
+ */
+export type OncallFindings = {
+  readonly kind: "oncall";
+  readonly incident: { readonly openedAtMs: number | null };
+  readonly syncFreshness: {
+    readonly ageMs: number | null;
+    readonly reason: "no_sync_record" | "never_synced" | null;
+  };
+  readonly onCallNow: OncallNow | null;
+  readonly binding: { readonly nimbusServiceId: string | null };
+  readonly deployment:
+    | (OncallLink & {
+        readonly environment: string;
+        readonly startedAtMs: number;
+        readonly conclusion: string;
+      })
+    | null;
+  readonly change:
+    | (OncallLink & {
+        readonly additions: number | null;
+        readonly deletions: number | null;
+        readonly changedFiles: number | null;
+      })
+    | null;
+  readonly ciRun: (OncallLink & { readonly conclusion: string | null }) | null;
+  readonly messages: readonly OncallLink[];
+  readonly priorIncidents: readonly (OncallLink & {
+    readonly closed: boolean;
+    readonly resolvedAtMs: number | null;
+    readonly resolvedByEmail: string | null;
+  })[];
+  readonly counts: { readonly messages: number; readonly priorIncidents: number };
+};
+
 /**
  * The per-lane structured payload. ONE ARM PER SLICE: `why` in C8.1,
  * `glossary` and `decisions` in C8.2, the four lanes C8.3 shipped link-less
