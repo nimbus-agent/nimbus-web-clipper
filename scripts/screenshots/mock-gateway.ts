@@ -330,6 +330,18 @@ export async function handleRequest(
   if (req.method === "GET" && url.pathname === GATEWAY_PATHS.egressProve) {
     return jsonResponse(scenario.egressProve ?? EGRESS_PROVE);
   }
+  // `GET /v1/agents` — the roster (C6). EXACT path, and only when a scenario
+  // opts in: with `agentRoster` unset this falls through to whatever the route
+  // answered before it existed (the POST-only gate's 405 below), which the
+  // client reads as an unavailable roster — so every pre-existing suite is
+  // unchanged.
+  if (
+    req.method === "GET" &&
+    url.pathname === GATEWAY_PATHS.agents &&
+    scenario.agentRoster !== undefined
+  ) {
+    return jsonResponse(scenario.agentRoster);
+  }
   // `GET /v1/agents/runs/{id}` — the poll route. Checked ahead of the
   // POST-only gate below because it is the one GET route under `/v1/agents`;
   // every run reports `done` immediately (see AGENT_RUN_DONE's doc comment).

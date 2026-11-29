@@ -754,6 +754,34 @@ mock with `/v1/metrics/stats` returning 404) for step 3.
    yet and offers **Open Options to pair** — never "Can't reach your Nimbus
    gateway."
 
+## Manual verification — On-call brief (C11.2)
+
+Needs a gateway whose `GET /v1/agents` roster publishes `oncall` — there is no
+version floor; the roster naming it is the signal — with PagerDuty synced for
+step 4. On a gateway that does not publish it, or whose roster cannot be read,
+an incident page renders exactly as before: no on-call lane.
+
+1. <!-- e2e:oncall-lane-1 --> [Against a loopback origin configured as
+   PagerDuty, not a real `*.pagerduty.com` host.] Open a PagerDuty incident page
+   (`/incidents/<ID>`) the index holds, and open the panel. A **Who’s on call
+   and what changed** lane is offered.
+2. <!-- e2e:oncall-lane-2 --> [Against the mock's fixture — a hand-mirrored
+   `OncallBrief`.] Expand it. The answer is structured, not a paragraph: **On
+   call now** names who is holding the service; **Last deploy before the alert
+   — timing, not a cause** shows the deploy (as a link, timed against the
+   alert), its pull request and its CI run; and **Earlier incidents on this
+   service · N** heads at most three rows with the gateway's total, ending
+   "(+M more)" when it listed fewer than it found.
+3. <!-- e2e:oncall-lane-3 --> On a Jira issue — same gateway, same roster —
+   the on-call lane is absent, while the issue's own item lanes are offered.
+4. **(human — needs a live gateway with PagerDuty synced.)** On a real incident,
+   expand the lane and confirm the answer renders structured as in step 2, not
+   as the prose fallback. That is the proof the real agent's payload still
+   matches the client's guard: the e2e only proves the guard accepts the mock's
+   mirror of the upstream type.
+5. **(human — Firefox.)** Repeat steps 1–3 in Firefox. The e2e launcher drives
+   Chromium only.
+
 ## Manual verification — Setup that works (discovery, connection health, the trust panel)
 
 Prereq: a Nimbus gateway available to start/stop on demand. Step 1 needs a

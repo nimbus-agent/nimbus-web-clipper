@@ -328,7 +328,8 @@ export interface AgentRunDoneResponse {
     | AgentRunWhyFindingsWire
     | AgentRunGlossaryFindingsWire
     | AgentRunDecisionsFindingsWire
-    | AgentRunCatchupFindingsWire;
+    | AgentRunCatchupFindingsWire
+    | AgentRunOncallFindingsWire;
   readonly synthesis?: AgentRunSynthesisWire;
 }
 
@@ -599,6 +600,282 @@ export const AGENT_RUN_DONE_CATCHUP: AgentRunDoneResponse = {
     used: true,
     model: "local-fixture",
     remote: false,
+  },
+};
+
+/** One on-call shift, `OncallNowShift` upstream. */
+export interface OncallShiftWire {
+  readonly userName: string;
+  readonly scheduleName: string | null;
+  readonly policyName: string | null;
+  readonly level: number | null;
+  readonly endMs: number | null;
+  readonly isMe: boolean;
+  readonly source: "pagerduty" | "jsm";
+}
+
+/**
+ * Wire shape of the `oncall` lane's structured brief, exactly as the gateway's
+ * `OncallBrief` sends it (`packages/gateway/src/agents/_lib/oncall-types.ts`,
+ * Nimbus repo). `@nimbus-dev/sdk` carries no `OncallBrief`, so — like the
+ * client's own guard (`oncallFindingsFrom`, findings-guards.ts) — this mirrors
+ * the gateway file by hand. The WHOLE wire object, not the client's
+ * `OncallFindings` projection: fields the projection drops (`selection`,
+ * `otherActiveIncidents`, the incident's title/status, the deploy's sha, …) are
+ * here on purpose, so the e2e proves the guard narrows a real payload rather
+ * than one pre-shaped to pass it.
+ */
+export interface AgentRunOncallFindingsWire {
+  readonly kind: "oncall";
+  readonly agentVersion: 1;
+  readonly generatedAt: number;
+  readonly latencyMs: number;
+  readonly gaps: readonly {
+    readonly category: string;
+    readonly detail: string;
+    readonly remediation?: string;
+  }[];
+  readonly query: { readonly sinceMs: number; readonly nowMs: number };
+  readonly selection: "explicit" | "auto_assigned" | "auto_service";
+  readonly incident: {
+    readonly id: string;
+    readonly title: string;
+    readonly url: string | null;
+    readonly status: string | null;
+    readonly severity: string | null;
+    readonly urgency: string | null;
+    readonly openedAtMs: number | null;
+    readonly pagerdutyServiceId: string | null;
+    readonly assigneeEmails: readonly string[];
+  };
+  readonly otherActiveIncidents: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly openedAtMs: number | null;
+  }[];
+  readonly syncFreshness: {
+    readonly lastSyncMs: number | null;
+    readonly ageMs: number | null;
+    readonly reason: "no_sync_record" | "never_synced" | null;
+  };
+  readonly onCallNow: {
+    readonly status: "ok" | "none_on_call" | "no_match" | "no_data";
+    readonly asOfMs: number;
+    readonly shifts: readonly OncallShiftWire[];
+    readonly next: readonly OncallShiftWire[];
+    readonly sources: readonly {
+      readonly source: "pagerduty" | "jsm";
+      readonly oldestFetchedMs: number | null;
+      readonly stale: boolean;
+    }[];
+    readonly gaps: readonly string[];
+  } | null;
+  readonly binding: {
+    readonly nimbusServiceId: string | null;
+    readonly pagerdutyServiceId: string | null;
+  };
+  readonly deployment: {
+    readonly id: string;
+    readonly title: string;
+    readonly url: string | null;
+    readonly provider: string;
+    readonly environment: string;
+    readonly sha: string;
+    readonly ref: string;
+    readonly startedAtMs: number;
+    readonly finishedAtMs: number | null;
+    readonly conclusion: string;
+    readonly workflowUrl: string | null;
+    readonly ciRunExternalId: string | null;
+  } | null;
+  readonly change: {
+    readonly id: string;
+    readonly title: string;
+    readonly url: string | null;
+    readonly service: string;
+    readonly mergedAtMs: number | null;
+    readonly additions: number | null;
+    readonly deletions: number | null;
+    readonly changedFiles: number | null;
+  } | null;
+  readonly ciRun: {
+    readonly id: string;
+    readonly title: string;
+    readonly url: string | null;
+    readonly service: string;
+    readonly conclusion: string | null;
+    readonly atMs: number;
+  } | null;
+  readonly messages: readonly {
+    readonly id: string;
+    readonly service: string;
+    readonly title: string;
+    readonly url: string | null;
+    readonly atMs: number;
+  }[];
+  readonly priorIncidents: readonly {
+    readonly id: string;
+    readonly title: string;
+    readonly url: string | null;
+    readonly openedAtMs: number | null;
+    readonly resolvedAtMs: number | null;
+    readonly closed: boolean;
+    readonly resolvedByEmail: string | null;
+  }[];
+  readonly counts: { readonly messages: number; readonly priorIncidents: number };
+  readonly truncatedCount: number;
+}
+
+// The oncall fixture's clock. The incident opened 12 minutes after the deploy
+// below started, so the deploy row reads "12m before the alert".
+const ONCALL_OPENED_AT_MS = 1_700_000_000_000;
+const ONCALL_DEPLOY_AT_MS = ONCALL_OPENED_AT_MS - 12 * 60_000;
+
+/**
+ * `GET /v1/items/resolve` for the oncall e2e's PagerDuty incident page — a
+ * resolved incident item, whose `id` is the `incidentId` the lane sends.
+ * Answered via `resolveDefault`: the mock's port is ephemeral, so the exact
+ * page URL is unknown when the scenario is built (same reason as
+ * capture.e2e.ts's `CAPTURED_ITEM_RESOLVE`).
+ */
+export const ONCALL_INCIDENT_RESOLVE = {
+  found: true,
+  matchKind: "exact",
+  item: {
+    id: "pagerduty:PT4KHLK",
+    service: "pagerduty",
+    type: "incident",
+    title: "Checkout latency above SLO",
+    url: "https://acme.pagerduty.com/incidents/PT4KHLK",
+    modified_at: ONCALL_OPENED_AT_MS,
+  },
+} as const;
+
+/**
+ * `GET /v1/agents/runs/{id}` for an `oncall` invoke — opted into via
+ * `Scenario.agentRun`, same reasoning as {@link AGENT_RUN_DONE_CATCHUP}. Shaped
+ * to reach the renderer's populated branches: one shift on call, a mapped
+ * service with a deploy, its PR and CI run, and FIVE prior incidents of which
+ * the gateway lists three — `counts.priorIncidents` is the pre-cap total, so
+ * the section heading reads "· 5" and the list ends "(+2 more)".
+ */
+export const AGENT_RUN_DONE_ONCALL: AgentRunDoneResponse = {
+  status: "done",
+  brief: "Dana Lee is on call for checkout; the last deploy started 12 minutes before the alert.",
+  findings: {
+    kind: "oncall",
+    agentVersion: 1,
+    generatedAt: ONCALL_OPENED_AT_MS + 60_000,
+    latencyMs: 280,
+    gaps: [],
+    query: { sinceMs: ONCALL_OPENED_AT_MS - ONE_DAY_MS, nowMs: ONCALL_OPENED_AT_MS + 60_000 },
+    selection: "explicit",
+    incident: {
+      id: "pagerduty:PT4KHLK",
+      title: "Checkout latency above SLO",
+      url: "https://acme.pagerduty.com/incidents/PT4KHLK",
+      status: "triggered",
+      severity: "P1",
+      urgency: "high",
+      openedAtMs: ONCALL_OPENED_AT_MS,
+      pagerdutyServiceId: "PSVC123",
+      assigneeEmails: ["dana@acme.example"],
+    },
+    otherActiveIncidents: [
+      { id: "pagerduty:PQ9ZZZZ", title: "Cart errors elevated", openedAtMs: ONCALL_OPENED_AT_MS },
+    ],
+    syncFreshness: { lastSyncMs: ONCALL_OPENED_AT_MS, ageMs: 120_000, reason: null },
+    onCallNow: {
+      status: "ok",
+      asOfMs: ONCALL_OPENED_AT_MS + 60_000,
+      shifts: [
+        {
+          userName: "Dana Lee",
+          scheduleName: "Checkout primary",
+          policyName: "Checkout escalation",
+          level: 1,
+          endMs: null,
+          isMe: false,
+          source: "pagerduty",
+        },
+      ],
+      next: [],
+      sources: [{ source: "pagerduty", oldestFetchedMs: ONCALL_OPENED_AT_MS, stale: false }],
+      gaps: [],
+    },
+    binding: { nimbusServiceId: "checkout", pagerdutyServiceId: "PSVC123" },
+    deployment: {
+      id: "deploy:github:acme/checkout:9001",
+      title: "Deploy checkout to production",
+      url: "https://github.com/acme/checkout/deployments/9001",
+      provider: "github",
+      environment: "production",
+      sha: "abc1234def5678",
+      ref: "main",
+      startedAtMs: ONCALL_DEPLOY_AT_MS,
+      finishedAtMs: ONCALL_DEPLOY_AT_MS + 180_000,
+      conclusion: "success",
+      workflowUrl: "https://github.com/acme/checkout/actions/runs/77",
+      ciRunExternalId: "77",
+    },
+    change: {
+      id: "github:acme/checkout#311",
+      title: "Raise the checkout connection pool",
+      url: "https://github.com/acme/checkout/pull/311",
+      service: "checkout",
+      mergedAtMs: ONCALL_DEPLOY_AT_MS - 300_000,
+      additions: 12,
+      deletions: 4,
+      changedFiles: 2,
+    },
+    ciRun: {
+      id: "github:acme/checkout:run:77",
+      title: "checkout CI",
+      url: "https://github.com/acme/checkout/actions/runs/77",
+      service: "checkout",
+      conclusion: "success",
+      atMs: ONCALL_DEPLOY_AT_MS - 60_000,
+    },
+    messages: [
+      {
+        id: "slack:C1:1",
+        service: "checkout",
+        title: "#checkout: is anyone else seeing slow carts?",
+        url: null,
+        atMs: ONCALL_OPENED_AT_MS - 600_000,
+      },
+    ],
+    priorIncidents: [
+      {
+        id: "pagerduty:PA1",
+        title: "Checkout latency above SLO (earlier)",
+        url: "https://acme.pagerduty.com/incidents/PA1",
+        openedAtMs: ONCALL_OPENED_AT_MS - 3 * ONE_DAY_MS,
+        resolvedAtMs: ONCALL_OPENED_AT_MS - 3 * ONE_DAY_MS + 3_600_000,
+        closed: true,
+        resolvedByEmail: "dana@acme.example",
+      },
+      {
+        id: "pagerduty:PA2",
+        title: "Checkout 5xx spike",
+        url: "https://acme.pagerduty.com/incidents/PA2",
+        openedAtMs: ONCALL_OPENED_AT_MS - 9 * ONE_DAY_MS,
+        resolvedAtMs: null,
+        closed: true,
+        resolvedByEmail: null,
+      },
+      {
+        id: "pagerduty:PA3",
+        title: "Checkout DB failover",
+        url: null,
+        openedAtMs: ONCALL_OPENED_AT_MS - 20 * ONE_DAY_MS,
+        resolvedAtMs: ONCALL_OPENED_AT_MS - 20 * ONE_DAY_MS + 7_200_000,
+        closed: true,
+        resolvedByEmail: "sam@acme.example",
+      },
+    ],
+    counts: { messages: 1, priorIncidents: 5 },
+    truncatedCount: 2,
   },
 };
 
@@ -1142,6 +1419,14 @@ export interface Scenario {
   readonly ingest?: unknown;
   readonly itemsFetch?: unknown;
   readonly agentRun?: unknown;
+  /**
+   * `GET /v1/agents` — the roster (`{ agents, version? }`) C6 reads to decide
+   * which lanes to offer. UNSET keeps the route answering exactly what it did
+   * before this field existed, so the client reads the roster as `unavailable`
+   * — what every pre-existing suite was written against. Only a suite that
+   * opts in sees a roster at all.
+   */
+  readonly agentRoster?: unknown;
   readonly egress?: unknown;
   readonly egressHead?: unknown;
   readonly egressVerify?: unknown;

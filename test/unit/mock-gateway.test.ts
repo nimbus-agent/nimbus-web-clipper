@@ -104,6 +104,20 @@ describe("mock gateway fixtures — locked contract shape", () => {
     expect(poll.status).toBe(200);
     expect(await poll.json()).toMatchObject({ status: "done" });
   });
+
+  it("serves GET /v1/agents only when a scenario sets agentRoster", async () => {
+    const roster = { agents: ["oncall", "why"], version: "7.9.0" };
+    const set = await handleRequest(new Request("http://127.0.0.1:8765/v1/agents"), {
+      agentRoster: roster,
+    });
+    expect(set.status).toBe(200);
+    expect(await set.json()).toEqual(roster);
+
+    // Unset: no roster — the client reads any non-200 as `unavailable`, which
+    // is what every suite written before this route existed relies on.
+    const unset = await handleRequest(new Request("http://127.0.0.1:8765/v1/agents"));
+    expect(unset.status).not.toBe(200);
+  });
 });
 
 describe("the four egress-ledger reads", () => {
