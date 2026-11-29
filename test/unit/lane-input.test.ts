@@ -93,10 +93,17 @@ describe("lanesFor — page lanes", () => {
   });
 
   // An issue and an incident are indexed items with graph entities, so the three
-  // item lanes answer about them. Render order is `AGENT_LANES` order.
-  it("offers the three item lanes on an issue and an incident", () => {
+  // item lanes answer about them. Render order is `AGENT_LANES` order. An incident
+  // also gets `oncall` (C11.2), and gets it first — it sits directly after
+  // `glossary` in `AGENT_LANES`.
+  it("offers the three item lanes on an issue, and oncall plus the three on an incident", () => {
     expect(lanesFor(ctx({ surfaceKind: "issue" }))).toEqual(["expert", "why", "ownership"]);
-    expect(lanesFor(ctx({ surfaceKind: "incident" }))).toEqual(["expert", "why", "ownership"]);
+    expect(lanesFor(ctx({ surfaceKind: "incident" }))).toEqual([
+      "oncall",
+      "expert",
+      "why",
+      "ownership",
+    ]);
   });
 });
 

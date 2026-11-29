@@ -682,6 +682,7 @@ function createPanel(
   // glossary lane does) keeps its answer across the repaints in between.
   const laneState: Record<AgentLane, LaneState> = {
     glossary: { kind: "collapsed" },
+    oncall: { kind: "collapsed" },
     impact: { kind: "collapsed" },
     expert: { kind: "collapsed" },
     why: { kind: "collapsed" },
@@ -693,6 +694,7 @@ function createPanel(
   // like `relatedExpanded` above.
   const laneOpen: Record<AgentLane, boolean> = {
     glossary: false,
+    oncall: false,
     impact: false,
     expert: false,
     why: false,

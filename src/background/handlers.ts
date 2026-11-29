@@ -951,15 +951,16 @@ async function resolveForAgent(
  * broader question — the same people for every PR in the repo); `why` on a pull
  * request the same page PR URL as `impact`, under the param name its `prUrl` arm
  * declares; `why`, `expert` and `ownership` on an issue or an incident the page
- * URL under `itemUrl`, upstream's `requireUrlArm`; and `catchup`, `decisions` and
- * `ownership` on a dashboard the connector id alone.
+ * URL under `itemUrl`, upstream's `requireUrlArm`; `oncall` on an incident the
+ * resolved (or picked) incident's ITEM ID under `incidentId`, and nothing else;
+ * and `catchup`, `decisions` and `ownership` on a dashboard the connector id alone.
  *
  * No `sinceMs`, `minConfidence` or `limit` is sent. The gateway owns those
  * defaults and re-reads its config per call, so a client-side knob would only
  * be a second place for the same number to disagree.
  */
 /** The param shapes `agentParams` actually produces — one per lane family
- *  (service, term, file, and the four item-scope shapes below). Giving the
+ *  (service, term, file, and the five item-scope shapes below). Giving the
  *  function this as an explicit return type, instead of `unknown`, is what
  *  makes the switch's exhaustiveness a compile error rather than a runtime
  *  backstop: see the comment on the switch below. */
@@ -972,6 +973,9 @@ type AgentParams =
   /** `why` / `expert` / `ownership`'s item arm, upstream `requireUrlArm`. Mutually
    *  exclusive with `prUrl`, `topicOrFile` and `service` — sending two is a -32602. */
   | { itemUrl: string }
+  /** `oncall`'s only arm, upstream `requireOncallParams` (`params-people.ts`): the
+   *  incident's item id. Mutually exclusive with `service` — sending both is a -32602. */
+  | { incidentId: string }
   /** The forge coordinate, unsplit — `requireFileParam`'s forge arm upstream. */
   | { service: string; repo: string; refAndPath: string };
 
@@ -1041,6 +1045,11 @@ function agentParams(
       // reachable pair is `item-required` (`ITEM_ARM_POLICY`), so this needs no
       // `useItemArm` check of its own.
       return { itemUrl: resolved.resolveUrl };
+    case "oncall":
+      // Incident-only (`LANE_RULES`). The ID, not the URL: the gateway looks the
+      // incident up by item id, and on an ambiguous header `resolved.item` is
+      // already the candidate the user picked.
+      return { incidentId: resolved.item.id };
     case "glossary":
     case "catchup":
     case "decisions":

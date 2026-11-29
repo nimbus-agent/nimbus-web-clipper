@@ -233,6 +233,28 @@ export function itemArmPolicy(lane: AgentLane, kind: SurfaceKind): ArmPolicy | n
 }
 
 /**
+ * Which (lane, surface) pairs need the roster to NAME the lane before it is offered
+ * — and need nothing more.
+ *
+ * A second table, not a third `ArmPolicy`, because it answers a different question.
+ * `ITEM_ARM_POLICY` is about an ARM of an agent every released gateway serves, so it
+ * needs a version; an entry here is a lane no older gateway serves AT ALL, so the
+ * roster's naming it is the whole proof (the same rule `resolve-file`'s presence is
+ * for its route). Folding it into the floor would hide `oncall` from a gateway that
+ * publishes it but reports no version, which is exactly the gateway that can serve it.
+ *
+ * Keyed per (lane, surface) like `ITEM_ARM_POLICY`, and that is load-bearing: a
+ * global "some lane is existence-required" check would turn an unreadable roster on
+ * `pr` or `home` from `null` into a filtered list. See `offeredLanes`.
+ */
+const EXISTENCE_REQUIRED: ReadonlySet<string> = new Set(["oncall:incident"]);
+
+/** Must the roster name this lane before it is offered on this surface? */
+export function existenceRequired(lane: AgentLane, kind: SurfaceKind): boolean {
+  return EXISTENCE_REQUIRED.has(`${lane}:${kind}`);
+}
+
+/**
  * Which lanes the PAIRED gateway can actually serve on a page of this kind — or
  * `null` when we did not learn and nothing on this surface depended on learning.
  *
@@ -245,14 +267,14 @@ export function itemArmPolicy(lane: AgentLane, kind: SurfaceKind): ArmPolicy | n
  *
  * A roster we could not read is therefore handled per SURFACE, not globally:
  *
- * - **No lane here is `item-required`** (`pr`, `home`, and every other surface
- *   today) → `null`. Those pages rendered these lanes before any of this existed
- *   and they render byte-identically now; the wire field stays absent. This
- *   includes `expert` on `pr`: it is `item-preferred`, never withheld, so it never
- *   makes this list required.
+ * - **No lane here is `item-required` or existence-required** (`pr`, `home`, and
+ *   every other surface today) → `null`. Those pages rendered these lanes before
+ *   any of this existed and they render byte-identically now; the wire field stays
+ *   absent. This includes `expert` on `pr`: it is `item-preferred`, never withheld,
+ *   so it never makes this list required.
  * - **Some lane here is** (`issue`, `incident`) → this surface's lanes MINUS
- *   the required ones. Exactly the lanes whose arm we could not confirm are
- *   withheld, and nothing else.
+ *   the required ones. Exactly the lanes whose arm — or, for `oncall` on an
+ *   incident, whose existence — we could not confirm are withheld, and nothing else.
  *
  * The second case is the one an earlier shape got backwards. It returned `null`
  * there too — so a roster that answered without a version withheld the three item
@@ -269,16 +291,27 @@ export function itemArmPolicy(lane: AgentLane, kind: SurfaceKind): ArmPolicy | n
  * surface needs — see `ITEM_ARM_POLICY` for why the second cannot be read off
  * `LANE_RULES`.
  *
+ * And a third rule, for existence-required lanes (`EXISTENCE_REQUIRED`): withheld
+ * on an unreadable roster like the item-required ones, but on a good roster offered
+ * iff published, with NO floor. Existence differs from the arm floor because the
+ * question differs — no older gateway serves `oncall` under any params, so the
+ * roster naming it already proves it, and a gateway that publishes it but reports
+ * no version must keep it.
+ *
  * This deliberately does NOT apply `LANE_RULES`: whether a lane belongs on a
  * surface is the panel's question and is already answered by `lanesFor`. Asking it
  * twice, in two places, is how the two answers start to disagree.
  */
 export function offeredLanes(roster: AgentRoster, kind: SurfaceKind): readonly AgentLane[] | null {
   const required = (lane: AgentLane): boolean => itemArmPolicy(lane, kind) === "item-required";
+  const withheldWhenUnknown = (lane: AgentLane): boolean =>
+    required(lane) || existenceRequired(lane, kind);
   if ("unavailable" in roster) {
-    if (!AGENT_LANES.some(required)) return null;
-    return AGENT_LANES.filter((lane) => !required(lane));
+    if (!AGENT_LANES.some(withheldWhenUnknown)) return null;
+    return AGENT_LANES.filter((lane) => !withheldWhenUnknown(lane));
   }
+  // An existence-required lane needs only `published.has(lane)` here — it is never
+  // item-required, so the floor clause below is already true for it.
   const published = new Set(roster.names);
   return AGENT_LANES.filter(
     (lane) =>

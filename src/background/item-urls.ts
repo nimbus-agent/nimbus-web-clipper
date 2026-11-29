@@ -10,12 +10,12 @@ import { RESOLVE_IDS_MAX_BATCH, type ResolvedIdRow } from "./gateway-client.ts";
 
 /**
  * The item ids worth resolving out of one lane's findings — `expert`'s
- * evidence and `catchup`'s items, and `[]` for the other five lanes.
+ * evidence and `catchup`'s items, and `[]` for the other six lanes.
  *
- * **This is not an oversight to fill in later.** `why`, `glossary` and
- * `decisions` already carry a `url` on the wire (`WhyFinding.url`,
- * `GlossarySourceRef.url`, `DecisionEvidence.url`), so there is nothing here
- * for a resolver to add. `impact` and `ownership` are the two that look like
+ * **This is not an oversight to fill in later.** `why`, `glossary`,
+ * `decisions` and `oncall` already carry a `url` on the wire (`WhyFinding.url`,
+ * `GlossarySourceRef.url`, `DecisionEvidence.url`, `OncallLink.url`), so there
+ * is nothing here for a resolver to add. `impact` and `ownership` are the two that look like
  * they qualify and do not:
  *
  * - **The trap**: `ImpactFinding.affectedItemId` READS like an item id — the
@@ -41,6 +41,7 @@ export function itemIdsOf(findings: LaneFindings): readonly string[] {
     case "decisions":
     case "impact":
     case "ownership":
+    case "oncall":
       return [];
   }
 }

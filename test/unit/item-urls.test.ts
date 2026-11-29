@@ -15,6 +15,7 @@ import type {
   GlossaryFindings,
   ImpactFindings,
   LaneFindings,
+  OncallFindings,
   OwnershipFindings,
   WhyFindings,
 } from "../../src/shared/findings.ts";
@@ -302,7 +303,7 @@ describe("itemIdsOf", () => {
     expect(itemIdsOf(findings)).toEqual(["github:acme/web#9", "github:acme/web#10", "jira:PROJ-1"]);
   });
 
-  it("returns [] for why, glossary, decisions, impact and ownership", () => {
+  it("returns [] for why, glossary, decisions, impact, ownership and oncall", () => {
     const why: WhyFindings = {
       kind: "why",
       findings: [],
@@ -351,7 +352,30 @@ describe("itemIdsOf", () => {
         entitiesReaped: 0,
       },
     };
-    const cases: readonly LaneFindings[] = [why, glossary, decisions, impact, ownership];
+    // On-call findings carry their own URLs (each `OncallLink.url`), never an item
+    // id to resolve — even a prior incident's row is a title plus its own link.
+    const oncall: OncallFindings = {
+      kind: "oncall",
+      incident: { openedAtMs: 1 },
+      syncFreshness: { ageMs: 1, reason: null },
+      onCallNow: null,
+      binding: { nimbusServiceId: "svc-1" },
+      deployment: null,
+      change: null,
+      ciRun: null,
+      messages: [{ title: "m", url: "https://chat.example/m" }],
+      priorIncidents: [
+        {
+          title: "p",
+          url: "https://acmeco.pagerduty.com/incidents/P2",
+          closed: true,
+          resolvedAtMs: 1,
+          resolvedByEmail: null,
+        },
+      ],
+      counts: { messages: 1, priorIncidents: 1 },
+    };
+    const cases: readonly LaneFindings[] = [why, glossary, decisions, impact, ownership, oncall];
     for (const findings of cases) {
       expect(itemIdsOf(findings)).toEqual([]);
     }

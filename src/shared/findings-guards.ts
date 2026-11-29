@@ -112,9 +112,9 @@ export function gapNotesFrom(raw: unknown): readonly GapNote[] | undefined {
 /**
  * Read `gaps` off ANY agent brief, without knowing which agent answered.
  *
- * `gaps` sits on `AgentBriefBase`, so every one of the seven carries it — which
- * is what lets C8.1 keep the design's promise of gaps on all seven lanes while
- * only `why` has a findings arm. This is the wire-side reader; the stored side
+ * `gaps` sits on `AgentBriefBase`, so every agent's brief carries it — which is
+ * what let C8.1 keep the design's promise of gaps on every lane while only `why`
+ * had a findings arm. This is the wire-side reader; the stored side
  * already holds the array and calls `gapNotesFrom` directly.
  */
 export function gapsOfBrief(brief: unknown): readonly GapNote[] | undefined {
@@ -987,6 +987,7 @@ const LANE_PARSERS: Record<AgentLane, (raw: Record<string, unknown>) => LaneFind
     impact: impactFindingsFrom,
     catchup: catchupFindingsFrom,
     ownership: ownershipFindingsFrom,
+    oncall: oncallFindingsFrom,
   };
 
 /**

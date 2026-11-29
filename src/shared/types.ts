@@ -172,7 +172,7 @@ export type Product = (typeof PRODUCT_IDS)[number];
  * (upstream F8), so it gets the header, freshness, Related and the `glossary` term
  * lane and nothing else. An `incident` used to be in the same position and is not
  * any more: a PagerDuty incident is an indexed item with a graph entity, so it
- * carries the three item lanes.
+ * carries the three item lanes — and `oncall`, the one lane that is incident-only.
  *
  * Keep this `as const` and keep `SurfaceKind` derived from it. A hand-written
  * second copy of the union is what let `lane-rules.test.ts` hold an incomplete
@@ -469,9 +469,16 @@ export type FetchError =
  * selected a word and asked what it means, so it leads the answer rather than
  * sitting under two lanes they did not ask for. See `LANE_RULES` below for why
  * it is also the only lane with no surface list.
+ *
+ * `oncall` is declared SECOND, directly after `glossary`. It answers on one surface
+ * only (an incident), and there it is the question the page is open for — who is
+ * holding this, and what just changed — so with no term selected it is the first
+ * lane an incident renders. Being incident-only, its position moves nothing on any
+ * other surface.
  */
 export const AGENT_LANES = [
   "glossary",
+  "oncall",
   "impact",
   "expert",
   "why",
@@ -548,6 +555,10 @@ export const LANE_RULES: Record<AgentLane, LaneRule> = {
   // reason for the gate does not apply to it. The term you most need defined is
   // usually on the unfamiliar internal wiki that has no connector at all.
   glossary: { input: "term" },
+  // Incident-only, and not by choice: `POST /v1/agents/oncall` over HTTP requires a
+  // named incident (`requireOncallParams` upstream), and an incident page is the one
+  // surface that names one. Item scope — the resolved incident's id is the input.
+  oncall: { input: "page", surfaces: { incident: "item" } },
   impact: { input: "page", surfaces: { pr: "item", file: "file" } },
   expert: {
     input: "page",

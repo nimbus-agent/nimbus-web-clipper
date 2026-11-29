@@ -216,6 +216,8 @@ const LANE_TITLES: Record<AgentLane, string> = {
   // (see `laneTitle` below), because "Definition" repeated on every lane says
   // nothing about which word the user asked about.
   glossary: "Definition",
+  // Incident-only (`LANE_RULES`), so this IS its item-surface title — no override below.
+  oncall: "Who’s on call and what changed",
   impact: "What breaks if it lands",
   expert: "Who should review it",
   why: "Why does this change exist",

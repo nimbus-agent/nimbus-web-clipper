@@ -328,7 +328,8 @@ export type OncallFindings = {
  * on purpose (`expert`, `impact`, `catchup`, `ownership`) — two of which,
  * `expert` and `catchup`, gained an item-id resolver and clickable evidence
  * in 2026-09-08-a-title-you-can-follow; `impact` and `ownership` stay
- * link-less, having no item id to resolve (see their own comments above).
+ * link-less, having no item id to resolve (see their own comments above);
+ * and `oncall` in C11.2, whose rows carry their own URLs on the wire.
  *
  * A lane whose arm does not exist yet behaves exactly like a guard rejection —
  * no findings, prose body, and its gaps and provenance still render.
@@ -340,7 +341,8 @@ export type LaneFindings =
   | ExpertFindings
   | ImpactFindings
   | CatchupFindings
-  | OwnershipFindings;
+  | OwnershipFindings
+  | OncallFindings;
 
 /**
  * `itemId -> the URL the index holds for it`. Absent id = not resolved (either

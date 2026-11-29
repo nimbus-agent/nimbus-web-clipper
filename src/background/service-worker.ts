@@ -399,7 +399,7 @@ function terminalLaneState(
     if (result.status === "done") {
       // The one place `unknown` becomes typed. `gaps` and `synthesis` are read
       // without reference to the lane — both are universal — so they survive a
-      // lane whose findings arm does not exist yet, which is six of seven here.
+      // lane whose findings arm does not exist yet (none today; every lane has one).
       const gaps = gapsOfBrief(result.findings);
       const synthesis = synthesisFrom(result.synthesis);
       const findings = laneFindingsFrom(lane, result.findings);
@@ -519,7 +519,7 @@ async function tickAgentPoll(
   // brief just stored above, not on a set of links, and a slow or hanging
   // `resolve-ids` call must never delay that answer landing — see this
   // phase's design spec §2 and the report this task's brief calls for. `why`,
-  // `glossary`, `decisions`, `impact` and `ownership` all short-circuit inside
+  // `glossary`, `decisions`, `impact`, `ownership` and `oncall` all short-circuit inside
   // `resolveAndPersistItemUrls` via `itemIdsOf` returning `[]`, so this costs
   // nothing on any lane but `expert`/`catchup`.
   if (state.kind === "done" && state.findings !== undefined) {

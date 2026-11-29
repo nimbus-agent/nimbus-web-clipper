@@ -1,5 +1,6 @@
 import { describe, expect, it, test, vi } from "vitest";
 import {
+  type AgentRunDeps,
   handleAgentRun,
   handleAgentState,
   handleCapture,
@@ -2157,6 +2158,73 @@ describe("handleAgentRun — a candidate the user picked (C2.5)", () => {
     });
     expect(res.state).toEqual({ kind: "failed", reason: "not_resolved" });
     expect(seen).toEqual([]);
+  });
+});
+
+// C11.2. `POST /v1/agents/oncall` takes the incident's ITEM ID under `incidentId`
+// (`requireOncallParams` upstream) — not its URL, and nothing alongside it.
+describe("handleAgentRun — the oncall lane names its incident", () => {
+  const conn = { origin: "http://127.0.0.1:8765", token: "t", label: "chrome", pairedAt: 0 };
+  const pageUrl = "https://acmeco.pagerduty.com/incidents/PT4KHLK";
+  const incident = {
+    id: "pd-PT4KHLK",
+    service: "pagerduty",
+    type: "incident",
+    title: "db down",
+    url: pageUrl,
+    modifiedAt: 1,
+  };
+
+  function deps(
+    resolveItem: AgentRunDeps["resolveItem"],
+    seen: Array<{ agent: string; params: unknown }>,
+  ) {
+    return {
+      getOrigins: async () => [],
+      getConnection: async () => conn,
+      resolveItem,
+      readAgentRoster: async () => ({ names: ["oncall"], version: null }),
+      invokeAgent: async (_o: string, _t: string, agent: string, params: unknown) => {
+        seen.push({ agent, params });
+        return { ok: true as const, runId: "r1" };
+      },
+      getRun: async () => null,
+      putRun: async () => undefined,
+    };
+  }
+
+  it("oncall on an incident sends exactly { incidentId }", async () => {
+    const seen: Array<{ agent: string; params: unknown }> = [];
+    await handleAgentRun(
+      deps(
+        async () => ({
+          ok: true as const,
+          outcome: { kind: "found" as const, item: incident, matchKind: "exact" as const },
+        }),
+        seen,
+      ),
+      { kind: "agent-run", lane: "oncall", pageUrl },
+    );
+    expect(seen).toEqual([{ agent: "oncall", params: { incidentId: "pd-PT4KHLK" } }]);
+  });
+
+  it("oncall on an ambiguous incident sends the picked candidate's id", async () => {
+    const seen: Array<{ agent: string; params: unknown }> = [];
+    const candidates = [
+      { id: "pd-A", service: "pagerduty", type: "incident", title: "One", url: null },
+      { id: "pd-B", service: "pagerduty", type: "incident", title: "Two", url: null },
+    ];
+    await handleAgentRun(
+      deps(
+        async () => ({
+          ok: true as const,
+          outcome: { kind: "ambiguous" as const, candidates, fetchable: false, truncated: false },
+        }),
+        seen,
+      ),
+      { kind: "agent-run", lane: "oncall", pageUrl, itemId: "pd-B" },
+    );
+    expect(seen).toEqual([{ agent: "oncall", params: { incidentId: "pd-B" } }]);
   });
 });
 

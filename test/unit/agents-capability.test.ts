@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   type AgentRoster,
+  existenceRequired,
   fetchAgentRoster,
   ITEM_ARM_FLOOR,
   itemArmPolicy,
@@ -253,10 +254,14 @@ describe("offeredLanes", () => {
   // WITHOUT the three lanes whose arm only a gateway at the floor serves — which is
   // exactly what those pages rendered before the item lanes existed. Returning null
   // here would make the more ignorant state the more permissive one, offering the
-  // three to the gateways least able to serve them.
-  it("withholds only the item-arm lanes when the roster could not be read on an item surface", () => {
+  // three to the gateways least able to serve them. On an incident `oncall` is
+  // withheld too — it is existence-required there (see the describe further down).
+  it("withholds only the required lanes when the roster could not be read on an item surface", () => {
     expect(offeredLanes({ unavailable: true }, "issue")).toEqual([
       "glossary",
+      // Kept on an issue: `oncall` is existence-required only on an incident, and
+      // `offeredLanes` never applies `LANE_RULES` — `lanesFor` drops it here.
+      "oncall",
       "impact",
       "catchup",
       "decisions",
@@ -316,6 +321,7 @@ describe("offeredLanes", () => {
   it("preserves render order and applies no surface rule", () => {
     expect(offeredLanes(roster([...AGENT_LANES], "7.6.0"), "pr")).toEqual([
       "glossary",
+      "oncall",
       "impact",
       "expert",
       "why",
@@ -374,4 +380,47 @@ describe("offeredLanes and the floor", () => {
     // this returns all three against a gateway we know nothing about.
     expect(offeredLanes({ unavailable: true }, "file")).toBeNull();
   });
+});
+
+// C11.2: `oncall` is served by no older gateway at all, so on an incident an
+// unreadable roster must withhold it — but unlike the item-arm lanes it needs no
+// version floor, only the roster's say-so. The gate is per (lane, surface).
+describe("offeredLanes and the existence-required oncall lane", () => {
+  const roster = (names: string[], version: string | null): AgentRoster => ({ names, version });
+
+  it("names oncall on an incident as its only existence-required pair", () => {
+    expect(existenceRequired("oncall", "incident")).toBe(true);
+    for (const kind of ["pr", "build", "issue", "home", "doc", "file"] as const) {
+      expect(existenceRequired("oncall", kind), kind).toBe(false);
+    }
+    for (const lane of AGENT_LANES.filter((l) => l !== "oncall")) {
+      expect(existenceRequired(lane, "incident"), lane).toBe(false);
+    }
+  });
+
+  it("withholds oncall on an incident when the roster is unavailable", () => {
+    const offered = offeredLanes({ unavailable: true }, "incident");
+    expect(offered).not.toBeNull();
+    expect(offered).not.toContain("oncall");
+    for (const lane of ["why", "expert", "ownership"] as const) {
+      expect(offered).not.toContain(lane);
+    }
+  });
+
+  it("offers oncall when published, even with no version", () => {
+    expect(offeredLanes(roster(["oncall", "why"], null), "incident")).toContain("oncall");
+  });
+
+  it("does not offer oncall when the roster omits it", () => {
+    expect(offeredLanes(roster(["why", "expert"], "7.9.0"), "incident")).not.toContain("oncall");
+  });
+
+  // The invariant the per-surface keying protects: a surface with neither kind of
+  // required lane renders exactly as it did with no roster read at all.
+  it.each(["pr", "home", "file", "build", "doc"] as const)(
+    "an unavailable roster still returns null on %s",
+    (kind) => {
+      expect(offeredLanes({ unavailable: true }, kind)).toBeNull();
+    },
+  );
 });

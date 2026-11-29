@@ -2,7 +2,7 @@
 // The pieces every findings renderer needs, in one place.
 //
 // Factored out rather than repeated per lane because two of them encode rules
-// that must not be forgotten in one renderer out of seven: a URL is only ever an
+// that must not be forgotten in one renderer out of eight: a URL is only ever an
 // href after `safeHttpUrl` accepts it, and every string from the gateway is set
 // with `textContent`.
 import type { GapNote, SynthesisProvenance } from "../../shared/findings.ts";

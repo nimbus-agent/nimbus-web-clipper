@@ -1,9 +1,9 @@
 // src/panel/findings/why-view.ts
 // "Why does this change exist" as a timeline rather than a paragraph.
 //
-// This is the lane the structured form buys the most: `WhyFinding` is the only
-// findings shape on the browser's seven that carries a real URL, so it is where
-// the panel gains its first clickable references. They come from the gateway's
+// This is the lane the structured form buys the most: `WhyFinding` was the first
+// findings shape on the browser's lanes to carry a real URL, so it is where the
+// panel gained its first clickable references. They come from the gateway's
 // index, not from parsing model prose — which is the distinction that makes them
 // safe to add while a markdown pass still is not.
 import type { WhyFindings, WhyLane } from "../../shared/findings.ts";

@@ -2846,6 +2846,8 @@ describe("lanes appear only where they can answer", () => {
     why: "How did we get here",
     expert: "Who should I talk to",
     ownership: "Who owns this",
+    // Incident-only, so `LANE_TITLES` holds it directly — no surface override.
+    oncall: "Who’s on call and what changed",
   };
   // One product per item surface, so the pair can actually be mounted. A new
   // item surface with no entry here throws rather than silently mounting under

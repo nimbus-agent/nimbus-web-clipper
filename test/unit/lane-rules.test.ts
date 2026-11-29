@@ -92,6 +92,19 @@ describe("LANE_RULES", () => {
     expect(LANE_RULES.why).not.toEqual(LANE_RULES.impact);
   });
 
+  // C11.2. The HTTP route requires a named incident (`requireOncallParams`
+  // upstream), so the lane has no other surface to belong on.
+  it("oncall belongs on incident only", () => {
+    expect(LANE_RULES.oncall).toEqual({ input: "page", surfaces: { incident: "item" } });
+    for (const kind of ALL_KINDS) {
+      expect(laneBelongsOnSurface("oncall", kind), kind).toBe(kind === "incident");
+    }
+  });
+
+  it("orders oncall second, directly after glossary", () => {
+    expect(AGENT_LANES.indexOf("oncall")).toBe(1);
+  });
+
   it("puts the three item lanes on an issue and an incident", () => {
     for (const lane of ["why", "expert", "ownership"] as const) {
       expect(scopeForLane(lane, "issue"), lane).toBe("item");

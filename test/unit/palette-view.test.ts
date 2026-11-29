@@ -367,3 +367,26 @@ describe("enterAction", () => {
     });
   });
 });
+
+// C11.2: the palette reads the same `visibleLanes` the panel does, so an incident
+// whose gateway publishes `oncall` gets an `oncall` row — first, as in the panel.
+describe("paletteRows — the oncall lane", () => {
+  const INCIDENT = rec("incident");
+
+  it("an incident with oncall offered yields an oncall row", () => {
+    const c = ctx({ surfaceKind: "incident", offered: ["oncall", "expert", "why", "ownership"] });
+    const rows = paletteRows(input(INCIDENT, done(c)));
+    const row = rows.find((r) => r.id === "lane:oncall");
+    expect(row).toMatchObject({
+      title: "Who’s on call and what changed",
+      enabled: true,
+      action: { kind: "intent", intent: { kind: "lane", lane: "oncall" } },
+    });
+    expect(ids(rows)[0]).toBe("lane:oncall");
+  });
+
+  it("an incident whose gateway does not offer oncall yields no oncall row", () => {
+    const c = ctx({ surfaceKind: "incident", offered: ["expert", "why", "ownership"] });
+    expect(ids(paletteRows(input(INCIDENT, done(c))))).not.toContain("lane:oncall");
+  });
+});
