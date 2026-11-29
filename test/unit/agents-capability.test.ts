@@ -259,7 +259,7 @@ describe("offeredLanes", () => {
   // On a surface where no lane needs the item arm that is the whole answer: filter
   // nothing, and send no field. Same degradation the connector-health gate makes
   // when GET /v1/connectors is absent.
-  it("returns null when the roster could not be read on a surface with no item-arm lane", () => {
+  it("returns null when the roster could not be read on a surface with no required lane", () => {
     expect(offeredLanes({ unavailable: true }, "pr")).toBeNull();
     expect(offeredLanes({ unavailable: true }, "home")).toBeNull();
   });

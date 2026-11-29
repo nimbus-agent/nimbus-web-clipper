@@ -111,10 +111,12 @@ OncallNowShift { userName; scheduleName|null; policyName|null; level|null;
 ```
 
 The guard validates what the renderer reads, with closed unions checked against
-literal sets. `incident` is required to be an object with string `id`/`title`
-(it is the brief's anchor) and an `openedAtMs` that is a finite number or
-`null` (it anchors "N before the alert"); its other fields are not validated,
-since they are not rendered. Unknown extra members are ignored (additive gateway growth must
+literal sets. Of `incident` it requires only an object whose `openedAtMs` is a
+number or `null` (it anchors "N before the alert"); `id`, `title` and its other
+fields are not validated, since they are not rendered. `binding` keeps both
+`nimbusServiceId` and `pagerdutyServiceId` (each a string or `null` — each
+`null` says a different section was never looked up), and `syncFreshness`
+keeps `lastSyncMs` and `reason`, not `ageMs`. Unknown extra members are ignored (additive gateway growth must
 not break the lane).
 
 ## Approaches considered
@@ -165,7 +167,7 @@ any mismatch. The SDK move is recorded as a follow-up in `ROADMAP.md`.
   `expert` and `ownership` do on an incident today — gated on `pageSubject`, so
   it is not offered on a miss or error, and on an ambiguous header it waits for
   a pick, then sends the picked id. No new UI state.
-- Title: `"Who's on call and what changed"` (incident is the only surface, so
+- Title: `"Who’s on call and what changed"` (incident is the only surface, so
   `LANE_TITLES` holds it directly; no surface override needed).
 
 ### Capability gate (`src/background/agents-capability.ts`)
@@ -206,7 +208,7 @@ call, after the builder check.)*
 Section order and wording (copy is the builder's to polish; the rules are not):
 
 ```
-Who's on call and what changed                         ▾
+Who’s on call and what changed                         ▾
  PagerDuty synced 4 min ago
  ON CALL NOW   Dana Levi · Primary · L1 · until 18:00   (you)
                Omer K · Secondary · L2 · until 18:00
@@ -221,7 +223,9 @@ Who's on call and what changed                         ▾
  Gaps: … (renderGaps, verbatim)
 ```
 
-1. **Sync freshness line.** `ageMs` → "PagerDuty synced N ago". `reason`
+1. **Sync freshness line.** `lastSyncMs` → "PagerDuty synced N ago" (aged
+   against the render clock, so it stays true under cache replay — the wire's
+   `ageMs` is frozen at generation time). `reason`
    `no_sync_record` → "PagerDuty has never been set up to sync, so this may not
    be current."; `never_synced` → "PagerDuty has not finished a sync yet, so
    this may not be current." All three null (allowed by the type) → "When
@@ -240,25 +244,41 @@ Who's on call and what changed                         ▾
    - any source with `stale: true` → "(<source> shift data is stale)".
    - `onCallNow.gaps` (strings) listed beneath, verbatim.
 3. **Last deploy before the alert.** Heading always carries "timing, not a
-   cause". If `binding.nimbusServiceId === null` → one line: "This PagerDuty
+   cause". A lookup the gateway never made is said before any "none", as one
+   line with no sub-rows: `binding.pagerdutyServiceId === null` → "This
+   incident names no PagerDuty service, so deploys, changes and CI were not
+   looked up."; else `binding.nimbusServiceId === null` → "This PagerDuty
    service is not mapped to a Nimbus service, so deploys, changes and CI were
-   not looked up." and no sub-rows. Else `deployment === null` → "No deploy
+   not looked up."; else `incident.openedAtMs === null` → "This incident has no
+   recorded open time, so no deploy could be placed before it." (the gateway
+   forces `deployment` to `null` then). Else `deployment === null` → "No deploy
    before the alert is indexed for this service." Else the deploy row
    (environment, "N before the alert" from `incident.openedAtMs -
-   deployment.startedAtMs` when `openedAtMs` is non-null, else the deploy's own
-   start time; conclusion), then the change row (title linked; `+a −d · n files` from
+   deployment.startedAtMs` when the deploy started before the alert, else the
+   deploy's own start time; conclusion), then the change row (title linked; `+a −d · n files` from
    whichever counts are non-null — absent counts are omitted, not zero) or "No
    pull request matched this deploy.", then CI (`conclusion`, linked) when
    `ciRun` is present — a `null` conclusion reads "no result yet", never
    "null" or a pass.
-4. **Earlier incidents on this service.** Heading shows
-   `counts.priorIncidents` (the pre-cap total). Up to 3 entries: title (linked),
+4. **Earlier incidents on this service.** Not looked up, said first and with
+   no count in the heading: `binding.pagerdutyServiceId === null` → "This
+   incident names no PagerDuty service, so earlier incidents were not looked
+   up."; else `incident.openedAtMs === null` → "This incident has no recorded
+   open time, so earlier incidents could not be placed before it." Otherwise
+   the heading shows `counts.priorIncidents` (the pre-cap total). That count
+   **saturates**: the gateway fetches one past its list cap of 10, so a count
+   above the wire list's length (11 with 10 listed) means "at least" — the
+   heading reads "· at least 11" and the remainder "(+8 or more)". Up to 3
+   entries: title (linked),
    "closed <when> by <email>" / "closed" / "still open" from
    `closed`/`resolvedAtMs`/`resolvedByEmail`. `(+N more)` where N =
    `counts.priorIncidents - shown`. Zero → "No earlier incidents on this
    service."
-5. **Chat (24 h).** `counts.messages` total; up to 3 titles linked; `(+N more)`
-   from the count. Zero → "No chat mentioning this service in the last 24
+5. **Chat (24 h).** `binding.nimbusServiceId === null` → "This PagerDuty
+   service is not mapped to a Nimbus service, so chat was not searched." and no
+   count in the heading (the gateway keys chat on the Nimbus name). Otherwise
+   `counts.messages` total ("1 message" / "N messages" — exact, never
+   saturating); up to 3 titles linked; `(+N more)` from the count. Zero → "No chat mentioning this service in the last 24
    hours."
 6. **Gaps** via `renderGaps`, then provenance via `renderProvenance` if the run
    carries synthesis, exactly as other lanes.

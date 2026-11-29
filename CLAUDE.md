@@ -190,8 +190,9 @@ monorepo's git history.)
   workspace for work in flight — specs, plans and review notes are all **pruned
   once the feature ships** and live on in git history, so anything still true
   after delivery must be written into `architecture.md` (or this file) BEFORE
-  its spec is deleted, never left only in the spec (today it holds nothing — the C10
-  design and its review were pruned when C10.2 shipped);
+  its spec is deleted, never left only in the spec (today it holds the spec of
+  the feature in flight — currently C11.2's on-call brief — plus the 3.1 command
+  palette's design and review, which still await their prune);
   `development.md` is the dev-load guide plus the per-feature
   manual-verification checklists, whose steps are labelled — as each is
   triaged — covered by an e2e suite, human-only, or not yet automated;
@@ -208,7 +209,9 @@ handling in `src/background/` are currently hand-rolled here — and duplicated 
 one spec-driven, multi-language package that every surface consumes via small
 per-runtime adapters. It is still only a proposal: `@nimbus-dev/sdk` itself
 ships today — it is the connector/extension authoring contract, and this repo
-takes the agents' answer types from it, type-only — but the SDK repo's own
+takes the agents' answer types from it, type-only (`oncall`'s is the one local
+exception: the SDK has no `OncallBrief` yet, so `findings-guards.ts` mirrors the
+gateway's type by hand) — but the SDK repo's own
 roadmap carries no gateway client yet. This repo would be its first consumer
 and proof surface:
 once such a client lands, `gateway-client.ts` / `handlers.ts` / `connection-store.ts`

@@ -1519,11 +1519,16 @@ case is said in words (no shifts indexed, none covering this service and
 nobody on call are three different sentences, never an empty list); the deploy
 section's heading says "timing, not a cause", because a deploy shortly before
 an alert is a coincidence of the clock until someone shows otherwise; a
-PagerDuty service not mapped to a Nimbus service says deploys, changes and CI
-were not looked up rather than that there were none; a `null` CI conclusion
-reads "no result yet", never a pass. Lists show at most three rows with
-`(+N more)` computed from the gateway's *pre-cap* `counts`, so a capped list
-never hides its total. Every URL goes through `findingLink`; durations reuse
+lookup the gateway never made is said as such, before any "none" — no
+PagerDuty service on the incident (no deploy or earlier-incident lookup), a
+PagerDuty service not mapped to a Nimbus service (no deploy or chat lookup),
+or no recorded open time (nothing to place a deploy or earlier incident
+before), which is why the projection keeps both `binding` ids; a `null` CI
+conclusion reads "no result yet", never a pass. Lists show at most three rows
+with `(+N more)` computed from the gateway's *pre-cap* `counts`, so a capped
+list never hides its total. `counts.priorIncidents` saturates — the gateway
+fetches one past its list cap of ten — so a count above the wire list's length
+renders "at least N" and "(+M or more)"; `counts.messages` is exact. Every URL goes through `findingLink`; durations reuse
 `formatAge` and `formatDuration`. Gaps and provenance belong to the panel shell,
 as for every lane. It is read-only — no acknowledge or resolve.
 
