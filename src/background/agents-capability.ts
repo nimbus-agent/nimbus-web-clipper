@@ -70,11 +70,17 @@ export async function fetchAgentRoster(deps: RosterDeps): Promise<AgentRoster> {
   if (!isLoopbackOrigin(deps.origin)) {
     return { unavailable: true };
   }
+  // Destructured, never called as `deps.doFetch(...)`. The worker passes the global
+  // `fetch` itself, and a method call would invoke it with `this === deps`, which
+  // Chrome rejects ("Illegal invocation") — caught below as `unavailable`, so every
+  // roster read silently failed and the incident/issue lanes it gates were never
+  // offered. The other gateway clients take `doFetch` as a bare parameter already.
+  const { doFetch } = deps;
   // The timer bounds the body read too, not just the wait for headers.
   return await withTimeout(ROSTER_TIMEOUT_MS, async (signal): Promise<AgentRoster> => {
     let res: Response;
     try {
-      res = await deps.doFetch(endpointUrl(deps.origin, "agents"), {
+      res = await doFetch(endpointUrl(deps.origin, "agents"), {
         method: "GET",
         headers: { authorization: `Bearer ${deps.token}` },
         signal,

@@ -57,6 +57,21 @@ describe("fetchAgentRoster", () => {
     const throwing = (() => Promise.reject(new Error("boom"))) as unknown as typeof fetch;
     expect(await fetchAgentRoster(deps(throwing))).toEqual({ unavailable: true });
   });
+
+  it("calls doFetch unbound, as the real global fetch requires", async () => {
+    // Chrome's `fetch` throws "Illegal invocation" when called with any `this`
+    // other than the global scope — and the worker passes `fetch` itself. A
+    // `deps.doFetch(...)` method call binds `this` to `deps`, the throw is caught
+    // as `unavailable`, and no roster is ever read. This double refuses a bound
+    // call the same way, so the read only succeeds if it is made unbound.
+    const strict = function (this: unknown): Promise<Response> {
+      if (this !== undefined && this !== globalThis) {
+        return Promise.reject(new TypeError("Illegal invocation"));
+      }
+      return Promise.resolve(new Response(JSON.stringify({ agents: ["oncall"] })));
+    } as unknown as typeof fetch;
+    expect(await fetchAgentRoster(deps(strict))).toEqual({ names: ["oncall"], version: null });
+  });
 });
 
 /**

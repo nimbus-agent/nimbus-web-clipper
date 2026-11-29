@@ -23,6 +23,11 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Fixed
 
+- **Issue and incident pages offer their agent lanes.** The extension never
+  managed to ask your gateway which agents it runs, so on a Jira, Linear or
+  PagerDuty page it held back "How did we get here", "Who should I talk to" and
+  "Who owns this" as if your gateway were too old to answer them. It now reads
+  the list and offers what your gateway can serve.
 - **An escalated verdict no longer reads "0 things to look at".** If your gateway
   is set to warn on deploy risk, the verdict now says that risk is the reason.
 - **Deploy readiness no longer reads "clear" when it didn't check CI.** Nimbus
