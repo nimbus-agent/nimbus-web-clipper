@@ -19,7 +19,7 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   now, the last deploy before the alert (labelled as timing, not a cause) with its
   pull request and CI run, earlier incidents on the same service, and recent chat.
   Anything the gateway could not find is said in words rather than shown as an
-  empty list.
+  empty list, and a section it never looked up says so, and why.
 - **A command palette.** `Alt+Shift+K` opens a small keyboard overlay on any page
   listing what Nimbus can do there: the same agent lanes the panel offers, deploy
   readiness, related items, defining a selection, and clipping the page or a

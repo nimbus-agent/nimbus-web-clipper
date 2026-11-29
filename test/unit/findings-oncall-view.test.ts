@@ -33,9 +33,9 @@ function findings(over: Partial<OncallFindings> = {}): OncallFindings {
   return {
     kind: "oncall",
     incident: { openedAtMs: NOW },
-    syncFreshness: { ageMs: 4 * 60_000, reason: null },
+    syncFreshness: { lastSyncMs: NOW - 4 * 60_000, reason: null },
     onCallNow: onCall(),
-    binding: { nimbusServiceId: "svc-1" },
+    binding: { nimbusServiceId: "svc-1", pagerdutyServiceId: "PSVC1" },
     deployment: null,
     change: null,
     ciRun: null,
@@ -101,6 +101,16 @@ describe("renderOncallFindings", () => {
     );
   });
 
+  test("a shift ending on another day says which day, not just the hour", () => {
+    const until = (endMs: number): string => {
+      const t = text(findings({ onCallNow: onCall({ shifts: [shift({ endMs })] }) }));
+      const at = t.indexOf("until");
+      expect(at).toBeGreaterThanOrEqual(0);
+      return t.slice(at);
+    };
+    expect(until(NOW + 5 * 24 * 3_600_000)).not.toBe(until(NOW));
+  });
+
   test("names a stale source", () => {
     const t = text(
       findings({
@@ -123,16 +133,16 @@ describe("renderOncallFindings", () => {
   });
 
   test.each([
-    [{ ageMs: 4 * 60_000, reason: null }, "PagerDuty synced 4 min ago"],
+    [{ lastSyncMs: NOW - 4 * 60_000, reason: null }, "PagerDuty synced 4 min ago"],
     [
-      { ageMs: null, reason: "no_sync_record" as const },
+      { lastSyncMs: null, reason: "no_sync_record" as const },
       "PagerDuty has never been set up to sync, so this may not be current.",
     ],
     [
-      { ageMs: null, reason: "never_synced" as const },
+      { lastSyncMs: null, reason: "never_synced" as const },
       "PagerDuty has not finished a sync yet, so this may not be current.",
     ],
-    [{ ageMs: null, reason: null }, "When PagerDuty last synced is unknown."],
+    [{ lastSyncMs: null, reason: null }, "When PagerDuty last synced is unknown."],
   ])("sync freshness %#", (syncFreshness, sentence) => {
     expect(text(findings({ syncFreshness }))).toContain(sentence);
   });
@@ -151,7 +161,7 @@ describe("renderOncallFindings", () => {
   test("unmapped binding replaces deploy, change and CI with one sentence", () => {
     const t = text(
       findings({
-        binding: { nimbusServiceId: null },
+        binding: { nimbusServiceId: null, pagerdutyServiceId: "PSVC1" },
         deployment,
         change: { ...link(2), additions: 1, deletions: 1, changedFiles: 1 },
         ciRun: { ...link(3), conclusion: "success" },
@@ -161,8 +171,54 @@ describe("renderOncallFindings", () => {
       "This PagerDuty service is not mapped to a Nimbus service, so deploys, changes and CI were not looked up.",
     );
     expect(t).not.toContain("CI:");
+    expect(t).not.toContain("Item 1");
+    expect(t).not.toContain("prod ·");
     expect(t).not.toContain("Item 2");
     expect(t).not.toContain("No deploy before");
+  });
+
+  test("an unmapped binding says chat was not searched, and claims no count", () => {
+    const t = text(findings({ binding: { nimbusServiceId: null, pagerdutyServiceId: "PSVC1" } }));
+    expect(t).toContain(
+      "This PagerDuty service is not mapped to a Nimbus service, so chat was not searched.",
+    );
+    expect(t).not.toContain("0 messages");
+    expect(t).not.toContain("No chat mentioning");
+  });
+
+  test("no PagerDuty service: deploys and earlier incidents were not looked up", () => {
+    const t = text(
+      findings({
+        onCallNow: null,
+        binding: { nimbusServiceId: null, pagerdutyServiceId: null },
+        deployment,
+      }),
+    );
+    expect(t).toContain(
+      "This incident names no PagerDuty service, so deploys, changes and CI were not looked up.",
+    );
+    expect(t).toContain(
+      "This incident names no PagerDuty service, so earlier incidents were not looked up.",
+    );
+    expect(t).not.toContain("not mapped to a Nimbus service, so deploys");
+    expect(t).not.toContain("prod ·");
+    expect(t).not.toContain("No earlier incidents");
+    expect(t).not.toContain("on this service · 0");
+  });
+
+  test("no open time: nothing could be placed before the incident", () => {
+    const t = text(findings({ incident: { openedAtMs: null }, deployment }));
+    expect(t).toContain(
+      "This incident has no recorded open time, so no deploy could be placed before it.",
+    );
+    expect(t).toContain(
+      "This incident has no recorded open time, so earlier incidents could not be placed before it.",
+    );
+    expect(t).not.toContain("NaN");
+    expect(t).not.toContain("prod ·");
+    expect(t).not.toContain("No deploy before");
+    expect(t).not.toContain("No earlier incidents");
+    expect(t).not.toContain("on this service · 0");
   });
 
   test("mapped but no deploy says so", () => {
@@ -173,14 +229,7 @@ describe("renderOncallFindings", () => {
     expect(text(findings({ deployment }))).toContain("prod · 5m before the alert · success");
   });
 
-  test("falls back to the deploy's own time when the incident has no open time", () => {
-    const t = text(findings({ incident: { openedAtMs: null }, deployment }));
-    expect(t).not.toContain("NaN");
-    expect(t).not.toContain("before the alert ·");
-    expect(t).toContain("prod · started 5 min ago · success");
-  });
-
-  test("a deploy after the alert falls back too", () => {
+  test("a deploy after the alert falls back to the deploy's own time", () => {
     const t = text(findings({ incident: { openedAtMs: NOW - 10 * 60_000 }, deployment }));
     expect(t).toContain("started 5 min ago");
   });
@@ -227,7 +276,7 @@ describe("renderOncallFindings", () => {
     const el = renderOncallFindings(
       document,
       findings({
-        messages: [1, 2, 3, 4, 5].map(link),
+        messages: [1, 2, 3, 4, 5, 6, 7].map(link),
         counts: { messages: 7, priorIncidents: 0 },
       }),
       NOW,
@@ -237,6 +286,38 @@ describe("renderOncallFindings", () => {
     expect(el.textContent).toContain("Item 3");
     expect(el.textContent).not.toContain("Item 4");
     expect(el.querySelectorAll("a")).toHaveLength(3);
+  });
+
+  test("one message is singular", () => {
+    const t = text(findings({ messages: [link(1)], counts: { messages: 1, priorIncidents: 0 } }));
+    expect(t).toContain("Chat (24 h) · 1 message");
+    expect(t).not.toContain("1 messages");
+  });
+
+  const priors = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      ...link(i + 1),
+      closed: true,
+      resolvedAtMs: null,
+      resolvedByEmail: null,
+    }));
+
+  test("a saturated prior count says at least, and or more", () => {
+    const t = text(
+      findings({ priorIncidents: priors(10), counts: { messages: 0, priorIncidents: 11 } }),
+    );
+    expect(t).toContain("Earlier incidents on this service · at least 11");
+    expect(t).toContain("(+8 or more)");
+  });
+
+  test("an exact prior count stays exact", () => {
+    const t = text(
+      findings({ priorIncidents: priors(5), counts: { messages: 0, priorIncidents: 5 } }),
+    );
+    expect(t).toContain("Earlier incidents on this service · 5");
+    expect(t).not.toContain("at least");
+    expect(t).toContain("(+2 more)");
+    expect(t).not.toContain("or more");
   });
 
   test("zero counts render their empty sentences", () => {

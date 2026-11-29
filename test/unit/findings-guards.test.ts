@@ -1095,8 +1095,8 @@ const validOncall = {
       resolvedByEmail: "a@b.c",
     },
   ],
-  counts: { messages: 7, priorIncidents: 4 },
-  truncatedCount: 2,
+  counts: { messages: 1, priorIncidents: 1 },
+  truncatedCount: 0,
 };
 
 describe("laneFindingsFrom — the oncall lane", () => {

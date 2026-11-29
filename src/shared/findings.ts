@@ -292,12 +292,17 @@ export type OncallLink = { readonly title: string; readonly url: string | null }
 export type OncallFindings = {
   readonly kind: "oncall";
   readonly incident: { readonly openedAtMs: number | null };
+  /** `lastSyncMs`, not the wire's `ageMs`: an age frozen at generation time goes stale under cache replay. */
   readonly syncFreshness: {
-    readonly ageMs: number | null;
+    readonly lastSyncMs: number | null;
     readonly reason: "no_sync_record" | "never_synced" | null;
   };
   readonly onCallNow: OncallNow | null;
-  readonly binding: { readonly nimbusServiceId: string | null };
+  /** Both ids: each `null` means a different section was never looked up (see oncall-view.ts). */
+  readonly binding: {
+    readonly nimbusServiceId: string | null;
+    readonly pagerdutyServiceId: string | null;
+  };
   readonly deployment:
     | (OncallLink & {
         readonly environment: string;

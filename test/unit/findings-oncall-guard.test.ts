@@ -60,7 +60,7 @@ function validBrief(): Record<string, unknown> {
       changedFiles: 2,
     },
     ciRun: { id: "r", title: "CI", url: null, conclusion: null },
-    messages: Array.from({ length: 5 }, (_, i) => ({
+    messages: Array.from({ length: 7 }, (_, i) => ({
       id: `m${i}`,
       title: `msg ${i}`,
       url: null,
@@ -74,7 +74,7 @@ function validBrief(): Record<string, unknown> {
       resolvedByEmail: "a@b.c",
     })),
     counts: { messages: 7, priorIncidents: 4 },
-    truncatedCount: 2,
+    truncatedCount: 0,
   };
 }
 
@@ -85,7 +85,8 @@ function allNullBrief(): Record<string, unknown> {
     deployment: null,
     change: null,
     ciRun: null,
-    binding: { nimbusServiceId: null },
+    syncFreshness: { lastSyncMs: null, ageMs: null, reason: "never_synced" },
+    binding: { nimbusServiceId: null, pagerdutyServiceId: null },
     messages: [],
     priorIncidents: [],
     counts: { messages: 0, priorIncidents: 0 },
@@ -106,7 +107,8 @@ describe("oncallFindingsFrom", () => {
   it("accepts a full brief and projects it", () => {
     const f = oncallFindingsFrom(validBrief());
     expect(f?.kind).toBe("oncall");
-    expect(f?.binding.nimbusServiceId).toBe("svc-1");
+    expect(f?.binding).toEqual({ nimbusServiceId: "svc-1", pagerdutyServiceId: "PS" });
+    expect(f?.syncFreshness).toEqual({ lastSyncMs: 5, reason: null });
     expect(f?.incident).toEqual({ openedAtMs: 1_699_999_000_000 });
     expect(f?.counts).toEqual({ messages: 7, priorIncidents: 4 });
     expect(f?.onCallNow?.shifts.length).toBe(2);
@@ -120,7 +122,8 @@ describe("oncallFindingsFrom", () => {
     expect(f?.deployment).toBeNull();
     expect(f?.change).toBeNull();
     expect(f?.ciRun).toBeNull();
-    expect(f?.binding.nimbusServiceId).toBeNull();
+    expect(f?.binding).toEqual({ nimbusServiceId: null, pagerdutyServiceId: null });
+    expect(f?.syncFreshness).toEqual({ lastSyncMs: null, reason: "never_synced" });
   });
 
   it.each([
@@ -188,6 +191,42 @@ describe("oncallFindingsFrom", () => {
       "priorIncidents[0].closed yes",
       (b: Wire) => {
         first(b["priorIncidents"])["closed"] = "yes";
+      },
+    ],
+    [
+      "sources[0].stale yes",
+      (b: Wire) => {
+        first(o(b["onCallNow"])["sources"])["stale"] = "yes";
+      },
+    ],
+    [
+      "sources[0].source opsgenie",
+      (b: Wire) => {
+        first(o(b["onCallNow"])["sources"])["source"] = "opsgenie";
+      },
+    ],
+    [
+      "onCallNow.gaps [1]",
+      (b: Wire) => {
+        o(b["onCallNow"])["gaps"] = [1];
+      },
+    ],
+    [
+      "binding.pagerdutyServiceId 3",
+      (b: Wire) => {
+        o(b["binding"])["pagerdutyServiceId"] = 3;
+      },
+    ],
+    [
+      "binding.pagerdutyServiceId missing",
+      (b: Wire) => {
+        delete o(b["binding"])["pagerdutyServiceId"];
+      },
+    ],
+    [
+      "syncFreshness.lastSyncMs x",
+      (b: Wire) => {
+        o(b["syncFreshness"])["lastSyncMs"] = "x";
       },
     ],
   ])("rejects %s", (_name, fn) => {

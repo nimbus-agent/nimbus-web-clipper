@@ -9,6 +9,15 @@
 //
 // The deploy section says "timing, not a cause" on purpose: a deploy shortly
 // before an alert is a coincidence of the clock until someone shows otherwise.
+//
+// An empty section is not always "none". The gateway skips a lookup outright
+// when it has nothing to key it on — no PagerDuty service (no deploy, prior or
+// on-call lookup), no Nimbus service (no deploy or chat lookup), no open time
+// (no deploy or prior incident can be placed before it) — and each section says
+// which, BEFORE any zero, so a skipped lookup never reads as an empty result.
+//
+// `counts.priorIncidents` saturates: the gateway fetches one past its list cap,
+// so a count above the WIRE list's length means "at least", not exactly.
 import { formatDuration } from "../../dora/dora-format.ts";
 import type {
   OncallFindings,
@@ -73,6 +82,7 @@ function appendCapped<T extends OncallLink>(
   items: readonly T[],
   total: number,
   trailer: (item: T) => string | null,
+  saturated = false,
 ): void {
   const shown = items.slice(0, MAX_ROWS);
   for (const item of shown) {
@@ -80,15 +90,15 @@ function appendCapped<T extends OncallLink>(
   }
   const more = total - shown.length;
   if (more > 0) {
-    box.append(detail(doc, `(+${more} more)`));
+    box.append(detail(doc, saturated ? `(+${more} or more)` : `(+${more} more)`));
   }
 }
 
 function renderSync(doc: Document, f: OncallFindings, nowMs: number): HTMLElement {
-  const { ageMs, reason } = f.syncFreshness;
+  const { lastSyncMs, reason } = f.syncFreshness;
   let text = "When PagerDuty last synced is unknown.";
-  if (ageMs !== null) {
-    text = `PagerDuty synced ${formatAge(nowMs - ageMs, nowMs)}`;
+  if (lastSyncMs !== null) {
+    text = `PagerDuty synced ${formatAge(lastSyncMs, nowMs)}`;
   } else if (reason === "no_sync_record") {
     text = "PagerDuty has never been set up to sync, so this may not be current.";
   } else if (reason === "never_synced") {
@@ -97,7 +107,19 @@ function renderSync(doc: Document, f: OncallFindings, nowMs: number): HTMLElemen
   return note(doc, "nimbus-findings__provenance", text);
 }
 
-function shiftText(s: OncallShiftView): string {
+function sameLocalDay(a: number, b: number): boolean {
+  return new Date(a).toDateString() === new Date(b).toDateString();
+}
+
+/** Hour and minute today; weekday too when the shift ends on another local day. */
+function endTime(endMs: number, nowMs: number): string {
+  const end = new Date(endMs);
+  return sameLocalDay(endMs, nowMs)
+    ? end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : end.toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+function shiftText(s: OncallShiftView, nowMs: number): string {
   const parts = [s.userName];
   const where = s.scheduleName ?? s.policyName;
   if (where !== null) {
@@ -107,8 +129,7 @@ function shiftText(s: OncallShiftView): string {
     parts.push(`L${s.level}`);
   }
   if (s.endMs !== null) {
-    const time = new Date(s.endMs).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-    parts.push(`until ${time}`);
+    parts.push(`until ${endTime(s.endMs, nowMs)}`);
   }
   if (s.isMe) {
     parts.push("(you)");
@@ -123,22 +144,22 @@ function shiftRow(doc: Document, text: string): HTMLElement {
   return el;
 }
 
-function renderOnCallBody(doc: Document, box: HTMLElement, on: OncallNow): void {
+function renderOnCallBody(doc: Document, box: HTMLElement, on: OncallNow, nowMs: number): void {
   if (on.status === "ok") {
     for (const s of on.shifts) {
-      box.append(shiftRow(doc, shiftText(s)));
+      box.append(shiftRow(doc, shiftText(s, nowMs)));
     }
     return;
   }
   box.append(renderEmptyLine(doc, EMPTY_STATUS_TEXT[on.status]));
   if (on.status === "none_on_call") {
     for (const s of on.next) {
-      box.append(shiftRow(doc, `Next: ${shiftText(s)}`));
+      box.append(shiftRow(doc, `Next: ${shiftText(s, nowMs)}`));
     }
   }
 }
 
-function renderOnCall(doc: Document, on: OncallNow | null): HTMLElement {
+function renderOnCall(doc: Document, on: OncallNow | null, nowMs: number): HTMLElement {
   const box = group(doc, "On call now");
   if (on === null) {
     box.append(
@@ -149,7 +170,7 @@ function renderOnCall(doc: Document, on: OncallNow | null): HTMLElement {
     );
     return box;
   }
-  renderOnCallBody(doc, box, on);
+  renderOnCallBody(doc, box, on, nowMs);
   for (const s of on.sources) {
     if (s.stale) {
       box.append(detail(doc, `(${SOURCE_LABELS[s.source]} shift data is stale)`));
@@ -163,11 +184,11 @@ function renderOnCall(doc: Document, on: OncallNow | null): HTMLElement {
 
 function deployTrailer(
   d: NonNullable<OncallFindings["deployment"]>,
-  openedAtMs: number | null,
+  openedAtMs: number,
   nowMs: number,
 ): string {
   const timing =
-    openedAtMs !== null && openedAtMs >= d.startedAtMs
+    openedAtMs >= d.startedAtMs
       ? `${formatDuration((openedAtMs - d.startedAtMs) / 1000)} before the alert`
       : `started ${formatAge(d.startedAtMs, nowMs)}`;
   return `${d.environment} · ${timing} · ${d.conclusion}`;
@@ -198,19 +219,32 @@ function renderDeployDetails(doc: Document, box: HTMLElement, f: OncallFindings)
   }
 }
 
+/**
+ * The instant the gateway looked for a deploy before, or — as a string — the
+ * sentence saying why it never looked.
+ */
+function deployAnchor(f: OncallFindings): number | string {
+  if (f.binding.pagerdutyServiceId === null) {
+    return "This incident names no PagerDuty service, so deploys, changes and CI were not looked up.";
+  }
+  if (f.binding.nimbusServiceId === null) {
+    return "This PagerDuty service is not mapped to a Nimbus service, so deploys, changes and CI were not looked up.";
+  }
+  return (
+    f.incident.openedAtMs ??
+    "This incident has no recorded open time, so no deploy could be placed before it."
+  );
+}
+
 function renderDeploy(doc: Document, f: OncallFindings, nowMs: number): HTMLElement {
   const box = group(doc, "Last deploy before the alert — timing, not a cause");
-  if (f.binding.nimbusServiceId === null) {
-    box.append(
-      renderEmptyLine(
-        doc,
-        "This PagerDuty service is not mapped to a Nimbus service, so deploys, changes and CI were not looked up.",
-      ),
-    );
+  const anchor = deployAnchor(f);
+  if (typeof anchor === "string") {
+    box.append(renderEmptyLine(doc, anchor));
   } else if (f.deployment === null) {
     box.append(renderEmptyLine(doc, "No deploy before the alert is indexed for this service."));
   } else {
-    box.append(row(doc, f.deployment, deployTrailer(f.deployment, f.incident.openedAtMs, nowMs)));
+    box.append(row(doc, f.deployment, deployTrailer(f.deployment, anchor, nowMs)));
     renderDeployDetails(doc, box, f);
   }
   return box;
@@ -225,20 +259,50 @@ function priorStatus(p: OncallFindings["priorIncidents"][number], nowMs: number)
   return `closed${when}${by}`;
 }
 
+/** Why earlier incidents were never looked up, or `null` when they were. */
+function priorSkipped(f: OncallFindings): string | null {
+  if (f.binding.pagerdutyServiceId === null) {
+    return "This incident names no PagerDuty service, so earlier incidents were not looked up.";
+  }
+  if (f.incident.openedAtMs === null) {
+    return "This incident has no recorded open time, so earlier incidents could not be placed before it.";
+  }
+  return null;
+}
+
 function renderPrior(doc: Document, f: OncallFindings, nowMs: number): HTMLElement {
+  const title = "Earlier incidents on this service";
+  const skipped = priorSkipped(f);
+  if (skipped !== null) {
+    const box = group(doc, title);
+    box.append(renderEmptyLine(doc, skipped));
+    return box;
+  }
   const total = f.counts.priorIncidents;
-  const box = group(doc, `Earlier incidents on this service · ${total}`);
+  // Saturated against the WIRE list, never the three shown: see this file's header.
+  const saturated = total > f.priorIncidents.length;
+  const box = group(doc, `${title} · ${saturated ? `at least ${total}` : total}`);
   if (total === 0) {
     box.append(renderEmptyLine(doc, "No earlier incidents on this service."));
   } else {
-    appendCapped(doc, box, f.priorIncidents, total, (p) => priorStatus(p, nowMs));
+    appendCapped(doc, box, f.priorIncidents, total, (p) => priorStatus(p, nowMs), saturated);
   }
   return box;
 }
 
 function renderChat(doc: Document, f: OncallFindings): HTMLElement {
+  if (f.binding.nimbusServiceId === null) {
+    const box = group(doc, "Chat (24 h)");
+    box.append(
+      renderEmptyLine(
+        doc,
+        "This PagerDuty service is not mapped to a Nimbus service, so chat was not searched.",
+      ),
+    );
+    return box;
+  }
   const total = f.counts.messages;
-  const box = group(doc, `Chat (24 h) · ${total} messages`);
+  const box = group(doc, `Chat (24 h) · ${total} ${total === 1 ? "message" : "messages"}`);
   if (total === 0) {
     box.append(renderEmptyLine(doc, "No chat mentioning this service in the last 24 hours."));
   } else {
@@ -256,7 +320,7 @@ export function renderOncallFindings(
   box.className = "nimbus-findings";
   box.append(
     renderSync(doc, findings, nowMs),
-    renderOnCall(doc, findings.onCallNow),
+    renderOnCall(doc, findings.onCallNow, nowMs),
     renderDeploy(doc, findings, nowMs),
     renderPrior(doc, findings, nowMs),
     renderChat(doc, findings),

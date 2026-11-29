@@ -109,8 +109,8 @@ test("an incident page offers the on-call lane, and it renders the structured br
     ).toHaveAttribute("href", "https://github.com/acme/checkout/pull/311");
     await expect(deploy).toContainText("CI: success");
 
-    // Earlier incidents: headed by the gateway's PRE-cap total (5), three rows
-    // listed, and the remainder named.
+    // Earlier incidents: headed by the gateway's count (5 — exact, since all
+    // five are on the wire), three rows listed, and the remainder named.
     await expect(titles.nth(2)).toHaveText("Earlier incidents on this service · 5");
     const prior = groups.nth(2);
     await expect(prior.locator(".nimbus-findings__item")).toHaveCount(3);

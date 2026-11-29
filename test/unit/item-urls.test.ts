@@ -357,9 +357,9 @@ describe("itemIdsOf", () => {
     const oncall: OncallFindings = {
       kind: "oncall",
       incident: { openedAtMs: 1 },
-      syncFreshness: { ageMs: 1, reason: null },
+      syncFreshness: { lastSyncMs: 1, reason: null },
       onCallNow: null,
-      binding: { nimbusServiceId: "svc-1" },
+      binding: { nimbusServiceId: "svc-1", pagerdutyServiceId: "PSVC1" },
       deployment: null,
       change: null,
       ciRun: null,

@@ -755,9 +755,11 @@ export const ONCALL_INCIDENT_RESOLVE = {
  * `GET /v1/agents/runs/{id}` for an `oncall` invoke — opted into via
  * `Scenario.agentRun`, same reasoning as {@link AGENT_RUN_DONE_CATCHUP}. Shaped
  * to reach the renderer's populated branches: one shift on call, a mapped
- * service with a deploy, its PR and CI run, and FIVE prior incidents of which
- * the gateway lists three — `counts.priorIncidents` is the pre-cap total, so
- * the section heading reads "· 5" and the list ends "(+2 more)".
+ * service with a deploy, its PR and CI run, and FIVE prior incidents. The
+ * gateway lists up to ten (fetching eleven, so its count can saturate), so all
+ * five are on the wire; the panel shows three, so the section heading reads
+ * "· 5" — exact, because the count does not exceed the wire list — and the
+ * list ends "(+2 more)".
  */
 export const AGENT_RUN_DONE_ONCALL: AgentRunDoneResponse = {
   status: "done",
@@ -873,9 +875,27 @@ export const AGENT_RUN_DONE_ONCALL: AgentRunDoneResponse = {
         closed: true,
         resolvedByEmail: "sam@acme.example",
       },
+      {
+        id: "pagerduty:PA4",
+        title: "Checkout payment provider timeouts",
+        url: "https://acme.pagerduty.com/incidents/PA4",
+        openedAtMs: ONCALL_OPENED_AT_MS - 34 * ONE_DAY_MS,
+        resolvedAtMs: ONCALL_OPENED_AT_MS - 34 * ONE_DAY_MS + 1_800_000,
+        closed: true,
+        resolvedByEmail: "dana@acme.example",
+      },
+      {
+        id: "pagerduty:PA5",
+        title: "Checkout latency above SLO (first seen)",
+        url: "https://acme.pagerduty.com/incidents/PA5",
+        openedAtMs: ONCALL_OPENED_AT_MS - 61 * ONE_DAY_MS,
+        resolvedAtMs: ONCALL_OPENED_AT_MS - 61 * ONE_DAY_MS + 5_400_000,
+        closed: true,
+        resolvedByEmail: "sam@acme.example",
+      },
     ],
     counts: { messages: 1, priorIncidents: 5 },
-    truncatedCount: 2,
+    truncatedCount: 0,
   },
 };
 

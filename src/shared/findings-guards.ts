@@ -919,10 +919,11 @@ export function oncallFindingsFrom(raw: Record<string, unknown>): OncallFindings
     !isObject(incident) ||
     !isNullableNumber(incident["openedAtMs"]) ||
     !isObject(syncFreshness) ||
-    !isNullableNumber(syncFreshness["ageMs"]) ||
+    !isNullableNumber(syncFreshness["lastSyncMs"]) ||
     !(syncFreshness["reason"] === null || isOneOf(ONCALL_SYNC_REASONS, syncFreshness["reason"])) ||
     !isObject(binding) ||
     !isNullableString(binding["nimbusServiceId"]) ||
+    !isNullableString(binding["pagerdutyServiceId"]) ||
     !isObject(counts) ||
     !isCount(counts["messages"]) ||
     !isCount(counts["priorIncidents"])
@@ -948,9 +949,12 @@ export function oncallFindingsFrom(raw: Record<string, unknown>): OncallFindings
   return {
     kind: "oncall",
     incident: { openedAtMs: incident["openedAtMs"] },
-    syncFreshness: { ageMs: syncFreshness["ageMs"], reason: syncFreshness["reason"] },
+    syncFreshness: { lastSyncMs: syncFreshness["lastSyncMs"], reason: syncFreshness["reason"] },
     onCallNow,
-    binding: { nimbusServiceId: binding["nimbusServiceId"] },
+    binding: {
+      nimbusServiceId: binding["nimbusServiceId"],
+      pagerdutyServiceId: binding["pagerdutyServiceId"],
+    },
     deployment,
     change,
     ciRun,
