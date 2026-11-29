@@ -1024,11 +1024,11 @@ exactly the shape each agent's own scope expects, no more.
   renderer for the lane that answered. `findings` narrows into `LaneState.done`
   as a typed `LaneFindings` — one arm per agent — and is rendered by a per-lane
   module under `src/panel/findings/`, never by `panel-view.ts` parsing `brief`
-  itself. **All seven lanes render it as of C8.3**: `why` (C8.1), `glossary`
-  and `decisions` (C8.2), then `expert`, `impact`, `ownership` and `catchup`
-  (C8.3) — see "The typed lane answer: projection, guard, renderer" below for
+  itself. **All eight lanes render it as of C11.2**: `why` (C8.1), `glossary`
+  and `decisions` (C8.2), `expert`, `impact`, `ownership` and `catchup`
+  (C8.3), then `oncall` (C11.2) — see "The typed lane answer: projection, guard, renderer" below for
   how an arm is structured, and "What can be linked, and what cannot" for which
-  of the seven carry a URL, a resolvable id, or neither. The `textContent` rule
+  of the eight carry a URL, a resolvable id, or neither. The `textContent` rule
   above is unchanged; it now applies **per field** rather than to one blob — a
   `findings` string (`why`'s `title` and `detail`, `glossary`'s `definition`,
   `decisions`' `statement` and `rationale`, and every string field the other
@@ -1376,6 +1376,15 @@ already under the `agents` scope every paired token needs for lanes at all)
 and returns the published set as `offeredLanes` on the resolve response, and
 the panel renders only what that set contains.
 
+**The roster fetch must call the global `fetch` unbound.** The worker hands
+`fetchAgentRoster` the global `fetch` itself, and calling it as
+`deps.doFetch(...)` runs it with `this === deps`, which a WebExtension context
+rejects ("Illegal invocation"). The surrounding `catch` reported that as an
+unavailable roster, so for a while every read silently failed and the lanes it
+gates were never offered (and `expert` on a pull request never learned the
+version it needed to send `itemUrl`). The function destructures `doFetch`
+first; any new client taking a fetch dependency should do the same.
+
 **Absent means "filter nothing."** `offeredLanes` is an *optional* field on the
 resolve response, deliberately distinct from an empty list: a roster read can
 fail for the same reasons the connector-health read can (a 404 from a gateway
@@ -1396,7 +1405,8 @@ nothing — those pages are byte-identical to what they were. On `issue` and
 `incident` it sends a *present* list: this surface's lanes **minus** the three
 item-arm ones. Which is the same thing said consistently, because what those
 pages rendered before this feature is a header, freshness, Related and
-`glossary` — not three item lanes. Returning "unfiltered" there would have made
+`glossary` — not three item lanes (and, on `incident`, not `oncall` either; see
+"The on-call lane" below). Returning "unfiltered" there would have made
 the more ignorant state the more permissive one: a roster that answered *without*
 a version withholds the three (the floor fails closed), while a roster that did
 not answer *at all* would have offered them — to a gateway too old to serve
@@ -1460,6 +1470,62 @@ this generalisation, `impact`'s render sent one param shape per lane; `why` on
 an issue and `why` on a PR now need different arms for the same lane, and
 `ownership` on `home` and `ownership` on `issue` already did. See "Which lanes
 appear where" above for the `LaneSurfaceMap` table this is built on.
+
+### The on-call lane (Phase C11.2)
+
+`oncall` is offered on `incident` only — a PagerDuty incident page — as
+"Who’s on call and what changed", and is second in `AGENT_LANES`, directly after
+`glossary` (which keeps first place by its standing rule and does not render
+without a selected term, so `oncall` is usually the first lane on an incident
+page). Its request body is exactly `{ incidentId: <item id> }` — the resolved
+item's id, or the picked candidate's on an ambiguous header — never a PagerDuty
+incident number, never `service` or `sinceMs`: the gateway rejects a body
+naming both `incidentId` and `service`, and owns the defaults. It uses the
+`agents` scope already requested, so no re-pairing and no change to
+`GATEWAY_PATHS`.
+
+**An existence-required gate, with no version floor.** `oncall` is a lane no
+older gateway serves, so offering it blind would turn into an error under a
+lane header. `EXISTENCE_REQUIRED` (`agents-capability.ts`), keyed per
+(lane, surface) like `itemArmPolicy`, makes `offeredLanes` withhold it when the
+roster read FAILED and offer it on a good roster iff the roster publishes it —
+whether or not that roster reports a version. It is deliberately not the
+`itemUrl` arm mechanism: that one also demands `meetsFloor`, which would hide
+`oncall` from a gateway that publishes it but reports no version, and the
+roster's presence is the capability signal (as `resolve-file`'s route is). It is
+per surface because on `pr`, `home` and every surface with neither kind of
+required lane, an unavailable roster must still answer `null` ("filter
+nothing"); a global "some lane is existence-required" test would break that.
+`offeredLanes` itself never applies `LANE_RULES`, so on `issue` an unavailable
+roster still lists `oncall`; `lanesFor` drops it there.
+
+**The brief type is local, the one exception to the SDK seam.** Every other
+lane takes its answer type from `@nimbus-dev/sdk`; the SDK has no `OncallBrief`.
+`OncallFindings` (`src/shared/findings.ts`) is therefore a *projection* of only
+what the renderer reads, validated by a guard in `findings-guards.ts` that
+checks closed unions (`status`, `reason`, `source`) against literal arrays and
+is idempotent over its own projection, since state sanitising re-runs it on the
+stored one. The cost is a copy that can drift; the mitigation is the usual one —
+any mismatch falls back to the prose `brief`. Moving `OncallBrief` into the SDK
+is a recorded follow-up (`ROADMAP.md` § C11.2). `itemIdsOf` returns `[]` for it:
+its findings carry their own URLs, never item ids to resolve.
+
+**The renderer is focused on purpose** (`src/panel/findings/oncall-view.ts`). It
+shows only what the incident page itself lacks. Deliberately not shown: the
+incident block (the page repeats it; only `openedAtMs` is kept, to time the
+deploy against the alert), the other active incidents, `selection`, the query
+and the gateway's timing fields. The rules it keeps: every empty or unknown
+case is said in words (no shifts indexed, none covering this service and
+nobody on call are three different sentences, never an empty list); the deploy
+section's heading says "timing, not a cause", because a deploy shortly before
+an alert is a coincidence of the clock until someone shows otherwise; a
+PagerDuty service not mapped to a Nimbus service says deploys, changes and CI
+were not looked up rather than that there were none; a `null` CI conclusion
+reads "no result yet", never a pass. Lists show at most three rows with
+`(+N more)` computed from the gateway's *pre-cap* `counts`, so a capped list
+never hides its total. Every URL goes through `findingLink`; durations reuse
+`formatAge` and `formatDuration`. Gaps and provenance belong to the panel shell,
+as for every lane. It is read-only — no acknowledge or resolve.
 
 ### The file surface (Phase C7)
 
@@ -1657,7 +1723,7 @@ each is deliberately narrower than the one before it:
    exactly as wide as the lane needs, no wider.
 3. **Renderer** (`src/panel/findings/<lane>-view.ts`) — a pure module taking a
    typed `<Lane>Findings`, a `Document` and `nowMs`, returning a fragment.
-   `renderFindings` (`panel-view.ts`) is the one place all seven meet: a
+   `renderFindings` (`panel-view.ts`) is the one place all eight meet: a
    `switch` on `findings.kind` with a `return` in every arm and **no
    `default`** — exhaustiveness is enforced by the declared return type, so
    adding an arm to `LaneFindings` without a case here is a compile error, not
@@ -1675,7 +1741,7 @@ without ever widening what a malformed payload could break.
 ### The SDK seam is type-only, and it is enforced, not just conventional
 
 `@nimbus-dev/sdk` (bumped to 2.0.0 across C8.1–C8.3, as it started publishing
-more of the seven lanes' own types) is a **type-only devDependency** — unlike
+more of the lanes' own types) is a **type-only devDependency** — unlike
 `@mozilla/readability`, which the "bundled, no runtime deps" rule (above)
 inlines as real running code into `capture.js`, the SDK contributes no code to
 any bundle at all. Every import from it, across `src/`, is `import type`, and
@@ -1752,7 +1818,7 @@ this reason.
 
 ### What can be linked, and what cannot (§4.6)
 
-Exhaustive inventory of every URL and every id across the seven lanes'
+Exhaustive inventory of every URL and every id across the eight lanes'
 findings, current as of 2026-09-08-a-title-you-can-follow:
 
 | carries a URL | carries a resolvable item id, resolved | carries neither |
@@ -1760,10 +1826,12 @@ findings, current as of 2026-09-08-a-title-you-can-follow:
 | `why.findings[].url`, `why.changeSubject.url`, `why.itemSubject.url` | `catchup.sections[].items[].itemId` | `impact` |
 | `decisions.entries[].evidence[].url` | `expert.ranked[].evidence[].itemId` | `ownership` |
 | `glossary.entries[].topSources[].url` | | |
+| `oncall.deployment.url`, `.change.url`, `.ciRun.url`, `.messages[].url`, `.priorIncidents[].url` | | |
 
-Five lanes now render a clickable link through the shared `findingLink`
+Six lanes now render a clickable link through the shared `findingLink`
 builder and `safeHttpUrl`. **Three** (`why`, `decisions`, `glossary`) always
-did — they carry a real URL straight off the wire. **Two more** (`catchup`,
+did — they carry a real URL straight off the wire, and `oncall` (C11.2) joined
+them, with a nullable `url` on each of its rows. **Two more** (`catchup`,
 `expert`) carry an item id rather than a URL, and C8.3 shipped them
 link-less because this client had no reverse resolver: `GET /v1/items/resolve`
 maps a URL *to* an item, not an item id back to a URL. 2026-09-08's phase
@@ -1779,7 +1847,7 @@ a sibling of `findings` on the stored `done` state (same byte budget, see the
 straight into `findingLink` — a map miss (unresolved id, or no map at all on
 an older/un-scoped gateway) needs no branch of its own, because `findingLink`
 already renders plain text when its URL argument is absent or unsafe. The
-other five renderers keep their original signatures; only the two lanes that
+other six renderers keep their original signatures; only the two lanes that
 gained a map take one.
 
 **Resolved once, cached with the run — and no version floor.** Resolution
@@ -2281,6 +2349,15 @@ some-check-gapped ("could not fully evaluate"), then a "sent no reason this
 version can read" line — because "no blockers found" is a
 claim about checks and is only true when they ran clean. The old fall-through,
 "0 things to look at before deploying", can no longer be produced.
+
+The escalation sentence says why in the gateway's own terms: "No blockers found
+for `<service>`, but deploy risk is `<level>` right now — your gateway is set to
+warn at `<failAt>`." When CI was not checked (`basis: "none"`) it adds "but CI
+was not checked," — an answer about `HEAD` is never repeated as clear — and an
+escalation with no `fail_at` (a contradictory payload) ends "warn on risk"
+rather than on a blank. The risk lives only in the deploy section: it is not on
+the DORA page, in the popup or a palette row of its own (the palette's "Deploy
+readiness" row opens the section that now contains it).
 
 ### The DORA page: a headline from `/dora`, a trend from `/stats`
 

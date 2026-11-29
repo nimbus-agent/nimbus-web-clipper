@@ -14,6 +14,12 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   shows how risky the moment is — a level, the gateway's reason, and its four
   factors — under the checks. A factor the gateway couldn't evaluate says "not
   enough data", never "low".
+- **Who is on call, on a PagerDuty incident page.** The panel offers "Who’s on
+  call and what changed" when your gateway runs the on-call agent: who is on call
+  now, the last deploy before the alert (labelled as timing, not a cause) with its
+  pull request and CI run, earlier incidents on the same service, and recent chat.
+  Anything the gateway could not find is said in words rather than shown as an
+  empty list.
 - **A command palette.** `Alt+Shift+K` opens a small keyboard overlay on any page
   listing what Nimbus can do there: the same agent lanes the panel offers, deploy
   readiness, related items, defining a selection, and clipping the page or a
@@ -27,7 +33,9 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   managed to ask your gateway which agents it runs, so on a Jira, Linear or
   PagerDuty page it held back "How did we get here", "Who should I talk to" and
   "Who owns this" as if your gateway were too old to answer them. It now reads
-  the list and offers what your gateway can serve.
+  the list and offers what your gateway can serve. The same fault meant "Who
+  should I talk to" on a pull request always used the older, less precise
+  question even on gateways new enough for the sharper one; that is fixed too.
 - **An escalated verdict no longer reads "0 things to look at".** If your gateway
   is set to warn on deploy risk, the verdict now says that risk is the reason.
 - **Deploy readiness no longer reads "clear" when it didn't check CI.** Nimbus

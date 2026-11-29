@@ -1645,7 +1645,7 @@ write button.
 > used to render as "0 things to look at". The verdict line now names risk as
 > the reason.
 
-### C11.2 On-call brief on PagerDuty and incident pages · 🟢 · M
+### C11.2 On-call brief on PagerDuty and incident pages · 🟢 · M — ✅ shipped
 > **What** On a PagerDuty or incident page, run the gateway's `oncall` agent
 > and render who is on call and what is open, using the structured renderers
 > the other lanes already have.
@@ -1659,8 +1659,12 @@ write button.
 > through the shared safe-URL path.
 > **Done when** A PagerDuty incident page offers the lane and renders its
 > answer with gaps and freshness.
-> **Depends** Nothing upstream. Confirm the payload shape against a live
-> gateway before writing the guard.
+> **Depends** The agent and route need nothing upstream. The brief type is
+> local to this client because `@nimbus-dev/sdk` does not carry `OncallBrief`.
+> Confirm the payload shape against a live gateway (a human step in
+> `development.md`).
+> **Follow-up** Move `OncallBrief` and its guard into `@nimbus-dev/sdk`, then
+> replace this client's local `OncallFindings` projection with the SDK type.
 
 ### C11.3 PR pre-review brief on pull-request pages · 🟡 · M
 > **What** On a pull-request page, a pre-review brief: files that usually
