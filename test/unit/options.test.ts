@@ -744,6 +744,28 @@ describe("trust panel: the activity summary (#trust-ledger)", () => {
     expect(el("trust-ledger").textContent).toContain("2 of them from this browser");
   });
 
+  test("does not count gateway bookkeeping markers as outbound actions", async () => {
+    // A restart and a retention prune are rows in the ledger, not things the
+    // gateway did on anyone's behalf — upstream excludes them from its own count.
+    await bootWith({
+      kind: "egress-window",
+      ok: true,
+      partition: {
+        ours: [{ id: 1, sourceType: "http" }],
+        others: [
+          { id: 2, sourceType: "http" },
+          { id: 3, sourceType: "boot" },
+          { id: 4, sourceType: "prune" },
+        ],
+        unattributable: [],
+      },
+      ourLabel: "MacBook",
+      outcomes: {},
+      rowsTruncated: false,
+    });
+    expect(el("trust-ledger").textContent).toContain("2 outbound actions recorded");
+  });
+
   test("says at-least when the window is truncated, never an exact split", async () => {
     await bootWith({
       kind: "egress-window",

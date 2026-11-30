@@ -7,6 +7,7 @@ import { hasOrigin, removeOrigin, requestOrigin } from "../browser/permissions.t
 import { isFirefoxRuntime, sendMessage } from "../browser/runtime.ts";
 import { openExtensionPage } from "../browser/tabs.ts";
 import { isBriefLogEntry } from "../shared/brief-log.ts";
+import { countActions } from "../shared/egress.ts";
 import {
   type BindingCheckStatus,
   type DiscoverResponse,
@@ -115,12 +116,13 @@ async function refreshLedgerSummary(): Promise<void> {
     return;
   }
   if (res !== undefined && isEgressWindowSuccess(res)) {
-    const { ours, others, unattributable } = res.partition;
+    const { ours } = res.partition;
     renderLedgerSummary(host, {
       state: "loaded",
-      // Actions, not rows: the partition has already had outcome markers split
-      // out of it, so this counts what the gateway DID rather than what it wrote.
-      actionsShown: ours.length + others.length + unattributable.length,
+      // Actions, not rows: outcome markers were split out upstream of here, and
+      // `countActions` drops the other bookkeeping markers (boot, prune,
+      // degraded), so this counts what the gateway DID rather than what it wrote.
+      actionsShown: countActions(res.partition),
       oursCount: ours.length,
       rowsTruncated: res.rowsTruncated,
     });
