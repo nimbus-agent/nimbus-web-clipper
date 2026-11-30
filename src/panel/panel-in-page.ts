@@ -1082,7 +1082,7 @@ function createPanel(
       laneState[lane] = { kind: "collapsed" };
       laneOpen[lane] = false;
       // A run genuinely in flight for the OLD item is not cancelled — there is
-      // nothing upstream to cancel (ROADMAP C2.2) — but its answer is dropped by
+      // nothing upstream to cancel (architecture.md, "Abort is deferred") — but its answer is dropped by
       // the generation guard, and clearing the latch lets the new item's lane be
       // expanded straight away.
       laneInFlight.delete(lane);

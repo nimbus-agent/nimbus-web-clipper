@@ -186,7 +186,8 @@ Nimbus gateway repository; this repo builds against that stable surface.
 
 ## See also
 
-- [Roadmap](./ROADMAP.md) — where this extension is going and why it wins
+- [Roadmap](./ROADMAP.md) — which gateway capabilities the browser does not reach
+  yet, and in what order it will
 - [Architecture](./docs/architecture.md) — how it's built today
 - [Documentation](./docs/) — the architecture reference and the manual-verification checklist
 - [Store assets](./store/) — listing copy, privacy policy, screenshots, and the

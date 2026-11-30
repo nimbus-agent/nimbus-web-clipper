@@ -197,9 +197,13 @@ monorepo's git history.)
   manual-verification checklists, whose steps are labelled — as each is
   triaged — covered by an e2e suite, human-only, or not yet automated;
   `store/` holds the store listing + publishing docs
-- `ROADMAP.md` (repo root) — the vision-first roadmap: north star, the four
-  pillars, and contributor-ready phases (each feature a brief with touches +
-  done-when) ordered client-buildable-first → needs-gateway → ecosystem
+- `ROADMAP.md` (repo root) — only what is not built yet: a coverage map of the
+  gateway's capabilities and whether the browser reaches each, Phase 1 (gaps the
+  gateway already serves over HTTP), N-phases that follow the open Nimbus phases
+  under Nimbus's own numbers, and the upstream asks. Shipped work is not listed
+  there — `CHANGELOG.md` and `docs/architecture.md` hold it — and
+  `doc-references.test.ts` fails on any anchor link into the roadmap that names
+  no heading
 
 ## Direction
 

@@ -198,6 +198,9 @@ lane quietly disappear here rather than fail, and no gate in either repo notices
   `docs/*.md` and every `src/**/*.ts` for `docs/superpowers/<kind>/<date>-<slug>.md` and
   fails on a dangling reference. The one allowed exception is `INTENTIONALLY_PRUNED`, and
   the rule for adding to it is that the *surrounding prose* tells the reader the file is gone.
+  The same file also fails on a `ROADMAP.md#anchor` (from README, CONTRIBUTING, CLAUDE.md
+  or `docs/*.md`) or an in-roadmap `#anchor` that names no heading — renaming a roadmap
+  heading means updating its inbound links.
 - **The manifest is TypeScript.** `esbuild.mjs` imports `composeManifest` directly, which is
   why the build runs `bun esbuild.mjs` and never `node esbuild.mjs`.
 - **`keyed-store.ts` is the single-writer lock's named home, not its only copy.** The two

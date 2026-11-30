@@ -2033,8 +2033,8 @@ describe("panel-in-page agent lanes", () => {
 
   /**
    * The other half of the pair above: an AMBIGUOUS answer offers no lanes until
-   * the user picks a candidate — and both lanes the moment they do (ROADMAP
-   * C2.5).
+   * the user picks a candidate — and both lanes the moment they do (C2.5;
+   * architecture.md, "Lanes that take an input").
    *
    * Before the pick there is nothing to ask about. After it there is, and the
    * picked id rides along on `agent-run` so `resolveForAgent` can honour it

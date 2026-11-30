@@ -86,3 +86,53 @@ describe("references to docs/superpowers resolve", () => {
     expect(leftovers).toEqual([]);
   });
 });
+
+/**
+ * GitHub's heading slug, close enough for this repo's headings: lower-case, drop
+ * everything but letters, digits, spaces and hyphens, then spaces become hyphens
+ * (so "Phase 1 — Today's gateway" → "phase-1--todays-gateway"). Repeated slugs get
+ * GitHub's "-1", "-2" suffixes.
+ */
+function headingSlugs(markdown: string): Set<string> {
+  const seen = new Map<string, number>();
+  const slugs = new Set<string>();
+  for (const line of markdown.split("\n")) {
+    const m = /^#{1,6} (.+)$/.exec(line);
+    if (m === null) continue;
+    const base = (m[1] ?? "")
+      .toLowerCase()
+      .replaceAll(/[^a-z0-9 -]/g, "")
+      .replaceAll(" ", "-");
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    slugs.add(n === 0 ? base : `${base}-${n}`);
+  }
+  return slugs;
+}
+
+/** The roadmap is linked into by anchor from several docs, and links into itself. */
+function filesThatLinkIntoTheRoadmap(): string[] {
+  const out = ["README.md", "CONTRIBUTING.md", "CLAUDE.md"].map((f) => resolve(ROOT, f));
+  const docsDir = resolve(ROOT, "docs");
+  for (const entry of readdirSync(docsDir)) {
+    if (entry.endsWith(".md")) out.push(join(docsDir, entry));
+  }
+  return out.filter((f) => existsSync(f));
+}
+
+describe("links into ROADMAP.md resolve", () => {
+  test("every ROADMAP.md#anchor, and every #anchor inside the roadmap, names a real heading", () => {
+    const roadmap = readFileSync(resolve(ROOT, "ROADMAP.md"), "utf8");
+    const slugs = headingSlugs(roadmap);
+    const broken: string[] = [];
+    for (const file of filesThatLinkIntoTheRoadmap()) {
+      for (const m of readFileSync(file, "utf8").matchAll(/ROADMAP\.md#([a-z0-9-]+)/g)) {
+        if (!slugs.has(m[1] ?? "")) broken.push(`${file.slice(ROOT.length + 1)} -> #${m[1]}`);
+      }
+    }
+    for (const m of roadmap.matchAll(/\]\(#([a-z0-9-]+)\)/g)) {
+      if (!slugs.has(m[1] ?? "")) broken.push(`ROADMAP.md -> #${m[1]}`);
+    }
+    expect(broken).toEqual([]);
+  });
+});

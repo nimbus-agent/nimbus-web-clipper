@@ -824,8 +824,8 @@ decideAmbient (src/background/ambient.ts) — PURE, the whole decision
 The Options prerequisite this slice discovered — that `github.com`,
 `gitlab.com`, `bitbucket.org` and Jira Cloud had no row at all, and so no way
 to be granted page access, because the Grant button lives on a row — is C1.4's
-gap, not this feature's; see C1.4 in [`ROADMAP.md`](../ROADMAP.md) for what
-closed it.
+gap, not this feature's. C1.4 closed it with built-in rows in the
+**Recognised surfaces** list, which carry grant and revoke but no Remove.
 
 ## A second way into the panel (Phase C1.5)
 
@@ -1052,8 +1052,8 @@ exactly the shape each agent's own scope expects, no more.
 - **Abort is deferred, not shipped.** C2.2 named it in the roadmap, but
   `agents.*` has no upstream cancellation — no `AbortController`, no job
   registry a cancel could target. A UI-only "abort" that just stopped polling
-  would claim to cancel a run that is, in fact, still going. See ROADMAP.md's
-  C2.2 entry for the correction.
+  would claim to cancel a run that is, in fact, still going. A real cancel is
+  listed in [`ROADMAP.md`](../ROADMAP.md#upstream-asks)'s upstream asks.
 
 ### Which lanes appear where
 
@@ -1518,7 +1518,7 @@ checks closed unions (`status`, `reason`, `source`) against literal arrays and
 is idempotent over its own projection, since state sanitising re-runs it on the
 stored one. The cost is a copy that can drift; the mitigation is the usual one —
 any mismatch falls back to the prose `brief`. Moving `OncallBrief` into the SDK
-is a recorded follow-up (`ROADMAP.md` § C11.2). `itemIdsOf` returns `[]` for it:
+is a recorded follow-up (`ROADMAP.md` § Not tied to a gateway phase). `itemIdsOf` returns `[]` for it:
 its findings carry their own URLs, never item ids to resolve.
 
 **The renderer is focused on purpose** (`src/panel/findings/oncall-view.ts`). It
