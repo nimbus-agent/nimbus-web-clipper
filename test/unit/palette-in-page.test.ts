@@ -532,6 +532,19 @@ describe("resolve", () => {
 });
 
 describe("keys", () => {
+  it("choosing Ask about this page sends exactly {kind:'ask-page'} and closes the palette", async () => {
+    respond(RESOLVED_PR);
+    (await load())({ recognition: PR });
+    await settle();
+    typeFilter("Ask");
+    press("Enter");
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.message).toEqual({ kind: "ask-page" });
+    expect(sent[0]?.hostPresent).toBe(false);
+  });
+
   it("ArrowDown + Enter on a lane row removes the host, then sends the lane intent", async () => {
     respond(RESOLVED_PR);
     (await load())({ recognition: PR });

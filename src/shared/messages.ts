@@ -216,6 +216,17 @@ export interface PaletteIntentRequest {
   readonly intent: PanelIntent;
 }
 
+/**
+ * Open the brief page about the page the palette is drawn on.
+ *
+ * No payload, deliberately: the worker takes the tab from `sender.tabId`, as for
+ * the palette's other two messages, so a hostile page cannot name another tab.
+ * A field a caller adds is ignored, never read.
+ */
+export interface AskPageRequest {
+  readonly kind: "ask-page";
+}
+
 /** The palette's two clip rows. Same tab rule as `PaletteIntentRequest`. */
 export interface QuickClipRequest {
   readonly kind: "quick-clip";
@@ -500,6 +511,7 @@ export function isEgressProveRequest(v: unknown): v is EgressProveRequest {
 }
 
 export type ExtensionRequest =
+  | AskPageRequest
   | CaptureRequest
   | PairRequest
   | ClipRequest
@@ -833,6 +845,10 @@ export function isPanelIntent(v: unknown): v is PanelIntent {
     return isPageLane(v["lane"]);
   }
   return typeof kind === "string" && BARE_INTENT_KINDS.has(kind);
+}
+
+export function isAskPageRequest(v: unknown): v is AskPageRequest {
+  return isObject(v) && v["kind"] === "ask-page";
 }
 
 export function isPaletteIntentRequest(v: unknown): v is PaletteIntentRequest {

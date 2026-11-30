@@ -12,6 +12,7 @@
 import { sendMessage } from "../browser/runtime.ts";
 import { headerFrom, laneInputsFrom, withPick } from "../panel/header-state.ts";
 import { laneContextFrom, termStateFrom } from "../panel/lane-input.ts";
+import type { ExtensionRequest } from "../shared/messages.ts";
 import {
   PANEL_HOST_ID,
   PANEL_STATE_HOOK,
@@ -65,6 +66,9 @@ type CloseHow = "dismiss" | "clip-page" | "clip-selection" | "intent" | "leave";
 function closeHowFor(action: PaletteAction): CloseHow {
   if (action.kind === "intent") {
     return "intent";
+  }
+  if (action.kind === "ask-page") {
+    return "dismiss";
   }
   return action.mode === "article" ? "clip-page" : "clip-selection";
 }
@@ -262,11 +266,20 @@ function buildDom(besidePanel: boolean): PaletteDom {
 /** The send for a chosen row. Fire-and-forget: a rejection has nowhere to be
  *  reported (noConsole, and this is someone else's page). */
 function send(action: PaletteAction): void {
-  const req =
-    action.kind === "intent"
-      ? ({ kind: "palette-intent", intent: action.intent } as const)
-      : ({ kind: "quick-clip", mode: action.mode } as const);
-  sendMessage(req).catch(() => undefined);
+  sendMessage(requestFor(action)).catch(() => undefined);
+}
+
+/** The one message each row kind sends. No tab id in any of them: the worker
+ *  takes the tab from the sender, so a hostile page cannot name another. */
+function requestFor(action: PaletteAction): ExtensionRequest {
+  switch (action.kind) {
+    case "intent":
+      return { kind: "palette-intent", intent: action.intent };
+    case "quick-clip":
+      return { kind: "quick-clip", mode: action.mode };
+    case "ask-page":
+      return { kind: "ask-page" };
+  }
 }
 
 /** Everything one mounted palette owns. */

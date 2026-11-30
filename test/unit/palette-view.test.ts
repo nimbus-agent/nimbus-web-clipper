@@ -75,6 +75,7 @@ describe("paletteRows ordering and instant rows", () => {
       "status",
       "deploy",
       "related",
+      "ask-page",
       "clip-page",
       "clip-selection",
     ]);
@@ -84,21 +85,44 @@ describe("paletteRows ordering and instant rows", () => {
     expect(ids(paletteRows(input(BUILD, pending)))).toContain("deploy");
     expect(ids(paletteRows(input(HOME, pending)))).toEqual([
       "status",
+      "ask-page",
       "clip-page",
       "clip-selection",
     ]);
     expect(ids(paletteRows(input(ISSUE, pending)))).toEqual([
       "status",
       "related",
+      "ask-page",
       "clip-page",
       "clip-selection",
     ]);
     expect(ids(paletteRows(input(NONE, pending)))).toEqual([
       "status",
       "related",
+      "ask-page",
       "clip-page",
       "clip-selection",
     ]);
+  });
+  it("offers Ask about this page on a recognised and an unrecognised page, between related and the clip rows", () => {
+    for (const r of [PR, NONE]) {
+      const rows = paletteRows(input(r, pending));
+      const order = ids(rows);
+      const at = order.indexOf("ask-page");
+      expect(rows[at]).toEqual({
+        id: "ask-page",
+        title: "Ask about this page",
+        enabled: true,
+        action: { kind: "ask-page" },
+      });
+      expect(order[at - 1]).toBe("related");
+      expect(order[at + 1]).toBe("clip-page");
+    }
+  });
+  it("places Ask about this page before the clip rows on a home surface, which has no related row", () => {
+    const order = ids(paletteRows(input(HOME, pending)));
+    expect(order.indexOf("ask-page")).toBe(order.indexOf("clip-page") - 1);
+    expect(order).not.toContain("related");
   });
   it("deploy needs scope and origin", () => {
     expect(ids(paletteRows(input(rec("pr"), pending)))).not.toContain("deploy");
@@ -115,8 +139,14 @@ describe("paletteRows ordering and instant rows", () => {
   it("lane rows come before deploy and keep AGENT_LANES order", () => {
     const rows = paletteRows(input(PR, done(ctx())));
     const order = ids(rows);
-    expect(order.slice(0, -4).every((i) => i.startsWith("lane:"))).toBe(true);
-    expect(order.slice(-4)).toEqual(["deploy", "related", "clip-page", "clip-selection"]);
+    expect(order.slice(0, -5).every((i) => i.startsWith("lane:"))).toBe(true);
+    expect(order.slice(-5)).toEqual([
+      "deploy",
+      "related",
+      "ask-page",
+      "clip-page",
+      "clip-selection",
+    ]);
     expect(rows.find((r) => r.id === "lane:expert")?.action).toEqual({
       kind: "intent",
       intent: { kind: "lane", lane: "expert" },
@@ -286,14 +316,16 @@ describe("reducePalette", () => {
   });
   it("move wraps and skips disabled rows", () => {
     const small = paletteRows(input(HOME, pending));
-    // enabled: clip-page only
+    // enabled: ask-page, clip-page (clip-selection is disabled with no selection)
     const s0 = reducePalette(fresh, { kind: "rows-changed" }, small);
-    expect(s0.activeId).toBe("clip-page");
-    expect(reducePalette(s0, { kind: "move", delta: 1 }, small).activeId).toBe("clip-page");
+    expect(s0.activeId).toBe("ask-page");
+    const b = reducePalette(s0, { kind: "move", delta: 1 }, small);
+    expect(b.activeId).toBe("clip-page");
+    expect(reducePalette(b, { kind: "move", delta: 1 }, small).activeId).toBe("ask-page");
     const wide = paletteRows(input(HOME, pending, "x"));
-    const a = reducePalette(s0, { kind: "move", delta: 1 }, wide);
+    const a = reducePalette(b, { kind: "move", delta: 1 }, wide);
     expect(a.activeId).toBe("clip-selection");
-    expect(reducePalette(a, { kind: "move", delta: 1 }, wide).activeId).toBe("clip-page");
+    expect(reducePalette(a, { kind: "move", delta: 1 }, wide).activeId).toBe("ask-page");
     expect(reducePalette(s0, { kind: "move", delta: -1 }, wide).activeId).toBe("clip-selection");
   });
   it("move skips rows the filter hides", () => {

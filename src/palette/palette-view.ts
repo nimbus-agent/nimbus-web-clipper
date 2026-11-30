@@ -10,11 +10,12 @@ import type { Recognition } from "../shared/types.ts";
 
 export type PaletteAction =
   | { readonly kind: "intent"; readonly intent: PanelIntent }
-  | { readonly kind: "quick-clip"; readonly mode: "article" | "selection" };
+  | { readonly kind: "quick-clip"; readonly mode: "article" | "selection" }
+  | { readonly kind: "ask-page" };
 
 export interface PaletteRow {
-  /** Stable: "lane:<lane>", "deploy", "related", "clip-page", "clip-selection",
-   *  "status", "candidates", "no-match". */
+  /** Stable: "lane:<lane>", "deploy", "related", "ask-page", "clip-page",
+   *  "clip-selection", "status", "candidates", "no-match". */
   readonly id: string;
   readonly title: string;
   readonly hint?: string;
@@ -118,6 +119,9 @@ function instantRows(input: PaletteInput): readonly PaletteRow[] {
     rows.push(intentRow("related", "Related items", { kind: "related" }));
   }
   rows.push(
+    // Opens the brief page with this page picked. Works without page access:
+    // the palette's own keyboard command granted activeTab for this tab.
+    { id: "ask-page", title: "Ask about this page", enabled: true, action: { kind: "ask-page" } },
     {
       id: "clip-page",
       title: "Clip page",

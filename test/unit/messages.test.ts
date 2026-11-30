@@ -6,6 +6,7 @@ import {
   isAgentRunRequest,
   isAgentStateRequest,
   isAgentStateResponse,
+  isAskPageRequest,
   isBriefStartRequest,
   isCaptureRequest,
   isCaptureResponse,
@@ -2225,5 +2226,17 @@ describe("isQuickClipRequest", () => {
     expect(isQuickClipRequest({ kind: "quick-clip" })).toBe(false);
     expect(isQuickClipRequest({ kind: "capture", mode: "article" })).toBe(false);
     expect(isQuickClipRequest(null)).toBe(false);
+  });
+});
+
+describe("isAskPageRequest", () => {
+  it("accepts the bare request, and one carrying fields it never reads", () => {
+    expect(isAskPageRequest({ kind: "ask-page" })).toBe(true);
+    expect(isAskPageRequest({ kind: "ask-page", tabId: 99 })).toBe(true);
+  });
+  it("rejects anything else", () => {
+    expect(isAskPageRequest({ kind: "palette-intent" })).toBe(false);
+    expect(isAskPageRequest(null)).toBe(false);
+    expect(isAskPageRequest("ask-page")).toBe(false);
   });
 });
