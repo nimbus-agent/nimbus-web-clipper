@@ -114,7 +114,7 @@ All of it via `textContent`, like every other gateway string.
 ### 3. What the row is: the action label
 
 `ActionClass` grows from four members to a closed set, and `ACTION_LABELS` stays
-a `Record<ActionClass, string>` so a member without a label fails the type check:
+a `Record` (over every class but `other`, see below) so a member without a label fails the type check:
 
 | `ActionClass` | from | label |
 |---|---|---|

@@ -323,18 +323,11 @@ export function parsePayloadHead(row: EgressRow): PayloadHead {
 }
 
 /**
- * What KIND of action a row records — not who caused it.
- *
- * `method` separates a fetch someone asked for (`items.fetch`) from a scheduled
- * background sync (`sync.run`) upstream, which is what lets the panel classify a
- * row on a gateway too old to attribute it.
- */
-/**
  * Is this row an outcome MARKER rather than an action?
  *
  * Outcome rows are annotations on an action already in the ledger — they have no
- * time, service or kind of their own worth showing, and `actionClass` would
- * otherwise label them "Other" and list them as rows in their own right.
+ * time, service or kind of their own worth showing, and would otherwise be listed
+ * as rows in their own right, as "Other (outcome)".
  */
 export function isOutcomeRow(row: EgressRow): boolean {
   return row.sourceType === "outcome";
@@ -424,6 +417,14 @@ const CLASS_BY_SOURCE_TYPE: ReadonlyMap<string, ActionClass> = new Map([
   ["prune", "retention-prune"],
 ]);
 
+/**
+ * What KIND of action a row records — not who caused it.
+ *
+ * `method` separates a fetch someone asked for (`items.fetch`) from a scheduled
+ * background sync (`sync.run`) upstream, which is what lets the panel classify a
+ * row on a gateway too old to attribute it. Every other type maps through
+ * `CLASS_BY_SOURCE_TYPE`; an unknown one is `"other"`.
+ */
 export function actionClass(row: EgressRow): ActionClass {
   if (row.sourceType === "sync") {
     return row.method === "items.fetch" ? "targeted-fetch" : "background-sync";

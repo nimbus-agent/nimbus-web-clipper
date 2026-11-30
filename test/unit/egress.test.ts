@@ -353,6 +353,10 @@ describe("parsePayloadHead", () => {
     const wrong =
       '{"incident":{"id":"inc-1","version":"2"},"agent":{"label":null},"standingFire":{"ruleId":7}}';
     expect(parsePayloadHead(row({ sourceType: "task", payloadSummary: wrong }))).toEqual({});
+    const fractional = '{"incident":{"id":"i","version":1.5}}';
+    expect(parsePayloadHead(row({ sourceType: "task", payloadSummary: fractional }))).toEqual({});
+    const noId = '{"incident":{"version":1}}';
+    expect(parsePayloadHead(row({ sourceType: "task", payloadSummary: noId }))).toEqual({});
     const notObj = '{"incident":"x","agent":"y","standingFire":[]}';
     expect(parsePayloadHead(row({ sourceType: "task", payloadSummary: notObj }))).toEqual({});
   });
