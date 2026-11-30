@@ -8,6 +8,14 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+### Fixed
+
+- **The Activity page no longer goes blank once a standing approval rule fires.**
+  Gateways that can approve an action through a standing rule record it in the
+  ledger with a status this extension did not recognise, and one such row made
+  the whole Activity page, and the activity summary in Options, fail to load.
+  Those rows are now read like any other.
+
 ## [0.12.0] - 2026-11-29
 
 ### Added

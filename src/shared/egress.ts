@@ -14,7 +14,9 @@
 
 import { isObject } from "./is-object.ts";
 
-const HITL_STATUSES = ["approved", "not_required", "rejected"] as const;
+// `standing_approved` (Nimbus#1958, the v87 migration): an action a standing
+// rule approved, with no human asked at the time.
+const HITL_STATUSES = ["approved", "not_required", "rejected", "standing_approved"] as const;
 const RESULT_STATUSES = ["authorized", "blocked"] as const;
 
 export type HitlStatus = (typeof HITL_STATUSES)[number];

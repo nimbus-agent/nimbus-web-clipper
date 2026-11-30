@@ -116,6 +116,15 @@ describe("parseEgressWindow", () => {
     expect(parseEgressWindow({ rows: [], rowsTotal: -1, rowsTruncated: true })).toBeNull();
   });
 
+  it("reads a row a standing approval rule authorised", () => {
+    // Nimbus#1958 widened the CHECK constraint with `standing_approved`, which
+    // the executor writes whenever a standing rule fires. Because one bad row
+    // fails the whole window, a guard without it blanked the entire page.
+    const standing = row({ id: 2, hitlStatus: "standing_approved" });
+    const body = { rows: [row(), standing], rowsTotal: 2, rowsTruncated: false };
+    expect(parseEgressWindow(body)?.rows).toEqual([row(), standing]);
+  });
+
   it("refuses a body with one malformed row rather than silently dropping it", () => {
     expect(
       parseEgressWindow({ rows: [row(), { id: "x" }], rowsTotal: 2, rowsTruncated: false }),
