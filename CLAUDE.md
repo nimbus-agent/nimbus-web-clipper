@@ -4,7 +4,7 @@
 
 **Nimbus Companion** is the published name (it was "Nimbus Web Clipper" until a
 store-search collision with Nimbus Web Inc's "Web Clipper (Nimbus)" forced a
-rename — see `ROADMAP.md` § The name). The repo slug, package name, Sonar key,
+rename — see `README.md` § The name). The repo slug, package name, Sonar key,
 zip names and the Firefox gecko id keep the old `nimbus-web-clipper` /
 `web-clipper@…` spelling **on purpose**: they are identifiers, not branding.
 

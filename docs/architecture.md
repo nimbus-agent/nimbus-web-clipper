@@ -1112,6 +1112,17 @@ the candidate set that resolve produced** — an id the gateway never offered is
 refused. The carried item is typed `ResolveCandidate`, not `ResolvedItem`, so
 nothing downstream can read a `modifiedAt` that a picked candidate does not have.
 
+**Known limitation: the URL-parametrised lanes still ask about the page.** The
+picked id is honoured by the client and is `expert`'s title source on a PR, but
+every lane whose request carries a URL sends the **page's** `resolveUrl`: `impact`
+and `why` on a PR (`{ prUrl }` / `fileOrPrUrl`), and `why`, `expert` and
+`ownership` on an `issue` or an `incident` (`{ itemUrl }`). The gateway
+re-resolves that URL, finds it ambiguous again, and answers with a miss or a gap
+under a header naming the item the user just picked. Sending
+`ResolveCandidate.url` would help only where candidates have distinct URLs —
+exactly not the ambiguous case — so the real fix is an upstream **`itemId` arm**
+on those agents. It is listed in the roadmap's upstream asks.
+
 **`term` — a selection.** `glossary` skips the recogniser gate and the resolve
 call entirely: `POST /v1/agents/glossary` takes `{ term }` and no URL, and the
 gate exists to decide which page URLs may reach the gateway. So the lane answers

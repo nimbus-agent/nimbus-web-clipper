@@ -4,13 +4,86 @@ Thanks for helping improve the Nimbus Companion!
 
 ## Where to start
 
-The [roadmap](./ROADMAP.md) lays out where the extension is going, phase by phase.
-Each feature is a self-contained brief — what it is, the files it touches, and how
-you know it's done. New contributors: start with
-[**Good first clips**](./ROADMAP.md#good-first-clips) (small, high-value, needs
-nothing from another repo), and read the non-negotiable
-[**guardrails**](./ROADMAP.md#contributor-guardrails) before you open a PR. For how
-the code fits together, see [`docs/architecture.md`](./docs/architecture.md).
+The [roadmap](./ROADMAP.md) maps what the Nimbus gateway can do against what the
+browser reaches today, and turns each gap into a self-contained brief — what it
+is, the files it touches, and how you know it's done. New contributors: start with
+[**Good first contributions**](#good-first-contributions) (small, needs nothing
+from another repo), and read the non-negotiable
+[**guardrails**](#contributor-guardrails) before you open a PR. For how the code
+fits together, see [`docs/architecture.md`](./docs/architecture.md).
+
+## Good first contributions
+
+Small, self-contained, and needing nothing from another repo:
+
+- **Add a surface recogniser** — a new product module under
+  `src/shared/recognise/`, its entry in `RULE_BY_PRODUCT` in `registry.ts`, its
+  id in `PRODUCT_IDS` in `src/shared/types.ts`, and fixtures. The module's own
+  `ProductRule` carries its display name, its dashboard-scope noun (`corpus`) and
+  its self-hosted-picker eligibility (`selfHostable`). For an `origin`-kind host
+  (a SaaS product recognised on a fixed hostname — every shipped product except
+  Jira, Confluence and PagerDuty, which are `suffix`-kind, and Jenkins, which has
+  no built-in host at all), that is not the whole cost: it also forces a conscious
+  edit to **seven literal test lists**, pinned on purpose so a product cannot land
+  silently under-tested: `BUILT_IN_ORIGINS`, `BUILT_IN_SURFACES`, its
+  built-in-row count, and `PRODUCT_SERVICE_ID` (all in
+  `recognise-registry.test.ts`); the per-product `pages` fixture in
+  `recognise.test.ts`'s "every surface pattern matches a real page URL" case;
+  and, for a self-hostable product, `SELF_HOSTABLE_PRODUCTS`
+  (`recognise-registry.test.ts`) and the rendered `<option>` list in
+  `options.test.ts`.
+- **A roadmap item tagged `client only` or `reachable`** — each brief's
+  **Touches** line says where to start.
+
+Read [`docs/architecture.md`](./docs/architecture.md) and
+[`docs/development.md`](./docs/development.md) first, then pick one.
+
+## Contributor guardrails
+
+These boundaries are not negotiable. A change that breaks one will not be
+accepted, however good the feature.
+
+- **Loopback only.** The one network destination is the gateway on `127.0.0.1` /
+  `localhost`. Never add `<all_urls>` or a remote origin. Origin validation lives
+  in `src/shared/gateway.ts` (**I6**).
+- **Page access is a separate axis from network access, and it is opt-in.**
+  Recognition needs to see the URL of pages that aren't the gateway; that is
+  granted per origin at runtime, never as a static broad host permission, and it
+  never changes where the client can *send* anything.
+- **The browser shows, asks and saves; it does not act.** No approve, remediate
+  or connector-write control. The gateway refuses those over HTTP anyway.
+- **The token is the only secret, and it stays invisible.** Never in a page DOM,
+  never logged, never displayed. The pairing code is treated the same. `noConsole`
+  in `src/` is enforced by Biome.
+- **Don't redesign the wire contract here.** It's owned and versioned by the
+  gateway repo. A feature needing a new route is proposed there (below).
+- **Bundled, no runtime deps.** The shipped extension has no `node_modules`. New
+  capability = bundle it or inject it; heavy deps are a smell.
+- **Keep pure logic out of the `chrome.*` seam** so it stays unit-testable. New
+  decision logic goes in a pure module with injected deps + a Vitest test.
+- **Strict TypeScript, no `any`.** Cross-boundary data is `unknown`, narrowed by a
+  guard.
+
+Every PR runs `typecheck`, `lint`, `test`, `build`, and `check-build`, and the
+Playwright suite (`test:e2e`) in a second job (see
+[`CLAUDE.md`](./CLAUDE.md#commands)). Green is the bar.
+
+## Proposing a gateway-dependent feature
+
+A roadmap item tagged `needs a route` or `needs a scope` waits on the Nimbus
+gateway. The client work can be *designed* and even *stubbed* here, but the
+contract is decided upstream:
+
+1. Write the client-side brief (in the roadmap, or a `docs/superpowers/specs/`
+   design — a workspace for work in flight whose contents are pruned once the
+   feature ships, so anything still true afterwards belongs in
+   `docs/architecture.md`), including the **shape** of the route you'd need
+   (request/response), marked *proposed, not yet contracted*.
+2. Open the contract proposal in the
+   [Nimbus gateway repo](https://github.com/nimbus-agent/Nimbus). The gateway is
+   the authority; it decides the versioned shape.
+3. Once the route ships, the item's tag flips to `reachable` and the client
+   consumes it. Never fork or fake the contract client-side.
 
 ## Questions
 
