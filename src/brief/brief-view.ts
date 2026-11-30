@@ -44,6 +44,15 @@ export type ComposerModel = {
   readonly enumerationFailed?: boolean;
   /** Whether this brief will also search the gateway's index. */
   readonly useIndex: boolean;
+  /**
+   * Open the custom-question box even though it is empty — the one paint that
+   * applies "Ask about this page", whose next step is typing. A focused input
+   * inside a closed `<details>` shows nothing.
+   */
+  readonly openCustom?: boolean;
+  /** A status line above the sources: something to know, not something that
+   *  failed — so never the `brief__error` banner. */
+  readonly notice?: string;
 };
 
 /**
@@ -249,6 +258,12 @@ export function renderComposer(root: HTMLElement, model: ComposerModel): void {
 
   root.appendChild(el("h2", "Pick the pages"));
 
+  if (model.notice !== undefined) {
+    const notice = el("p", model.notice, "brief__notice");
+    notice.setAttribute("role", "status");
+    root.appendChild(notice);
+  }
+
   // A failed enumeration is not an empty one. Saying "no eligible tabs" here
   // would be a false statement about the browser rather than an honest one about
   // us, and it is the only place this failure can be reported.
@@ -352,8 +367,9 @@ export function renderComposer(root: HTMLElement, model: ComposerModel): void {
   input.value = typed;
   details.appendChild(input);
   // Opened when there is text, because restoring the words into a collapsed
-  // disclosure would look exactly like losing them.
-  details.open = typed !== "";
+  // disclosure would look exactly like losing them — and when the page was
+  // opened to ask about one page, whose next step is typing.
+  details.open = typed !== "" || model.openCustom === true;
   root.appendChild(details);
 
   // Last, because it reads the boxes this render just created.

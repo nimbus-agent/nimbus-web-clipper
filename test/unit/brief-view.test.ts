@@ -44,6 +44,30 @@ function done(over: Partial<Extract<BriefState, { kind: "done" }>> = {}): BriefS
 }
 
 describe("renderComposer", () => {
+  const ONE_TAB = {
+    named: [{ id: 1, url: "https://example.com/a", title: "A" }],
+    hiddenCount: 0,
+    questions: ["q"],
+    selected: new Set<string>(),
+    passages: [],
+    useIndex: false,
+  };
+
+  it("opens the custom-question box when asked to", () => {
+    renderComposer(root, { ...ONE_TAB, openCustom: true });
+    expect(root.querySelector<HTMLDetailsElement>(".brief__custom")?.open).toBe(true);
+    renderComposer(root, ONE_TAB);
+    expect(root.querySelector<HTMLDetailsElement>(".brief__custom")?.open).toBe(false);
+  });
+
+  it("renders a notice as status, not as an error", () => {
+    renderComposer(root, { ...ONE_TAB, notice: "x" });
+    const notice = root.querySelector(".brief__notice");
+    expect(notice?.textContent).toBe("x");
+    expect(notice?.getAttribute("role")).toBe("status");
+    expect(root.querySelector(".brief__error")).toBeNull();
+  });
+
   it("lists each named tab with a checkbox", () => {
     renderComposer(root, {
       named: [

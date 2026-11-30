@@ -90,13 +90,16 @@ function click(id: string): void {
 
 /** Load the page module against the current fixture and let its initial
  *  `loadTabs()` settle. */
-async function loadPage(): Promise<void> {
+async function loadPage(opts: { search?: string; rows?: number } = {}): Promise<void> {
+  // The page reads `?tab=` at start-up. jsdom's location survives
+  // `vi.resetModules()`, so it is set here and reset in `afterEach`.
+  window.history.replaceState(null, "", `/brief.html${opts.search ?? ""}`);
   document.body.innerHTML = FIXTURE;
   vi.resetModules();
   await import("../../src/brief/brief.ts");
   await vi.waitFor(() => expect(harness.sendMessage).toHaveBeenCalledWith({ kind: "brief-tabs" }));
   await vi.waitFor(() =>
-    expect(document.querySelectorAll("#composer .brief__tabs input")).toHaveLength(2),
+    expect(document.querySelectorAll("#composer .brief__tabs input")).toHaveLength(opts.rows ?? 2),
   );
 }
 
@@ -115,6 +118,117 @@ beforeEach(() => {
 
 afterEach(() => {
   harness.restore();
+  window.history.replaceState(null, "", "/brief.html");
+});
+
+describe("asked about a page (?tab=)", () => {
+  const NOTICE =
+    "The page you asked about can't be read any more — it navigated or closed. Pick a tab below, or ask again from the page.";
+  const brieftabsCalls = (): number =>
+    harness.sendMessage.mock.calls.filter(([m]) => (m as { kind?: string }).kind === "brief-tabs")
+      .length;
+
+  test("?tab= preselects that page and opens the question box", async () => {
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [
+        { id: 5, url: "https://example.com/a", title: "A" },
+        { id: 7, url: "https://example.com/b", title: "B" },
+      ],
+    });
+    await loadPage({ search: "?tab=7" });
+    expect(checkbox(7).checked).toBe(true);
+    expect(checkbox(5).checked).toBe(false);
+    expect(document.querySelector<HTMLDetailsElement>(".brief__custom")?.open).toBe(true);
+    expect(document.activeElement?.id).toBe("custom-question");
+  });
+
+  test("a page with collected passages is preselected whole-page", async () => {
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [
+        { id: 5, url: "https://example.com/a", title: "A" },
+        { id: 7, url: "https://example.com/c", title: "C" },
+      ],
+      passages: [
+        {
+          url: "https://example.com/c",
+          title: "C",
+          passages: [{ url: "https://example.com/c", title: "C", text: "excerpt", at: 100 }],
+        },
+      ],
+    });
+    await loadPage({ search: "?tab=7" });
+    // The whole-page row for that URL is a tab row, and it is the one picked.
+    expect(checkbox(7).checked).toBe(true);
+    expect(
+      document.querySelector(
+        '#composer input[type="checkbox"][value="passages:https://example.com/c"]',
+      ),
+    ).toBeNull();
+  });
+
+  test("two tabs on one URL: the shared row is preselected", async () => {
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [
+        { id: 5, url: "https://example.com/a", title: "A" },
+        { id: 7, url: "https://example.com/a", title: "A again" },
+      ],
+    });
+    await loadPage({ search: "?tab=7", rows: 1 });
+    // The composer shows ONE row for the URL, keyed by the first tab on it.
+    expect(checkbox(5).checked).toBe(true);
+  });
+
+  test("?tab= naming no readable tab shows the notice and picks nothing", async () => {
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [{ id: 5, url: "https://example.com/a", title: "A" }],
+    });
+    await loadPage({ search: "?tab=7", rows: 1 });
+    expect(checkbox(5).checked).toBe(false);
+    expect(document.querySelector(".brief__notice")?.textContent).toBe(NOTICE);
+  });
+
+  test("the notice goes away when the user picks a tab", async () => {
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [{ id: 5, url: "https://example.com/a", title: "A" }],
+    });
+    await loadPage({ search: "?tab=7", rows: 1 });
+    tick(checkbox(5), true);
+    expect(document.querySelector(".brief__notice")).toBeNull();
+  });
+
+  test("a malformed ?tab= picks nothing and says nothing", async () => {
+    await loadPage({ search: "?tab=abc" });
+    expect(checkbox(1).checked).toBe(false);
+    expect(checkbox(2).checked).toBe(false);
+    expect(document.querySelector(".brief__notice")).toBeNull();
+  });
+
+  test("the preselection is applied once: unticking survives a focus reload", async () => {
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [
+        { id: 5, url: "https://example.com/a", title: "A" },
+        { id: 7, url: "https://example.com/b", title: "B" },
+      ],
+    });
+    await loadPage({ search: "?tab=7" });
+    tick(checkbox(7), false);
+    // Counted relative: modules imported by earlier tests keep their own `focus`
+    // listeners on this window, so one event can send several reloads.
+    const before = brieftabsCalls();
+    window.dispatchEvent(new Event("focus"));
+    const oldBox = checkbox(7);
+    await vi.waitFor(() => expect(brieftabsCalls()).toBeGreaterThan(before));
+    // Wait for the reload to REPAINT (a new box), or the assertion below could
+    // pass against the old DOM before the re-application it guards against.
+    await vi.waitFor(() => expect(checkbox(7)).not.toBe(oldBox));
+    expect(checkbox(7).checked).toBe(false);
+  });
 });
 
 describe("composer", () => {
