@@ -2491,6 +2491,23 @@ run outlives it. So `brief.html` is a normal extension page, reached from a popu
 button and an Options link — both click-driven, deliberately not a `commands`
 entry (see C1.5 on why a hotkey-only capability can vanish silently).
 
+**"Ask about this page" (Phase 1.1) is a third way in, from the palette.** The
+row sends `AskPageRequest` — no payload; the worker takes the tab from
+`sender.tabId` — and the worker opens `brief.html?tab=<id>`. It needs no page
+access: the palette opens only from its keyboard command, which grants
+`activeTab` for that tab, and `listCandidateTabs` names (and `captureTab` can
+read) any tab whose URL the extension can see, so the page is already a
+pickable source on the brief page. The grant lasts until the tab navigates or
+closes; a discarded background tab and a single-page app that changes its own
+URL end it too, and both surface as an ordinary failed capture. `brief.ts`
+reads `?tab=` once (`parseAskTab`: a canonical positive integer or nothing),
+and inside the first `loadTabs()`, before its paint, selects the **row that
+covers** that tab — whole-page, since the user asked about the page — rather
+than `tab:<id>`: the composer shows one row per URL and a page with passages
+renders as a passages row, so a hard-coded id would be swept by `paint()`. It
+opens and focuses the question box, and never re-applies on a later reload. A
+tab that can no longer be read gets a status notice, not an error.
+
 **The staged protocol.** Five routes, in order: `POST /v1/briefs` (create) →
 `POST /v1/briefs/{id}/sources` once per tab (feed) → `POST /v1/briefs/{id}/run` →
 `GET /v1/briefs/{id}` (poll) → `POST /v1/briefs/{id}/save`. `src/background/brief-client.ts`
@@ -2940,11 +2957,13 @@ Two behaviours the intent path fixed that predate it, both recorded under
 mount-on-miss path had the race already), and `expandLane` opens a collapsed
 glossary lane when Define arrives on an open panel.
 
-### Two messages, tabs from the sender only
+### Three messages, tabs from the sender only
 
 `src/shared/messages.ts` gains `PaletteIntentRequest {kind:"palette-intent",
 intent}` -> `deliverIntent(sender.tabId, intent)` and `QuickClipRequest
-{kind:"quick-clip", mode}` -> `quickClip(deps, mode, sender.tabId)`, routed by
+{kind:"quick-clip", mode}` -> `quickClip(deps, mode, sender.tabId)` — and, since
+Phase 1.1, `AskPageRequest {kind:"ask-page"}` -> `openExtensionPage("brief.html?tab=" +
+sender.tabId)` — routed by
 `routePalette` (its own slice ahead of `routeSubRouters`, which stays the more
 complex home). **Both take the tab from `sender.tab.id`, never from the payload**,
 the rule `cue-open` set, and both refuse a sender with no tab: the palette runs in

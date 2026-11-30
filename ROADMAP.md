@@ -78,7 +78,7 @@ browser user would otherwise switch to, where one exists.
 | Who is on call and what changed, on an incident | `nimbus oncall` | `POST /v1/agents/oncall` (`agents`) | ✅ incident lane |
 | What a selected term means | `nimbus glossary` | `POST /v1/agents/glossary` (`agents`) | ✅ selection lane |
 | A question across tabs, passages and the index | — | `/v1/briefs*` (`briefs`) | ✅ brief page |
-| A question about **this** page, in one click | — | `/v1/briefs*` (`briefs`) | [Phase 1](#11-ask-about-this-page) |
+| A question about **this** page, in one click | — | `/v1/briefs*` (`briefs`) | ✅ palette · inside the panel: [Phase 1](#11-ask-about-this-page-inside-the-panel) |
 | Related items for a page | — | `POST /v1/clips/related` (`clip`) | ✅ panel |
 | A free-form, conversational question | `nimbus ask` | none | [needs a route](#upstream-asks) |
 | Search the index | `nimbus search` | none (`GET /v1/items` is browse-only and `data`-scoped) | [needs a route](#upstream-asks) |
@@ -150,20 +150,19 @@ owner-scoped by construction). They are not gaps this roadmap can close.
 *Every item here is `reachable`: the route is served today under a scope the
 client already holds.*
 
-### 1.1 Ask about this page
-> **What** A one-click "Ask about this page" in the panel and the palette: a
-> question box whose sources are already the current page (and, by default, the
-> index), answered as a research brief.
-> **Why** Asking a question today means opening the brief page and picking tabs.
-> For the most common case — *this* page — that is three steps too many, and it is
-> what sends people back to `nimbus ask`.
-> **Touches** `src/palette/` (a new row), `src/panel/` (an entry point),
-> `src/brief/` (open pre-filled), `src/shared/panel-host.ts`.
-> **Approach** Reuse the shipped brief path end to end (`/v1/briefs`, `useIndex`);
-> only the entry point is new. The question is still about the page the user is
-> on — not a context-free box, which stays a [non-goal](#non-goals).
-> **Done when** From any recognised or unrecognised page, palette → "Ask about this
-> page" → type → an answer with this page and the index as named sources.
+### 1.1 Ask about this page, inside the panel
+> **What** Ask the question and read the answer in the in-page panel, without
+> leaving the page.
+> **Why** "Ask about this page" shipped from the palette (`Alt+Shift+K`): it opens
+> the brief page with the page already picked. That is one keystroke and one
+> click, but the answer still lands in another tab.
+> **Touches** `src/panel/` (a question box and a brief renderer), reusing
+> `src/brief/brief-view.ts`'s pure renderers.
+> **Approach** The brief path end to end, as the palette entry uses it; only the
+> place the answer renders is new. Build it only if the palette entry is used —
+> it is several times the work, in the panel's largest file.
+> **Done when** From the panel, a question about the page is answered in the
+> panel, with this page and the index as named sources.
 > **Depends** Nothing upstream.
 
 ### 1.3 Team catch-up in the palette

@@ -72,7 +72,7 @@ for it — the palette closes, as it does for an intent row.
 payload** — its guard `isAskPageRequest`, and its member in the
 `ExtensionRequest` union. `routePalette` (`src/background/service-worker.ts`)
 handles it: the tab id comes from `sender.tabId` (the `SenderInfo` the listener
-unwraps from `sender.tab?.id`), **never** from the message (the rule "Two messages, tabs from the
+unwraps from `sender.tab?.id`), **never** from the message (the rule "Three messages, tabs from the
 sender only" in `docs/architecture.md`, which this extends to a third); a sender
 with no tab is refused silently, like the other two. The handler opens
 `brief.html?tab=<id>` via `openExtensionPage`, in a new tab, and returns `false`
