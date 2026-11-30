@@ -2965,8 +2965,8 @@ intent}` -> `deliverIntent(sender.tabId, intent)` and `QuickClipRequest
 Phase 1.1, `AskPageRequest {kind:"ask-page"}` -> `openExtensionPage("brief.html?tab=" +
 sender.tabId)` — routed by
 `routePalette` (its own slice ahead of `routeSubRouters`, which stays the more
-complex home). **Both take the tab from `sender.tab.id`, never from the payload**,
-the rule `cue-open` set, and both refuse a sender with no tab: the palette runs in
+complex home). **All three take the tab from `sender.tabId`, never from the payload**,
+the rule `cue-open` set, and all three refuse a sender with no tab: the palette runs in
 a page, so a payload tab id would be forgeable by a hostile site, and a palette can
 act only on the page it is drawn on.
 

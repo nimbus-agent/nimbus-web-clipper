@@ -208,6 +208,40 @@ describe("asked about a page (?tab=)", () => {
     expect(document.querySelector(".brief__notice")).toBeNull();
   });
 
+  test("the opened question box stays open and focused across a reload", async () => {
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [{ id: 7, url: "https://example.com/b", title: "B" }],
+    });
+    await loadPage({ search: "?tab=7", rows: 1 });
+    const oldBox = checkbox(7);
+    const before = brieftabsCalls();
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(brieftabsCalls()).toBeGreaterThan(before));
+    await vi.waitFor(() => expect(checkbox(7)).not.toBe(oldBox));
+    expect(document.querySelector<HTMLDetailsElement>(".brief__custom")?.open).toBe(true);
+    expect(document.activeElement?.id).toBe("custom-question");
+  });
+
+  test("a failed tab list does not blame the page, and the ask waits for a good one", async () => {
+    harness.sendMessage.mockResolvedValue({ ...TABS, named: [], enumerationFailed: true });
+    window.history.replaceState(null, "", "/brief.html?tab=7");
+    document.body.innerHTML = FIXTURE;
+    vi.resetModules();
+    await import("../../src/brief/brief.ts");
+    await vi.waitFor(() =>
+      expect(document.querySelector("#composer .brief__error")).not.toBeNull(),
+    );
+    expect(document.querySelector(".brief__notice")).toBeNull();
+    // The next good list applies the ask.
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [{ id: 7, url: "https://example.com/b", title: "B" }],
+    });
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(checkbox(7).checked).toBe(true));
+  });
+
   test("the preselection is applied once: unticking survives a focus reload", async () => {
     harness.sendMessage.mockResolvedValue({
       ...TABS,

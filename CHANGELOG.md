@@ -20,7 +20,9 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **Ask about this page.** In the command palette (`Alt+Shift+K`), *Ask about
   this page* opens a research brief with the page you are on already picked —
   even on a site you have not granted page access to — and the cursor in the
-  question box.
+  question box. On a dashboard page, where there is no *Related items* row, it
+  is the palette's first row, so `Alt+Shift+K` then Enter now asks rather than
+  clips.
 
 ### Fixed
 

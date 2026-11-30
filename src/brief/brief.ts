@@ -59,8 +59,16 @@ let customQuestion = "";
  * never re-ticks a page the user has since unticked.
  */
 let askTab: number | null = null;
-/** Open the custom-question box on the next paint only. */
-let openCustom = false;
+/**
+ * Whether the custom-question box is open. Kept here, not only in the DOM,
+ * because every tab-list reload redraws the composer — an "Ask about this page"
+ * box that collapsed when the user switched back to this tab would break the
+ * feature's one promise. Synced from the <details> toggle, so a box the user
+ * closes stays closed.
+ */
+let customOpen = false;
+/** Focus the question box after the next paint — the paint that applies the ask. */
+let focusCustom = false;
 /** Shown until the user changes a pick; see `ASK_TAB_GONE`. */
 let notice: string | undefined;
 
@@ -111,7 +119,9 @@ function rows(): readonly ComposerRow[] {
  * swept by `paint()` before the user ever saw it.
  */
 function applyAskTab(): void {
-  if (askTab === null) {
+  // A failed enumeration says nothing about the page: it is not consumed, and
+  // the next good list applies it, rather than blaming the page for our failure.
+  if (askTab === null || enumerationFailed) {
     return;
   }
   const id = askTab;
@@ -123,11 +133,16 @@ function applyAskTab(): void {
   }
   const key = groupKey(tab.url);
   wholePage.add(key);
-  const row = rows().find((r) => groupKey(r.kind === "tab" ? r.tab.url : r.group.url) === key);
-  if (row !== undefined) {
-    selected.add(pickId(row));
-    openCustom = true;
+  // The row for a URL is keyed by the FIRST named tab on it (`composerRows`
+  // dedupes by group key), and with the key in `wholePage` it is a tab row.
+  for (const t of named) {
+    if (groupKey(t.url) === key) {
+      selected.add(pickId({ kind: "tab", tab: t, group: null }));
+      break;
+    }
   }
+  customOpen = true;
+  focusCustom = true;
 }
 
 /**
@@ -201,6 +216,7 @@ function paint(): void {
       selected.delete(id);
     }
   }
+  const hadFocus = document.activeElement?.id === "custom-question";
   renderComposer(root("composer"), {
     named,
     hiddenCount,
@@ -211,11 +227,13 @@ function paint(): void {
     customQuestion,
     enumerationFailed,
     useIndex,
-    openCustom,
+    openCustom: customOpen,
     ...(notice === undefined ? {} : { notice }),
   });
-  if (openCustom) {
-    openCustom = false;
+  // The redraw replaced the textarea; hand focus to the new one if the old one
+  // had it, or if this is the paint that applied the ask.
+  if (focusCustom || hadFocus) {
+    focusCustom = false;
     document.getElementById("custom-question")?.focus();
   }
   showPreview();
@@ -366,6 +384,20 @@ root("composer").addEventListener("click", (ev) => {
     onButtonClick(target);
   }
 });
+
+// `toggle` does not bubble, so the composer listens in the capture phase. A
+// render that opens the box programmatically fires it too, which keeps the
+// state in step either way.
+root("composer").addEventListener(
+  "toggle",
+  (ev) => {
+    const target = ev.target;
+    if (target instanceof HTMLDetailsElement && target.classList.contains("brief__custom")) {
+      customOpen = target.open;
+    }
+  },
+  true,
+);
 
 root("composer").addEventListener("input", (ev) => {
   const target = ev.target;

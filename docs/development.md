@@ -1241,12 +1241,14 @@ build. Keys and clicks it sends are trusted input.
     `chrome://` page the toolbar badge flashes and nothing is injected.
 15. **(human — the activeTab grant from a real shortcut)** On a site you have
     NOT granted page access to, press `Alt+Shift+K` and choose *Ask about this
-    page*. The brief page opens in a new tab with that page ticked, the question
-    box open and focused, and the preview naming the page. Run a question: the
-    page is captured although the site was never granted. Then navigate the
-    original tab elsewhere, reload the brief page: the page is no longer ticked
-    and the "can't be read any more" notice shows. (Playwright cannot press a
-    `commands` key, and injection grants no `activeTab`.)
+    page*. The brief page opens in a new tab with that page ticked and the
+    question box open and focused. Type a question: the preview names the page.
+    Switch to another tab and back: the box is still open and focused. Run the
+    question: the page is captured although the site was never granted. Then
+    navigate the original tab to a different site and reload the brief page:
+    the page is no longer ticked and the "can't be read any more" notice shows.
+    Do this in Chrome and in Firefox. (Playwright cannot press a `commands` key,
+    and injection grants no `activeTab`.)
 
 ## Security check
 

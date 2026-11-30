@@ -1572,8 +1572,8 @@ function routeSubRouters(message: unknown, respond: Respond, sender: SenderInfo)
 }
 
 /**
- * The in-page palette's two messages. Neither replies (`false`, like `cue-open`),
- * and both act on `sender.tabId` ONLY — the browser's word for which tab spoke,
+ * The in-page palette's three messages. None replies (`false`, like `cue-open`),
+ * and all act on `sender.tabId` ONLY — the browser's word for which tab spoke,
  * never a field of the message — and are dropped when it is absent.
  *
  * `isPanelIntent` passes the caller's object through, extra keys and all, so the
