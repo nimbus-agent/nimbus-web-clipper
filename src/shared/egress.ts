@@ -79,7 +79,23 @@ export interface EgressPartition {
   readonly unattributable: readonly EgressRow[];
 }
 
-export type ActionClass = "targeted-fetch" | "agent-run" | "background-sync" | "other";
+export type ActionClass =
+  | "targeted-fetch"
+  | "background-sync"
+  | "agent-run"
+  | "agent-brief-mcp"
+  | "connector-action"
+  | "chat-post"
+  | "model-call"
+  | "browser-request"
+  | "generated-tool"
+  | "registry-fetch"
+  | "federated-send"
+  | "gateway-housekeeping"
+  | "gateway-started"
+  | "recovery-marker"
+  | "retention-prune"
+  | "other";
 
 const OUTCOME_STATUSES = ["indexed", "not_found", "rate_limited"] as const;
 
@@ -186,27 +202,124 @@ export function parseEgressWindow(v: unknown): EgressWindow | null {
 }
 
 /**
+ * The source types whose `sourceId` names WHO asked: a client label (`http`,
+ * `sync`), an MCP client id (`mcp`), or a session / outside agent (`task`).
+ * Every other type stores something else there — a model name, a hashed chat
+ * channel, a tool id, a coverage vector — that is not a caller at all.
+ */
+const CALLER_BEARING_TYPES: ReadonlySet<string> = new Set(["http", "sync", "mcp", "task"]);
+
+/**
+ * The only transports this browser originates: it reaches the gateway over HTTP
+ * with its bearer token, which records agent briefs as `http` and targeted
+ * fetches as `sync` — both with the token's label as `sourceId`.
+ */
+const OUR_TRANSPORTS: ReadonlySet<string> = new Set(["http", "sync"]);
+
+/** Does this row's `sourceId` name a caller (see `CALLER_BEARING_TYPES`)? */
+export function isCallerBearing(row: EgressRow): boolean {
+  return CALLER_BEARING_TYPES.has(row.sourceType);
+}
+
+/**
  * Split a window by who caused each row.
  *
- * Membership is exact label match and nothing else. Timing, destination and
- * action class are all deliberately ignored: any of them would let this view
- * claim ownership of a row the ledger does not attribute, which is the one
- * thing this feature exists not to do.
+ * Membership is an exact label match on the two transports this browser uses,
+ * and nothing else. A `task`, `mcp` or `model` row whose `sourceId` happens to
+ * equal our label is a session, an MCP client or a model of that name — not
+ * this browser. Timing, destination and action class are all deliberately
+ * ignored: any of them would let this view claim ownership of a row the ledger
+ * does not attribute, which is the one thing this feature exists not to do.
+ *
+ * A row whose type bears no caller goes to `others` even with a null
+ * `sourceId`: "unattributable" means the gateway could not say who asked, which
+ * presumes someone did.
  */
 export function partitionRows(rows: readonly EgressRow[], ourLabel: string): EgressPartition {
   const ours: EgressRow[] = [];
   const others: EgressRow[] = [];
   const unattributable: EgressRow[] = [];
   for (const row of rows) {
-    if (row.sourceId === null) {
+    if (!isCallerBearing(row)) {
+      others.push(row);
+    } else if (row.sourceId === null) {
       unattributable.push(row);
-    } else if (ourLabel !== "" && row.sourceId === ourLabel) {
+    } else if (OUR_TRANSPORTS.has(row.sourceType) && ourLabel !== "" && row.sourceId === ourLabel) {
       ours.push(row);
     } else {
       others.push(row);
     }
   }
   return { ours, others, unattributable };
+}
+
+/** The gateway's `MARKER_SOURCE_TYPES`: bookkeeping about egress, not egress. */
+const MARKER_TYPES: ReadonlySet<string> = new Set(["boot", "prune", "degraded", "outcome"]);
+
+export function isMarkerRow(row: EgressRow): boolean {
+  return MARKER_TYPES.has(row.sourceType);
+}
+
+/** Actions in a partition: every row that is not a bookkeeping marker. */
+export function countActions(partition: EgressPartition): number {
+  const all = [...partition.ours, ...partition.others, ...partition.unattributable];
+  return all.filter((row) => !isMarkerRow(row)).length;
+}
+
+/** What the gateway writes first in a `task` row's payload summary. */
+export interface PayloadHead {
+  readonly incident?: { readonly id: string; readonly version: number };
+  readonly agentLabel?: string;
+  readonly standingRule?: string;
+}
+
+/**
+ * Read a `task` row's payload head: `incident: {id, version}`,
+ * `agent: {label}` and `standingFire: {ruleId, fireId}`, which the gateway
+ * writes first and strips from the action's own payload so no payload can forge
+ * them.
+ *
+ * `{}` for every other type (only `task` rows carry a head, and a `browser`
+ * row's summary is not even JSON), for a summary cut short at the gateway's
+ * 256-unit cap (`…[truncated]` makes it invalid JSON), and for any field of a
+ * type the gateway does not write. Nothing is coerced.
+ */
+export function parsePayloadHead(row: EgressRow): PayloadHead {
+  if (row.sourceType !== "task") {
+    return {};
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(row.payloadSummary);
+  } catch {
+    return {};
+  }
+  if (!isObject(parsed)) {
+    return {};
+  }
+  const head: {
+    incident?: { id: string; version: number };
+    agentLabel?: string;
+    standingRule?: string;
+  } = {};
+  const incident = parsed["incident"];
+  if (
+    isObject(incident) &&
+    typeof incident["id"] === "string" &&
+    typeof incident["version"] === "number" &&
+    Number.isInteger(incident["version"])
+  ) {
+    head.incident = { id: incident["id"], version: incident["version"] };
+  }
+  const agent = parsed["agent"];
+  if (isObject(agent) && typeof agent["label"] === "string") {
+    head.agentLabel = agent["label"];
+  }
+  const fire = parsed["standingFire"];
+  if (isObject(fire) && typeof fire["ruleId"] === "string") {
+    head.standingRule = fire["ruleId"];
+  }
+  return head;
 }
 
 /**
@@ -288,12 +401,32 @@ export function splitOutcomes(rows: readonly EgressRow[]): {
   return { actions, outcomesByHash };
 }
 
+/**
+ * The gateway's frozen `source_type` union, each to the class it records.
+ * `sync` is absent because it splits on `method` (see `actionClass`), and
+ * `outcome` because its rows never reach a renderer (`splitOutcomes`).
+ */
+// A Map, not an object literal: a gateway string such as "constructor" must not
+// find a prototype member.
+const CLASS_BY_SOURCE_TYPE: ReadonlyMap<string, ActionClass> = new Map([
+  ["http", "agent-run"],
+  ["mcp", "agent-brief-mcp"],
+  ["task", "connector-action"],
+  ["chatops", "chat-post"],
+  ["model", "model-call"],
+  ["browser", "browser-request"],
+  ["tool", "generated-tool"],
+  ["registry", "registry-fetch"],
+  ["peer", "federated-send"],
+  ["session", "gateway-housekeeping"],
+  ["boot", "gateway-started"],
+  ["degraded", "recovery-marker"],
+  ["prune", "retention-prune"],
+]);
+
 export function actionClass(row: EgressRow): ActionClass {
-  if (row.sourceType === "http") {
-    return "agent-run";
-  }
   if (row.sourceType === "sync") {
     return row.method === "items.fetch" ? "targeted-fetch" : "background-sync";
   }
-  return "other";
+  return CLASS_BY_SOURCE_TYPE.get(row.sourceType) ?? "other";
 }
