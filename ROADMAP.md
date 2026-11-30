@@ -1,5 +1,459 @@
 # Nimbus Companion — Roadmap
 
+> **Status:** a direction, not a commitment. This file holds only what is **not
+> built yet**. What shipped is in the [changelog](./CHANGELOG.md); how it is built
+> is in [`docs/architecture.md`](./docs/architecture.md); why the extension exists
+> is in the [README](./README.md#vision).
+>
+> **Checked against** the Nimbus gateway's `main` at commit `b8933dfbc`
+> (2026-11-30): its HTTP routes (`packages/gateway/src/ipc/http-route-auth.ts`),
+> the agents it serves over HTTP (`EXTERNAL_EXCLUDED_AGENT_METHODS` in
+> `ipc/agents-rpc.ts`) and its phase order (`docs/roadmap.md` § Build order).
+> Re-check those three before trusting a cell below.
+
+## Vision
+
+**The browser is a front door to your Nimbus gateway.** When you are in the
+browser and want Nimbus to do something — ask about what you are looking at,
+save it, run an agent on it, see what Nimbus suggests — one click on the page
+should do it, with no trip to the terminal. So this roadmap does not set its own
+agenda: it follows the gateway. Every capability the gateway has that a person
+would reach for while looking at a page should be reachable from the browser, and
+the roadmap is the list of the ones that are not yet.
+
+**The browser shows, asks and saves. It does not act.** It shows what Nimbus
+suggests doing — an agent's finding, a deploy risk, the last change before an
+alert — but approving or carrying it out stays at the terminal or the desktop app.
+That is the gateway's own line: an HTTP caller cannot claim the `cli` or `ui`
+connection kinds that approvals and consent prompts need, and the HTTP write
+surface is a fixed allowlist (invariant I13: deployments, SCIM, admin policy,
+Teams events, clips, pairing, agent invoke, briefs and brief sources). Acting from
+the browser may come later; it would be a gateway decision first, then a roadmap
+item here.
+
+## How this roadmap is built
+
+1. **[The coverage map](#the-coverage-map)** lists the gateway's capabilities,
+   grouped by what a person is trying to do, and whether the browser reaches each.
+2. **[Phase 1](#phase-1--todays-gateway-fully-reachable)** closes every gap the
+   gateway already serves over HTTP.
+3. **Phases N7, N8, …** follow the open phases of the Nimbus roadmap, in its
+   build order, and carry **its** phase numbers (`N8` is the browser side of Nimbus
+   Phase 8). When Nimbus renumbers, these follow.
+4. **[Upstream asks](#upstream-asks)** lists every route this roadmap needs that
+   the gateway does not serve, with the Nimbus phase it belongs in.
+5. **[Not tied to a gateway phase](#not-tied-to-a-gateway-phase)** holds capture
+   quality and ecosystem work: real, but not a gateway gap.
+
+Every item carries one tag:
+
+| Tag | Meaning |
+| --- | --- |
+| **reachable** | The route exists and a token scope this client already requests covers it. Client work only. |
+| **needs a scope** | The route exists, but behind a scope this client does not request. Today that is only `data`, and the decision (2026-11-30) is to keep declining it: these become asks for narrower routes. |
+| **needs a route** | The gateway does not serve it over HTTP. Names the Nimbus phase or row it waits on. |
+| **client only** | No gateway involvement. |
+
+Each brief has the same shape:
+
+> **What** · one line. **Why** · what it saves the user. **Touches** · where to
+> start in the tree. **Approach** · a sketch, not a mandate. **Done when** · the
+> acceptance bar. **Depends** · anything it waits on.
+
+Contributing? Start from [CONTRIBUTING.md](./CONTRIBUTING.md#good-first-contributions),
+and read its [guardrails](./CONTRIBUTING.md#contributor-guardrails) and
+[how to propose a gateway-dependent feature](./CONTRIBUTING.md#proposing-a-gateway-dependent-feature).
+
+## The coverage map
+
+✅ = the browser reaches it today. The CLI column names the terminal command a
+browser user would otherwise switch to, where one exists.
+
+### Ask
+
+| Capability | CLI | HTTP route | Browser |
+| --- | --- | --- | --- |
+| An agent's answer about the page you are on | `nimbus why` / `impact` / `expert` / `catchup` / `decisions` | `POST /v1/agents/{agent}` (`agents`) | ✅ panel lanes |
+| Who is on call and what changed, on an incident | `nimbus oncall` | `POST /v1/agents/oncall` (`agents`) | ✅ incident lane |
+| What a selected term means | `nimbus glossary` | `POST /v1/agents/glossary` (`agents`) | ✅ selection lane |
+| A question across tabs, passages and the index | — | `/v1/briefs*` (`briefs`) | ✅ brief page |
+| A question about **this** page, in one click | — | `/v1/briefs*` (`briefs`) | [Phase 1](#11-ask-about-this-page) |
+| Related items for a page | — | `POST /v1/clips/related` (`clip`) | ✅ panel |
+| A free-form, conversational question | `nimbus ask` | none | [needs a route](#upstream-asks) |
+| Search the index | `nimbus search` | none (`GET /v1/items` is browse-only and `data`-scoped) | [needs a route](#upstream-asks) |
+| What teammates have been doing | `nimbus huddle` | `POST /v1/agents/huddle` (`agents`) | [Phase 1](#13-team-catch-up-in-the-palette) |
+| Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
+| Pre-review brief on a pull request | `nimbus pre-review` | none | [N8](#phase-n8--engineering-excellence) |
+| Incident record on an alert page | `nimbus incident …` | none | [N8](#phase-n8--engineering-excellence) |
+
+### Save
+
+| Capability | CLI | HTTP route | Browser |
+| --- | --- | --- | --- |
+| Save a page or a selection | `nimbus clip` | `POST /v1/clips` (`clip`) | ✅ popup, menus, hotkeys, palette |
+| Know you already saved it | — | `GET /v1/items/resolve` (`resolve`) | ✅ popup |
+| Sync the one item this page is, on a miss | — | `POST /v1/items/fetch` (`fetch`) | ✅ panel |
+| Collect a passage for a brief | — | `POST /v1/briefs/{id}/sources` (`briefs`) | ✅ context menu |
+| Save a brief's answer into the index | — | `POST /v1/briefs/{id}/save` (`briefs`) | ✅ brief page |
+| Undo a clip just made | — | none (no delete route) | [needs a route](#upstream-asks) |
+
+### Suggestions
+
+| Capability | CLI | HTTP route | Browser |
+| --- | --- | --- | --- |
+| What an agent recommends, inside its answer | (each agent) | `GET /v1/agents/runs/{id}` (`agents`) | ✅ typed lane findings |
+| Is a resource idle enough to clean up | `nimbus janitor` | `POST /v1/agents/janitor` (`agents`) | [Phase 1](#14-is-this-resource-still-used) |
+| What is waiting for your approval | `nimbus approvals` | none | [needs a route](#upstream-asks) — shown read-only, approved at the terminal |
+
+### Deploy & metrics
+
+| Capability | CLI | HTTP route | Browser |
+| --- | --- | --- | --- |
+| Is it safe to deploy, and how risky is the moment | `nimbus deploy preflight` | `GET /v1/preflight/deploy` (public) | ✅ panel section |
+| DORA headline and trends | `nimbus metrics dora` / `nimbus stats` | `GET /v1/metrics/dora`, `/v1/metrics/stats` (public) | ✅ DORA page |
+| Which service owns this repo | — | `GET /v1/services/resolve` (`resolve`) | ✅ bind form |
+
+### Trust & activity
+
+| Capability | CLI | HTTP route | Browser |
+| --- | --- | --- | --- |
+| What the gateway did on your behalf | `nimbus prove` | `GET /v1/egress`, `/head`, `/verify`, `/prove` (`egress`) | ✅ Activity page |
+| Every kind of ledger row, named truthfully | — | same | [Phase 1](#12-the-activity-page-reads-every-ledger-row) |
+| The audit trail | `nimbus audit` | `GET /v1/audit` (`data`) | needs a scope → [Upstream asks](#upstream-asks) |
+
+### Your index and your people
+
+| Capability | CLI | HTTP route | Browser |
+| --- | --- | --- | --- |
+| Map a page, file or id to the indexed item | — | `GET /v1/items/resolve`, `/resolve-file`, `/resolve-ids` (`resolve`) | ✅ |
+| Read one item in full (a verdict's branch) | — | `GET /v1/items/{id}` (`data`) | needs a scope → [Upstream asks](#upstream-asks) |
+| Browse items by service, type or date | — | `GET /v1/items` (`data`) | needs a scope → [Upstream asks](#upstream-asks) |
+| People and a person's profile | `nimbus people` | `GET /v1/people`, `/v1/people/{id}` (`data`) | needs a scope → [Upstream asks](#upstream-asks) |
+
+### Connection
+
+| Capability | CLI | HTTP route | Browser |
+| --- | --- | --- | --- |
+| Pair this browser | `nimbus clip pair` | `POST /v1/clips/pair/confirm` | ✅ Options |
+| Is the gateway up; which connectors are healthy | `nimbus status` | `GET /v1/health`, `/v1/connectors` (public) | ✅ popup, Options, lane gate |
+| Which agents this gateway serves | — | `GET /v1/agents` (`agents`) | ✅ lane gate |
+| The HTTP schema | — | `GET /v1/openapi.json` (public) | not a user capability |
+| Gateway admin status | `nimbus status` | `GET /v1/admin/status` (`admin` token) | not for the browser |
+
+**Not served over HTTP by the gateway's own decision:** `preflight`, `premortem`,
+`whyPeek`, `negotiate`, `changelog` and `standup` (side effects, sequencing, or
+owner-scoped by construction). They are not gaps this roadmap can close.
+
+## Phase 1 — Today's gateway, fully reachable
+
+*Every item here is `reachable`: the route is served today under a scope the
+client already holds.*
+
+### 1.1 Ask about this page
+> **What** A one-click "Ask about this page" in the panel and the palette: a
+> question box whose sources are already the current page (and, by default, the
+> index), answered as a research brief.
+> **Why** Asking a question today means opening the brief page and picking tabs.
+> For the most common case — *this* page — that is three steps too many, and it is
+> what sends people back to `nimbus ask`.
+> **Touches** `src/palette/` (a new row), `src/panel/` (an entry point),
+> `src/brief/` (open pre-filled), `src/shared/panel-host.ts`.
+> **Approach** Reuse the shipped brief path end to end (`/v1/briefs`, `useIndex`);
+> only the entry point is new. The question is still about the page the user is
+> on — not a context-free box, which stays a [non-goal](#non-goals).
+> **Done when** From any recognised or unrecognised page, palette → "Ask about this
+> page" → type → an answer with this page and the index as named sources.
+> **Depends** Nothing upstream.
+
+### 1.2 The Activity page reads every ledger row
+> **What** `/v1/egress` now carries rows for outside agents and the incident
+> engine: source ids `agent:<captureId>`, the `chatops`, `model`, `task`,
+> `browser`, `tool`, `registry`, `mcp`, `peer` and `session` source types, and
+> actions linked to an incident. Read each one honestly.
+> **Why** A ledger that files half its rows under "Other" is a trust page that
+> stops explaining.
+> **Touches** `src/shared/egress.ts` (`partitionRows`, `actionClass`),
+> `src/ledger/ledger-view.ts`.
+> **Approach** Classify an `agent:<captureId>` row by its prefix as an outside
+> agent's **before** the device-label match, so it is never "ours" even if a
+> device label happens to have that form (the gateway does not forbid it). Name
+> each source type instead of a bare "Other", and fall back to the raw type for
+> one the client does not know. The gateway writes `{"incident":{"id","version"}}`
+> first in an incident-linked row's payload summary: show it as text, never build
+> a link from it; a truncated or unparseable summary shows nothing rather than a
+> guess. `standing_approved` rows already parse (#144).
+> **Done when** Each new source type renders with a truthful class; a ledger with
+> none of them partitions and renders exactly as today; a fixture of each new
+> shape is in the tests.
+> **Depends** Nothing upstream. The wire shapes are read from the gateway source
+> (`egress/egress-record.ts`, `egress/egress-source-type.ts`), not captured live.
+
+### 1.3 Team catch-up in the palette
+> **What** "What has my team been doing?" — `huddle` as a palette entry, rendering
+> each paired teammate's recent pull requests, tickets and incidents.
+> **Why** The morning question a manager or an on-call engineer asks before
+> opening anything; today it needs the terminal.
+> **Touches** `src/shared/types.ts` (`AGENT_LANES`, `LANE_RULES`), `src/palette/`,
+> a renderer under `src/panel/findings/`.
+> **Approach** `huddle` has no page subject (`since` and namespaces only), so it
+> is a palette row, not a lane on a surface. It fans out to federation peers: it
+> is only useful to someone who has run `nimbus team pair`, and with no peers it
+> must say so in words, not render an empty list. Confirm with the gateway owner
+> that fan-out from an `agents`-scoped HTTP caller is intended for this agent
+> (the forge-file shape refuses it for `ghost`/`conflicts`) before shipping.
+> **Done when** With peers, the palette entry renders each contribution with its
+> links; without, it says "no paired teammates" and how to pair.
+> **Depends** Nothing to build upstream; the fan-out question above.
+
+### 1.4 Is this resource still used?
+> **What** Select a cloud resource id or ARN on any page — a console, a ticket, a
+> cost report — and ask `janitor` whether it looks idle enough to clean up.
+> **Why** "Is anyone still using this?" is asked in a cloud console and answered
+> today by a terminal command or a chat thread.
+> **Touches** `src/shared/types.ts` (a lane with an input, like `glossary`),
+> `src/shared/term.ts`-style normaliser, a renderer under `src/panel/findings/`.
+> **Approach** Selection-driven, like `glossary`: no recogniser needed for a first
+> version. The gateway accepts a `resourceRef` of at least the minimum length,
+> letters, digits and `_ : . - /` only — validate the same rule client-side and
+> refuse rather than truncate. The answer is a suggestion; the cleanup itself
+> stays at the terminal. Same federation caveat as 1.3. A recogniser for console
+> resource pages is a later, optional step.
+> **Done when** A selected id gets an idle / in-use / not-enough-data answer with
+> the gateway's evidence, and never a cleanup button.
+> **Depends** Nothing upstream.
+
+## Phases that follow the gateway
+
+Each section below is the browser side of one open Nimbus phase, in the
+gateway's build order and under its number. What a phase brings the browser is
+usually a new **page to recognise** (a vendor console the gateway starts to
+index), a new **agent or brief** worth one click from that page, or a new
+**read** to show. Almost all of it is `needs a route` until the gateway phase
+lands: an item flips to `reachable` the day its route ships, and moves up into
+the build queue then.
+
+Nimbus phases with nothing for the browser, and why:
+
+| Nimbus phase | Why nothing here |
+| --- | --- |
+| 9 · Desktop Distribution | Signed installers; no new gateway capability. |
+| 11 · Compliance Receipts | `nimbus compliance bundle` and `nimbus dsr` produce terminal-side artefacts. |
+| 14 · Agent Evolution / AI v2 | Multimodal, sandbox, computer use and fine-tuning run locally. |
+| 16 · Sovereign Mesh | Device sync, hardware keys and identity. |
+| 18 · Mobile Companion | Its own apps and pairing; unrelated to the extension. |
+| 20 · Enterprise | Deployment, SSO and policy. (GRC consoles — Drata, Vanta, Secureframe — are a marginal recognition candidate; revisit if a read route appears.) |
+| 21 · Cross-Organizational Federation | The lease protocol is terminal-side. |
+| 22 · Ambient Surfaces | Voice, XR, home and wearables. |
+| 23 · Personal & Household Federation | Personal data sources. |
+| 24–27, 29–31 · the research horizon | Gateway-internal: trust substrate, proofs, taint, replay, mesh compute, governance. |
+
+## Phase N7 — The Cost Pack
+
+### N7.1 Cost beside the change · needs a route
+> **What** On a service's DORA page, a deploy-readiness section, or a cost
+> console page, show the gateway's cost series for that service next to its
+> deploys and pull requests — "this spike started with that deploy".
+> **Why** Cost questions start in a billing console and end in a terminal today.
+> **Depends** Nimbus Phase 7's *Cost-to-change join* row, plus a read route for
+> it (the row names none). Read-only: no cost action is ever offered here.
+
+## Phase N8 — Engineering Excellence
+
+*Nimbus Phase 8 is the one gateway phase with rows written for this extension:
+Wave 7, "Contextual Surfaces (HTTP reads for the browser extension)".*
+
+### N8.1 Pre-review brief on pull-request pages · needs a route
+> **What** On a pull request, a pre-review brief: files that usually change
+> together with this one, and the owner's own past review notes on this
+> repository.
+> **Why** The review starts on the PR page; today the brief lives only in
+> `nimbus pre-review`.
+> **Approach** Once the route exists it is an agent lane like `oncall`. Nothing
+> is posted to the pull request.
+> **Depends** Nimbus Phase 8 Wave 7, *Pre-review over HTTP*:
+> `POST /v1/agents/prereview` under the `agents` scope. The brief exists upstream
+> as the local-socket `prreview.*` calls, not yet as an `agents.*` method.
+
+### N8.2 Incident records on alert pages · needs a route
+> **What** On an alert or incident page, the gateway's assembled incident record:
+> the timeline, the change and chat lanes, and the ranked cascade.
+> **Approach** Read-only: viewing a record is the most this client does with
+> one. Remediation stays at the terminal.
+> **Depends** Nimbus Phase 8 Wave 7, *Incident records over HTTP* — design-first,
+> scope to be decided. Do not build against a guessed route.
+
+### N8.3 Feature-flag pages · needs a route
+> **What** Recognise a flag page in LaunchDarkly, Split.io, Unleash, Statsig or
+> Flagsmith, and show its rollout state, its age, whether the gateway thinks it is
+> stale, and the service it belongs to.
+> **Why** "Can I delete this flag?" is asked on the flag page.
+> **Depends** Nimbus Phase 8's flag connectors, *Stale flag watcher* and
+> `nimbus flags list / show`, plus a read route (none named). Toggling a flag is
+> an action: never offered here.
+
+### N8.4 Service-catalog pages · needs a route
+> **What** Recognise a Backstage entity page (Component, API, System) and show the
+> service's owner, on-call, repository and dashboards, with the service lanes
+> (`catchup`, `decisions`, deploy readiness) one click away.
+> **Depends** Nimbus Phase 8's *Backstage* row and a read route. The repo-to-service
+> half already exists (`GET /v1/services/resolve`).
+
+### N8.5 `excellence` as a service lane · needs a route (maybe)
+> **What** On a service page, `nimbus excellence`'s brief: the catalog entry, DORA,
+> flags and recent deploy and incident activity, in one answer.
+> **Depends** Nimbus Phase 8's *`nimbus excellence` built-in agent*. If it ships as
+> an `agents.*` method that the gateway does not exclude from HTTP, it is
+> `reachable` through `POST /v1/agents/{agent}` the day it lands — check
+> `GET /v1/agents`.
+
+## Phase N12 — Security Engineering
+
+### N12.1 Dependency-update risk on Dependabot and Renovate PRs · needs a route
+> **What** On a Dependabot or Renovate pull request, `nimbus deps update`'s risk
+> brief for that bump.
+> **Why** The bump is reviewed on its PR page; the strongest browser fit in this
+> phase.
+> **Depends** Nimbus Phase 12's `nimbus deps update`; `reachable` if it ships as a
+> served `agents.*` method.
+
+### N12.2 Security findings on scanner and repo pages · needs a route
+> **What** Recognise a finding page in Semgrep, SonarQube, GitGuardian, Wiz or
+> Prisma Cloud, and show the owner and related items; on a repository page, the
+> ranked findings of `nimbus security`.
+> **Depends** Nimbus Phase 12's scanner connectors and `nimbus security`, plus
+> read routes.
+
+### N12.3 FireHydrant and Rootly incident pages · needs a route
+> **What** The on-call lane, and later the incident record (N8.2), on FireHydrant
+> and Rootly incident pages as well as PagerDuty.
+> **Depends** Nimbus Phase 12's FireHydrant and Rootly connectors; the lane itself
+> is already served.
+
+## Phase N13 — AI Engineering Loop
+
+### N13.1 Model and RAG health on trace pages · needs a route
+> **What** Recognise a Langfuse, LangSmith, Helicone or Braintrust trace or eval
+> page, and show the gateway's `model-health` / `rag-health` brief for that model
+> or app.
+> **Depends** Nimbus Phase 13's connectors and its two briefs, plus a route (or
+> serving them as `agents.*` methods).
+
+## Phase N15 — Vertical Personas
+
+### N15.1 Maintainer brief on a repository page · needs a route
+> **What** On a GitHub repository page, `nimbus maintainer`'s brief over new issues
+> and pull requests.
+> **Depends** Nimbus Phase 15's `nimbus maintainer`. The other personas
+> (founder, creator, academic, taxes, health) have no page to recognise.
+
+## Phase N19 — The Platform Layer
+
+### N19.1 Team engineering metrics on the DORA page · needs a route
+> **What** When LinearB, Jellyfish, Swarmia or Sleuth feed the gateway's metrics,
+> the DORA page shows their numbers beside the gateway's own.
+> **Depends** Nimbus Phase 19's *Team Engineering Metrics* rows and whatever they
+> add to `/v1/metrics/*`.
+
+### N19.2 Onboarding brief on a service or repository page · needs a route
+> **What** `nimbus onboard <service|team>` as a lane on a service or repository
+> page — "where do I start here?".
+> **Depends** Nimbus Phase 19's *New-hire onboarding agent*.
+
+## Upstream asks
+
+Routes and changes this roadmap needs that the gateway does not serve. Each
+names the Nimbus phase it belongs in and whether Nimbus already has a row for it.
+Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependent-feature).
+
+| Ask | What the browser would do | Nimbus phase | Nimbus row? |
+| --- | --- | --- | --- |
+| `POST /v1/agents/prereview` | N8.1 | 8, Wave 7 | yes |
+| An incident-record read | N8.2 | 8, Wave 7 | yes (design-first) |
+| `nimbus ask` over HTTP | A free-form question, scoped to the page by default | 8, Wave 7 (proposed) | **no** |
+| A text search over the index | Search from the toolbar; "continue reading" resurfacing | 8, Wave 7 (proposed) | **no** |
+| A read of pending suggestions and approvals | Show what is waiting, approved at the terminal | 8, Wave 7 (proposed) | **no** |
+| Narrower reads instead of the `data` scope: people, the audit trail, a branch field on `resolve`, a browse filter | The person behind a finding; the audit trail beside the ledger; restore the deploy verdict's branch read lost in gateway v10.0.0 | 8, Wave 7 (proposed) | **no** |
+| An `itemId` arm on the item agents (`why`, `impact`, `expert`, `ownership`) | Lanes that answer about the candidate picked on an ambiguous page, not the page URL again (see architecture.md, "Lanes that take an input") | 8, Wave 7 (proposed) | **no** |
+| Cancelling an agent run | A real Stop control on a running lane; a UI-only stop would lie | 8, Wave 7 (proposed) | **no** |
+| Deleting a just-made clip | One-press undo from the clip toast | 8, Wave 7 (proposed) | **no** |
+| A local-index mode for `ghost` and `conflicts` on a forge file | Who else is touching this file, without federation fan-out | 8, Wave 7 (proposed) | **no** |
+| Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
+| A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |
+| A deep link into the desktop app for an item | "Open in Nimbus" from a lane | 9 · Desktop Distribution (proposed) | **no** |
+
+"Proposed" means this roadmap's suggestion of where the row fits; Nimbus decides.
+
+## Not tied to a gateway phase
+
+Real work that closes no gateway gap. Capture improves what **Save** already
+does; ecosystem items change how the client is built or where it runs.
+
+### Capture · client only
+- **PDF capture** — clip a PDF open in the browser as readable text, with a
+  graceful fallback for scanned PDFs (bundle a small extractor; no runtime deps).
+- **Video transcripts** — clip a video's transcript track when the page has one;
+  no transcript degrades to the bookmark fallback.
+- **Full-page vs. readable toggle** — choose the capture shape per clip, remembered
+  as a default. A good first contribution.
+- **Hard pages** — wait-for-content heuristics and a smarter fallback chain for
+  the unconnectored internal tools capture exists for. A connectored page is
+  synced, never scraped harder.
+- **Inline figures** — deferred when source metadata shipped: `body` is plain
+  `textContent` by contract, so keeping figures means redesigning extraction, with
+  its own body-cap and embedding consequences.
+- **Tag memory** — suggest recently used tags and tags from related items as you
+  clip. Upgrades to the gateway's suggestions when the ingest ask above lands.
+
+### Ecosystem
+- **Move the on-call answer type into the SDK** — `@nimbus-dev/sdk` has no
+  `OncallBrief`, so `findings-guards.ts` mirrors the gateway's type by hand. Move
+  it upstream, then replace the local projection with the SDK type.
+- **Adopt an SDK gateway client** — replace `gateway-client.ts`, `handlers.ts` and
+  `connection-store.ts` with SDK calls, identical behaviour. Waits on a
+  browser-capable HTTP client in the Nimbus SDK, which its roadmap does not carry
+  yet (`@nimbus-dev/client` is a local-socket wrapper).
+- **Register as a surface** — a client the gateway can address and notify, with
+  capture one thing it offers. Unspecified on either side: a bet, not a plan.
+- **More browsers** — further Chromium browsers sharing the same pure core; each
+  new target builds, passes `check-build` and ships through the tag release.
+
+## Measures of success
+
+- **Coverage** — the share of the coverage map's rows marked ✅. This roadmap
+  exists to move that number.
+- **Time-to-answer** — from landing on a page to a lane's first useful line,
+  with the sync path measured separately and honestly.
+- **Resolve rate** — recognised work pages that resolve to an indexed item
+  without a targeted sync: whether the client knows where you are.
+- **Capture success** — clip attempts that produce a faithful, non-empty clip,
+  against a fixed local corpus of hard pages (never as telemetry).
+- **Earned place** — a lane or palette entry nobody uses is removed, not tuned
+  forever.
+- **Zero leak** — provably one destination, no telemetry. Not a metric to trade.
+
+## Non-goals
+
+- **No acting from the browser, for now.** No approve, remediate, toggle or
+  connector-write control. See [Vision](#vision).
+- **No `data` scope.** Decided 2026-11-30: too broad for what the browser needs;
+  ask for narrower reads instead ([Upstream asks](#upstream-asks)).
+- **No cloud, no telemetry, no remote host.** If a feature needs a server we
+  don't own, it is not this product.
+- **No redesigning the gateway contract here.** New routes are proposed upstream
+  and consumed here — never forked or faked client-side.
+- **No context-free ask box.** Asking is about what you are looking at: the page,
+  your tabs, your selection. If a feature only works by making the user type what
+  they are looking at, it is the wrong feature for this client.
+- **No scraping what a connector already models.** On a resolve miss the client
+  asks the gateway to sync that item.
+- **Not another read-it-later silo.** No cloud library, no social layer.
+
+<!-- OLD ROADMAP BELOW — deleted in a later commit of this PR -->
+
+## Old roadmap (being removed)
+
+### Nimbus Companion — Roadmap
+
 > **Status:** a direction, not a commitment. This roadmap is vision-first: it
 > states the end-state we're building toward, then breaks it into phases detailed
 > enough to *pick up and build*. The [changelog](./CHANGELOG.md) is the record of
@@ -14,7 +468,7 @@
 > **Numbering:** this roadmap's phase numbers (C1–C11, 1–10) are its own and
 > are unrelated to the phase numbers of the main Nimbus repository's roadmap.
 
-## North star
+### North star
 
 **One gateway, N contextual surfaces — your agents where the work already is.**
 
@@ -39,7 +493,7 @@ Capture does not go away; it stops being the product. It becomes **one
 capability of the client**: the fallback for surfaces the gateway has no
 connector for, and for the pages a targeted sync can't fetch.
 
-### The original north star still holds
+#### The original north star still holds
 
 The reframe widens the promise below; it does not retire it.
 
@@ -60,7 +514,7 @@ What the reframe changes is the scope of *what you read*: pull requests, builds,
 issues and docs are reading too, and the connectors already index them. Findable,
 connected, private, on your own machine — same promise, wider corpus.
 
-### Why the reframe — plainly
+#### Why the reframe — plainly
 
 The clipper is a decent clipper. It is also in a fight it cannot win:
 
@@ -84,7 +538,7 @@ working agents over an index that already spans your pull requests, builds,
 issues and docs. No clipper has that. Reaching it from the page you are
 already on is the product.
 
-### The name — decided: Nimbus Companion
+#### The name — decided: Nimbus Companion
 
 **Status: decided 2026-09-21.** The extension publishes as **Nimbus Companion**;
 until then it was "Nimbus Web Clipper".
@@ -122,7 +576,7 @@ What the rename is, and what it deliberately is not:
   scrutiny of a privacy claim we could not back — lapsed when #1006 closed on
   2026-08-11.
 
-### Why this is credible, not aspirational
+#### Why this is credible, not aspirational
 
 Most of this was wiring existing capability to a new surface — and by now most
 of that wiring has actually landed. Re-verified against merged upstream in the
@@ -178,7 +632,7 @@ feature it specified shipped (it lives on in that repo's git history, the same
 convention this repo's own `CLAUDE.md` documents for its own specs). The
 briefs below, not that now-pruned document, are the current authority.
 
-### The local-first bet is unchanged
+#### The local-first bet is unchanged
 
 The bet underneath this is deliberate. The read-it-later graveyard is real —
 Pocket sunset, Omnivore acquired and shut down, and everyone's carefully-clipped
@@ -196,12 +650,12 @@ To be the best client in this space, we win on four axes at once. Not one — al
 four. That combination is the moat: no cloud tool can be this private, and no
 private tool has this much of your working context already indexed.
 
-## The four pillars
+### The four pillars
 
 Every feature in every phase serves one of these. If it doesn't, it's out of
 scope.
 
-### 1. AI-native retrieval — the moat
+#### 1. AI-native retrieval — the moat
 
 The Nimbus index is a semantic engine, not a bookmark list — and more than a
 dozen agents already run on top of it. The client's job is to make that power
@@ -212,7 +666,7 @@ reading, and auto-understanding every clip on arrival are the shallow end of
 the same capability. This is the axis no cloud tool can match privately, and
 no private tool can match on context.
 
-### 2. Capture quality & coverage — reach what the connectors can't
+#### 2. Capture quality & coverage — reach what the connectors can't
 
 A capture is only as good as what it captured — and capture is now the **last
 resort, not the first move**. On a resolve miss the client asks the gateway to
@@ -237,7 +691,7 @@ silently truncated, or an embedding path that left the machine, would have made
 both problems bigger — and that reason is now cleared, not argued away:
 **C3.2** shipped once both were closed.
 
-### 3. Frictionless UX — no context switch
+#### 3. Frictionless UX — no context switch
 
 The best answer is the one you didn't have to go and fetch. The gesture we are
 optimising is no longer "clip this" but "*don't make me open a terminal*": the
@@ -251,7 +705,7 @@ work is retired: one-gesture paths that all land in the same place, smart tag
 suggestions, a command palette and one-press undo. Organization is a keystroke,
 not a chore — and now so is getting an answer.
 
-### 4. Privacy & trust as a feature — provable, not promised
+#### 4. Privacy & trust as a feature — provable, not promised
 
 Local-first is worth nothing if the user can't *see* it, and the bar rises the
 moment the client can ask the gateway to fetch something. Keep everything that
@@ -266,7 +720,7 @@ audited.
 
 ---
 
-## How to read the phases
+### How to read the phases
 
 Phases are ordered on one principle: **ship what we can build today first** — it
 needs no other repo and delivers value now — then the work that needs the Nimbus
@@ -299,7 +753,7 @@ Each brief follows the same shape:
 
 ---
 
-## Foundation — shipped ✅
+### Foundation — shipped ✅
 
 The base you're building on is real, not a promise. This is what is on `main`
 today and works end-to-end in both Chrome and Firefox. (The last cut release is
@@ -356,13 +810,13 @@ the load-bearing decisions and the two state machines are documented there.
 
 ---
 
-## Phase C1 — Know where you are 🟢/🟡
+### Phase C1 — Know where you are 🟢/🟡
 
 *Theme: the panel's first job is recognition. Turn "a tab is open" into "this is
 a Bitbucket PR in repo X, and here is the indexed item for it". Everything in C2
 is worthless without this — and half of C1 is buildable today.*
 
-### C1.1 Page → indexed item resolution · 🟢 · M — ✅ shipped
+#### C1.1 Page → indexed item resolution · 🟢 · M — ✅ shipped
 > **What** Resolve the current page's URL to a single indexed item (service,
 > type, id) — or an honest miss.
 > **Why it wows** The panel stops guessing. Naming the item it resolved to is
@@ -390,7 +844,7 @@ is worthless without this — and half of C1 is buildable today.*
 > route was still proposed; both landed, and this phase closed the gap between
 > them.
 
-### C1.2 Surface recognisers · 🟢 · M — ✅ shipped
+#### C1.2 Surface recognisers · 🟢 · M — ✅ shipped
 > **What** Pure modules that classify the current page — Bitbucket PR, Jenkins
 > build, Jira issue, GitHub/GitLab PR/MR — and extract the canonical URL for
 > C1.1.
@@ -405,7 +859,7 @@ is worthless without this — and half of C1 is buildable today.*
 > ambiguous pages classify as unknown, and adding a surface is one pure module
 > plus tests.
 
-### C1.3 The ambient panel shell · 🟢 · M — ✅ shipped (panel user-summoned; ambient cue shipped opt-in, per host)
+#### C1.3 The ambient panel shell · 🟢 · M — ✅ shipped (panel user-summoned; ambient cue shipped opt-in, per host)
 > **What** Grow the injected related-items panel into a lane-based shell: a
 > header naming the resolved item, then one collapsed lane per available action.
 > **Why it wows** It reads as *a client for this page*, not a results list that
@@ -431,7 +885,7 @@ is worthless without this — and half of C1 is buildable today.*
 > nothing is invoked ambiently — no agent, no lane. See
 > `docs/architecture.md` (the design spec was pruned on delivery).
 
-### C1.4 Per-origin, opt-in recognition · 🟢 · S — ✅ shipped
+#### C1.4 Per-origin, opt-in recognition · 🟢 · S — ✅ shipped
 > **What** Recognition needs to see the URL of pages that are not the gateway —
 > a permission the clipper never held (capture rides an `activeTab` gesture).
 > Ask for it per origin, at runtime, only for the sites the user names.
@@ -460,7 +914,7 @@ is worthless without this — and half of C1 is buildable today.*
 > then no way to grant page access to any of them. Built-in rows (with grant/
 > revoke and no Remove) now close that gap.
 
-### C1.5 A second way into the panel · 🟢 · S — ✅ shipped
+#### C1.5 A second way into the panel · 🟢 · S — ✅ shipped
 > **What** Add a panel entry point the browser cannot silently withhold — a
 > context-menu item, and Options surfacing whether the `show_related` shortcut is
 > actually bound.
@@ -515,12 +969,12 @@ is worthless without this — and half of C1 is buildable today.*
 > made a right-click on it silently clip instead of opening the panel. See
 > [`docs/architecture.md`](./docs/architecture.md#a-second-way-into-the-panel-phase-c15).
 
-## Phase C2 — Run the agents from the page 🟢
+### Phase C2 — Run the agents from the page 🟢
 
 *Theme: the payoff. Three questions on a code-review page, answered by agents
 that already exist, without leaving the tab.*
 
-### C2.1 The code-review lanes — impact · expert · 🟢 · L — ✅ shipped (two lanes, not three)
+#### C2.1 The code-review lanes — impact · expert · 🟢 · L — ✅ shipped (two lanes, not three)
 > **What** On a resolved pull request: *what breaks if it lands*
 > (`agents.impact`), *who should review it* (`agents.expert`).
 > **Why it wows** This is the demo. The answers already exist behind the
@@ -548,7 +1002,7 @@ that already exist, without leaving the tab.*
 > `AGENT_ERRORS` (`src/shared/types.ts`) and `renderLaneBody`
 > (`src/panel/panel-view.ts`).
 
-### C2.2 Progress and delivery under MV3 · 🟢 · M — ✅ shipped (abort deferred)
+#### C2.2 Progress and delivery under MV3 · 🟢 · M — ✅ shipped (abort deferred)
 > **What** Agent runs that outlive the service worker: start, poll, show
 > progress.
 > **Why it wows** Invisible when it works; the whole feature feels broken when
@@ -577,7 +1031,7 @@ that already exist, without leaving the tab.*
 > offers real cancellation. See `docs/architecture.md`'s agent-lanes section
 > for the fuller reasoning.
 
-### C2.3 The remaining lanes, surface by surface · 🟢 · M — ✅ shipped (three service-scoped lanes, on a new dashboard surface)
+#### C2.3 The remaining lanes, surface by surface · 🟢 · M — ✅ shipped (three service-scoped lanes, on a new dashboard surface)
 > **What** Map the other agents onto the pages they belong on —
 > `agents.catchup` for a repo or board you have been away from,
 > `agents.conflicts` and `agents.ghost` where ownership is unclear,
@@ -663,7 +1117,7 @@ that already exist, without leaving the tab.*
 > unit suite green. The plan's manual dev-load pass (`docs/development.md`) is
 > still outstanding — and now also covers the glossary lane's two menu entries.
 
-### C2.4 A browser-viable "why" · 🟢 · M — ✅ shipped
+#### C2.4 A browser-viable "why" · 🟢 · M — ✅ shipped
 > **What** Answer *why does this change exist* from the browser, without
 > `agents.why`'s local-checkout requirement. Two directions worth spiking
 > before committing to either: (a) a PR-shaped variant of `why` the gateway
@@ -737,7 +1191,7 @@ that already exist, without leaving the tab.*
 > Recorded, not re-plumbed; mapping 400 to its own lane state is a larger
 > change and a follow-up alongside the one above.
 
-### C2.5 The lanes on a candidate you picked · 🟢 · S — ✅ shipped
+#### C2.5 The lanes on a candidate you picked · 🟢 · S — ✅ shipped
 > **Status** Shipped, together with the glossary lane C2.3 deferred and 4.2, as
 > the "lane path takes an input" slice — the three share one contract change.
 > `agent-run`/`agent-state` grew an optional `itemId`, guarded in `messages.ts`
@@ -799,12 +1253,12 @@ that already exist, without leaving the tab.*
 > for the item lanes is an upstream **`itemId` arm** on those agents. Recorded
 > so the count stops being wrong.
 
-## Phase C3 — On a miss, sync — don't scrape 🟡
+### Phase C3 — On a miss, sync — don't scrape 🟡
 
 *Theme: what to do when the page is real but the index has never seen it. The
 answer is to ask the gateway to go and get it, not to shred the DOM.*
 
-### C3.1 Targeted sync of a single item · 🟢 · L — ✅ shipped (resolve-after-fetch)
+#### C3.1 Targeted sync of a single item · 🟢 · L — ✅ shipped (resolve-after-fetch)
 > **What** On a resolve miss, ask the gateway to fetch and index *that one item*
 > through the connector that owns it, then answer against it.
 > **Why it wows** The client is never stuck on "I don't know that page" for a
@@ -833,7 +1287,7 @@ answer is to ask the gateway to go and get it, not to shred the DOM.*
 > **Update (2026-11-12):** C2 has since shipped (see Phase C2 above), so both
 > halves of that done-when are now met.
 
-### C3.2 Capture as the last resort · 🟢 · M — ✅ shipped
+#### C3.2 Capture as the last resort · 🟢 · M — ✅ shipped
 > **What** For a surface with no connector at all — an internal wiki, a vendor
 > console — capture the page and ingest it so the agents have *something*.
 > **Why it wows** The reframe doesn't abandon the long tail; it just stops
@@ -864,12 +1318,12 @@ answer is to ask the gateway to go and get it, not to shred the DOM.*
 > Full reasoning:
 > `docs/architecture.md` (the design spec was pruned on delivery).
 
-## Phase C4 — Trust for a client that fetches 🟢/🟡
+### Phase C4 — Trust for a client that fetches 🟢/🟡
 
 *Theme: the extension can now cause the gateway to reach out. Pillar 4 has to
 grow a second half to match.*
 
-### C4.1 "What did the gateway do for me?" · 🟡 · M — ✅ shipped
+#### C4.1 "What did the gateway do for me?" · 🟡 · M — ✅ shipped
 > **What** A browser-side record of the actions this extension caused: what was
 > fetched, when, for which page, and how it ended.
 > **Why it wows** "Nothing leaves without you seeing it" stops being only about
@@ -916,7 +1370,7 @@ grow a second half to match.*
 > `gateway-client.ts`. The client slices were sequenced to ship
 > against the read route alone.
 
-### C4.2 Preview before a fetch · 🟢 · S — ✅ shipped
+#### C4.2 Preview before a fetch · 🟢 · S — ✅ shipped
 > **What** Extend the pre-send preview (1.3) to cover fetch requests: show
 > exactly which item you are asking the gateway to go and get, before it goes.
 > **Why it wows** Same promise as 1.3, applied to the new direction of travel.
@@ -932,13 +1386,13 @@ grow a second half to match.*
 > preview, this one has **no off switch** — a targeted fetch is an I13 write
 > under your own stored credential, so it is always confirmed.
 
-## Phase C5 — Ask across what you have open 🟢
+### Phase C5 — Ask across what you have open 🟢
 
 *Theme: the first capability whose input is a set of pages rather than the page
 you are on — and the one thing a browser surface can do that the terminal and
 the editor structurally cannot.*
 
-### C5.1 Research briefs from your open tabs · 🟢 · L — ✅ shipped
+#### C5.1 Research briefs from your open tabs · 🟢 · L — ✅ shipped
 > **What** Pick the tabs you have open, ask one question the recognised set
 > scaffolds, and read a cited brief with findings, conflicts and gaps.
 > **Why it wows** "The six things I have open right now" is context no other
@@ -980,7 +1434,7 @@ the editor structurally cannot.*
 > cannot know. ✅ Full reasoning:
 > `docs/architecture.md` (the design spec was pruned on delivery).
 
-### C5.2 Corrections this phase records
+#### C5.2 Corrections this phase records
 > **5.1 "Ask-your-clips" is superseded, not delivered.** Its stated dependency —
 > "a query/QA endpoint on the gateway (e.g. `POST /v1/clips/ask`)" — does not
 > exist and, on this evidence, will not. The capability landed in a different and
@@ -1019,7 +1473,7 @@ the editor structurally cannot.*
 > janitor, oncall, ownership, why). The figure is
 > derived (`EXTERNAL_AGENT_NAMES`), so read it from the route, not from here.
 
-### C5.3 Passages as brief sources · 🟢 · M — ✅ shipped
+#### C5.3 Passages as brief sources · 🟢 · M — ✅ shipped
 > **What** Right-click a selection anywhere → **Add to brief**. Passages
 > accumulate across pages and across tabs; the brief composer shows each page
 > as one row you can pick, passages by default; a page you highlighted three
@@ -1072,7 +1526,7 @@ the editor structurally cannot.*
 > roadmap* lists. Full reasoning:
 > `docs/architecture.md` (the design spec was pruned on delivery).
 
-### C5.4 Briefs over your index · 🟢 · M — ✅ shipped
+#### C5.4 Briefs over your index · 🟢 · M — ✅ shipped
 > **What** One checkbox in the composer — **Also search what Nimbus has
 > indexed** — lets a brief's gateway search its own index with the question
 > text and cite what it finds, alongside the tabs and passages you picked.
@@ -1137,9 +1591,9 @@ the editor structurally cannot.*
 
 ---
 
-## Phase C6 — Lanes on an item 🟢
+### Phase C6 — Lanes on an item 🟢
 
-### C6.1 Issue and incident get why, expert, ownership — and the panel stops guessing the lane list · 🟢 · M — ✅ shipped
+#### C6.1 Issue and incident get why, expert, ownership — and the panel stops guessing the lane list · 🟢 · M — ✅ shipped
 > **What** A Jira issue, a Linear issue and a PagerDuty incident gain three agent
 > lanes — *how did we get here*, *who should I talk to*, *who owns this* —
 > answered about the one indexed item the page resolves to. The panel also stops
@@ -1221,9 +1675,9 @@ the editor structurally cannot.*
 
 ---
 
-## Phase C7 — The file you are looking at 🟢
+### Phase C7 — The file you are looking at 🟢
 
-### C7.1 A source file gains impact, expert and ownership · 🟢 · M — ✅ shipped
+#### C7.1 A source file gains impact, expert and ownership · 🟢 · M — ✅ shipped
 > **What** A GitHub, GitLab or Bitbucket file page (`.../blob/<ref>/<path>` and
 > the Bitbucket `/src/` equivalent) is a recognised surface. It gains **three**
 > agent lanes — *what breaks if this changes*, *who knows this file*, *who owns
@@ -1286,14 +1740,14 @@ the editor structurally cannot.*
 
 ---
 
-## Phase C8 — The answer has structure 🟢
+### Phase C8 — The answer has structure 🟢
 
 *Theme: the gateway has always sent two forms of an agent's answer on the same
 response — the flattened markdown paragraph the panel renders, and the typed
 object that paragraph was flattened from. The client has only ever read the
 first. This phase reads both, one lane at a time.*
 
-### C8.1 `why` becomes a timeline, and every lane gets gaps and provenance · 🟢 · M — ✅ shipped
+#### C8.1 `why` becomes a timeline, and every lane gets gaps and provenance · 🟢 · M — ✅ shipped
 > **What** `GET /v1/agents/runs/{id}` narrows into `LaneState.done` as a typed
 > `LaneFindings`, on the *why* lane first: a timeline grouped by kind
 > (`authorship`, `pull_request`, `ticket`, `discussion`, `driver`,
@@ -1352,7 +1806,7 @@ first. This phase reads both, one lane at a time.*
 > `CLAUDE.md`; it is in this repo's git history if the slicing rationale is
 > ever wanted.
 
-### C8.2 `glossary` and `decisions` gain their renderers · 🟢 · M — ✅ shipped
+#### C8.2 `glossary` and `decisions` gain their renderers · 🟢 · M — ✅ shipped
 > **What** Two more `LaneFindings` arms — the two whose findings carry a real
 > URL. *Define in Nimbus* now renders the term, its definition and where it
 > came from, a meta line (mentions, service spread, ranking score, last seen),
@@ -1390,7 +1844,7 @@ first. This phase reads both, one lane at a time.*
 > typed lane answer". The phase's design spec was pruned once C8 shipped and
 > lives on in git history.
 
-### C8.3 `expert`, `impact`, `ownership` and `catchup` gain their renderers · 🟢 · M — ✅ shipped
+#### C8.3 `expert`, `impact`, `ownership` and `catchup` gain their renderers · 🟢 · M — ✅ shipped
 > **What** The last four `LaneFindings` arms — every one of them link-less:
 > ranked reviewers with their evidence and the `personId`/`score` the markdown
 > flattening drops, impacted items grouped by category with hop counts,
@@ -1424,14 +1878,14 @@ first. This phase reads both, one lane at a time.*
 
 ---
 
-## Phase C9 — A title you can follow 🟢
+### Phase C9 — A title you can follow 🟢
 
 *Theme: `expert` and `catchup` have carried real item ids in their evidence
 since C8.3 shipped them link-less — link-less because the contract had no way
 to turn an id back into a URL. `GET /v1/items/resolve-ids` closes that gap —
 proposed and landed upstream as Nimbus#1464 and Nimbus#1465, and consumed here.*
 
-### C9.1 `expert` and `catchup`'s evidence titles become links · 🟢 · M — ✅ shipped
+#### C9.1 `expert` and `catchup`'s evidence titles become links · 🟢 · M — ✅ shipped
 > **What** The item ids `expert.ranked[].evidence[].itemId` and
 > `catchup.sections[].items[].itemId` already carried on the wire now resolve
 > to the URLs the index holds for them, and both lanes' titles render as
@@ -1486,7 +1940,7 @@ proposed and landed upstream as Nimbus#1464 and Nimbus#1465, and consumed here.*
 
 ---
 
-## Phase C10 — Before you ship it 🟢
+### Phase C10 — Before you ship it 🟢
 
 *Theme: `GET /v1/preflight/deploy` and `GET /v1/metrics/dora` are contracted,
 shipped, and sit on the gateway's public read-only table — reachable today,
@@ -1494,7 +1948,7 @@ with no new token scope and no re-pairing. The one thing blocking them was
 this client not knowing which Nimbus service the page in front of it belongs
 to; that gap is what this phase closes.*
 
-### C10.1 Deploy readiness: the service binding and the panel section · 🟢 · M — ✅ shipped
+#### C10.1 Deploy readiness: the service binding and the panel section · 🟢 · M — ✅ shipped
 > **What** A deploy-readiness section on a pull request or build page asks the
 > gateway `is this safe to ship right now?` and shows the verdict over three
 > checks — active P1 incidents, failing CI runs, merge conflicts — with each
@@ -1537,7 +1991,7 @@ to; that gap is what this phase closes.*
 > Full design: see [`docs/architecture.md`](./docs/architecture.md) under
 > "Deploy readiness (Phase C10)".
 
-### C10.2 The DORA metrics page · 🟢 · M — ✅ shipped
+#### C10.2 The DORA metrics page · 🟢 · M — ✅ shipped
 > **What** A `dora.html` page shows, for a bound service, the four DORA metrics
 > — deployment frequency, lead time for changes, change failure rate, MTTR —
 > plus pull requests merged and incidents opened: six rows, each a headline
@@ -1566,7 +2020,7 @@ to; that gap is what this phase closes.*
 > "Deploy readiness (Phase C10)" — "The DORA page: a headline from `/dora`, a
 > trend from `/stats`".
 
-### C10.3 The binding stops guessing · 🟢 · M — ✅ shipped
+#### C10.3 The binding stops guessing · 🟢 · M — ✅ shipped
 > **What** The bind form stops seeding itself with a guessed slug and asks the
 > gateway which service claims the repo, offering the candidates when more than
 > one does; Options gains a check that flags a stored binding the gateway no
@@ -1599,7 +2053,7 @@ to; that gap is what this phase closes.*
 > "Checking a stored binding for staleness: two messages, not one". C10.3 had
 > no design spec of its own.
 
-## Phase C11 — Gateway S4 features 🟢/🟡
+### Phase C11 — Gateway S4 features 🟢/🟡
 
 *Theme: the gateway's S4 work (deploy risk, the on-call brief, PR pre-review,
 incident records, outside-agent ledger rows) is mostly reachable from a page
@@ -1617,7 +2071,7 @@ socket, and an HTTP caller cannot claim those kinds. So every item here is a
 read, or a read-only brief run; none offers an approve, remediate or
 write button.
 
-### C11.1 Deploy risk on the deploy page · 🟢 · S — ✅ shipped
+#### C11.1 Deploy risk on the deploy page · 🟢 · S — ✅ shipped
 > **What** Show the advisory `risk` block that `GET /v1/preflight/deploy` now
 > carries beside the deploy-readiness verdict: `level` (`low`, `elevated`,
 > `high`, or `unknown`), the one-line `why`, and the four factors
@@ -1645,7 +2099,7 @@ write button.
 > used to render as "0 things to look at". The verdict line now names risk as
 > the reason.
 
-### C11.2 On-call brief on PagerDuty and incident pages · 🟢 · M — ✅ shipped
+#### C11.2 On-call brief on PagerDuty and incident pages · 🟢 · M — ✅ shipped
 > **What** On a PagerDuty or incident page, run the gateway's `oncall` agent
 > and render who is on call and what is open, using the structured renderers
 > the other lanes already have.
@@ -1666,7 +2120,7 @@ write button.
 > **Follow-up** Move `OncallBrief` and its guard into `@nimbus-dev/sdk`, then
 > replace this client's local `OncallFindings` projection with the SDK type.
 
-### C11.3 PR pre-review brief on pull-request pages · 🟡 · M
+#### C11.3 PR pre-review brief on pull-request pages · 🟡 · M
 > **What** On a pull-request page, a pre-review brief: files that usually
 > change together with this one, and the owner's own past review notes on this
 > repository.
@@ -1678,7 +2132,7 @@ write button.
 > **Approach** Once the route exists it is an agent lane like any other
 > (C11.2's shape); nothing is posted to the pull request, as on the gateway.
 
-### C11.4 Incident records on alert pages · 🟡 · M
+#### C11.4 Incident records on alert pages · 🟡 · M
 > **What** On an alert or incident page, show the gateway's assembled incident
 > record: the timeline, the change and chat lanes, and the ranked cascade.
 > **Depends** NEW gateway work: no HTTP read route exists for incident
@@ -1688,7 +2142,7 @@ write button.
 > Excellence phase; do not build against a guessed route. Whatever ships here
 > stays read-only: viewing a record is the most this client does with one.
 
-### C11.5 The Activity page learns the new ledger rows · 🟢 · S
+#### C11.5 The Activity page learns the new ledger rows · 🟢 · S
 > **What** `/v1/egress` now also carries rows for outside agents and for the
 > incident engine: source ids of the form `agent:<captureId>`, model and
 > chatops source types, and actions linked to an incident. The Activity page
@@ -1711,13 +2165,13 @@ write button.
 > new rows were read from gateway docs and source comments, not captured from a
 > live gateway.
 
-## Phase 1 — Trust you can see 🟢
+### Phase 1 — Trust you can see 🟢
 
 *Theme: turn the invisible privacy guarantee into a visible, provable feature —
 and stop the single most common annoyance (clipping the same page twice). Cheap,
 uniquely ours, and the fastest way to make the extension feel different.*
 
-### 1.1 Never-clip-twice · 🟢 · S — ✅ shipped
+#### 1.1 Never-clip-twice · 🟢 · S — ✅ shipped
 > **What** Opening the popup on a page Nimbus already has says so *before* you
 > clip: "You clipped this 3 days ago." with **Update clip** in place of **Clip
 > page**, or "Already in Nimbus from GitHub, updated 2 days ago." for an item a
@@ -1737,7 +2191,7 @@ uniquely ours, and the fastest way to make the extension feel different.*
 > **Done when** Met: an indexed page shows the line, a clipped one relabels the
 > button, and re-clipping still reports "Updated in Nimbus."
 
-### 1.2 "Where does my data go?" trust panel · 🟢 · S — ✅ shipped
+#### 1.2 "Where does my data go?" trust panel · 🟢 · S — ✅ shipped
 > **What** A plain, always-reachable panel stating: one destination
 > (`127.0.0.1`), no telemetry, no remote host, MIT + no runtime deps.
 > **Why it wows** The privacy pitch becomes something a user can *read and verify*,
@@ -1753,7 +2207,7 @@ uniquely ours, and the fastest way to make the extension feel different.*
 > the sites you have granted page access to, and the current settings, rather
 > than fixed copy. See [`docs/architecture.md`](./docs/architecture.md#discovery-connection-health-and-the-trust-panel).
 
-### 1.3 Show exactly what gets sent · 🟢 · M — ✅ shipped
+#### 1.3 Show exactly what gets sent · 🟢 · M — ✅ shipped
 > **What** A pre-send preview of the clip payload — title, URL, mode, tags, and a
 > body excerpt — before it leaves the browser.
 > **Why it wows** "Nothing leaves without you seeing it" is a promise you can now
@@ -1774,7 +2228,7 @@ uniquely ours, and the fastest way to make the extension feel different.*
 > reported length is of the **whole** body, so a cut excerpt can never
 > understate what leaves. Extended to fetch requests by **C4.2** above.
 
-### 1.4 Connection health at a glance · 🟢 · S — ✅ shipped
+#### 1.4 Connection health at a glance · 🟢 · S — ✅ shipped
 > **What** A live indicator: paired/unpaired, the origin, last-successful-clip
 > time, and pending-queue depth.
 > **Why it wows** The tool feels *alive* and honest — you always know its state.
@@ -1790,13 +2244,13 @@ uniquely ours, and the fastest way to make the extension feel different.*
 > Nimbus is even running. See
 > [`docs/architecture.md`](./docs/architecture.md#discovery-connection-health-and-the-trust-panel).
 
-## Phase 2 — Capture anything, cleanly 🟢
+### Phase 2 — Capture anything, cleanly 🟢
 
 *Theme: widen coverage and raise fidelity until "it didn't capture right" stops
 happening. Each item is client-side capture feeding the unchanged ingest
 endpoint.*
 
-### 2.1 PDF capture · 🟢 · M
+#### 2.1 PDF capture · 🟢 · M
 > **What** Clip a PDF open in the browser (local or remote) as readable text.
 > **Why it wows** PDFs are where most clippers give up. Papers, docs, and manuals
 > become first-class, searchable clips.
@@ -1809,7 +2263,7 @@ endpoint.*
 > is a read-it-later strength where the incumbents are already strong — it wins
 > us nothing on the surfaces the client is being built for.
 
-### 2.2 Video transcript capture · 🟢 · M
+#### 2.2 Video transcript capture · 🟢 · M
 > **What** Clip the transcript of a YouTube (and similar) video.
 > **Why it wows** Turns hours of video into searchable, quotable text in your index.
 > **Touches** `src/capture/capture-in-page.ts` (site-aware extractor).
@@ -1821,7 +2275,7 @@ endpoint.*
 > one. Kept because it is cheap and self-contained, not because it moves the
 > north star.
 
-### 2.3 Highlight-stitching · 🟢 · M
+#### 2.3 Highlight-stitching · 🟢 · M
 > **What** Collect several selections across a page into one coherent clip.
 > **Why it wows** Matches how people actually read — grab the three paragraphs that
 > matter, not the whole page or a single blob.
@@ -1846,14 +2300,14 @@ endpoint.*
 > clip, and **C5.3** is where it landed. See
 > `docs/architecture.md` (the design spec was pruned on delivery).
 
-### 2.4 Full-page vs. readable toggle · 🟢 · S
+#### 2.4 Full-page vs. readable toggle · 🟢 · S
 > **What** Let the user choose readable extraction or the full page content.
 > **Why it wows** Readability is great until it isn't — give the escape hatch.
 > **Touches** `src/popup/popup.ts`, `src/capture/capture-in-page.ts`.
 > **Done when** The user can switch capture shape per-clip; the choice is
 > remembered as a default.
 
-### 2.5 Faithful metadata & figures · 🟢 · M — ✅ shipped
+#### 2.5 Faithful metadata & figures · 🟢 · M — ✅ shipped
 > **What** Extract author, publish date, canonical URL, site name, and preserve
 > key figures/images references.
 > **Why it wows** A clip becomes a real record you can cite, not a de-styled dump.
@@ -1876,7 +2330,7 @@ endpoint.*
 > pages get `<meta>` tags only. See
 > `docs/architecture.md` (the design spec was pruned on delivery).
 
-### 2.6 Hard-page robustness · 🟢 · M
+#### 2.6 Hard-page robustness · 🟢 · M
 > **What** Reliable capture on SPAs, infinite-scroll, and lazy-rendered content.
 > **Why it wows** The pages that break other clippers just work.
 > **Touches** `src/capture/capture-in-page.ts`, `src/capture/fallback.ts`.
@@ -1888,12 +2342,12 @@ endpoint.*
 > unconnectored internal tools of **C3.2**; a connectored page should be synced,
 > never scraped harder.
 
-## Phase 3 — Capture at the speed of thought 🟢
+### Phase 3 — Capture at the speed of thought 🟢
 
 *Theme: strip every gram of friction from the capture gesture and from
 organizing after.*
 
-### 3.1 Command palette · 🟢 · M — ✅ shipped
+#### 3.1 Command palette · 🟢 · M — ✅ shipped
 > **What** A keyboard-summoned palette: clip · clip-selection · show-related ·
 > (later) ask · open options.
 > **Why it wows** Power-user speed; never hunt for a button again.
@@ -1913,7 +2367,7 @@ organizing after.*
 > in `docs/architecture.md` § The command palette (3.1) (the design spec was pruned
 > on delivery).
 
-### 3.2 One-press undo · 🟢 · S
+#### 3.2 One-press undo · 🟢 · S
 > **What** Undo the last clip immediately after it lands.
 > **Why it wows** Forgiving by default — wrong clip costs one keypress, not a trip
 > to the index.
@@ -1927,7 +2381,7 @@ organizing after.*
 > **Reframe** Lower priority — it protects the capture gesture, which is no
 > longer the primary one. Still a good first contribution.
 
-### 3.3 Smart tag suggestions + tag memory · 🟢 · M
+#### 3.3 Smart tag suggestions + tag memory · 🟢 · M
 > **What** Suggest tags as you clip — from your recently-used tags and from tags on
 > related indexed items.
 > **Why it wows** Organization becomes a tap, informed by your own history.
@@ -1940,7 +2394,7 @@ organizing after.*
 > **Reframe** Lower priority — tagging is a filing behaviour, and filing is not
 > what the client is for. Connector-sourced items arrive with their own metadata.
 
-### 3.4 Proactive related-on-landing · 🟢 · M — superseded, shipped as C1.3's ambient half
+#### 3.4 Proactive related-on-landing · 🟢 · M — superseded, shipped as C1.3's ambient half
 > **What** An unobtrusive ambient signal when you land on a page you have context
 > for ("3 related items in Nimbus"), expandable into the panel.
 > **Why it wows** Recall that finds *you* — the core magic, surfaced without a click.
@@ -1961,7 +2415,7 @@ organizing after.*
 > in Nimbus" that only fires when there is one real answer. See **C1.3** above
 > and `docs/architecture.md` (the design spec was pruned on delivery).
 
-### 3.5 Zero-config gateway discovery · 🟢 · S — ✅ shipped
+#### 3.5 Zero-config gateway discovery · 🟢 · S — ✅ shipped
 > **What** Find the local gateway automatically so pairing is the only setup step.
 > **Why it wows** Ten-second onboarding; the URL field disappears for most users.
 > **Touches** `src/shared/gateway.ts`, `src/options/options.ts`.
@@ -1980,13 +2434,13 @@ organizing after.*
 > [`src/shared/discovery.ts`](./src/shared/discovery.ts) and
 > [`docs/architecture.md`](./docs/architecture.md#discovery-connection-health-and-the-trust-panel).
 
-## Phase 4 — Ambient intelligence 🟢/🟡
+### Phase 4 — Ambient intelligence 🟢/🟡
 
 *Theme: make the related panel feel less like search results and more like a
 second memory. Mostly built on the existing `/related`; the deepest cuts need the
 engine to grow.*
 
-### 4.1 Richer related panel · 🟢/🟡 · M — ✅ shipped (open-in-Nimbus dropped)
+#### 4.1 Richer related panel · 🟢/🟡 · M — ✅ shipped (open-in-Nimbus dropped)
 > **What** Grouped, previewable related items (source type, snippet, date) with
 > open-in-Nimbus.
 > **Touches** `src/panel/panel-view.ts`, `src/shared/related.ts`.
@@ -2012,7 +2466,7 @@ engine to grow.*
 > change.
 > Design: `docs/architecture.md` (the design spec was pruned on delivery).
 
-### 4.2 Related-on-selection · 🟢 · S — ✅ shipped
+#### 4.2 Related-on-selection · 🟢 · S — ✅ shipped
 > **What** Highlight text → see what's related to *that*, not just the page.
 > **Touches** `src/panel/`, `src/background/service-worker.ts` (selection payload
 > already supported by `RelatedRequest`).
@@ -2025,17 +2479,17 @@ engine to grow.*
 > spends no agent run: the glossary lane appears for the same selection, but
 > collapsed and unasked.
 
-### 4.3 "You've read N things about this" · 🟡 · M
+#### 4.3 "You've read N things about this" · 🟡 · M
 > **What** A meaning-level ambient signal about a topic, not just page matches.
 > **Depends** a richer relevance/topic signal from the engine beyond the current
 > `/v1/clips/related` shape. **Propose in the gateway repo.**
 
-## Phase 5 — Ask your reading 🟡
+### Phase 5 — Ask your reading 🟡
 
 *Theme: the flagship AI feature — a question box answered from your own clips, on
 your machine. The client is straightforward; the retrieval surface is the work.*
 
-### 5.1 Ask-your-clips · 🟡 · L — superseded by C5.1
+#### 5.1 Ask-your-clips · 🟡 · L — superseded by C5.1
 > **Superseded, not delivered.** The dependency this item named —
 > `POST /v1/clips/ask` — does not exist upstream and, on the evidence of the
 > read that produced **C5.1**, will not. What landed instead is the staged
@@ -2060,9 +2514,9 @@ your machine. The client is straightforward; the retrieval surface is the work.*
 > hatch for "I have a question this page's lanes don't cover", built on whatever
 > invocation surface **C2.1** lands.
 
-## Phase 6 — Understand on clip 🟡
+### Phase 6 — Understand on clip 🟡
 
-### 6.1 Auto-tags + one-line summary on clip · 🟡 · M
+#### 6.1 Auto-tags + one-line summary on clip · 🟡 · M
 > **What** Every clip lands with suggested tags and a summary already attached.
 > **Why it wows** A clip is useful the *second* it's saved — no manual triage.
 > **Touches** `src/popup/popup.ts` (surface + accept suggestions),
@@ -2075,25 +2529,25 @@ your machine. The client is straightforward; the retrieval surface is the work.*
 > **Reframe** Lower priority — it rides on the capture path (**C3.2**) and
 > inherits its gating defects (**Nimbus#1005**/**#1006**).
 
-## Phase 7 — Search & resurface 🟡
+### Phase 7 — Search & resurface 🟡
 
-### 7.1 Search your clips from the toolbar · 🟡 · M
+#### 7.1 Search your clips from the toolbar · 🟡 · M
 > **What** Full-text/semantic search of your index from the popup — without opening
 > the main Nimbus app.
 > **Depends** **a search/browse endpoint** on the gateway. **Propose there first.**
 
-### 7.2 Resurfacing ("on this day", "continue reading") · 🟡 · M
+#### 7.2 Resurfacing ("on this day", "continue reading") · 🟡 · M
 > **What** Gentle resurfacing of past clips worth revisiting.
 > **Depends** a browse/query surface (shares 7.1's dependency).
 > **Reframe** Lower priority — a reading-library ritual. The client's version of
 > resurfacing is `agents.catchup` on a surface you have been away from (**C2.3**).
 
-## Phase 8 — Adopt the Nimbus SDK 🔵
+### Phase 8 — Adopt the Nimbus SDK 🔵
 
 *Theme: delete the duplication. This repo would be the first consumer and proof
 surface of an SDK gateway client.*
 
-### 8.1 Migrate onto the Nimbus SDK · 🔵 · L
+#### 8.1 Migrate onto the Nimbus SDK · 🔵 · L
 > **What** Replace hand-rolled `gateway-client.ts`, `handlers.ts`, and
 > `connection-store.ts` with SDK calls — identical behavior and invariants.
 > **Why it wows** Less surface to maintain, and the same client spine every Nimbus
@@ -2113,9 +2567,9 @@ surface of an SDK gateway client.*
 > of the same gateway running the same agents, the duplicated client spine stops
 > being tidiness and starts being the thing that keeps two surfaces in step.
 
-## Phase 9 — Extend the engine 🔵
+### Phase 9 — Extend the engine 🔵
 
-### 9.1 Register as a first-class capture source · 🔵 · L
+#### 9.1 Register as a first-class capture source · 🔵 · L
 > **What** The clipper registers with Nimbus as a capture source rather than only
 > calling it.
 > **Depends** the engine's plugin/registration story. **Propose / track in the
@@ -2124,9 +2578,9 @@ surface of an SDK gateway client.*
 > client the engine can address and notify — with capture as one of the things
 > it can offer. Unbuilt and unspecified on either side; this is a bet, not a plan.
 
-## Phase 10 — Reach 🔵
+### Phase 10 — Reach 🔵
 
-### 10.1 More browsers & surfaces · 🔵 · M
+#### 10.1 More browsers & surfaces · 🔵 · M
 > **What** Additional Chromium browsers and, where feasible, mobile, sharing the
 > same pure core.
 > **Why it wows** The same private recall, everywhere you read.
@@ -2136,7 +2590,7 @@ surface of an SDK gateway client.*
 
 ---
 
-## Good first clips
+### Good first clips
 
 New here? These are small, self-contained, high-value, and need nothing from
 another repo — ideal first contributions:
@@ -2167,7 +2621,7 @@ Each maps to the codebase via its **Touches** line. Read
 [`docs/architecture.md`](./docs/architecture.md) and
 [`docs/development.md`](./docs/development.md) first, then pick one.
 
-## Contributor guardrails
+### Contributor guardrails
 
 The vision is bold; these boundaries are not negotiable. A change that breaks one
 of these will not be accepted, no matter how good the feature.
@@ -2195,7 +2649,7 @@ Every PR runs `typecheck`, `lint`, `test`, `build`, and `check-build`, and the
 Playwright suite (`test:e2e`) in a second job (see
 [`CLAUDE.md`](./CLAUDE.md#commands)). Green is the bar.
 
-## Proposing a gateway-dependent feature
+### Proposing a gateway-dependent feature
 
 A 🟡 item is blocked on the Nimbus gateway growing a new surface. The client work
 can be *designed* and even *stubbed* here, but the contract is decided upstream:
@@ -2210,7 +2664,7 @@ can be *designed* and even *stubbed* here, but the contract is decided upstream:
 3. Once the surface ships and is versioned, the item flips 🟡 → 🟢 and the client
    consumes it. Never fork or fake the contract client-side.
 
-## Measures of success
+### Measures of success
 
 "Best clipper" is measurable. We hold ourselves to:
 
@@ -2231,7 +2685,7 @@ can be *designed* and even *stubbed* here, but the contract is decided upstream:
 - **Zero-leak** — provably one destination, no telemetry, verifiable by the trust
   surface and the source. Non-negotiable, not a metric to trade off.
 
-## Non-goals
+### Non-goals
 
 The vision is bold, but the boundaries are not. These keep us honest:
 
