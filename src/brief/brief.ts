@@ -13,6 +13,7 @@ import { isIndexSearchEnabled, setIndexSearchEnabled } from "../background/index
 import { onPermissionsAdded } from "../browser/permissions.ts";
 import { addBroadcastListener, sendMessage } from "../browser/runtime.ts";
 import type { CandidateTab } from "../browser/tabs.ts";
+import { BRIEF_CAPS } from "../shared/brief.ts";
 import type { BriefPick, PassageClearRequest, PassageDropRequest } from "../shared/messages.ts";
 import { groupKey, type PassageGroup } from "../shared/passage.ts";
 import { type BriefPreviewSource, buildBriefPreview } from "../shared/preview.ts";
@@ -72,6 +73,8 @@ let focusCustom = false;
 /** Shown until the user changes a pick; see `ASK_TAB_GONE`. */
 let notice: string | undefined;
 
+const ASK_TAB_FULL = `You already have the most sources a brief takes (${BRIEF_CAPS.maxSources}). Untick one to add the page you asked about.`;
+
 const ASK_TAB_GONE =
   "The page you asked about can't be read any more — it navigated or closed. Pick a tab below, or ask again from the page.";
 
@@ -129,6 +132,13 @@ function applyAskTab(): void {
   const tab = named.find((t) => t.id === id);
   if (tab === undefined) {
     notice = ASK_TAB_GONE;
+    return;
+  }
+  // The cap is the user's own picks' to fill: the ask never displaces one, and
+  // never lands on top of a full selection. Reachable when the ask waited out a
+  // failed tab list while the user picked collected passages.
+  if (selected.size >= BRIEF_CAPS.maxSources) {
+    notice = ASK_TAB_FULL;
     return;
   }
   const key = groupKey(tab.url);

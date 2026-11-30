@@ -1245,7 +1245,8 @@ build. Keys and clicks it sends are trusted input.
     question box open and focused. Type a question: the preview names the page.
     Switch to another tab and back: the box is still open and focused. Run the
     question: the page is captured although the site was never granted. Then
-    navigate the original tab to a different site and reload the brief page:
+    navigate the original tab to a different site that ALSO has no page-access
+    grant (a granted one keeps the tab readable) and reload the brief page:
     the page is no longer ticked and the "can't be read any more" notice shows.
     Do this in Chrome and in Firefox. (Playwright cannot press a `commands` key,
     and injection grants no `activeTab`.)

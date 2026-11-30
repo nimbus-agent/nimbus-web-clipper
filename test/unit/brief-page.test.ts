@@ -111,12 +111,37 @@ async function compose(): Promise<void> {
   await vi.waitFor(() => expect($("preview").hidden).toBe(false));
 }
 
+/**
+ * Window listeners added by the page module during a test.
+ *
+ * Every test imports a FRESH copy of brief.ts (`vi.resetModules()`), and each
+ * copy adds a `focus` listener to the one shared jsdom window. Left in place, a
+ * later test's `focus` makes every earlier copy reload too — and each paints its
+ * own stale state into the same `#composer`, so the last one to answer wins.
+ * They are recorded here and removed after each test.
+ */
+let windowListeners: Array<[string, EventListenerOrEventListenerObject, unknown]> = [];
+const realAddEventListener = window.addEventListener.bind(window);
+
 beforeEach(() => {
   harness = installChromeMock();
   harness.sendMessage.mockResolvedValue(TABS);
+  windowListeners = [];
+  window.addEventListener = ((
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions,
+  ) => {
+    windowListeners.push([type, listener, options]);
+    realAddEventListener(type, listener, options);
+  }) as typeof window.addEventListener;
 });
 
 afterEach(() => {
+  for (const [type, listener, options] of windowListeners) {
+    window.removeEventListener(type, listener, options as boolean | EventListenerOptions);
+  }
+  window.addEventListener = realAddEventListener;
   harness.restore();
   window.history.replaceState(null, "", "/brief.html");
 });
@@ -240,6 +265,47 @@ describe("asked about a page (?tab=)", () => {
     });
     window.dispatchEvent(new Event("focus"));
     await vi.waitFor(() => expect(checkbox(7).checked).toBe(true));
+  });
+
+  test("a deferred ask never takes the selection past the source cap", async () => {
+    // Enumeration fails, so the ask waits; meanwhile the user fills the cap from
+    // collected passages. When the list recovers, the page is NOT added on top —
+    // and none of the user's own picks is removed to make room.
+    const groups = Array.from({ length: 20 }, (_, i) => ({
+      url: `https://example.com/p${i}`,
+      title: `P${i}`,
+      passages: [{ url: `https://example.com/p${i}`, title: `P${i}`, text: `x${i}`, at: i }],
+    }));
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [],
+      passages: groups,
+      enumerationFailed: true,
+    });
+    window.history.replaceState(null, "", "/brief.html?tab=7");
+    document.body.innerHTML = FIXTURE;
+    vi.resetModules();
+    await import("../../src/brief/brief.ts");
+    await vi.waitFor(() =>
+      expect(
+        document.querySelectorAll('#composer input[type="checkbox"][value^="passages:"]'),
+      ).toHaveLength(20),
+    );
+    for (const g of groups) {
+      tick(pickBox(`passages:${g.url}`), true);
+    }
+    harness.sendMessage.mockResolvedValue({
+      ...TABS,
+      named: [{ id: 7, url: "https://example.com/b", title: "B" }],
+      passages: groups,
+    });
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(document.querySelector(".brief__notice")).not.toBeNull());
+    expect(checkbox(7).checked).toBe(false);
+    expect(
+      document.querySelectorAll('#composer input[type="checkbox"][value*=":"]:checked'),
+    ).toHaveLength(20);
+    expect(document.querySelector(".brief__notice")?.textContent).toContain("20");
   });
 
   test("the preselection is applied once: unticking survives a focus reload", async () => {
