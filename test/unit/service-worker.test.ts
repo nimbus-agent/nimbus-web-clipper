@@ -2553,6 +2553,32 @@ describe("ambient surfacing", () => {
       expect(calls[0]?.args?.[2]).toEqual({ kind: "deploy" });
     });
 
+    test("ask-page opens the brief page for the sender's own tab", async () => {
+      await loadWorker();
+      await harness.emitMessageFromTab({ kind: "ask-page" }, 7);
+      await settle();
+      expect(harness.tabsCreate).toHaveBeenCalledTimes(1);
+      expect(harness.tabsCreate).toHaveBeenCalledWith({
+        url: "chrome-extension://mock/brief.html?tab=7",
+      });
+    });
+
+    test("ask-page ignores a tabId in the payload", async () => {
+      await loadWorker();
+      await harness.emitMessageFromTab({ kind: "ask-page", tabId: 99 }, 7);
+      await settle();
+      expect(harness.tabsCreate).toHaveBeenCalledWith({
+        url: "chrome-extension://mock/brief.html?tab=7",
+      });
+    });
+
+    test("ask-page with no sender tab opens nothing", async () => {
+      await loadWorker();
+      await harness.emitMessage({ kind: "ask-page" });
+      await settle();
+      expect(harness.tabsCreate).not.toHaveBeenCalled();
+    });
+
     test("palette-intent with no sender tab injects nothing", async () => {
       await loadWorker();
       await harness.emitMessage({ kind: "palette-intent", intent: { kind: "deploy" } });

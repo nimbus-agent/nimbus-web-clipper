@@ -35,6 +35,7 @@ import {
   type ClipResponse,
   isAgentRunRequest,
   isAgentStateRequest,
+  isAskPageRequest,
   isBriefStartRequest,
   isCaptureRequest,
   isClipLookupRequest,
@@ -1580,6 +1581,17 @@ function routeSubRouters(message: unknown, respond: Respond, sender: SenderInfo)
  * `executeScript`'s `args` is exactly the closed shape and nothing else.
  */
 function routePalette(message: unknown, sender: SenderInfo): Routed {
+  if (isAskPageRequest(message)) {
+    // The tab is the sender's, never a field of the message. Opening the brief
+    // page needs no page access: the palette's keyboard command granted
+    // activeTab for this tab, which makes it a readable brief source until it
+    // navigates or closes.
+    const tabId = sender.tabId;
+    if (tabId !== undefined) {
+      openExtensionPage(`brief.html?tab=${tabId}`);
+    }
+    return false;
+  }
   if (isPaletteIntentRequest(message)) {
     const tabId = sender.tabId;
     if (tabId !== undefined) {

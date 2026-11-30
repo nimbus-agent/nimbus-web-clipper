@@ -26,6 +26,8 @@ export interface ChromeHarness {
   readonly alarmsClear: ReturnType<typeof vi.fn>;
   readonly tabsQuery: ReturnType<typeof vi.fn>;
   readonly tabsGet: ReturnType<typeof vi.fn>;
+  /** `chrome.tabs.create` — what `openExtensionPage` opens. Resolves `{ id: 999 }`. */
+  readonly tabsCreate: ReturnType<typeof vi.fn>;
   readonly tabsUpdatedListeners: Array<
     (tabId: number, changeInfo: { url?: string | undefined }, tab: { active?: boolean }) => void
   >;
@@ -132,6 +134,7 @@ export function installChromeMock(): ChromeHarness {
     ],
   );
   const tabsGet = vi.fn(async (_id: number) => ({ url: "https://github.com/acme/web/pull/482" }));
+  const tabsCreate = vi.fn(async (_props: { url?: string }) => ({ id: 999 }));
   const tabsUpdatedListeners: ChromeHarness["tabsUpdatedListeners"] = [];
   const tabsRemovedListeners: ChromeHarness["tabsRemovedListeners"] = [];
   const storageGet = vi.fn(
@@ -184,6 +187,7 @@ export function installChromeMock(): ChromeHarness {
 
   const fakeChrome = {
     runtime: {
+      getURL: (path: string): string => `chrome-extension://mock/${path}`,
       sendMessage,
       onMessage: {
         addListener: (cb: MessageListener): void => {
@@ -220,6 +224,7 @@ export function installChromeMock(): ChromeHarness {
     scripting: { executeScript },
     tabs: {
       query: tabsQuery,
+      create: tabsCreate,
       get: tabsGet,
       onUpdated: {
         addListener: (
@@ -372,6 +377,7 @@ export function installChromeMock(): ChromeHarness {
     alarmsClear,
     tabsQuery,
     tabsGet,
+    tabsCreate,
     tabsUpdatedListeners,
     tabsRemovedListeners,
     storageGet,
