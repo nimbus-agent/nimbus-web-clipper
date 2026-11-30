@@ -14,7 +14,10 @@ import {
   type EgressPartition,
   type EgressRow,
   type EgressVerdict,
+  isCallerBearing,
   type LedgerOutcome,
+  type PayloadHead,
+  parsePayloadHead,
 } from "../shared/egress.ts";
 import { formatAge } from "../shared/freshness.ts";
 import type { EgressFailure } from "../shared/messages.ts";
@@ -54,12 +57,40 @@ export type LedgerModel =
       readonly scopeGap?: ScopeGap;
     };
 
-const ACTION_LABELS: Record<ActionClass, string> = {
+/**
+ * What each class of row is called. A `Record` over the closed union, so a class
+ * added to `ActionClass` without a label here is a type error rather than an
+ * "undefined" on the page. `other` is absent because its label names the row's
+ * own type — see `actionLabel`.
+ */
+const ACTION_LABELS: Record<Exclude<ActionClass, "other">, string> = {
   "targeted-fetch": "Targeted fetch",
-  "agent-run": "Agent run",
   "background-sync": "Background sync",
-  other: "Other",
+  "agent-run": "Agent run",
+  "agent-brief-mcp": "Agent brief (MCP)",
+  "connector-action": "Connector action",
+  "chat-post": "Chat post",
+  "model-call": "Model call",
+  "browser-request": "Browser request",
+  "generated-tool": "Generated tool request",
+  "registry-fetch": "Extension registry fetch",
+  "federated-send": "Federated send",
+  "gateway-housekeeping": "Gateway housekeeping",
+  "gateway-started": "Gateway started",
+  "recovery-marker": "Recovery marker",
+  "retention-prune": "Retention prune",
 };
+
+/**
+ * The row's action, in words. An unknown type is NAMED — `Other (<type>)` —
+ * never a bare "Other": the gateway's type is the one thing we know about it.
+ * The string goes into `textContent` only; the CSS class comes from the closed
+ * `ActionClass` value, never from `sourceType`.
+ */
+export function actionLabel(row: EgressRow): string {
+  const cls = actionClass(row);
+  return cls === "other" ? `Other (${row.sourceType})` : ACTION_LABELS[cls];
+}
 
 /**
  * Why a read did not answer, in the user's terms.
@@ -127,28 +158,80 @@ function renderRow(
   const item = el("li", "ledger__row");
   item.append(el("span", "ledger__when", formatAge(row.timestamp, nowMs)));
   item.append(el("span", "ledger__service", row.destination));
-  item.append(el("span", "ledger__action", ACTION_LABELS[actionClass(row)]));
+  const cls = actionClass(row);
+  item.append(el("span", `ledger__action ledger__action--${cls}`, actionLabel(row)));
   if (row.resultStatus === "blocked") {
     item.append(el("span", "ledger__blocked", "Blocked"));
+  }
+  const head = parsePayloadHead(row);
+  if (head.incident !== undefined) {
+    // Text, never a link: the id is gateway-supplied and this client has no
+    // incident route to point at.
+    item.append(el("span", "ledger__incident", `Incident ${head.incident.id}`));
+  }
+  if (row.hitlStatus === "standing_approved") {
+    const rule = head.standingRule === undefined ? "" : ` · ${head.standingRule}`;
+    item.append(el("span", "ledger__standing", `Standing rule${rule}`));
   }
   // Only a fetch has an outcome to report. An agent run or a background sync has
   // no equivalent record, and printing "not recorded" against them would invent a
   // gap the ledger never claimed.
-  if (actionClass(row) === "targeted-fetch") {
+  if (cls === "targeted-fetch") {
     item.append(renderOutcome(outcome));
   }
-  if (row.sourceId === null) {
-    // Labelled, never guessed. An unlabelled row means the gateway could not say
-    // who asked — not that nobody did.
-    item.append(el("span", "ledger__unattributed", "Not attributable"));
-  } else if (ourLabel !== null && row.sourceId !== ourLabel) {
-    // In the All scope, "yours" and "another client's" rendered identically, so
-    // the view showed WHETHER a row was attributed without ever saying to WHOM.
-    // The label is gateway-supplied text, so it goes in via textContent like
-    // every other field.
-    item.append(el("span", "ledger__client", row.sourceId));
+  const who = attribution(row, ourLabel, head);
+  if (who !== null) {
+    item.append(who);
   }
   return item;
+}
+
+/**
+ * Who the row is about — or nothing, when its `sourceId` is not a caller.
+ *
+ * What `sourceId` holds depends on the type (a client label, an MCP client id,
+ * a session, a model name, a hashed chat channel, a coverage vector…), so the
+ * cell is chosen by type. Printing a model name or a session id as "another
+ * client" was the defect this replaces. Every string goes in via textContent.
+ */
+function attribution(
+  row: EgressRow,
+  ourLabel: string | null,
+  head: PayloadHead,
+): HTMLElement | null {
+  const id = row.sourceId;
+  if (id === null) {
+    // Labelled, never guessed — but only where a caller exists to be unknown.
+    // An unlabelled caller-bearing row means the gateway could not say who
+    // asked, not that nobody did; a registry fetch never had a caller.
+    return isCallerBearing(row) ? el("span", "ledger__unattributed", "Not attributable") : null;
+  }
+  switch (row.sourceType) {
+    case "http":
+    case "sync":
+      // In the All scope, "yours" and "another client's" rendered identically,
+      // so the view showed WHETHER a row was attributed without saying to WHOM.
+      return ourLabel !== null && id !== ourLabel ? el("span", "ledger__client", id) : null;
+    case "mcp":
+      return el("span", "ledger__source", `MCP client · ${id}`);
+    case "task":
+      // An outside agent by its own label, never its capture id. Any other task
+      // `sourceId` is a session id, which names nobody the reader knows.
+      if (!id.startsWith("agent:")) {
+        return null;
+      }
+      return el(
+        "span",
+        "ledger__agent",
+        head.agentLabel === undefined ? "Outside agent" : `Outside agent · ${head.agentLabel}`,
+      );
+    case "model":
+      return el("span", "ledger__source", `Model · ${id}`);
+    case "tool":
+      return el("span", "ledger__source", `Tool · ${id}`);
+    default:
+      return null;
+  }
 }
 
 /**

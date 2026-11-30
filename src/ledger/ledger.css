@@ -25,7 +25,11 @@ body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; }
 /* Both markers sit under the row's own columns rather than adding a fourth:
    they are exceptions, and an always-present empty column reads as a gap. */
 .ledger__blocked,
-.ledger__unattributed {
+.ledger__unattributed,
+.ledger__agent,
+.ledger__source,
+.ledger__incident,
+.ledger__standing {
   grid-column: 2 / -1;
   font-size: 12px;
   opacity: 0.75;
