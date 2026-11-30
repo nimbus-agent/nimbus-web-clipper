@@ -99,7 +99,7 @@ function headingSlugs(markdown: string): Set<string> {
     if (m === null) continue;
     const base = (m[1] ?? "")
       .toLowerCase()
-      .replaceAll(/[^a-z0-9 -]/g, "")
+      .replaceAll(/[^a-z0-9 _-]/g, "")
       .replaceAll(" ", "-");
     const n = seen.get(base) ?? 0;
     seen.set(base, n + 1);
@@ -124,11 +124,14 @@ describe("links into ROADMAP.md resolve", () => {
     const slugs = headingSlugs(roadmap);
     const broken: string[] = [];
     for (const file of filesThatLinkIntoTheRoadmap()) {
-      for (const m of readFileSync(file, "utf8").matchAll(/ROADMAP\.md#([a-z0-9-]+)/g)) {
+      // Capture the WHOLE fragment, up to whatever ends the link, so a valid prefix
+      // with trailing text (`#upstream-asks_missing`) or a capital is checked, not
+      // silently truncated to the part that happens to resolve.
+      for (const m of readFileSync(file, "utf8").matchAll(/ROADMAP\.md#([^)\s"'`>]+)/g)) {
         if (!slugs.has(m[1] ?? "")) broken.push(`${file.slice(ROOT.length + 1)} -> #${m[1]}`);
       }
     }
-    for (const m of roadmap.matchAll(/\]\(#([a-z0-9-]+)\)/g)) {
+    for (const m of roadmap.matchAll(/\]\(#([^)\s]+)\)/g)) {
       if (!slugs.has(m[1] ?? "")) broken.push(`ROADMAP.md -> #${m[1]}`);
     }
     expect(broken).toEqual([]);

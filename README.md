@@ -82,8 +82,10 @@ and the HTTP write surface is a fixed allowlist.
 every library clipped into them went with them. Each was a cloud service that
 owned your reading. Local-first is the durable answer, and the only one that can
 make privacy something you can *see* rather than a promise: the extension talks
-to one origin on `127.0.0.1`, keeps its one secret out of every page, shows
-exactly what it sends before it sends it, and reads back the gateway's own ledger
+to one origin on `127.0.0.1`, keeps its one secret out of every page, previews
+what a clip or a targeted fetch will send before it sends it (automatic page
+recognition, on the hosts you opt into, sends its lookup without one), and
+reads back the gateway's own ledger
 of what it went and fetched on your behalf — the fetch-and-index route is
 deliberately an audited **write** upstream (invariant I13), not a read.
 

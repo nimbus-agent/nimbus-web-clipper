@@ -381,6 +381,12 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |
 | A deep link into the desktop app for an item | "Open in Nimbus" from a lane | 9 · Desktop Distribution (proposed) | **no** |
+| A cost-series read for a service | N7.1 | 7 | the *Cost-to-change join* row exists; it names no route |
+| Feature-flag reads (state, age, staleness, owning service) | N8.3 | 8 | the flag rows exist; they name no route |
+| A service-catalog entity read (owner, on-call, repo, dashboards) | N8.4 | 8 | the *Backstage* row exists; it names no route |
+| Security-finding reads (scanner findings, `nimbus security`) | N12.2 | 12 | the scanner rows exist; they name no route |
+| Model- and RAG-health reads, or serving those briefs as `agents.*` | N13.1 | 13 | the rows exist; they name no route |
+| `deps update`, `maintainer` and `onboard` briefs served as `agents.*` | N12.1, N15.1, N19.2 | 12, 15, 19 | the rows exist; whether they will be HTTP-served is open |
 
 "Proposed" means this roadmap's suggestion of where the row fits; Nimbus decides.
 
@@ -390,6 +396,10 @@ Real work that closes no gateway gap. Capture improves what **Save** already
 does; ecosystem items change how the client is built or where it runs.
 
 ### Capture · client only
+*Highlight-stitching is not here because it shipped re-aimed: several passages
+collected across pages become **brief sources** ("Add to brief"), not one
+stitched clip. A single stitched clip was deliberately not built.*
+
 - **PDF capture** — clip a PDF open in the browser as readable text, with a
   graceful fallback for scanned PDFs (bundle a small extractor; no runtime deps).
 - **Video transcripts** — clip a video's transcript track when the page has one;
