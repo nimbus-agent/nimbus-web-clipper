@@ -26,8 +26,9 @@ suggests doing — an agent's finding, a deploy risk, the last change before an
 alert — but approving or carrying it out stays at the terminal or the desktop app.
 That is the gateway's own line: an HTTP caller cannot claim the `cli` or `ui`
 connection kinds that approvals and consent prompts need, and the HTTP write
-surface is a fixed allowlist (invariant I13: deployments, SCIM, admin policy,
-Teams events, clips, pairing, agent invoke, briefs and brief sources). Acting from
+surface is a fixed allowlist (invariant I13, `WRITE_ROUTE_ALLOWLIST`:
+deployments, SCIM, admin policy, Teams events, clips, pairing, briefs — create,
+sources, run, save — agent invoke and the targeted item fetch). Acting from
 the browser may come later; it would be a gateway decision first, then a roadmap
 item here.
 
@@ -73,7 +74,7 @@ browser user would otherwise switch to, where one exists.
 
 | Capability | CLI | HTTP route | Browser |
 | --- | --- | --- | --- |
-| An agent's answer about the page you are on | `nimbus why` / `impact` / `expert` / `catchup` / `decisions` | `POST /v1/agents/{agent}` (`agents`) | ✅ panel lanes |
+| An agent's answer about the page you are on | `nimbus why` / `impact` / `expert` / `owners` / `catchup` / `decisions` | `POST /v1/agents/{agent}` (`agents`) | ✅ panel lanes |
 | Who is on call and what changed, on an incident | `nimbus oncall` | `POST /v1/agents/oncall` (`agents`) | ✅ incident lane |
 | What a selected term means | `nimbus glossary` | `POST /v1/agents/glossary` (`agents`) | ✅ selection lane |
 | A question across tabs, passages and the index | — | `/v1/briefs*` (`briefs`) | ✅ brief page |

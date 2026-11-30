@@ -1,6 +1,6 @@
 // test/unit/clip-lookup.test.ts
 //
-// Never-clip-twice (roadmap 1.1): the worker's one-read lookup behind the
+// Never-clip-twice (architecture.md, "never-clip-twice"): the worker's one-read lookup behind the
 // popup's "You clipped this …" line. Every failure is `none` — the line is a
 // hint, never an error and never a reason to block a clip.
 import { describe, expect, test, vi } from "vitest";

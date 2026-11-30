@@ -1,5 +1,5 @@
 // src/popup/lookup-view.ts
-// The popup's never-clip-twice line (roadmap 1.1). Pure: a lookup reply and a
+// The popup's never-clip-twice line (architecture.md). Pure: a lookup reply and a
 // clock in, one sentence (or nothing) out.
 
 import { formatAge } from "../shared/freshness.ts";

@@ -302,7 +302,7 @@ export interface ResolvedItem extends ResolveCandidate {
  * Duplicated here rather than imported: the gateway is a SEPARATE repository, and
  * this extension ships with no `node_modules` ("bundled, no runtime deps"), so
  * there is nothing to import from and a vendored package would drift the same way
- * a literal does. Roadmap Phase 8 (the Nimbus SDK) is where a genuinely shared
+ * a literal does. The SDK gateway client (ROADMAP.md, Ecosystem) is where a genuinely shared
  * constant can live. If upstream renames either value, the captured-copy header
  * silently degrades to the ordinary resolved arm — it does not break, it stops
  * being honest. That is the failure mode to know about.

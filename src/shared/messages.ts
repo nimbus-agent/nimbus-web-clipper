@@ -153,7 +153,7 @@ export interface ResolveRequest {
  * sender's own tab, which the browser supplies and the page cannot forge.
  */
 /**
- * Never-clip-twice (roadmap 1.1): is the page the popup is open on already in
+ * Never-clip-twice (architecture.md, "never-clip-twice"): is the page the popup is open on already in
  * Nimbus? One `/v1/items/resolve` read, for ANY http(s) page — unlike
  * `resolve`, which answers only on a recognised product page and also starts
  * the roster and connector-health reads.
@@ -301,7 +301,7 @@ export interface UnpairRequest {
   readonly kind: "unpair";
 }
 
-/** Ask the service worker to find a local gateway (roadmap 3.5). */
+/** Ask the service worker to find a local gateway (architecture.md § Discovery). */
 export interface DiscoverRequest {
   readonly kind: "discover";
 }

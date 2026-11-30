@@ -402,7 +402,7 @@ async function resolveFileSurface(
 }
 
 /**
- * Never-clip-twice (roadmap 1.1): is this page already in Nimbus?
+ * Never-clip-twice (architecture.md, "never-clip-twice"): is this page already in Nimbus?
  *
  * ONE read — `resolveItem` on the page's own URL — for any http(s) page,
  * recognised or not: a blog post is the case that matters and `handleResolve`

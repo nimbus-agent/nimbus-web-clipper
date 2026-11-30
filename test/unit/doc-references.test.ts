@@ -134,3 +134,27 @@ describe("links into ROADMAP.md resolve", () => {
     expect(broken).toEqual([]);
   });
 });
+
+describe("code comments do not cite roadmap item numbers", () => {
+  test("no `roadmap <number>` or `Roadmap Phase <number>` in src/ or test/", () => {
+    // The roadmap holds only unbuilt work and was renumbered on 2026-11-30 (its
+    // "1.1" is now a different feature from the old "1.1"), so a number cited
+    // from code goes stale silently. Cite architecture.md for shipped work.
+    const offenders: string[] = [];
+    const walk = (dir: string): void => {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        if (statSync(full).isDirectory()) walk(full);
+        else if (entry.endsWith(".ts") && entry !== "doc-references.test.ts") {
+          const src = readFileSync(full, "utf8");
+          for (const m of src.matchAll(/roadmap(?: phase)? \d/gi)) {
+            offenders.push(`${full.slice(ROOT.length + 1)}: ${m[0]}`);
+          }
+        }
+      }
+    };
+    walk(resolve(ROOT, "src"));
+    walk(resolve(ROOT, "test"));
+    expect(offenders).toEqual([]);
+  });
+});

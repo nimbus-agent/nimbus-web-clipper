@@ -95,7 +95,7 @@ function markClipped(): void {
 }
 
 /**
- * Never-clip-twice (roadmap 1.1): ask, once, whether this page is already in
+ * Never-clip-twice (architecture.md, "never-clip-twice"): ask, once, whether this page is already in
  * Nimbus, and say so under the title. Silent on every failure — the worker
  * already folds them into `none` — and never in the way of a clip.
  */

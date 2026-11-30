@@ -829,8 +829,8 @@ gap, not this feature's. C1.4 closed it with built-in rows in the
 
 ## A second way into the panel (Phase C1.5)
 
-C1.3 shipped the panel behind `Alt+Shift+R`, and — as the roadmap's own
-2026-08-11 correction records — the popup's **Show related** button, which
+C1.3 shipped the panel behind `Alt+Shift+R`, and — as a 2026-08-11 correction
+to the old roadmap recorded (git history) — the popup's **Show related** button, which
 means the panel was never actually reachable by hotkey alone. What was still
 true is that `suggested_key` in the manifest is exactly that, a *suggestion*:
 when another extension already holds `Alt+Shift+R`, the browser leaves the

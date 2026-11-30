@@ -62,8 +62,8 @@ const Q_AGREE = "What do these agree on?";
 /**
  * The questions a tab set earns, from the SHAPE of what was recognised.
  *
- * This is what keeps the feature on the right side of the roadmap's "not a
- * generic ask box" non-goal: the surface leads with what it already knows about
+ * This is what keeps the feature on the right side of the roadmap's "no
+ * context-free ask box" non-goal: the surface leads with what it already knows about
  * the tabs, and free text is a collapsed control beside these, not the entry
  * point. Adding a question is one row.
  *
