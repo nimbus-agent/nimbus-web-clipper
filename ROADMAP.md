@@ -119,7 +119,7 @@ browser user would otherwise switch to, where one exists.
 | Capability | CLI | HTTP route | Browser |
 | --- | --- | --- | --- |
 | What the gateway did on your behalf | `nimbus prove` | `GET /v1/egress`, `/head`, `/verify`, `/prove` (`egress`) | ✅ Activity page |
-| Every kind of ledger row, named truthfully | — | same | [Phase 1](#12-the-activity-page-reads-every-ledger-row) |
+| Every kind of ledger row, named truthfully | — | same | ✅ Activity page |
 | The audit trail | `nimbus audit` | `GET /v1/audit` (`data`) | needs a scope → [Upstream asks](#upstream-asks) |
 
 ### Your index and your people
@@ -165,29 +165,6 @@ client already holds.*
 > **Done when** From any recognised or unrecognised page, palette → "Ask about this
 > page" → type → an answer with this page and the index as named sources.
 > **Depends** Nothing upstream.
-
-### 1.2 The Activity page reads every ledger row
-> **What** `/v1/egress` now carries rows for outside agents and the incident
-> engine: source ids `agent:<captureId>`, the `chatops`, `model`, `task`,
-> `browser`, `tool`, `registry`, `mcp`, `peer` and `session` source types, and
-> actions linked to an incident. Read each one honestly.
-> **Why** A ledger that files half its rows under "Other" is a trust page that
-> stops explaining.
-> **Touches** `src/shared/egress.ts` (`partitionRows`, `actionClass`),
-> `src/ledger/ledger-view.ts`.
-> **Approach** Classify an `agent:<captureId>` row by its prefix as an outside
-> agent's **before** the device-label match, so it is never "ours" even if a
-> device label happens to have that form (the gateway does not forbid it). Name
-> each source type instead of a bare "Other", and fall back to the raw type for
-> one the client does not know. The gateway writes `{"incident":{"id","version"}}`
-> first in an incident-linked row's payload summary: show it as text, never build
-> a link from it; a truncated or unparseable summary shows nothing rather than a
-> guess. `standing_approved` rows already parse (#144).
-> **Done when** Each new source type renders with a truthful class; a ledger with
-> none of them partitions and renders exactly as today; a fixture of each new
-> shape is in the tests.
-> **Depends** Nothing upstream. The wire shapes are read from the gateway source
-> (`egress/egress-record.ts`, `egress/egress-source-type.ts`), not captured live.
 
 ### 1.3 Team catch-up in the palette
 > **What** "What has my team been doing?" — `huddle` as a palette entry, rendering

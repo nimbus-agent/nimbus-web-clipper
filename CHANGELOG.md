@@ -8,7 +8,23 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+### Added
+
+- **The Activity page names every kind of row your gateway records.** Chat posts,
+  model calls, connector actions, browser and generated-tool requests, extension
+  registry fetches and the gateway's own restarts and retention prunes each have
+  their own name, instead of "Other". An outside agent acting through your
+  gateway is shown by the name it gave, and an action linked to an incident or
+  approved by a standing rule says so.
+
 ### Fixed
+
+- **The Activity page no longer calls things clients that are not.** A model, a
+  terminal session or a chat channel used to be shown as "another client", and
+  one that happened to share this browser's name could be counted as this
+  browser's own activity. Now only this browser's own requests count as yours.
+- **The activity summary in Options no longer counts gateway restarts and
+  retention prunes as outbound actions.**
 
 - **The Activity page no longer goes blank once a standing approval rule fires.**
   Gateways that can approve an action through a standing rule record it in the

@@ -2686,11 +2686,21 @@ writer, and a test pins its key set. Every row rendered comes from the gateway o
 that read. A local copy is the one thing the design forbids, because it could
 quietly disagree with the gateway's own `nimbus prove`.
 
-**Attribution is exact label match, never inference.** `partitionRows`
-(`src/shared/egress.ts`) splits a window into *ours* / *other clients* / *not
-attributable* on `sourceId` alone. Timing, destination and action class are
-deliberately ignored — any of them would let the page claim a row the ledger does
-not attribute. The label comes from the stored `Connection`, never from the
+**Attribution is exact label match, never inference — and only where `sourceId`
+names a caller.** `partitionRows` (`src/shared/egress.ts`) splits a window into
+*ours* / *other clients* / *not attributable*. What `sourceId` holds depends on
+the row's `sourceType`: a client label (`http`, `sync`), an MCP client id
+(`mcp`), a session or an outside agent's `agent:<captureId>` (`task`) — or, for
+every other type, something that is not a caller at all (a model name, a salted
+chat-channel hash, a tool id, a coverage vector, a boundary hash). So: a row whose
+type bears no caller is in *others*, even with a null `sourceId` (*not
+attributable* presumes someone asked); and **only `http` and `sync` rows can be
+ours**, because those are the only transports this browser originates. A session,
+MCP client or model that happens to share this browser's label is not this
+browser, and a browser labelled `agent:…` keeps its own rows — the `agent:` prefix
+is read only on `task` rows, the only ones the gateway writes it on. Timing,
+destination and action class are deliberately ignored — any of them would let the
+page claim a row the ledger does not attribute. The label comes from the stored `Connection`, never from the
 requesting page. Today every targeted fetch lands in *not attributable*, because
 the gateway hardcodes `sourceId: null` for them; `actionClass` reads `method`
 instead (`items.fetch` versus `sync.run`), which is how the page can still say a
@@ -2715,8 +2725,25 @@ which, from that page's evidence, is the same thing. The page never says
 
 Counts are of ACTIONS, never rows. The gateway's `rowsTotal` includes markers —
 boot markers and outcome markers alike — so the trust-panel summary counts the
-partition instead, and says "at least N" for both figures whenever the page is a
-truncated view of the window.
+partition through `countActions`, which also drops the `boot`, `prune` and
+`degraded` markers that reach the partition (the gateway's own
+`MARKER_SOURCE_TYPES`), and says "at least N" for both figures whenever the page
+is a truncated view of the window.
+
+**Every row is named, by what it is and who it is about.** `actionClass` maps
+each of the gateway's fifteen source types to a class (`Map`, not an object
+literal, so a gateway string like `constructor` finds nothing); `actionLabel`
+names it, and an unknown type is shown as `Other (<type>)`, never a bare "Other".
+The CSS modifier class comes only from the closed `ActionClass`, never from
+`sourceType`. The attribution cell is chosen by type: another client's label
+(`http`/`sync`), `MCP client · id`, `Outside agent · <its own label>` (read from
+the payload head, never the capture id), `Model · name`, `Tool · id`, or nothing
+— a session id, a chat hash and a marker's id name nobody the reader knows.
+`parsePayloadHead` reads the head the gateway writes first on `task` rows —
+`incident`, `agent`, `standingFire`, stripped from the action's own payload so
+none can be forged — and the page shows "Incident <id>" and "Standing rule ·
+<rule>" as text. A summary cut at the gateway's 256-unit cap is invalid JSON and
+yields no tag, never a guess.
 
 ## The command palette (3.1)
 
