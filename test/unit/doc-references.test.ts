@@ -20,17 +20,15 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 /**
  * Deliberately-dangling references: a path cited to say the document is GONE.
  *
- * `ROADMAP.md` cites the browser-gateway-client design spec precisely to explain that it
- * "was written and merged in the gateway repo — then pruned from that repo once the
- * feature it specified shipped", and that the briefs beneath it, "not that now-pruned
- * document, are the current authority". The citation is the point; resolving it is not.
+ * Empty today. Its one entry was the old `ROADMAP.md`'s citation of the
+ * browser-gateway-client design spec, made to say that spec had been pruned; the
+ * roadmap rewrite of 2026-11-30 dropped the citation, and the new roadmap cites no
+ * spec path at all.
  *
  * Add to this list only when the SURROUNDING PROSE tells the reader the file is gone.
  * A reference that merely happens to be broken belongs in the failure list, not here.
  */
-const INTENTIONALLY_PRUNED = new Set<string>([
-  "docs/superpowers/specs/2026-08-01-browser-gateway-client-design.md",
-]);
+const INTENTIONALLY_PRUNED = new Set<string>([]);
 
 /** Files that cite specs: the roadmap, the architecture reference, and source comments. */
 function filesThatCiteSpecs(): string[] {
