@@ -86,7 +86,13 @@ export type RunSubject =
    * key is the whole subject — ONE run shared across every page it is asked on,
    * and the gateway's fan-out to teammates runs once per TTL, not once per tab.
    */
-  | { readonly kind: "summoned" };
+  | { readonly kind: "summoned" }
+  /**
+   * A resource id asked about by the `janitor` lane. One run per ref, shared
+   * across pages. Like a term it is bounded only by what can be selected, so it
+   * shares the term's sub-budget (`MAX_STORED_TERM_RUNS`).
+   */
+  | { readonly kind: "resource"; readonly ref: string };
 
 export interface StoredRun {
   readonly subject: RunSubject;
@@ -107,6 +113,9 @@ function subjectValue(subject: RunSubject): string {
   if (subject.kind === "summoned") {
     return "";
   }
+  if (subject.kind === "resource") {
+    return subject.ref;
+  }
   if (subject.kind === "item") {
     return subject.id;
   }
@@ -119,6 +128,11 @@ function subjectValue(subject: RunSubject): string {
   return subject.kind === "file" ? `${subject.repo}${KEY_SEP}${subject.refAndPath}` : subject.term;
 }
 
+/** A subject bounded only by what the user can select: a term or a resource ref. */
+function isSelectionKeyed(subject: RunSubject): boolean {
+  return subject.kind === "term" || subject.kind === "resource";
+}
+
 function makeKey(subject: RunSubject, lane: AgentLane): string {
   return `${subject.kind}${KEY_SEP}${subjectValue(subject)}${KEY_SEP}${lane}`;
 }
@@ -129,6 +143,9 @@ function isRunSubject(v: unknown): v is RunSubject {
   }
   if (v["kind"] === "summoned") {
     return true;
+  }
+  if (v["kind"] === "resource") {
+    return typeof v["ref"] === "string";
   }
   if (v["kind"] === "item") {
     return typeof v["id"] === "string";
@@ -338,13 +355,14 @@ export function putRun(run: StoredRun, nowMs: number): Promise<void> {
     // Oldest write survives longest against the cap; evict by writtenAtMs, not
     // by incidental object-key insertion order.
     entries.sort(([, a], [, b]) => a.writtenAtMs - b.writtenAtMs);
-    // Terms are evicted against their OWN budget first, before the global cap is
-    // consulted at all — see MAX_STORED_TERM_RUNS. Doing it in this order is the
-    // whole point: an over-budget term must displace the oldest term, never the
-    // oldest item, however recently that term was written.
-    let termCount = entries.filter(([, e]) => e.subject.kind === "term").length;
+    // Selection-keyed subjects (terms and resource refs) are evicted against their
+    // OWN budget first, before the global cap is consulted at all — see
+    // MAX_STORED_TERM_RUNS. Doing it in this order is the whole point: an
+    // over-budget selection must displace the oldest selection, never the oldest
+    // item, however recently it was written.
+    let termCount = entries.filter(([, e]) => isSelectionKeyed(e.subject)).length;
     while (termCount > MAX_STORED_TERM_RUNS) {
-      const oldestTerm = entries.findIndex(([, e]) => e.subject.kind === "term");
+      const oldestTerm = entries.findIndex(([, e]) => isSelectionKeyed(e.subject));
       entries.splice(oldestTerm, 1);
       termCount -= 1;
     }

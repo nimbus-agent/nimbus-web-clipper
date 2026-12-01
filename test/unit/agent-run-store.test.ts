@@ -129,6 +129,57 @@ describe("agent-run-store", () => {
       }
     });
 
+    // A resource id is as unbounded as a term — anything selectable — so it shares
+    // the term's sub-budget and, like a term, never evicts an item.
+    it("counts resource subjects against the selection budget, never evicting an item", async () => {
+      await putRun(run("keep-me", "impact", NOW + 60_000), NOW);
+      const resourceRun = (ref: string) => ({
+        subject: { kind: "resource" as const, ref },
+        lane: "janitor" as const,
+        runId: `r_${ref}`,
+        state: { kind: "done" as const, brief: "B" },
+        expiresAtMs: NOW + 60_000,
+      });
+      await putRun(termRun("t0"), NOW + 1);
+      for (let i = 0; i < MAX_STORED_TERM_RUNS; i++) {
+        await putRun(resourceRun(`i-000${i}`), NOW + 10 + i);
+      }
+      expect(await getRun({ kind: "item", id: "keep-me" }, "impact", NOW)).not.toBeNull();
+      expect(await getRun({ kind: "term", term: "t0" }, "glossary", NOW)).toBeNull();
+      expect(await getRun({ kind: "resource", ref: "i-0000" }, "janitor", NOW)).not.toBeNull();
+    });
+
+    it("drops a malformed resource subject on read", async () => {
+      chrome.storage.local.set({
+        agentRuns: {
+          [realKey("resource", "i-0abc", "janitor")]: {
+            subject: { kind: "resource" },
+            lane: "janitor",
+            runId: "r",
+            state: { kind: "done", brief: "B" },
+            expiresAtMs: NOW + 1000,
+            writtenAtMs: NOW,
+          },
+        },
+      });
+      expect(await getRun({ kind: "resource", ref: "i-0abc" }, "janitor", NOW)).toBeNull();
+    });
+
+    it("round-trips a resource subject", async () => {
+      const subject = { kind: "resource" as const, ref: "arn:aws:s3:::x" };
+      await putRun(
+        {
+          subject,
+          lane: "janitor",
+          runId: "rr",
+          state: { kind: "done", brief: "B" },
+          expiresAtMs: NOW + 1000,
+        },
+        NOW,
+      );
+      expect(await getRun(subject, "janitor", NOW)).toMatchObject({ runId: "rr" });
+    });
+
     it("drops a malformed term subject on read", async () => {
       chrome.storage.local.set({
         agentRuns: {

@@ -735,6 +735,15 @@ type ResolveForAgent =
       readonly term: string;
     }
   | {
+      /** A resource lane (`janitor`): the selected resource id, and nothing from the page. */
+      readonly ok: true;
+      readonly scope: "resource";
+      readonly origin: string;
+      readonly token: string;
+      readonly label: string;
+      readonly ref: string;
+    }
+  | {
       /** A summoned lane (`huddle`): no page input at all, so nothing but the pairing. */
       readonly ok: true;
       readonly scope: "summoned";
@@ -768,7 +777,7 @@ type ResolveForAgent =
  * rather than a growing list of positional arguments — the third and fourth
  * (`itemId`, `term`) are optional and easy to transpose at a call site.
  */
-type LaneInvocation = Pick<AgentRunRequest, "lane" | "pageUrl" | "itemId" | "term">;
+type LaneInvocation = Pick<AgentRunRequest, "lane" | "pageUrl" | "itemId" | "term" | "resourceRef">;
 
 /**
  * The term-lane half of {@link resolveForAgent}, which shares no step with the page
@@ -829,6 +838,33 @@ async function resolveSummonedLane(
     return { ok: false, reason: "not_paired" };
   }
   return { ok: true, scope: "summoned", origin: conn.origin, token: conn.token, label: conn.label };
+}
+
+/**
+ * The resource-lane half of {@link resolveForAgent}: the selected ref and the
+ * pairing. No recogniser gate and no resolve — the ref is not a page property —
+ * in the same order as {@link resolveTermLane}: the missing input is named first
+ * (`no_resource`, the answer to a forged message), then `not_paired`.
+ */
+async function resolveResourceLane(
+  deps: Pick<AgentStateDeps, "getConnection">,
+  req: LaneInvocation,
+): Promise<ResolveForAgent> {
+  if (req.resourceRef === undefined) {
+    return { ok: false, reason: "no_resource" };
+  }
+  const conn = await deps.getConnection();
+  if (conn === null) {
+    return { ok: false, reason: "not_paired" };
+  }
+  return {
+    ok: true,
+    scope: "resource",
+    origin: conn.origin,
+    token: conn.token,
+    label: conn.label,
+    ref: req.resourceRef,
+  };
 }
 
 /** The `item` scope {@link resolveItemLane} answers with once it holds its one item —
@@ -920,6 +956,9 @@ async function resolveForAgent(
   }
   if (LANE_RULES[lane].input === "summoned") {
     return await resolveSummonedLane(deps);
+  }
+  if (LANE_RULES[lane].input === "resource") {
+    return await resolveResourceLane(deps, req);
   }
   const recognition = recognise(req.pageUrl, await deps.getOrigins());
   if (!recognition.ok) {
@@ -1023,7 +1062,11 @@ type AgentParams =
   /** The forge coordinate, unsplit — `requireFileParam`'s forge arm upstream. */
   | { service: string; repo: string; refAndPath: string }
   /** A summoned lane's body: nothing. `huddle`'s gateway defaults its own window. */
-  | Record<string, never>;
+  | Record<string, never>
+  /** A resource lane's body: the ref alone. `janitor`'s `idleDays`, `cleanupAction` and
+   *  `allowGaps` are never sent — the gateway's strict defaults stand, and this client
+   *  proposes no cleanup. */
+  | { resourceRef: string };
 
 function agentParams(
   lane: AgentLane,
@@ -1049,6 +1092,9 @@ function agentParams(
   }
   if (resolved.scope === "summoned") {
     return {};
+  }
+  if (resolved.scope === "resource") {
+    return { resourceRef: resolved.ref };
   }
   if (resolved.scope === "term") {
     // `{ term }` and nothing else. `agents.glossary` also accepts `limit`, and
@@ -1138,6 +1184,9 @@ function agentParams(
 function subjectFor(resolved: ResolveForAgent & { ok: true }): RunSubject {
   if (resolved.scope === "summoned") {
     return { kind: "summoned" };
+  }
+  if (resolved.scope === "resource") {
+    return { kind: "resource", ref: resolved.ref };
   }
   if (resolved.scope === "service") {
     return { kind: "service", service: resolved.service };

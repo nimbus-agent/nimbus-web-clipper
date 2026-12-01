@@ -2450,6 +2450,123 @@ describe("handleAgentRun — a summoned lane takes nothing from the page", () =>
   });
 });
 
+describe("handleAgentRun — a resource lane sends the ref and nothing else", () => {
+  const conn = { origin: "http://127.0.0.1:8765", token: "t", label: "chrome", pairedAt: 0 };
+  const REF = "arn:aws:s3:::legacy-reports";
+
+  function deps(seen: Array<{ agent: string; params: unknown }>, subjects: unknown[] = []) {
+    return {
+      getOrigins: async () => {
+        throw new Error("a resource lane must not consult the recogniser's origins");
+      },
+      getConnection: async () => conn,
+      resolveItem: async () => {
+        throw new Error("a resource lane must not resolve the page");
+      },
+      readAgentRoster: async () => ({ unavailable: true as const }),
+      invokeAgent: async (_o: string, _t: string, agent: string, params: unknown) => {
+        seen.push({ agent, params });
+        return { ok: true as const, runId: "r1" };
+      },
+      getRun: async () => null,
+      putRun: async (run: { subject: unknown }) => {
+        subjects.push(run.subject);
+      },
+    };
+  }
+
+  it("invokes janitor with exactly the ref, on a page no recogniser knows", async () => {
+    const seen: Array<{ agent: string; params: unknown }> = [];
+    const subjects: unknown[] = [];
+    const res = await handleAgentRun(deps(seen, subjects), {
+      kind: "agent-run",
+      lane: "janitor",
+      pageUrl: "https://console.aws.example/s3/buckets",
+      resourceRef: REF,
+    });
+    expect(res.state).toEqual({ kind: "running", runId: "r1" });
+    expect(seen).toEqual([{ agent: "janitor", params: { resourceRef: REF } }]);
+    expect(subjects).toEqual([{ kind: "resource", ref: REF }]);
+  });
+
+  it("forwards none of the message's other inputs", async () => {
+    const seen: Array<{ agent: string; params: unknown }> = [];
+    await handleAgentRun(deps(seen), {
+      kind: "agent-run",
+      lane: "janitor",
+      pageUrl: "https://github.com/a/b/pull/1",
+      resourceRef: REF,
+      itemId: "gh-1",
+      term: "canary",
+    });
+    expect(seen[0]?.params).toEqual({ resourceRef: REF });
+  });
+
+  it("still needs a pairing", async () => {
+    const seen: Array<{ agent: string; params: unknown }> = [];
+    const res = await handleAgentRun(
+      { ...deps(seen), getConnection: async () => null },
+      { kind: "agent-run", lane: "janitor", pageUrl: "https://example.com", resourceRef: REF },
+    );
+    expect(res.state).toEqual({ kind: "failed", reason: "not_paired" });
+    expect(seen).toEqual([]);
+  });
+
+  // Like `no_term`: the missing input is named first, even unpaired.
+  it("reports no_resource for a forged message without a ref, before pairing", async () => {
+    const seen: Array<{ agent: string; params: unknown }> = [];
+    const res = await handleAgentRun(
+      { ...deps(seen), getConnection: async () => null },
+      { kind: "agent-run", lane: "janitor", pageUrl: "https://example.com" },
+    );
+    expect(res.state).toEqual({ kind: "failed", reason: "no_resource" });
+    expect(seen).toEqual([]);
+  });
+
+  it("keeps two refs apart in the cache", async () => {
+    const subjects: unknown[] = [];
+    for (const ref of ["i-0aaa111", "i-0bbb222"]) {
+      await handleAgentRun(deps([], subjects), {
+        kind: "agent-run",
+        lane: "janitor",
+        pageUrl: "https://example.com",
+        resourceRef: ref,
+      });
+    }
+    expect(subjects).toEqual([
+      { kind: "resource", ref: "i-0aaa111" },
+      { kind: "resource", ref: "i-0bbb222" },
+    ]);
+  });
+
+  it("shares one ref's run across pages", async () => {
+    const stored: { subject: unknown; lane: string; state: unknown }[] = [];
+    const runDeps = {
+      ...deps([]),
+      putRun: async (run: { subject: unknown; lane: string; state: unknown }) => {
+        stored.push(run);
+      },
+    };
+    await handleAgentRun(runDeps, {
+      kind: "agent-run",
+      lane: "janitor",
+      pageUrl: "https://a.example/one",
+      resourceRef: REF,
+    });
+    const res = await handleAgentState(
+      {
+        ...runDeps,
+        getRun: async (subject: unknown, lane: string) =>
+          (stored.find(
+            (r) => JSON.stringify(r.subject) === JSON.stringify(subject) && r.lane === lane,
+          ) ?? null) as never,
+      },
+      { kind: "agent-state", lane: "janitor", pageUrl: "https://b.example/two", resourceRef: REF },
+    );
+    expect(res.state).toEqual({ kind: "running", runId: "r1" });
+  });
+});
+
 describe("handleAgentState", () => {
   const conn = { origin: "http://127.0.0.1:8765", token: "t", label: "chrome", pairedAt: 0 };
   const item = {
