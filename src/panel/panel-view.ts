@@ -278,6 +278,12 @@ export interface PanelState {
    */
   readonly navAway?: { readonly pinnedRef: string | null; readonly onReread: () => void };
   /**
+   * One line the panel owes the user about a gesture it could not carry out —
+   * today, "still used?" asked of a gateway that cannot answer it here. Rendered
+   * between the header and the lanes, as text, with `role="status"`.
+   */
+  readonly notice?: string;
+  /**
    * The pending "about to fetch" confirm target — set the moment the Fetch
    * button (or a rate-limited Try again) is clicked, cleared on Send or
    * Cancel. Rendered INSTEAD of `header`, in the same
@@ -1360,6 +1366,13 @@ export function renderShell(
   shell.append(renderShellTop(doc, state, onChoose, onFetch, onCapture, onRecapture));
   if (state.captureRefusal !== undefined) {
     shell.append(renderCaptureRefusal(doc, state.captureRefusal));
+  }
+  if (state.notice !== undefined) {
+    const notice = doc.createElement("p");
+    notice.className = "nimbus-related__status nimbus-panel__notice";
+    notice.setAttribute("role", "status");
+    notice.textContent = state.notice;
+    shell.append(notice);
   }
   if (state.navAway !== undefined) {
     shell.append(renderNavAway(doc, state.navAway));
