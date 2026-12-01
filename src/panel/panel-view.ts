@@ -27,6 +27,7 @@ import { renderExpertFindings } from "./findings/expert-view.ts";
 import { renderGlossaryFindings } from "./findings/glossary-view.ts";
 import { renderHuddleFindings } from "./findings/huddle-view.ts";
 import { renderImpactFindings } from "./findings/impact-view.ts";
+import { renderJanitorFindings } from "./findings/janitor-view.ts";
 import { renderOncallFindings } from "./findings/oncall-view.ts";
 import { renderOwnershipFindings } from "./findings/ownership-view.ts";
 import { renderGaps, renderProvenance } from "./findings/shared-view.ts";
@@ -954,13 +955,14 @@ export function renderCapturePreview(
  *
  * `itemUrls` is threaded through to `expert` and `catchup` ONLY — the two
  * lanes `itemIdsOf` (item-urls.ts) resolves ids for, and the only two whose
- * renderer accepts the map. The other seven keep the 3-argument signature:
- * `why`, `glossary`, `decisions` and `oncall` already carry a URL on the wire,
- * and `impact`/`ownership`/`huddle` have no item id to link at all (see
+ * renderer accepts the map. None of the other eight takes it: `why`,
+ * `glossary`, `decisions` and `oncall` already carry a URL on the wire, and
+ * `impact`/`ownership`/`huddle`/`janitor` have no item id to link at all (see
  * item-urls.ts's own comment) — so there is nothing for a map to add there, and
- * no reason to widen seven signatures that gain no new behaviour. `hasGaps` is
- * threaded to `huddle` ONLY, for the same reason: it is the one renderer whose
- * empty answer means something different when a gap says who was not asked.
+ * no reason to widen signatures that gain no new behaviour. `hasGaps` is
+ * threaded to `huddle` and `janitor` ONLY, for the same reason: they are the two
+ * fan-out answers whose empty result means something different when a gap says
+ * who was not asked. (`janitor` takes no `nowMs`: nothing in it is a timestamp.)
  */
 function renderFindings(
   doc: Document,
@@ -988,6 +990,8 @@ function renderFindings(
       return renderOncallFindings(doc, findings, nowMs);
     case "huddle":
       return renderHuddleFindings(doc, findings, nowMs, hasGaps);
+    case "janitor":
+      return renderJanitorFindings(doc, findings, hasGaps);
   }
 }
 

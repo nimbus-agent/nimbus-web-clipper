@@ -10,7 +10,7 @@ import { RESOLVE_IDS_MAX_BATCH, type ResolvedIdRow } from "./gateway-client.ts";
 
 /**
  * The item ids worth resolving out of one lane's findings — `expert`'s
- * evidence and `catchup`'s items, and `[]` for the other seven lanes.
+ * evidence and `catchup`'s items, and `[]` for the other eight lanes.
  *
  * **This is not an oversight to fill in later.** `why`, `glossary`,
  * `decisions` and `oncall` already carry a `url` on the wire (`WhyFinding.url`,
@@ -31,6 +31,8 @@ import { RESOLVE_IDS_MAX_BATCH, type ResolvedIdRow } from "./gateway-client.ts";
  *   Neither is anything `/v1/items/resolve-ids` could ever answer for.
  * - `huddle`'s items are a teammate's, federated from THEIR gateway as a title,
  *   snippet, service and time: no item id this gateway's index could resolve.
+ * - `janitor` answers about a resource id the user selected — a recency verdict,
+ *   with no item id at all.
  */
 export function itemIdsOf(findings: LaneFindings): readonly string[] {
   switch (findings.kind) {
@@ -45,6 +47,7 @@ export function itemIdsOf(findings: LaneFindings): readonly string[] {
     case "ownership":
     case "oncall":
     case "huddle":
+    case "janitor":
       return [];
   }
 }

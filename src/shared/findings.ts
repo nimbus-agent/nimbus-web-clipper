@@ -26,6 +26,8 @@ import type {
   GlossaryMatchedVia,
   HuddleContribution,
   ImpactFinding,
+  JanitorBrief,
+  JanitorPeerTouch,
   OwnershipCoverage,
   OwnershipTargetView,
   WhyChangeSubject,
@@ -394,7 +396,30 @@ export type LaneFindings =
   | CatchupFindings
   | OwnershipFindings
   | OncallFindings
-  | HuddleFindings;
+  | HuddleFindings
+  | JanitorFindings;
+
+/**
+ * The `janitor` lane's payload: a PROJECTION of the SDK's `JanitorBrief` — whether
+ * paired teammates' Nimbus has mentioned a resource id lately.
+ *
+ * Dropped: each touch's `peerId` (an opaque federation id, not a name),
+ * `cleanupAction` (this client never sends one, so it is always null), and
+ * `query.resourceRef` (the lane's title already names it). `query.idleDays` is KEPT,
+ * nested as on the wire for the guard's idempotence: it is the window the answer
+ * is about, and the copy says it rather than assuming the gateway's default.
+ */
+export type JanitorFindings = {
+  readonly kind: "janitor";
+  readonly query: { readonly idleDays: JanitorBrief["query"]["idleDays"] };
+  readonly idle: boolean;
+  readonly proposalSuppressed: boolean;
+  readonly peersClear: number;
+  readonly peersTouched: readonly {
+    readonly who: JanitorPeerTouch["who"];
+    readonly lastSeenDaysAgo: JanitorPeerTouch["lastSeenDaysAgo"];
+  }[];
+};
 
 /**
  * `itemId -> the URL the index holds for it`. Absent id = not resolved (either

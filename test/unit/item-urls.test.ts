@@ -15,6 +15,7 @@ import type {
   GlossaryFindings,
   HuddleFindings,
   ImpactFindings,
+  JanitorFindings,
   LaneFindings,
   OncallFindings,
   OwnershipFindings,
@@ -304,7 +305,7 @@ describe("itemIdsOf", () => {
     expect(itemIdsOf(findings)).toEqual(["github:acme/web#9", "github:acme/web#10", "jira:PROJ-1"]);
   });
 
-  it("returns [] for why, glossary, decisions, impact, ownership, oncall and huddle", () => {
+  it("returns [] for why, glossary, decisions, impact, ownership, oncall, huddle and janitor", () => {
     const why: WhyFindings = {
       kind: "why",
       findings: [],
@@ -391,7 +392,17 @@ describe("itemIdsOf", () => {
         },
       ],
     };
+    // A recency verdict about a resource id: no item id anywhere on it.
+    const janitor: JanitorFindings = {
+      kind: "janitor",
+      query: { idleDays: 14 },
+      idle: false,
+      proposalSuppressed: false,
+      peersClear: 1,
+      peersTouched: [],
+    };
     const cases: readonly LaneFindings[] = [
+      janitor,
       why,
       glossary,
       decisions,
