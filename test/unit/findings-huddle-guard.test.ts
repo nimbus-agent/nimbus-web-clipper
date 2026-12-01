@@ -42,8 +42,15 @@ describe("huddleFindingsFrom", () => {
           prs: [item()],
           tickets: [item({ title: "PROJ-12", service: "jira" })],
           incidents: [],
+          omitted: { prs: 0, tickets: 0, incidents: 0 },
         },
-        { who: null, prs: [], tickets: [], incidents: [item()] },
+        {
+          who: null,
+          prs: [],
+          tickets: [],
+          incidents: [item()],
+          omitted: { prs: 0, tickets: 0, incidents: 0 },
+        },
       ],
     });
     expect(JSON.stringify(f)).not.toContain("peer");
@@ -103,5 +110,55 @@ describe("huddleFindingsFrom", () => {
   it("rejects a missing query", () => {
     const { query: _q, ...rest } = validBrief();
     expect(huddleFindingsFrom(rest)).toBeUndefined();
+  });
+});
+
+// What the gateway really sends (Nimbus agents/huddle.ts + federation/query-gate.ts):
+// up to 50 items per peer PER NAMESPACE, each snippet up to 280 chars, and the same
+// peer's items pushed again for every namespace it answers in. The projection bounds
+// itself so an active team still fits the run store's findings budget.
+describe("huddleFindingsFrom bounds a real team's answer", () => {
+  const H = 3_600_000;
+  const many = (n: number, over: Record<string, unknown> = {}) =>
+    Array.from({ length: n }, (_, i) =>
+      item({ title: `PR ${i}`, modifiedAt: 1_000 * H - i * H, ...over }),
+    );
+  const brief = (contribution: Record<string, unknown>) => ({
+    ...validBrief(),
+    contributions: [
+      { peerId: "p", who: "Ada", prs: [], tickets: [], incidents: [], ...contribution },
+    ],
+  });
+
+  it("keeps the five newest items per group and counts the rest", () => {
+    const f = huddleFindingsFrom(brief({ prs: many(12).reverse() }));
+    const c = f?.contributions[0];
+    expect(c?.prs.map((i) => i.title)).toEqual(["PR 0", "PR 1", "PR 2", "PR 3", "PR 4"]);
+    expect(c?.omitted).toEqual({ prs: 7, tickets: 0, incidents: 0 });
+  });
+
+  it("drops the copies a second namespace adds, and does not count them as more", () => {
+    const f = huddleFindingsFrom(brief({ prs: [...many(3), ...many(3)] }));
+    expect(f?.contributions[0]?.prs).toHaveLength(3);
+    expect(f?.contributions[0]?.omitted.prs).toBe(0);
+  });
+
+  it("shortens a long snippet", () => {
+    const f = huddleFindingsFrom(brief({ prs: [item({ snippet: "x".repeat(280) })] }));
+    expect(f?.contributions[0]?.prs[0]?.snippet.length).toBeLessThanOrEqual(141);
+    expect(f?.contributions[0]?.prs[0]?.snippet.endsWith("…")).toBe(true);
+  });
+
+  it("stays idempotent once bounded", () => {
+    const once = huddleFindingsFrom(
+      brief({ prs: [...many(12), ...many(12)], tickets: many(2, { snippet: "y".repeat(280) }) }),
+    );
+    expect(huddleFindingsFrom(once as unknown as Record<string, unknown>)).toEqual(once);
+  });
+
+  it("rejects a malformed omitted count", () => {
+    expect(
+      huddleFindingsFrom(brief({ omitted: { prs: -1, tickets: 0, incidents: 0 } })),
+    ).toBeUndefined();
   });
 });

@@ -51,7 +51,14 @@ export function renderGaps(doc: Document, gaps: readonly GapNote[]): HTMLElement
   }
   const box = doc.createElement("div");
   box.className = "nimbus-findings__gaps";
+  // Identical gaps once: a fan-out agent repeats one per namespace it queried.
+  const seen = new Set<string>();
   for (const gap of gaps) {
+    const key = JSON.stringify([gap.category, gap.detail, gap.remediation]);
+    if (seen.has(key)) {
+      continue;
+    }
+    seen.add(key);
     const row = doc.createElement("p");
     row.className = "nimbus-findings__gap";
     const detail = doc.createElement("span");

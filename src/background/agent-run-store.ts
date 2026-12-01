@@ -260,6 +260,19 @@ const exclusively = createWriteChain();
  */
 export const MAX_FINDINGS_BYTES = 16 * 1024;
 
+/**
+ * The budget for a SUMMONED run (`huddle`): one answer about a whole team, where
+ * every other lane answers about one page. Raising it is bounded by construction —
+ * `{kind:"summoned"}` has no fields, so ONE such run exists per lane, adding at
+ * most 48 KB to the store's 256 KB worst case. The projection bounds the answer
+ * too (`huddleFindingsFrom`); this is what lets a team of ten keep its grouped view.
+ */
+export const MAX_SUMMONED_FINDINGS_BYTES = 64 * 1024;
+
+function findingsBudget(subject: RunSubject): number {
+  return subject.kind === "summoned" ? MAX_SUMMONED_FINDINGS_BYTES : MAX_FINDINGS_BYTES;
+}
+
 /** `findings` plus `itemUrls`, measured together — the map is counted in the
  *  SAME budget `findings` alone used to be measured against, never a bound of
  *  its own. `itemUrls` is `undefined` on every lane but `expert`/`catchup`
@@ -314,7 +327,7 @@ export function putRun(run: StoredRun, nowMs: number): Promise<void> {
   const bounded =
     run.state.kind === "done" &&
     run.state.findings !== undefined &&
-    findingsAndUrlsBytes(run.state.findings, run.state.itemUrls) > MAX_FINDINGS_BYTES
+    findingsAndUrlsBytes(run.state.findings, run.state.itemUrls) > findingsBudget(run.subject)
       ? { ...run, state: withoutFindings(run.state) }
       : run;
   return exclusively(async () => {
@@ -397,7 +410,7 @@ export function putItemUrls(
     // the map is measured on its own merit rather than skipped because its
     // usual companion is already gone.
     const bounded =
-      findingsAndUrlsBytes(found.state.findings, itemUrls) > MAX_FINDINGS_BYTES
+      findingsAndUrlsBytes(found.state.findings, itemUrls) > findingsBudget(found.subject)
         ? withoutFindings(merged)
         : merged;
     await storageSet(STORE_KEY, {

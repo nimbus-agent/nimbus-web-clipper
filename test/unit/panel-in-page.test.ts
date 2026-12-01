@@ -1405,10 +1405,10 @@ describe("panel-in-page capture state machine", () => {
     },
   };
 
-  // A genuinely unrecognised page — `handleResolve` never calls the gateway
-  // for one (its own `!recognition.ok` short-circuit), so a re-resolve of
-  // this exact response is what a real re-resolve after capturing here would
-  // actually return: the SAME miss, forever. See FIX 2 below.
+  // A genuinely unrecognised page — `handleResolve` never RESOLVES one (its own
+  // `!recognition.ok` short-circuit; paired, it reads only the agent roster), so a
+  // re-resolve of this exact response is what a real re-resolve after capturing
+  // here would actually return: the SAME miss, forever. See FIX 2 below.
   const UNRECOGNISED_RESOLVE = {
     kind: "resolve",
     ok: true,
@@ -1625,6 +1625,27 @@ describe("panel-in-page capture state machine", () => {
     expect(headerText()).toContain("Runbook");
     // Never claims connector/indexed status it does not have on this path.
     expect(panel.querySelector(".nimbus-related__capture")).toBeNull();
+  });
+
+  // A summon the roster refused is not a pending request: when a later reload of the
+  // same view (here, the re-resolve after a save) learns the gateway serves huddle,
+  // the lane must not appear unasked.
+  it("a refused summon does not surface on a later reload of the same view", async () => {
+    const sent: string[] = [];
+    const panel = await mountPanelWithScript(sent, {
+      resolve: [
+        { ...UNRECOGNISED_RESOLVE, offeredLanes: ["glossary"] },
+        { ...UNRECOGNISED_RESOLVE, offeredLanes: ["glossary", "huddle"] },
+      ],
+      capture: [{ kind: "capture", ok: true, capture: CAPTURE, preview: null }],
+      clip: [{ kind: "clip", ok: true, status: "created", bookmarked: true }],
+    });
+    applyIntent({ kind: "lane", lane: "huddle" });
+    await flush();
+    clickCapture(panel);
+    await flush();
+    expect(sent.filter((k) => k === "resolve")).toHaveLength(2);
+    expect(shadow()?.querySelector('[data-lane="huddle"]')).toBeNull();
   });
 
   // FIX 3 (review round 1): `ClipResponse`'s `queued` rides on the `ok:

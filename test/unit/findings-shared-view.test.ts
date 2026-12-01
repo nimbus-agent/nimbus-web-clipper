@@ -98,3 +98,16 @@ describe("renderEmptyLine", () => {
     expect(renderEmptyLine(document, "Nothing here.").textContent).toBe("Nothing here.");
   });
 });
+
+// The gateway repeats a gap once per namespace it queried (Nimbus huddle.ts
+// aggregateContributions), so the same sentence can arrive several times.
+describe("renderGaps de-duplicates", () => {
+  test("shows an identical gap once", () => {
+    const gap = {
+      category: "missing_connector" as const,
+      detail: "no paired peers — run `nimbus team pair`",
+    };
+    const box = renderGaps(document, [gap, gap, { ...gap, detail: "other" }]);
+    expect(box?.querySelectorAll(".nimbus-findings__gap")).toHaveLength(2);
+  });
+});

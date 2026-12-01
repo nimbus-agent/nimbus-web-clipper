@@ -1132,6 +1132,7 @@ describe("renderLaneBody", () => {
   });
 
   // The huddle view renders no gaps of its own; the lane body appends them once.
+  // ...and claims no "No activity" about teammates nobody could ask.
   test("a team catch-up with no paired teammates says so exactly once", () => {
     const gap = "no paired peers — run `nimbus team pair`";
     const el = renderLaneBody(
@@ -1146,7 +1147,7 @@ describe("renderLaneBody", () => {
       NOW,
     );
     expect(el.textContent?.split(gap)).toHaveLength(2);
-    expect(el.textContent).toContain("No activity from your team in the last 24 hours.");
+    expect(el.textContent).not.toContain("No activity");
     expect(el.querySelector("pre.nimbus-related__brief")).toBeNull();
   });
 

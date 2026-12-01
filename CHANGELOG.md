@@ -13,7 +13,9 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **What has my team been doing?** In the command palette (`Alt+Shift+K`), asks
   your paired teammates' gateways for their recent pull requests, tickets and
   incidents, and shows them in the panel — on any page, whenever your gateway
-  serves it. With no teammates paired, it says so and how to pair.
+  serves it. With no teammates paired, it says so and how to pair. It needs one
+  federation query run with `--namespace` at the terminal first; until then it
+  says no namespace is known.
 
 - **The Activity page names every kind of row your gateway records.** Chat posts,
   model calls, connector actions, browser and generated-tool requests, extension

@@ -336,6 +336,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | An `itemId` arm on the item agents (`why`, `impact`, `expert`, `ownership`) | Lanes that answer about the candidate picked on an ambiguous page, not the page URL again (see architecture.md, "Lanes that take an input") | 8, Wave 7 (proposed) | **no** |
 | Cancelling an agent run | A real Stop control on a running lane; a UI-only stop would lie | 8, Wave 7 (proposed) | **no** |
 | Deleting a just-made clip | One-press undo from the clip toast | 8, Wave 7 (proposed) | **no** |
+| `huddle` over HTTP discovers its namespaces from grants, and its gaps name no peer id or raw error | Team catch-up answers for a freshly paired owner, and an offline teammate is named, not identified (see architecture.md, "Summoned lanes") | 8, Wave 7 (proposed) | **no** |
 | A local-index mode for `ghost` and `conflicts` on a forge file | Who else is touching this file, without federation fan-out | 8, Wave 7 (proposed) | **no** |
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |

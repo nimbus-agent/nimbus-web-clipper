@@ -21,12 +21,19 @@ function findings(over: Partial<HuddleFindings> = {}): HuddleFindings {
     kind: "huddle",
     query: { sinceMs: 24 * HOUR },
     contributions: [
-      { who: "Ada", prs: [item()], tickets: [], incidents: [] },
+      {
+        who: "Ada",
+        prs: [item()],
+        tickets: [],
+        incidents: [],
+        omitted: { prs: 0, tickets: 0, incidents: 0 },
+      },
       {
         who: null,
         prs: [],
         tickets: [item({ title: "PROJ-12 Rotate keys", service: "jira" })],
         incidents: [item({ title: "Checkout 500s", service: "pagerduty" })],
+        omitted: { prs: 0, tickets: 0, incidents: 0 },
       },
     ],
     ...over,
@@ -72,7 +79,13 @@ describe("renderHuddleFindings", () => {
   test("treats markup in a title as text", () => {
     const f = findings({
       contributions: [
-        { who: "<b>x</b>", prs: [item({ title: "<img src=x>" })], tickets: [], incidents: [] },
+        {
+          who: "<b>x</b>",
+          prs: [item({ title: "<img src=x>" })],
+          tickets: [],
+          incidents: [],
+          omitted: { prs: 0, tickets: 0, incidents: 0 },
+        },
       ],
     });
     const root = renderHuddleFindings(document, f, NOW);
@@ -85,5 +98,29 @@ describe("renderHuddleFindings", () => {
     const root = renderHuddleFindings(document, findings({ contributions: [] }), NOW);
     expect(root.textContent).toBe("No activity from your team in the last 24 hours.");
     expect(root.querySelector(".nimbus-findings__gaps")).toBeNull();
+  });
+});
+
+describe("renderHuddleFindings — bounded groups and an honest empty window", () => {
+  test("says how many more a group had", () => {
+    const f = findings({
+      contributions: [
+        {
+          who: "Ada",
+          prs: [item()],
+          tickets: [],
+          incidents: [],
+          omitted: { prs: 7, tickets: 0, incidents: 0 },
+        },
+      ],
+    });
+    expect(renderHuddleFindings(document, f, NOW).textContent).toContain("and 7 more");
+  });
+
+  // A gap means someone could not be asked ("no paired peers", a peer offline):
+  // "No activity from your team" would then be a claim about people nobody asked.
+  test("makes no 'no activity' claim when the gateway reported a gap", () => {
+    const root = renderHuddleFindings(document, findings({ contributions: [] }), NOW, true);
+    expect(root.textContent).not.toContain("No activity");
   });
 });

@@ -1025,11 +1025,11 @@ exactly the shape each agent's own scope expects, no more.
   renderer for the lane that answered. `findings` narrows into `LaneState.done`
   as a typed `LaneFindings` — one arm per agent — and is rendered by a per-lane
   module under `src/panel/findings/`, never by `panel-view.ts` parsing `brief`
-  itself. **All eight lanes render it as of C11.2**: `why` (C8.1), `glossary`
+  itself. **All nine lanes render it as of Phase 1.3**: `why` (C8.1), `glossary`
   and `decisions` (C8.2), `expert`, `impact`, `ownership` and `catchup`
-  (C8.3), then `oncall` (C11.2) — see "The typed lane answer: projection, guard, renderer" below for
+  (C8.3), `oncall` (C11.2), then `huddle` (Phase 1.3) — see "The typed lane answer: projection, guard, renderer" below for
   how an arm is structured, and "What can be linked, and what cannot" for which
-  of the eight carry a URL, a resolvable id, or neither. The `textContent` rule
+  of the nine carry a URL, a resolvable id, or neither. The `textContent` rule
   above is unchanged; it now applies **per field** rather than to one blob — a
   `findings` string (`why`'s `title` and `detail`, `glossary`'s `definition`,
   `decisions`' `statement` and `rationale`, and every string field the other
@@ -1191,11 +1191,32 @@ gateway owner as intended for this agent.
   both clear it, like the term; the answer outlives both in the cache.
 - **The answer** follows the C8 pattern. `HuddleFindings` drops each
   contribution's `peerId` in the guard — an opaque federation id is not a name —
-  so the renderer shows `who`, or "A paired teammate". Items carry no URL and
-  none is built from a title, so there are no links. Gaps ("no paired peers —
-  run `nimbus team pair`") render once, from the lane body like every lane's; an
-  empty list renders "No activity from your team in the last <window>", the
-  window being the gateway's own `query.sinceMs`.
+  so a contribution shows `who`, or "A paired teammate". Gap text is the
+  gateway's own and rendered as sent: a gap about an unreachable teammate with no
+  display name names them by peer id, with the error the gateway saw (an upstream
+  ask). Items carry no URL and none is built from a title, so there are no links.
+  Gaps render from the lane body like every lane's, identical ones once (the
+  gateway repeats a gap per namespace it queried). An empty list with no gap
+  renders "No activity from your team in the last <window>", the window being the
+  gateway's own `query.sinceMs`; with a gap it renders nothing of its own, since
+  "no activity" would be a claim about teammates nobody could ask.
+- **Bounded.** The gateway sends up to 50 items per teammate per namespace —
+  repeated once per namespace — with 280-character snippets. The guard drops the
+  repeats, keeps each group's five newest (saying "and N more") and shortens
+  snippets to 140 characters; a summoned run's findings budget is 64 KB, not 16,
+  which is safe because only one summoned run exists. A team past that falls back
+  to the prose brief, like any lane over budget.
+- **Before it can answer.** Sent `{}`, the gateway asks the namespaces it has
+  already learned, and it learns one only from a federation query run with a
+  namespace at the terminal. Until then a paired owner sees "no known namespaces
+  — pass --namespace <name>": the gateway's words, aimed at the terminal. An
+  upstream ask: discover namespaces from grants over HTTP.
+- **On a recognised page whose resolve failed** (no `resolve` scope, a timeout)
+  the roster is not carried on the failure arm, so the team row is absent there —
+  fail-closed, and the user still has it on any other page.
+- **Exposure.** Like every lane, the answer renders in the panel's shadow root on
+  the page the user summoned it from. Here that is teammates' ticket and incident
+  titles, not the reader's own index.
 - **A dashboard whose connector is down** still shows a summoned lane: the
   connector-health gate blanks the lanes whose answers come from that connector,
   and a teammate's activity does not.
@@ -1879,13 +1900,14 @@ this reason.
 
 ### What can be linked, and what cannot (§4.6)
 
-Exhaustive inventory of every URL and every id across the eight lanes'
-findings, current as of 2026-09-08-a-title-you-can-follow:
+Exhaustive inventory of every URL and every id across the nine lanes'
+findings, current as of Phase 1.3:
 
 | carries a URL | carries a resolvable item id, resolved | carries neither |
 | --- | --- | --- |
 | `why.findings[].url`, `why.changeSubject.url`, `why.itemSubject.url` | `catchup.sections[].items[].itemId` | `impact` |
 | `decisions.entries[].evidence[].url` | `expert.ranked[].evidence[].itemId` | `ownership` |
+| | | `huddle` (a teammate's federated items: no id, no URL) |
 | `glossary.entries[].topSources[].url` | | |
 | `oncall.deployment.url`, `.change.url`, `.ciRun.url`, `.messages[].url`, `.priorIncidents[].url` | | |
 
@@ -1908,7 +1930,7 @@ a sibling of `findings` on the stored `done` state (same byte budget, see the
 straight into `findingLink` — a map miss (unresolved id, or no map at all on
 an older/un-scoped gateway) needs no branch of its own, because `findingLink`
 already renders plain text when its URL argument is absent or unsafe. The
-other six renderers keep their original signatures; only the two lanes that
+other seven renderers keep their original signatures; only the two lanes that
 gained a map take one.
 
 **Resolved once, cached with the run — and no version floor.** Resolution

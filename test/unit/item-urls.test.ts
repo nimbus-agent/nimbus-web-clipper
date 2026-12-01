@@ -387,6 +387,7 @@ describe("itemIdsOf", () => {
           prs: [{ title: "t", snippet: "s", service: "github", modifiedAt: 1 }],
           tickets: [],
           incidents: [],
+          omitted: { prs: 0, tickets: 0, incidents: 0 },
         },
       ],
     };

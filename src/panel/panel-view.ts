@@ -958,13 +958,16 @@ export function renderCapturePreview(
  * `why`, `glossary`, `decisions` and `oncall` already carry a URL on the wire,
  * and `impact`/`ownership`/`huddle` have no item id to link at all (see
  * item-urls.ts's own comment) — so there is nothing for a map to add there, and
- * no reason to widen seven signatures that gain no new behaviour.
+ * no reason to widen seven signatures that gain no new behaviour. `hasGaps` is
+ * threaded to `huddle` ONLY, for the same reason: it is the one renderer whose
+ * empty answer means something different when a gap says who was not asked.
  */
 function renderFindings(
   doc: Document,
   findings: LaneFindings,
   nowMs: number,
   itemUrls: ItemUrlMap | undefined,
+  hasGaps: boolean,
 ): HTMLElement {
   switch (findings.kind) {
     case "why":
@@ -984,7 +987,7 @@ function renderFindings(
     case "oncall":
       return renderOncallFindings(doc, findings, nowMs);
     case "huddle":
-      return renderHuddleFindings(doc, findings, nowMs);
+      return renderHuddleFindings(doc, findings, nowMs, hasGaps);
   }
 }
 
@@ -1005,7 +1008,8 @@ function renderDoneLaneBody(
   // byte bound, or a lane whose `LaneFindings` arm has not shipped. That
   // fallback is the existing code path, unchanged, and nothing announces it.
   if (state.findings !== undefined) {
-    box.append(renderFindings(doc, state.findings, nowMs, state.itemUrls));
+    const hasGaps = state.gaps !== undefined && state.gaps.length > 0;
+    box.append(renderFindings(doc, state.findings, nowMs, state.itemUrls, hasGaps));
   } else {
     const pre = doc.createElement("pre");
     pre.className = "nimbus-related__brief";

@@ -65,7 +65,8 @@ export interface LaneContext {
   /**
    * The lanes the paired gateway can serve on this page, or `null` to filter
    * nothing — a capability read that failed must leave this panel exactly as it
-   * rendered before capability discovery existed. Withholding every lane because
+   * rendered before capability discovery existed (a summoned lane is the
+   * exception: `null` hides it — see `lanesFor`). Withholding every lane because
    * we could not ask is a bigger claim than the one we missed.
    *
    * `null` is not the same as "we did not learn", and this module must not treat

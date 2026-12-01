@@ -1942,12 +1942,16 @@ function createPanel(
    * offer runs nothing and focuses the header.
    */
   function applyLaneIntent(lane: AgentLane): void {
-    // Asking IS what makes a summoned lane exist — added before the visibility
-    // check, which still decides (on the roster) whether it may show at all.
+    // Asking IS what makes a summoned lane exist — tried before the visibility
+    // check, which still decides (on the roster) whether it may show at all. A
+    // summon the roster refused is withdrawn, so a later reload of this view that
+    // learns the gateway serves it does not show it unasked.
+    const before = summoned;
     if (LANE_RULES[lane].input === "summoned" && !summoned.includes(lane)) {
       summoned = [...summoned, lane];
     }
     if (!visibleLanes(laneContext()).some((visible) => visible.lane === lane)) {
+      summoned = before;
       heading.focus();
       return;
     }

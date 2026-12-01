@@ -4,7 +4,7 @@
 //
 // A teammate is named by `who`, or "A paired teammate" when their gateway gave
 // no name. Never by peer id: that is an opaque federation id, not a name, and
-// the projection drops it before it gets here.
+// the projection drops it from every contribution before it gets here.
 //
 // No links. A federated item carries a title, a snippet, a service and a time -
 // no item id to resolve and no URL - and a link built from a title would be a
@@ -12,13 +12,13 @@
 //
 // Gaps are NOT rendered here: `renderDoneLaneBody` (panel-view.ts) appends them
 // after every lane's findings, so "no paired peers" would otherwise show twice.
-import type { HuddleFindings, HuddleItem } from "../../shared/findings.ts";
+import type { HuddleFindings, HuddleItem, HuddleOmitted } from "../../shared/findings.ts";
 import { formatAge, formatWindow } from "../../shared/freshness.ts";
 import { renderEmptyLine } from "./shared-view.ts";
 
 type Contribution = HuddleFindings["contributions"][number];
 
-const GROUPS: readonly (readonly [keyof Omit<Contribution, "who">, string])[] = [
+const GROUPS: readonly (readonly [keyof HuddleOmitted, string])[] = [
   ["prs", "Pull requests"],
   ["tickets", "Tickets"],
   ["incidents", "Incidents"],
@@ -68,22 +68,39 @@ function renderContribution(doc: Document, c: Contribution, nowMs: number): HTML
     for (const item of items) {
       group.append(renderItem(doc, item, nowMs));
     }
+    const more = c.omitted[key];
+    if (more > 0) {
+      const line = doc.createElement("p");
+      line.className = "nimbus-findings__item-detail";
+      line.textContent = `and ${more} more`;
+      group.append(line);
+    }
     block.append(group);
   }
   return block;
 }
 
+/**
+ * @param hasGaps - Whether the lane's answer carries gaps. With an empty list
+ * they mean someone could not be asked (no paired teammates, no known
+ * namespaces, a teammate offline), so "No activity from your team" would be a
+ * claim about people nobody asked: the gaps, rendered after, say it instead.
+ */
 export function renderHuddleFindings(
   doc: Document,
   findings: HuddleFindings,
   nowMs: number,
+  hasGaps = false,
 ): HTMLElement {
   const box = doc.createElement("div");
   box.className = "nimbus-findings";
 
   if (findings.contributions.length === 0) {
+    if (hasGaps) {
+      return box;
+    }
     // The gateway drops teammates with nothing in the window, so an empty list
-    // means "nothing from anyone". "Nobody answered" is a gap, rendered after.
+    // with no gap means "nothing from anyone".
     box.append(
       renderEmptyLine(
         doc,
