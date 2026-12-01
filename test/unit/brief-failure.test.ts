@@ -14,6 +14,8 @@ describe("briefFailureText", () => {
     ["unreachable", ["reach your gateway"]],
     ["url-changed", ["moved on"]],
     ["no_sources_captured", ["couldn't be read"]],
+    ["expired", ["no longer available"]],
+    ["server_error", ["try again"]],
   ])("%s reads in the user's words on both surfaces", (reason, phrases) => {
     for (const where of BOTH) {
       const text = briefFailureText(reason, where);

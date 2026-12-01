@@ -23,6 +23,8 @@ const FAILURE_TEXT: ReadonlyMap<string, string> = new Map(
     unreachable: "Couldn't reach your gateway — is Nimbus running?",
     "url-changed": "This tab has moved on — re-read the page first.",
     no_sources_captured: "The page couldn't be read, so there was nothing to answer from.",
+    expired: "This answer is no longer available — your gateway only keeps a brief for a while.",
+    server_error: "Nimbus hit an error answering this — try again.",
   }),
 );
 

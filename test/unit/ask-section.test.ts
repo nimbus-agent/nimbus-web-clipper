@@ -1,0 +1,358 @@
+// @vitest-environment jsdom
+// test/unit/ask-section.test.ts
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createAskSection } from "../../src/panel/ask/ask-section.ts";
+import type { BriefReport } from "../../src/shared/brief-report.ts";
+import type { ExtensionRequest } from "../../src/shared/messages.ts";
+
+const PAGE_URL = "https://github.com/acme/web/pull/482";
+const PAGE = {
+  url: PAGE_URL,
+  title: "Add retry budget",
+  questions: ["What does this change do?", "What could this change break?"],
+};
+const REPORT: BriefReport = {
+  summary: "It adds a retry budget.",
+  findings: [],
+  conflicts: [],
+  gaps: [],
+  synthesis: { model: "llama3", remote: false },
+};
+
+function storedRun(phase: unknown, extra: Record<string, unknown> = {}) {
+  return {
+    id: "b1",
+    question: "q",
+    declared: [{ url: PAGE_URL, title: "T" }],
+    phase,
+    expiresAtMs: 1,
+    surface: "panel",
+    ...extra,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Trusted events. `isTrusted` is [Unforgeable] — jsdom stamps `false` on every
+// dispatched event — so, as the palette's tests do, the section's listeners on
+// its host are recorded and invoked with a hand-built event carrying
+// `isTrusted: true`. Untrusted events are dispatched for real.
+// ---------------------------------------------------------------------------
+type Listener = (event: Event) => void;
+
+let host: HTMLElement;
+let outside: HTMLElement;
+let listeners: Map<string, Listener[]>;
+let send: ReturnType<typeof vi.fn>;
+let replies: Map<string, (msg: Record<string, unknown>) => unknown>;
+let timers: Array<{ fn: () => void; ms: number; cancelled: boolean }>;
+
+function trusted(type: string, target: Element): void {
+  const event = {
+    type,
+    target,
+    isTrusted: true,
+    preventDefault: () => undefined,
+    stopPropagation: () => undefined,
+  } as unknown as Event;
+  for (const l of listeners.get(type) ?? []) {
+    l(event);
+  }
+}
+
+function q<T extends HTMLElement = HTMLElement>(sel: string): T {
+  const found = host.querySelector<T>(sel);
+  if (found === null) throw new Error(`missing ${sel}`);
+  return found;
+}
+
+function sent(kind: string): Array<Record<string, unknown>> {
+  return send.mock.calls
+    .map((c) => c[0] as Record<string, unknown>)
+    .filter((m) => m["kind"] === kind);
+}
+
+async function flush(): Promise<void> {
+  for (let i = 0; i < 5; i++) {
+    await Promise.resolve();
+  }
+}
+
+/** Fires every live timer once, as one interval tick. */
+async function tick(): Promise<void> {
+  for (const t of timers.filter((x) => !x.cancelled)) {
+    t.fn();
+  }
+  await flush();
+}
+
+function make() {
+  return createAskSection(host, {
+    send: send as unknown as (msg: ExtensionRequest) => Promise<unknown>,
+    setTimer: (fn, ms) => {
+      const t = { fn, ms, cancelled: false };
+      timers.push(t);
+      return () => {
+        t.cancelled = true;
+      };
+    },
+    page: () => PAGE,
+  });
+}
+
+async function mounted(latest: unknown = { run: null }) {
+  replies.set("brief-panel-latest", () => latest);
+  const section = make();
+  section.mount();
+  await flush();
+  return section;
+}
+
+async function typeQuestion(text: string): Promise<void> {
+  const box = q<HTMLTextAreaElement>('[data-ask="question"]');
+  box.value = text;
+  trusted("input", box);
+  await flush();
+}
+
+beforeEach(() => {
+  document.body.replaceChildren();
+  outside = document.createElement("div");
+  host = document.createElement("div");
+  outside.append(host);
+  document.body.append(outside);
+  listeners = new Map();
+  const add = host.addEventListener.bind(host);
+  vi.spyOn(host, "addEventListener").mockImplementation((type, listener, options) => {
+    if (typeof listener === "function") {
+      listeners.set(type, [...(listeners.get(type) ?? []), listener as Listener]);
+    }
+    add(type, listener, options);
+  });
+  replies = new Map();
+  timers = [];
+  send = vi.fn(async (msg: Record<string, unknown>) => {
+    const reply = replies.get(String(msg["kind"]));
+    return reply === undefined ? undefined : reply(msg);
+  });
+});
+
+describe("mount", () => {
+  it("builds a collapsed section and asks once for this page's latest run", async () => {
+    await mounted();
+    const details = q<HTMLDetailsElement>("details");
+    expect(details.open).toBe(false);
+    expect(sent("brief-panel-latest")).toEqual([{ kind: "brief-panel-latest", pageUrl: PAGE_URL }]);
+    expect(host.querySelector('[data-ask="question"]')).not.toBeNull();
+  });
+
+  it("reopens on a running run and polls it", async () => {
+    await mounted({ run: storedRun({ kind: "running" }) });
+    expect(q<HTMLDetailsElement>("details").open).toBe(true);
+    expect(host.textContent).toContain("Your gateway is writing the answer.");
+    replies.set("brief-state", () => ({ run: storedRun({ kind: "running" }) }));
+    await tick();
+    expect(sent("brief-state")).toEqual([{ kind: "brief-state", id: "b1" }]);
+  });
+
+  it("reopens on a finished run's report", async () => {
+    await mounted({ run: storedRun({ kind: "done", report: REPORT }) });
+    expect(q<HTMLDetailsElement>("details").open).toBe(true);
+    expect(host.textContent).toContain("It adds a retry budget.");
+  });
+});
+
+describe("composing", () => {
+  it("a trusted suggestion click fills the question and sends nothing", async () => {
+    await mounted();
+    trusted("click", q('[data-ask="suggest"][data-index="1"]'));
+    expect(q<HTMLTextAreaElement>('[data-ask="question"]').value).toBe(PAGE.questions[1]);
+    expect(sent("brief-panel-start")).toEqual([]);
+  });
+
+  it("an untrusted suggestion click does nothing", async () => {
+    await mounted();
+    q('[data-ask="suggest"][data-index="0"]').click();
+    expect(q<HTMLTextAreaElement>('[data-ask="question"]').value).toBe("");
+  });
+
+  it("a trusted Ask sends the trimmed question about the pinned page, index off", async () => {
+    await mounted();
+    replies.set("brief-panel-start", () => new Promise(() => undefined));
+    await typeQuestion("  why?  ");
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    expect(sent("brief-panel-start")).toEqual([
+      { kind: "brief-panel-start", question: "why?", useIndex: false, pageUrl: PAGE_URL },
+    ]);
+    // In flight: there is no Ask to press again.
+    expect(host.querySelector('[data-ask="ask"]')).toBeNull();
+    expect(host.textContent).toContain("Reading this page…");
+  });
+
+  it("an untrusted Ask sends nothing", async () => {
+    await mounted();
+    await typeQuestion("why?");
+    q('[data-ask="ask"]').click();
+    await flush();
+    expect(sent("brief-panel-start")).toEqual([]);
+  });
+
+  it("typing updates Ask and the preview without rebuilding the textarea", async () => {
+    await mounted();
+    const box = q<HTMLTextAreaElement>('[data-ask="question"]');
+    expect(q<HTMLButtonElement>('[data-ask="ask"]').disabled).toBe(true);
+    await typeQuestion("why?");
+    expect(q<HTMLTextAreaElement>('[data-ask="question"]')).toBe(box);
+    expect(q<HTMLButtonElement>('[data-ask="ask"]').disabled).toBe(false);
+    expect(q('[data-ask="preview"]').textContent).toContain("why?");
+  });
+});
+
+describe("index search", () => {
+  it("an untrusted change reverts the box, and Ask still sends useIndex false", async () => {
+    await mounted();
+    replies.set("brief-panel-start", () => new Promise(() => undefined));
+    const box = q<HTMLInputElement>('[data-ask="use-index"]');
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+    expect(q<HTMLInputElement>('[data-ask="use-index"]').checked).toBe(false);
+    q<HTMLInputElement>('[data-ask="use-index"]').checked = true; // set, with no event at all
+    await typeQuestion("why?");
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    expect(sent("brief-panel-start")[0]?.["useIndex"]).toBe(false);
+  });
+
+  it("a trusted change turns it on for this ask", async () => {
+    await mounted();
+    replies.set("brief-panel-start", () => new Promise(() => undefined));
+    const box = q<HTMLInputElement>('[data-ask="use-index"]');
+    box.checked = true;
+    trusted("change", box);
+    await typeQuestion("why?");
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    expect(sent("brief-panel-start")[0]?.["useIndex"]).toBe(true);
+  });
+});
+
+describe("a run", () => {
+  async function asked(startReply: unknown) {
+    const section = await mounted();
+    replies.set("brief-panel-start", () => startReply);
+    await typeQuestion("why?");
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    return section;
+  }
+
+  it("polls brief-state every second until done, then stops", async () => {
+    await asked({ kind: "running", id: "b1" });
+    expect(timers.at(-1)?.ms).toBe(1_000);
+    replies.set("brief-state", () => ({ run: storedRun({ kind: "running" }) }));
+    await tick();
+    expect(host.textContent).toContain("Your gateway is writing the answer.");
+    replies.set("brief-state", () => ({
+      run: storedRun({ kind: "done", report: REPORT }, { truncated: ["T"] }),
+    }));
+    await tick();
+    expect(host.textContent).toContain("It adds a retry budget.");
+    expect(host.textContent).toContain("Shortened to fit: T.");
+    const polls = sent("brief-state").length;
+    await tick();
+    expect(sent("brief-state")).toHaveLength(polls);
+  });
+
+  it("a failed phase renders the failure", async () => {
+    await asked({ kind: "running", id: "b1" });
+    replies.set("brief-state", () => ({ run: storedRun({ kind: "failed", reason: "busy" }) }));
+    await tick();
+    expect(host.textContent?.toLowerCase()).toContain("three briefs");
+    expect(q('[data-ask="again"]').textContent).toBe("Ask again");
+  });
+
+  it.each<[string, () => unknown]>([
+    ["a vanished run", () => ({ run: null })],
+    ["a reply that is not a run", () => ({ kind: "failed", reason: "server_error" })],
+    [
+      "a rejected send",
+      () => {
+        throw new Error("Extension context invalidated.");
+      },
+    ],
+  ])("%s ends the poll with a failure line", async (_name, reply) => {
+    await asked({ kind: "running", id: "b1" });
+    replies.set("brief-state", reply);
+    await tick();
+    expect(host.querySelector(".nimbus-ask__error")).not.toBeNull();
+    expect(q('[data-ask="again"]').textContent).toBe("Ask again");
+    const polls = sent("brief-state").length;
+    await tick();
+    expect(sent("brief-state")).toHaveLength(polls);
+  });
+
+  it("a failed start shows its reason and the pages it could not read", async () => {
+    await asked({
+      kind: "failed",
+      reason: "no_sources_captured",
+      skipped: [{ title: "Page A", reason: "empty" }],
+    });
+    expect(host.textContent).toContain("couldn't be read");
+    expect(host.textContent).toContain("Page A");
+  });
+
+  it("a start answered done renders the report at once", async () => {
+    await asked({ kind: "done", id: "b1", report: REPORT, skipped: [], truncated: [] });
+    expect(host.textContent).toContain("It adds a retry budget.");
+    expect(timers.filter((t) => !t.cancelled)).toEqual([]);
+  });
+
+  it("Ask another returns to the composer with the question kept", async () => {
+    await asked({ kind: "done", id: "b1", report: REPORT, skipped: [], truncated: [] });
+    trusted("click", q('[data-ask="again"]'));
+    expect(q<HTMLTextAreaElement>('[data-ask="question"]').value).toBe("why?");
+  });
+});
+
+describe("lifetime", () => {
+  it("reset drops a late start reply and shows an empty composer", async () => {
+    let answer: (v: unknown) => void = () => undefined;
+    const section = await mounted();
+    replies.set(
+      "brief-panel-start",
+      () =>
+        new Promise((r) => {
+          answer = r;
+        }),
+    );
+    await typeQuestion("why?");
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    section.reset();
+    answer({ kind: "done", id: "b1", report: REPORT, skipped: [], truncated: [] });
+    await flush();
+    expect(host.textContent).not.toContain("It adds a retry budget.");
+    expect(q<HTMLTextAreaElement>('[data-ask="question"]').value).toBe("");
+  });
+
+  it("stop cancels the poll; nothing more is sent", async () => {
+    const section = await mounted({ run: storedRun({ kind: "running" }) });
+    section.stop();
+    const before = send.mock.calls.length;
+    await tick();
+    expect(send.mock.calls).toHaveLength(before);
+  });
+
+  it("keys typed in the section never reach the page", async () => {
+    await mounted();
+    const seen: string[] = [];
+    for (const type of ["keydown", "keyup", "keypress"]) {
+      outside.addEventListener(type, () => seen.push(type));
+    }
+    const box = q<HTMLTextAreaElement>('[data-ask="question"]');
+    for (const type of ["keydown", "keyup", "keypress"]) {
+      box.dispatchEvent(new KeyboardEvent(type, { key: "j", bubbles: true }));
+    }
+    expect(seen).toEqual([]);
+  });
+});
