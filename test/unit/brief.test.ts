@@ -3,6 +3,7 @@ import {
   BRIEF_CAPS,
   buildCreateBody,
   buildSourceBody,
+  pageQuestions,
   suggestQuestions,
   utf8Bytes,
 } from "../../src/shared/brief.ts";
@@ -142,5 +143,39 @@ describe("buildCreateBody", () => {
       title: `T${i}`,
     }));
     expect(buildCreateBody("q", sources, false).sources).toHaveLength(BRIEF_CAPS.maxSources);
+  });
+});
+
+describe("pageQuestions", () => {
+  const as = (kind: "build" | "issue" | "incident" | "file" | "doc" | "home"): Recognition => ({
+    ...(pr("1") as Extract<Recognition, { ok: true }>),
+    kind,
+  });
+  const GENERAL = ["What are the key points?", "What should I know before acting on this?"];
+
+  it("asks about a change on a PR", () => {
+    expect(pageQuestions(pr("1"))).toEqual([
+      "What does this change do?",
+      "What could this change break?",
+    ]);
+  });
+
+  it("asks what is being asked on an issue or an incident", () => {
+    const q = ["What is being asked here?", "What has already been tried?"];
+    expect(pageQuestions(issue("A-1"))).toEqual(q);
+    expect(pageQuestions(as("incident"))).toEqual(q);
+  });
+
+  it("asks why a build failed", () => {
+    expect(pageQuestions(as("build"))).toEqual([
+      "Why did this fail?",
+      "What changed since the last good run?",
+    ]);
+  });
+
+  it("falls back to general questions for everything else", () => {
+    for (const r of [as("file"), as("doc"), as("home"), unknown, null]) {
+      expect(pageQuestions(r)).toEqual(GENERAL);
+    }
   });
 });

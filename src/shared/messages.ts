@@ -334,7 +334,12 @@ export interface BriefTabsRequest {
  * is told, with no merge rule in the handler to get wrong.
  */
 export type BriefPick =
-  | { readonly kind: "tab"; readonly id: number }
+  /**
+   * `url`, when present, is the address the tab must STILL be on when the worker
+   * reads it — the panel names the page it is pinned to, and a tab that has moved
+   * on is dropped rather than read. Absent for the brief page's picks.
+   */
+  | { readonly kind: "tab"; readonly id: number; readonly url?: string }
   | { readonly kind: "passages"; readonly url: string };
 
 /**
@@ -359,6 +364,28 @@ export interface BriefStartRequest {
    * default silently — the one thing a control over egress must never do.
    */
   readonly useIndex: boolean;
+}
+
+/**
+ * Ask about the page the panel is on (Phase 1.1, panel half).
+ *
+ * There is no tab id here on purpose: the worker takes the tab from
+ * `sender.tabId`, never from the payload, so a content script can only ever
+ * ask about its own tab. `pageUrl` is the panel's pinned URL; the worker refuses
+ * when the tab has moved on from it. `useIndex` is required for the same reason
+ * `BriefStartRequest`'s is — an absent egress control must never default.
+ */
+export interface BriefPanelStartRequest {
+  readonly kind: "brief-panel-start";
+  readonly question: string;
+  readonly useIndex: boolean;
+  readonly pageUrl: string;
+}
+
+/** The newest panel run for `pageUrl`, so a reopened panel picks its answer back up. */
+export interface BriefPanelLatestRequest {
+  readonly kind: "brief-panel-latest";
+  readonly pageUrl: string;
 }
 
 /** Read a brief's current state. Read-only — never invokes. */
@@ -538,6 +565,8 @@ export type ExtensionRequest =
   | DiscoverRequest
   | BriefTabsRequest
   | BriefStartRequest
+  | BriefPanelStartRequest
+  | BriefPanelLatestRequest
   | BriefStateRequest
   | BriefSaveRequest
   | BriefLogRequest
@@ -1170,7 +1199,10 @@ function isBriefPick(v: unknown): v is BriefPick {
   }
   if (v["kind"] === "tab") {
     const id = v["id"];
-    return typeof id === "number" && Number.isInteger(id) && id >= 0;
+    const url = v["url"];
+    // The url is checked only when present: the brief page's picks carry none.
+    const urlOk = url === undefined || (typeof url === "string" && safeHttpUrl(url) !== null);
+    return typeof id === "number" && Number.isInteger(id) && id >= 0 && urlOk;
   }
   if (v["kind"] === "passages") {
     // safeHttpUrl, not `typeof === "string"`: the shipped scheme validation
@@ -1199,6 +1231,32 @@ export function isBriefStartRequest(v: unknown): v is BriefStartRequest {
     return false;
   }
   return picks.every(isBriefPick);
+}
+
+function isBriefQuestion(question: unknown): question is string {
+  return (
+    typeof question === "string" &&
+    question.trim() !== "" &&
+    question.length <= MAX_BRIEF_QUESTION_CHARS
+  );
+}
+
+function isSafePageUrl(url: unknown): url is string {
+  return typeof url === "string" && safeHttpUrl(url) !== null;
+}
+
+export function isBriefPanelStartRequest(v: unknown): v is BriefPanelStartRequest {
+  return (
+    isObject(v) &&
+    v["kind"] === "brief-panel-start" &&
+    isBriefQuestion(v["question"]) &&
+    typeof v["useIndex"] === "boolean" &&
+    isSafePageUrl(v["pageUrl"])
+  );
+}
+
+export function isBriefPanelLatestRequest(v: unknown): v is BriefPanelLatestRequest {
+  return isObject(v) && v["kind"] === "brief-panel-latest" && isSafePageUrl(v["pageUrl"]);
 }
 
 /**
