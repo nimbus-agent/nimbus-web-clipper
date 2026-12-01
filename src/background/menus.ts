@@ -11,6 +11,7 @@ export const MENU_CLIP_SELECTION = "clip-selection";
 export const MENU_SHOW_RELATED = "show-related";
 export const MENU_DEFINE = "define-selection";
 export const MENU_RELATED_TO_SELECTION = "related-to-selection";
+export const MENU_STILL_USED = "still-used-selection";
 export const MENU_ADD_PASSAGE = "add-passage";
 
 /**
@@ -40,7 +41,7 @@ export const MENU_ITEMS: readonly MenuItem[] = Object.freeze([
     title: "Show related in Nimbus",
     contexts: ["page", "link", "image", "selection"],
   },
-  // The two selection-only entries. `selection` alone, unlike `show-related`
+  // The selection-only lane entries. `selection` alone, unlike `show-related`
   // above: each needs the selected text to mean anything, and Chrome shows a
   // selection item only when there IS a selection, so this is the one context
   // where a narrow list is the correct one rather than a way to disappear.
@@ -50,6 +51,10 @@ export const MENU_ITEMS: readonly MenuItem[] = Object.freeze([
     title: "What's related to this?",
     contexts: ["selection"],
   },
+  // Selection-only for the same reason. Shown on EVERY selection — Chrome cannot
+  // hide an entry by what was selected — so a selection that is not a resource id
+  // is refused in the panel, where the copy can say why.
+  { id: MENU_STILL_USED, title: "Is this resource still used?", contexts: ["selection"] },
   // Selection-only, like the two lane-input entries above and for the same
   // reason: it is meaningless without selected text, and Chrome only offers a
   // selection item when there is some.
@@ -62,6 +67,7 @@ export type MenuAction =
   | "show-related"
   | "define-selection"
   | "related-to-selection"
+  | "still-used-selection"
   | "add-passage";
 
 /**
@@ -83,6 +89,8 @@ export function menuAction(menuItemId: string): MenuAction | null {
       return "define-selection";
     case MENU_RELATED_TO_SELECTION:
       return "related-to-selection";
+    case MENU_STILL_USED:
+      return "still-used-selection";
     case MENU_ADD_PASSAGE:
       return "add-passage";
     default:

@@ -870,7 +870,7 @@ describe("quick clip — context menu + shortcut routes", () => {
     await load();
 
     expect(harness.contextMenusRemoveAll).toHaveBeenCalled();
-    expect(harness.contextMenusCreate).toHaveBeenCalledTimes(6);
+    expect(harness.contextMenusCreate).toHaveBeenCalledTimes(7);
     const ids = harness.contextMenusCreate.mock.calls.map((c) => (c[0] as { id: string }).id);
     expect(ids).toEqual([
       "clip-page",
@@ -878,6 +878,7 @@ describe("quick clip — context menu + shortcut routes", () => {
       "show-related",
       "define-selection",
       "related-to-selection",
+      "still-used-selection",
       "add-passage",
     ]);
   });
@@ -891,7 +892,7 @@ describe("quick clip — context menu + shortcut routes", () => {
     await settle();
 
     expect(harness.contextMenusRemoveAll).toHaveBeenCalled();
-    expect(harness.contextMenusCreate).toHaveBeenCalledTimes(6);
+    expect(harness.contextMenusCreate).toHaveBeenCalledTimes(7);
   });
 
   test("clip-page command captures the active tab and posts a clip", async () => {
@@ -2858,6 +2859,7 @@ describe("show-related context menu", () => {
       "show-related",
       "define-selection",
       "related-to-selection",
+      "still-used-selection",
       "add-passage",
     ]);
   });
@@ -2912,6 +2914,23 @@ describe("the selection context menus", () => {
     expect(hookCalls()).toHaveLength(2);
     const last = hookCalls().at(-1) as { args: unknown[] };
     expect(last.args[2]).toEqual({ kind: "selection", text: "canary", intent: "related" });
+  });
+
+  test("still-used delivers the selection as a still-used intent", async () => {
+    await load();
+    harness.executeScript.mockClear();
+    harness.executeScript.mockResolvedValue([{ result: true }]);
+
+    harness.emitMenuClick("still-used-selection", 42, "arn:aws:s3:::legacy");
+    await settle();
+
+    expect(fileCalls()).toEqual([]);
+    const [arg] = hookCalls() as Array<{ args: unknown[] }>;
+    expect(arg?.args?.[2]).toEqual({
+      kind: "selection",
+      text: "arn:aws:s3:::legacy",
+      intent: "still-used",
+    });
   });
 
   test("targets the RIGHT-CLICKED tab", async () => {

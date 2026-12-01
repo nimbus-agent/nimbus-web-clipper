@@ -8,18 +8,32 @@ import {
   MENU_ITEMS,
   MENU_RELATED_TO_SELECTION,
   MENU_SHOW_RELATED,
+  MENU_STILL_USED,
   menuAction,
   registerMenus,
 } from "../../src/background/menus.ts";
 
+describe("the still-used entry", () => {
+  test("asks about a selection, by the spec's title", () => {
+    const item = MENU_ITEMS.find((i) => i.id === MENU_STILL_USED);
+    expect(item).toEqual({
+      id: "still-used-selection",
+      title: "Is this resource still used?",
+      contexts: ["selection"],
+    });
+    expect(menuAction(MENU_STILL_USED)).toBe("still-used-selection");
+  });
+});
+
 describe("MENU_ITEMS", () => {
-  test("declares exactly the six entries, ids matching the constants", () => {
+  test("declares exactly the seven entries, ids matching the constants", () => {
     expect(MENU_ITEMS.map((i) => i.id)).toEqual([
       MENU_CLIP_PAGE,
       MENU_CLIP_SELECTION,
       MENU_SHOW_RELATED,
       MENU_DEFINE,
       MENU_RELATED_TO_SELECTION,
+      MENU_STILL_USED,
       MENU_ADD_PASSAGE,
     ]);
   });
@@ -93,6 +107,7 @@ describe("registerMenus", () => {
       `create:${MENU_SHOW_RELATED}`,
       `create:${MENU_DEFINE}`,
       `create:${MENU_RELATED_TO_SELECTION}`,
+      `create:${MENU_STILL_USED}`,
       `create:${MENU_ADD_PASSAGE}`,
     ]);
   });
@@ -116,6 +131,7 @@ describe("registerMenus", () => {
       MENU_SHOW_RELATED,
       MENU_DEFINE,
       MENU_RELATED_TO_SELECTION,
+      MENU_STILL_USED,
       MENU_ADD_PASSAGE,
     ]);
   });

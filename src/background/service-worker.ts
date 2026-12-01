@@ -69,7 +69,7 @@ import {
   isUnpairRequest,
   type QueueResponse,
 } from "../shared/messages.ts";
-import type { PanelIntent } from "../shared/panel-host.ts";
+import type { PanelIntent, PanelSelection } from "../shared/panel-host.ts";
 import { removeGroup, removePassage } from "../shared/passage.ts";
 import type { AgentError, AgentLane, LaneState, Recognition } from "../shared/types.ts";
 import {
@@ -1057,8 +1057,15 @@ function openPanel(tabId?: number): void {
  * surprise, and the panel's own mount-time snapshot is a better guess than a
  * request built on nothing.
  */
+/** Which panel intent each selection menu entry sends. */
+const SELECTION_MENU_INTENT = {
+  "define-selection": "define",
+  "related-to-selection": "related",
+  "still-used-selection": "still-used",
+} as const satisfies Record<string, PanelSelection["intent"]>;
+
 function handleSelectionMenu(
-  action: "define-selection" | "related-to-selection",
+  action: "define-selection" | "related-to-selection" | "still-used-selection",
   tabId: number | undefined,
   selectionText: string | undefined,
 ): void {
@@ -1069,7 +1076,7 @@ function handleSelectionMenu(
     openPanel(tabId);
     return;
   }
-  const intent = action === "define-selection" ? "define" : "related";
+  const intent = SELECTION_MENU_INTENT[action];
   deliverIntent(tabId, { kind: "selection", text: selectionText, intent }).catch(() => undefined);
 }
 
@@ -1102,6 +1109,7 @@ addMenuClickListener((menuItemId, tabId, selectionText) => {
       return;
     case "define-selection":
     case "related-to-selection":
+    case "still-used-selection":
       handleSelectionMenu(action, tabId, selectionText);
       return;
     case "add-passage":
