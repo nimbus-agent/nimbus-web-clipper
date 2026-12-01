@@ -66,14 +66,17 @@ export function renderJanitorFindings(
   }
 
   if (findings.idle) {
-    const asked = plural(findings.peersClear, "teammate", "teammates");
     const window = plural(findings.query.idleDays, "day", "days");
+    const who =
+      findings.peersClear === 1
+        ? `The one teammate asked hasn't had it in their Nimbus in the last ${window}. `
+        : `None of the ${findings.peersClear} teammates asked has it in their Nimbus in the last ${window}. `;
     box.append(line(doc, "nimbus-findings__verdict", "No teammate has mentioned it lately."));
     box.append(
       line(
         doc,
         "nimbus-findings__item-detail",
-        `None of the ${asked} asked has it in their Nimbus in the last ${window}. ` +
+        who +
           "That's a hint, not proof — it checks paired teammates' indexes, not your own or the cloud. " +
           "Any cleanup is yours to do, from your console or with nimbus janitor; this extension never changes anything.",
       ),
@@ -82,7 +85,9 @@ export function renderJanitorFindings(
   }
 
   box.append(line(doc, "nimbus-findings__verdict", "Can't tell."));
-  if (findings.proposalSuppressed) {
+  // "Not every" only when some teammate DID answer: with nobody clear, the gateway's
+  // own gap ("no paired peers", an offline peer) is the whole explanation.
+  if (findings.proposalSuppressed && findings.peersClear > 0) {
     box.append(
       line(
         doc,

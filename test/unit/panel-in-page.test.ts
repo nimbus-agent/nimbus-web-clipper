@@ -5231,6 +5231,84 @@ describe("panel intents", () => {
       }
     });
 
+    // A definition the user ASKED for is not a mount snapshot: still-used must not
+    // wipe it, and must never leave its poll asking with no term.
+    it("keeps a definition the user asked for, and its poll keeps its term", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const sent = script({
+          resolve: () => OFFERING(["glossary", "janitor"]),
+          agentRun: (m) => ({
+            kind: "agent-state",
+            lane: m["lane"],
+            state: { kind: "running", runId: `r-${String(m["lane"])}` },
+          }),
+        });
+        await settled();
+        applyIntent({ kind: "selection", text: "canary", intent: "define" });
+        await vi.waitFor(() => expect(runs(sent)).toHaveLength(1));
+        applyIntent(stillUsed(REF));
+        await vi.waitFor(() => expect(runs(sent)).toHaveLength(2));
+        await vi.advanceTimersByTimeAsync(5_000);
+        const glossaryPolls = ofKind(sent, "agent-state").filter((m) => m["lane"] === "glossary");
+        expect(glossaryPolls.length).toBeGreaterThan(0);
+        expect(glossaryPolls.every((m) => m["term"] === "canary")).toBe(true);
+        expect(shadow()?.querySelector('[data-lane="glossary"]')).not.toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    // Superseded while the header loads: the withdrawn ask must not surface later.
+    it("a still-used superseded before the header lands leaves no janitor lane", async () => {
+      const held = heldResolve(OFFERING(["glossary", "janitor"]));
+      const sent = script({ resolve: held.resolve });
+      await loadPanel();
+      applyIntent(stillUsed(REF));
+      applyIntent({ kind: "selection", text: "canary", intent: "related" });
+      held.release();
+      await vi.waitFor(() => expect(headerText()).not.toContain("Checking Nimbus"));
+      await flush();
+      expect(janitor(shadow())).toBeNull();
+      expect(runs(sent).filter((m) => m["lane"] === "janitor")).toHaveLength(0);
+    });
+
+    // A → B → A: the first A's late answer must not land on the second A's lane —
+    // a sequence, not a ref comparison, is what guarantees that.
+    it("asking A, then B, then A again ignores the first A's late answer", async () => {
+      const releases: Array<(v: unknown) => void> = [];
+      const sent = script({
+        resolve: () => OFFERING(["janitor"]),
+        agentRun: () =>
+          new Promise((r) => {
+            releases.push(r);
+          }),
+      });
+      await settled();
+      applyIntent(stillUsed("i-0aaa111"));
+      await vi.waitFor(() => expect(runs(sent)).toHaveLength(1));
+      applyIntent(stillUsed("i-0bbb222"));
+      await vi.waitFor(() => expect(runs(sent)).toHaveLength(2));
+      applyIntent(stillUsed("i-0aaa111"));
+      await vi.waitFor(() => expect(runs(sent)).toHaveLength(3));
+      releases[0]?.({
+        kind: "agent-state",
+        lane: "janitor",
+        state: { kind: "done", brief: "FIRST A" },
+      });
+      await flush();
+      await flush();
+      expect(janitor(shadow())?.textContent).not.toContain("FIRST A");
+      releases[2]?.({
+        kind: "agent-state",
+        lane: "janitor",
+        state: { kind: "done", brief: "SECOND A" },
+      });
+      await flush();
+      await flush();
+      expect(janitor(shadow())?.textContent).toContain("SECOND A");
+    });
+
     it("a single-page-app navigation clears it", async () => {
       window.history.pushState({}, "", "/acme/web/pull/482");
       const sent = script({ resolve: () => ({ ...FOUND, offeredLanes: ["why", "janitor"] }) });

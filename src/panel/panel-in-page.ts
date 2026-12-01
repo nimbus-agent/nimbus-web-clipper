@@ -322,15 +322,16 @@ interface NimbusHost extends HTMLElement {
   [PANEL_STATE_HOOK]?: () => PanelHostState;
 }
 
+/** What the panel says when "still used?" cannot be asked here (spec §3). */
+const CANT_ANSWER_STILL_USED =
+  "Nimbus can't answer “still used?” here — pair this browser with your gateway, or check that your gateway offers it.";
+
 /**
  * Where an intent other than a lane or a selection lands focus, inside the
  * panel body. A `Record`, so a new `PanelIntent` arm without a target is a type
  * error here rather than an intent that silently focuses nothing. Each falls
  * back to the panel's heading when its target is not on screen.
  */
-/** What the panel says when "still used?" cannot be asked here (spec §3). */
-const CANT_ANSWER_STILL_USED =
-  "Nimbus can't answer “still used?” here — pair this browser with your gateway, or check that your gateway offers it.";
 
 const INTENT_FOCUS: Record<Exclude<PanelIntent["kind"], "selection" | "lane">, string> = {
   deploy: ".nimbus-deploy__title",
@@ -891,11 +892,10 @@ function createPanel(
    *  stops the loop rather than polling forever. */
   async function pollLane(lane: AgentLane): Promise<void> {
     const gen = generation;
+    // A resource lane's poll can never go out without its ref: every change of
+    // `resource` bumps `resourceSeq` and clears this lane's timer (`takeStillUsed`,
+    // `reread`), so a poll only ever runs for the ref its run was sent with.
     const seq = resourceSeq;
-    if (LANE_RULES[lane].input === "resource" && resource.kind !== "ready") {
-      // Never a poll without the ref: the worker would answer `no_resource`.
-      return;
-    }
     let res: unknown;
     try {
       // The SAME extra input the run sent — the two messages key one cache
@@ -1908,7 +1908,9 @@ function createPanel(
    *    lane must never run against a different item than the pinned one.
    * 2. A selection goes straight to `applySelection`, even while the header is
    *    loading — today's menu behaviour; it sets `term` before it paints or runs.
-   *    It also drops any parked intent: the last gesture wins.
+   *    It also drops any parked intent: the last gesture wins. The exception is a
+   *    `still-used` selection, which parks like a lane intent: the roster decides
+   *    whether its lane may exist, so nothing is sent before the header lands.
    * 3. Anything else waits in `pendingIntent` while the header is loading.
    * 4. Otherwise it is applied now (`applyResolvedIntent`).
    */
@@ -1946,13 +1948,19 @@ function createPanel(
   function applyOnPinnedItem(intent: PanelIntent): void {
     if (intent.kind === "selection" && intent.intent === "still-used") {
       pendingIntent = null;
-      takeStillUsed(intent.text);
       if (header.kind === "loading") {
         // Unlike `define`, this waits for the header: the roster decides whether
         // the lane may exist at all, and nothing may be sent before it is known.
+        // The resource is NOT taken yet — a gesture that supersedes this one before
+        // the header lands must leave no janitor lane behind — but the snapshot term
+        // is dropped now, so no Definition lane flashes up meanwhile.
+        dropSnapshotTerm();
+        notice = null;
+        paint();
         pendingIntent = intent;
         return;
       }
+      takeStillUsed(intent.text);
       applyStillUsed();
       return;
     }
@@ -1987,15 +1995,28 @@ function createPanel(
   }
 
   /**
-   * Take in a "still used?" selection: it REPLACES the term (a fresh mount's
-   * snapshot of the same selection must not leave a Definition lane beside it)
-   * and becomes the resource. A different question than the one on screen
+   * Drop a term nobody asked about — a fresh mount's snapshot of the live
+   * selection, whose glossary lane was never run. A definition the user DID ask
+   * for (its lane has left `collapsed`) is kept, poll and all: a still-used
+   * gesture answers a different question, and must not wipe this one or leave its
+   * poll asking with no term.
+   */
+  function dropSnapshotTerm(): void {
+    if (laneState.glossary.kind === "collapsed") {
+      term = { kind: "none" };
+      clearLanePoll("glossary");
+    }
+  }
+
+  /**
+   * Take in a "still used?" selection: it drops the mount snapshot's term (see
+   * `dropSnapshotTerm`) and becomes the resource. A different question than the one on screen
    * supersedes it: the old run's latch and poll timer are dropped, its answers
    * will be discarded (`resourceSeq`), and the lane starts again from collapsed.
    */
   function takeStillUsed(text: string): void {
     const next = resourceStateFrom(text);
-    term = { kind: "none" };
+    dropSnapshotTerm();
     notice = null;
     if (JSON.stringify(next) !== JSON.stringify(resource)) {
       resource = next;

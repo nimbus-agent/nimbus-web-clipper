@@ -37,7 +37,7 @@ describe("renderJanitorFindings", () => {
       false,
     );
     expect(root.textContent).toContain(
-      "None of the 1 teammate asked has it in their Nimbus in the last 1 day.",
+      "The one teammate asked hasn't had it in their Nimbus in the last 1 day.",
     );
   });
 
@@ -101,8 +101,16 @@ describe("renderJanitorFindings", () => {
     expect(root.textContent).toContain("No teammate could be asked.");
   });
 
-  test("leaves the explanation to the gaps when there are some", () => {
-    const root = renderJanitorFindings(document, findings(), true);
+  // The gateway's real zero-peer answer: proposalSuppressed with nobody clear, and
+  // the "no paired peers" gap. "Not every teammate" would imply some were asked.
+  test("with no teammate answering, leaves the explanation to the gaps", () => {
+    const root = renderJanitorFindings(
+      document,
+      findings({ proposalSuppressed: true, peersClear: 0 }),
+      true,
+    );
+    expect(headline(root)).toBe("Can't tell.");
+    expect(root.textContent).not.toContain("Not every teammate");
     expect(root.textContent).not.toContain("No teammate could be asked.");
   });
 

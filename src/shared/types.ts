@@ -606,16 +606,6 @@ export const LANE_RULES: Record<AgentLane, LaneRule> = {
 };
 
 /**
- * Does this page-derived lane belong on this surface?
- *
- * Always false for a term lane — not because a term lane is unwelcome on the
- * surface, but because the question is the wrong one to ask about it. Callers
- * deciding what to render must branch on `LANE_RULES[lane].input` first; this
- * helper is the answer for the `page` arm alone, and answering `false` rather
- * than throwing keeps the two call sites (the panel's render gate and the
- * handler's forged-message check) from each inventing their own default.
- */
-/**
  * Is this a lane that appears only when the gateway's roster NAMES it?
  *
  * Page and term lanes rendered before the roster existed, so a roster we could not
@@ -629,6 +619,17 @@ export function failsClosed(lane: AgentLane): boolean {
   const { input } = LANE_RULES[lane];
   return input === "summoned" || input === "resource";
 }
+
+/**
+ * Does this page-derived lane belong on this surface?
+ *
+ * Always false for a term lane — not because a term lane is unwelcome on the
+ * surface, but because the question is the wrong one to ask about it. Callers
+ * deciding what to render must branch on `LANE_RULES[lane].input` first; this
+ * helper is the answer for the `page` arm alone, and answering `false` rather
+ * than throwing keeps the two call sites (the panel's render gate and the
+ * handler's forged-message check) from each inventing their own default.
+ */
 
 export function laneBelongsOnSurface(lane: AgentLane, kind: SurfaceKind): boolean {
   return scopeForLane(lane, kind) !== null;

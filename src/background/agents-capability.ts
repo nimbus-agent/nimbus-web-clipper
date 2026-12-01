@@ -309,7 +309,7 @@ export function existenceRequired(lane: AgentLane, kind: SurfaceKind): boolean {
  * twice, in two places, is how the two answers start to disagree.
  *
  * One rule IS read off `LANE_RULES`, because it is about the roster, not the
- * surface: a summoned lane is withheld from every list an unreadable roster
+ * surface: a fail-closed lane (summoned or resource, `failsClosed`) is withheld from every list an unreadable roster
  * yields. `null` already hides it (`lanesFor` fails closed on it); a LIST that
  * named it would claim the gateway serves an agent nobody confirmed.
  */
@@ -332,13 +332,13 @@ export function offeredLanes(roster: AgentRoster, kind: SurfaceKind): readonly A
 
 /**
  * The lanes this gateway can serve on a page NO recogniser knows — where
- * `offeredLanes` has no `SurfaceKind` to key on. Only the term and summoned lanes
+ * `offeredLanes` has no `SurfaceKind` to key on. Only the term, summoned and resource lanes
  * can render there (no page lane belongs on an unrecognised page), so no floor
  * applies.
  *
  * Never `null`, unlike `offeredLanes`: on an unreadable roster it is every lane
- * but the summoned ones — the glossary lane keeps exactly what it rendered before,
- * and a summoned lane fails closed.
+ * but the fail-closed ones — the glossary lane keeps exactly what it rendered before,
+ * and a summoned or resource lane fails closed.
  */
 export function offeredOnAnyPage(roster: AgentRoster): readonly AgentLane[] {
   if ("unavailable" in roster) {

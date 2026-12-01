@@ -1042,8 +1042,15 @@ function openPanel(tabId?: number): void {
     .catch(() => undefined);
 }
 
+/** Which panel intent each selection menu entry sends. */
+const SELECTION_MENU_INTENT = {
+  "define-selection": "define",
+  "related-to-selection": "related",
+  "still-used-selection": "still-used",
+} as const satisfies Record<string, PanelSelection["intent"]>;
+
 /**
- * The two selection entries: hand the selected text to the panel in the clicked
+ * The three selection lane entries: hand the selected text to the panel in the clicked
  * tab, opening one if none is there (`deliverIntent` is what keeps that from
  * toggling an open panel shut).
  *
@@ -1057,12 +1064,6 @@ function openPanel(tabId?: number): void {
  * surprise, and the panel's own mount-time snapshot is a better guess than a
  * request built on nothing.
  */
-/** Which panel intent each selection menu entry sends. */
-const SELECTION_MENU_INTENT = {
-  "define-selection": "define",
-  "related-to-selection": "related",
-  "still-used-selection": "still-used",
-} as const satisfies Record<string, PanelSelection["intent"]>;
 
 function handleSelectionMenu(
   action: "define-selection" | "related-to-selection" | "still-used-selection",

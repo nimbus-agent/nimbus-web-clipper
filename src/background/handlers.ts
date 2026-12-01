@@ -1244,7 +1244,7 @@ export async function handleAgentRun(
   // the same reason `handleResolve` does: an upgraded gateway must be reflected
   // without re-pairing. A failed read is `unavailable`, never a throw — the lane
   // must still run. Only the `item` scope's `agentParams` branch ever consults the
-  // version (`expert` on `pr`), so a `service`/`term`/`file` lane pays nothing for it.
+  // version (`expert` on `pr`), so a `service`/`term`/`file`/`summoned`/`resource` lane pays nothing for it.
   const roster =
     resolved.scope === "item"
       ? await deps

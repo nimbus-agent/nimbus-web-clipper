@@ -6,9 +6,9 @@
 // including one the recogniser rejects outright. Every page lane needs a
 // recognised page (the summoned `huddle` needs none, but only when asked for).
 // Its findings carry a real result URL straight off the wire
-// (`topSources[].url`). Of the browser's nine lanes, four do that — `why`,
+// (`topSources[].url`). Of the browser's ten lanes, four do that — `why`,
 // `decisions`, `glossary` and `oncall`; `catchup` and `expert` carry item ids the
-// worker resolves to URLs, and `impact`, `ownership` and `huddle` carry neither
+// worker resolves to URLs, and `impact`, `ownership`, `huddle` and `janitor` carry neither
 // (`docs/architecture.md`'s §4.6 link inventory).
 import type { GlossaryEntry, GlossaryFindings, GlossaryMatchedVia } from "../../shared/findings.ts";
 import { formatAge } from "../../shared/freshness.ts";
