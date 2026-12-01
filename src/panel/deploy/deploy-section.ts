@@ -68,6 +68,10 @@ const PREFLIGHT_REFUSAL_NOTE: Record<Exclude<DeployRefusal, "unbound">, string> 
 };
 
 const KEY = Symbol.for("nimbus.deploy.key");
+/** The live mount's identity — a fresh object per mount. See `isCurrent`. */
+const MOUNT = Symbol.for("nimbus.deploy.mount");
+
+type MarkedHost = HTMLElement & { [KEY]?: string; [MOUNT]?: object };
 
 function ctxKey(ctx: DeployCtx): string {
   return `${ctx.origin}:${ctx.product}:${ctx.scope}:${ctx.itemId ?? ""}`;
@@ -96,11 +100,13 @@ function statusParagraph(doc: Document, className: string, text: string): HTMLEl
  */
 export function mountDeploySection(host: HTMLElement, ctx: DeployCtx, send: Send): void {
   const key = ctxKey(ctx);
-  const marked = host as HTMLElement & { [KEY]?: string };
+  const marked: MarkedHost = host;
   if (marked[KEY] === key) {
     return;
   }
   marked[KEY] = key;
+  const token = {};
+  marked[MOUNT] = token;
 
   const doc = host.ownerDocument ?? document;
   // Panel-in-page.ts creates this element bare; the section owns its own
@@ -114,19 +120,24 @@ export function mountDeploySection(host: HTMLElement, ctx: DeployCtx, send: Send
   host.replaceChildren(title, body);
 
   /**
-   * Has a NEWER `mountDeploySection` call claimed this host since this one
-   * started? Checked after every `await` that could resolve late — the same
+   * Is THIS mount still the host's live one — not unmounted, not replaced by a
+   * newer mount? Checked after every `await` that could resolve late — the same
    * `generation`-counter idiom `panel-in-page.ts` uses throughout (see e.g.
-   * `loadHeader`'s own `gen !== generation` guard), keyed off the host instead
-   * of a module-level counter because the key already lives there for
-   * idempotency and a second counter would just be a second place to drift.
+   * `loadHeader`'s own `gen !== generation` guard), kept on the host instead of
+   * in module state for the reason `KEY` is.
+   *
+   * Identity is the per-mount TOKEN, never the ctx string: idempotency is the
+   * ctx string's job, and the two differ exactly when it matters. Unmount and a
+   * remount of the SAME ctx (PR → another page → same PR) write the same string
+   * back, so a string check would let the first mount's late bind pass as current
+   * and fire a second ask from a detached body; the token is a new object.
    * A slow response that failed this check must render NOTHING: painting a
    * stale verdict, or worse a stale bind form whose closure still points at
    * the OLD product/origin/scope, over a newer page's content would be silently
    * wrong, not merely late.
    */
   function isCurrent(): boolean {
-    return marked[KEY] === key;
+    return marked[MOUNT] === token;
   }
 
   function renderMalformed(): void {
@@ -247,4 +258,22 @@ export function mountDeploySection(host: HTMLElement, ctx: DeployCtx, send: Send
       renderRefusal("unreachable");
     }
   });
+}
+
+/**
+ * Take the section off `host`: empty it, drop the class `mountDeploySection`
+ * claimed, and forget both the ctx key and the mount token — so the next mount
+ * of ANY ctx, the same one included, builds afresh, and any reply still in
+ * flight for the old mount finds itself no longer current and renders nothing.
+ *
+ * The panel keeps one permanent deploy host and calls this off a deploy
+ * surface; a bare `replaceChildren()` would leave the key set, and the next
+ * same-ctx mount would no-op into an empty host.
+ */
+export function unmountDeploySection(host: HTMLElement): void {
+  const marked: MarkedHost = host;
+  delete marked[KEY];
+  delete marked[MOUNT];
+  host.className = "";
+  host.replaceChildren();
 }
