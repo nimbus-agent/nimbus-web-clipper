@@ -820,9 +820,9 @@ function isIntentText(v: unknown): v is string {
   return typeof v === "string" && v !== "" && v.length <= MAX_INTENT_TEXT;
 }
 
-/** A page lane only: the term lane's question is a selection, sent as one. */
-function isPageLane(v: unknown): v is AgentLane {
-  return isAgentLane(v) && LANE_RULES[v].input === "page";
+/** A page or summoned lane: the term lane's question is a selection, sent as one. */
+function isIntentLane(v: unknown): v is AgentLane {
+  return isAgentLane(v) && LANE_RULES[v].input !== "term";
 }
 
 /**
@@ -842,7 +842,7 @@ export function isPanelIntent(v: unknown): v is PanelIntent {
     );
   }
   if (kind === "lane") {
-    return isPageLane(v["lane"]);
+    return isIntentLane(v["lane"]);
   }
   return typeof kind === "string" && BARE_INTENT_KINDS.has(kind);
 }

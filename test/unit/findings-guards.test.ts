@@ -1134,6 +1134,26 @@ describe("laneFindingsFrom is idempotent over its own projection", () => {
     ["catchup", validCatchup],
     ["ownership", validOwnership],
     ["oncall", validOncall],
+    [
+      "huddle",
+      {
+        kind: "huddle",
+        agentVersion: 1,
+        generatedAt: 1,
+        latencyMs: 1,
+        gaps: [],
+        query: { sinceMs: 86_400_000 },
+        contributions: [
+          {
+            peerId: "peer-1",
+            who: "Ada",
+            prs: [{ title: "t", snippet: "s", service: "github", modifiedAt: 1 }],
+            tickets: [],
+            incidents: [],
+          },
+        ],
+      },
+    ],
   ];
 
   test.each(IDEMPOTENCE_CASES)("%s round-trips through its own projection", (lane, wire) => {

@@ -475,10 +475,15 @@ export type FetchError =
  * holding this, and what just changed — so with no term selected it is the first
  * lane an incident renders. Being incident-only, its position moves nothing on any
  * other surface.
+ *
+ * `huddle` is THIRD: it is summoned (see `LaneRule`), so it renders only when the
+ * user asked for it by name — and then it is the answer they asked for, ahead of
+ * whatever the page offers.
  */
 export const AGENT_LANES = [
   "glossary",
   "oncall",
+  "huddle",
   "impact",
   "expert",
   "why",
@@ -501,6 +506,10 @@ export type AgentLane = (typeof AGENT_LANES)[number];
  *   term more or less answerable. Declaring `surfaces` on this arm is a type
  *   error, which is the point — it stops a future editor from "fixing" the
  *   asymmetry by pinning glossary to the surfaces that happen to exist today.
+ * - `summoned` — the lane takes no input at all and appears only when the user
+ *   asks for it by name (from the palette). No surface list, for the term arm's
+ *   reason; and unlike both other arms it FAILS CLOSED on an unknown roster — see
+ *   `lanesFor`.
  *
  * Keyed by `AgentLane`, so adding a lane without declaring its rule stays a type
  * error rather than a lane that silently appears everywhere — the property C2.3
@@ -532,7 +541,8 @@ export type LaneSurfaceMap = Readonly<Partial<Record<SurfaceKind, LaneScope>>>;
 
 export type LaneRule =
   | { readonly input: "page"; readonly surfaces: LaneSurfaceMap }
-  | { readonly input: "term" };
+  | { readonly input: "term" }
+  | { readonly input: "summoned" };
 
 /**
  * Which lane belongs where, and on what input.
@@ -559,6 +569,10 @@ export const LANE_RULES: Record<AgentLane, LaneRule> = {
   // named incident (`requireOncallParams` upstream), and an incident page is the one
   // surface that names one. Item scope — the resolved incident's id is the input.
   oncall: { input: "page", surfaces: { incident: "item" } },
+  // "What has my team been doing?" — `POST /v1/agents/huddle` with `{}`: the gateway
+  // fans out to the owner's paired teammates. Nothing from the page is sent, so it
+  // belongs on no surface; the user summons it from the palette.
+  huddle: { input: "summoned" },
   impact: { input: "page", surfaces: { pr: "item", file: "file" } },
   expert: {
     input: "page",

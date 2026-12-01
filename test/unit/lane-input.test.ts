@@ -26,6 +26,7 @@ function ctx(over: Partial<LaneContext> = {}): LaneContext {
     term: NO_TERM,
     offered: null,
     connectorHealthy: true,
+    summoned: [],
     ...over,
   };
 }
@@ -313,5 +314,78 @@ describe("visibleLanes and showsRelated", () => {
     expect(showsRelated(ctx({ surfaceKind: "home" }))).toBe(false);
     expect(showsRelated(ctx({ surfaceKind: "pr" }))).toBe(true);
     expect(showsRelated(ctx({ surfaceKind: null }))).toBe(true);
+  });
+});
+
+describe("a summoned lane", () => {
+  it("shows huddle only when summoned and offered", () => {
+    expect(lanesFor(ctx({ summoned: ["huddle"], offered: ["huddle", "why"] }))).toContain("huddle");
+  });
+
+  it("fails closed on an unknown roster, even when summoned", () => {
+    expect(lanesFor(ctx({ summoned: ["huddle"], offered: null }))).not.toContain("huddle");
+  });
+
+  it("does not show huddle unless summoned, on any surface", () => {
+    for (const surfaceKind of [
+      "pr",
+      "issue",
+      "incident",
+      "home",
+      "file",
+      "build",
+      "doc",
+      null,
+    ] as const) {
+      expect(lanesFor(ctx({ surfaceKind, offered: ["huddle"] }))).not.toContain("huddle");
+    }
+  });
+
+  it("needs no recognised page and no subject", () => {
+    expect(
+      lanesFor(
+        ctx({ surfaceKind: null, pageSubject: false, summoned: ["huddle"], offered: ["huddle"] }),
+      ),
+    ).toEqual(["huddle"]);
+  });
+
+  it("still shows a page lane when the roster is unknown", () => {
+    expect(lanesFor(ctx({ summoned: ["huddle"], offered: null }))).toContain("why");
+  });
+
+  it("sends nothing from the page with a summoned lane", () => {
+    expect(laneRequestInput("huddle", ctx({ pickedItemId: "x", summoned: ["huddle"] }))).toEqual(
+      {},
+    );
+  });
+
+  it("is titled as the question it answers", () => {
+    expect(laneTitle("huddle", null, NO_TERM)).toBe("What has my team been doing?");
+    expect(laneTitle("huddle", "issue", NO_TERM)).toBe("What has my team been doing?");
+  });
+
+  // The connector-health gate blanks a dashboard's lanes because THEIR answers
+  // come from that connector; a teammate's activity does not.
+  it("survives an unhealthy dashboard connector", () => {
+    const lanes = visibleLanes(
+      ctx({
+        surfaceKind: "home",
+        connectorHealthy: false,
+        summoned: ["huddle"],
+        offered: ["huddle"],
+      }),
+    );
+    expect(lanes.map((l) => l.lane)).toEqual(["huddle"]);
+  });
+
+  it("defaults to nothing summoned", () => {
+    const c = laneContextFrom({
+      shown: { kind: "unrecognised" } as HeaderState,
+      recognition: null,
+      file: null,
+      offered: ["huddle"],
+      term: NO_TERM,
+    });
+    expect(c.summoned).toEqual([]);
   });
 });

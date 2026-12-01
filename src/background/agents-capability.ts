@@ -12,7 +12,7 @@
 
 import { endpointUrl, isLoopbackOrigin } from "../shared/gateway.ts";
 import { isObject } from "../shared/is-object.ts";
-import { AGENT_LANES, type AgentLane, type SurfaceKind } from "../shared/types.ts";
+import { AGENT_LANES, type AgentLane, LANE_RULES, type SurfaceKind } from "../shared/types.ts";
 import { readJson, withTimeout } from "./http-json.ts";
 
 /** A list read over a local index. The same bound the egress reads take. */
@@ -307,6 +307,11 @@ export function existenceRequired(lane: AgentLane, kind: SurfaceKind): boolean {
  * This deliberately does NOT apply `LANE_RULES`: whether a lane belongs on a
  * surface is the panel's question and is already answered by `lanesFor`. Asking it
  * twice, in two places, is how the two answers start to disagree.
+ *
+ * One rule IS read off `LANE_RULES`, because it is about the roster, not the
+ * surface: a summoned lane is withheld from every list an unreadable roster
+ * yields. `null` already hides it (`lanesFor` fails closed on it); a LIST that
+ * named it would claim the gateway serves an agent nobody confirmed.
  */
 export function offeredLanes(roster: AgentRoster, kind: SurfaceKind): readonly AgentLane[] | null {
   const required = (lane: AgentLane): boolean => itemArmPolicy(lane, kind) === "item-required";
@@ -314,7 +319,7 @@ export function offeredLanes(roster: AgentRoster, kind: SurfaceKind): readonly A
     required(lane) || existenceRequired(lane, kind);
   if ("unavailable" in roster) {
     if (!AGENT_LANES.some(withheldWhenUnknown)) return null;
-    return AGENT_LANES.filter((lane) => !withheldWhenUnknown(lane));
+    return AGENT_LANES.filter((lane) => !withheldWhenUnknown(lane) && !isSummoned(lane));
   }
   // An existence-required lane needs only `published.has(lane)` here — it is never
   // item-required, so the floor clause below is already true for it.
@@ -323,4 +328,26 @@ export function offeredLanes(roster: AgentRoster, kind: SurfaceKind): readonly A
     (lane) =>
       published.has(lane) && (!required(lane) || meetsFloor(roster.version, ITEM_ARM_FLOOR)),
   );
+}
+
+function isSummoned(lane: AgentLane): boolean {
+  return LANE_RULES[lane].input === "summoned";
+}
+
+/**
+ * The lanes this gateway can serve on a page NO recogniser knows — where
+ * `offeredLanes` has no `SurfaceKind` to key on. Only the term and summoned lanes
+ * can render there (no page lane belongs on an unrecognised page), so no floor
+ * applies.
+ *
+ * Never `null`, unlike `offeredLanes`: on an unreadable roster it is every lane
+ * but the summoned ones — the glossary lane keeps exactly what it rendered before,
+ * and a summoned lane fails closed.
+ */
+export function offeredOnAnyPage(roster: AgentRoster): readonly AgentLane[] {
+  if ("unavailable" in roster) {
+    return AGENT_LANES.filter((lane) => !isSummoned(lane));
+  }
+  const published = new Set(roster.names);
+  return AGENT_LANES.filter((lane) => published.has(lane));
 }

@@ -683,6 +683,7 @@ function createPanel(
   const laneState: Record<AgentLane, LaneState> = {
     glossary: { kind: "collapsed" },
     oncall: { kind: "collapsed" },
+    huddle: { kind: "collapsed" },
     impact: { kind: "collapsed" },
     expert: { kind: "collapsed" },
     why: { kind: "collapsed" },
@@ -695,6 +696,7 @@ function createPanel(
   const laneOpen: Record<AgentLane, boolean> = {
     glossary: false,
     oncall: false,
+    huddle: false,
     impact: false,
     expert: false,
     why: false,

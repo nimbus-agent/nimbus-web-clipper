@@ -8,6 +8,7 @@ import {
   itemArmPolicy,
   meetsFloor,
   offeredLanes,
+  offeredOnAnyPage,
 } from "../../src/background/agents-capability.ts";
 import { AGENT_LANES } from "../../src/shared/types.ts";
 
@@ -337,6 +338,7 @@ describe("offeredLanes", () => {
     expect(offeredLanes(roster([...AGENT_LANES], "7.6.0"), "pr")).toEqual([
       "glossary",
       "oncall",
+      "huddle",
       "impact",
       "expert",
       "why",
@@ -438,4 +440,43 @@ describe("offeredLanes and the existence-required oncall lane", () => {
       expect(offeredLanes({ unavailable: true }, kind)).toBeNull();
     },
   );
+});
+
+// An unrecognised page has no SurfaceKind, so `offeredLanes` cannot answer for it;
+// this is the answer the palette and panel read there, and the one place a
+// summoned lane (`huddle`) is most likely to be asked for.
+describe("offeredOnAnyPage", () => {
+  it("withholds only the summoned lanes when the roster could not be read", () => {
+    expect(offeredOnAnyPage({ unavailable: true })).toEqual(
+      AGENT_LANES.filter((lane) => lane !== "huddle"),
+    );
+  });
+
+  it("offers exactly the published lanes, in render order", () => {
+    expect(offeredOnAnyPage({ names: ["glossary", "huddle"], version: null })).toEqual([
+      "glossary",
+      "huddle",
+    ]);
+  });
+
+  it("ignores a published name no lane answers to", () => {
+    expect(offeredOnAnyPage({ names: ["janitor", "huddle"], version: "9.0.0" })).toEqual([
+      "huddle",
+    ]);
+  });
+});
+
+// A summoned lane fails closed: on a surface whose unavailable roster still yields a
+// LIST (an item surface), that list must not quietly include it.
+describe("offeredLanes and a summoned lane", () => {
+  it.each(["issue", "incident"] as const)(
+    "withholds huddle on %s when the roster is unavailable",
+    (kind) => {
+      expect(offeredLanes({ unavailable: true }, kind)).not.toContain("huddle");
+    },
+  );
+
+  it("offers huddle when published, with no floor", () => {
+    expect(offeredLanes({ names: ["huddle"], version: null }, "issue")).toEqual(["huddle"]);
+  });
 });

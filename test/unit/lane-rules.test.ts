@@ -227,3 +227,14 @@ describe("the glossary rule", () => {
     expect(termLanes).toEqual(["glossary"]);
   });
 });
+
+// A summoned lane is not a page lane: no surface claims it, so the surface gate
+// (and the handler's forged-message check, which reads the same table) never
+// admits it — it reaches the panel only through the summoned set.
+describe("a summoned lane", () => {
+  it("belongs on no surface", () => {
+    for (const kind of SURFACE_KINDS) {
+      expect(laneBelongsOnSurface("huddle", kind), kind).toBe(false);
+    }
+  });
+});

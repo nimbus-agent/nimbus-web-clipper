@@ -2175,12 +2175,15 @@ describe("isPaletteIntentRequest", () => {
     expect(isPaletteIntentRequest(req({ kind: "candidates" }))).toBe(true);
   });
 
-  test("accepts every page lane and no term lane", () => {
+  // A summoned lane is asked for from the palette by name, so it crosses as a
+  // `lane` intent; the term lane's question is a selection and never does.
+  test("accepts every page and summoned lane and no term lane", () => {
     for (const lane of AGENT_LANES) {
       expect(isPaletteIntentRequest(req({ kind: "lane", lane }))).toBe(
-        LANE_RULES[lane].input === "page",
+        LANE_RULES[lane].input !== "term",
       );
     }
+    expect(isPaletteIntentRequest(req({ kind: "lane", lane: "huddle" }))).toBe(true);
   });
 
   test("rejects a lane outside AGENT_LANES, the term lane, and a missing lane", () => {

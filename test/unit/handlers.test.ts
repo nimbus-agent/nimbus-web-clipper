@@ -659,22 +659,23 @@ describe("handleResolve", () => {
     });
   });
 
-  it("makes no gateway call for an unrecognised page", async () => {
+  // Unpaired: a token-bearing roster read is impossible, so no request at all and
+  // no `offeredLanes` — the response is exactly what it was before summoned lanes.
+  it("makes no gateway call for an unrecognised page when unpaired", async () => {
     let called = false;
     const res = await handleResolve(
       {
         getOrigins: async () => [],
-        getConnection: async () => ({
-          origin: "http://127.0.0.1:8765",
-          token: "t",
-          label: "MacBook",
-        }),
+        getConnection: async () => null,
         resolveItem: async () => {
           called = true;
           return { ok: false, reason: "server_error" };
         },
         readConnectorHealth: async () => null,
-        readAgentRoster: async () => ({ unavailable: true }),
+        readAgentRoster: async () => {
+          called = true;
+          return { unavailable: true };
+        },
         resolveFile: async () => ({
           ok: true as const,
           resolution: { kind: "unsupported" as const },
@@ -689,6 +690,48 @@ describe("handleResolve", () => {
       ok: true,
       recognition: { ok: false, reason: "unknown-host" },
       outcome: { kind: "not-indexed", fetchable: false },
+    });
+  });
+
+  // Paired: one roster read, so the palette and panel can offer a summoned lane on
+  // a page no recogniser knows — and still no resolve.
+  it("reads the roster, and only the roster, for an unrecognised page when paired", async () => {
+    let resolves = 0;
+    let rosterReads = 0;
+    const res = await handleResolve(
+      {
+        getOrigins: async () => [],
+        getConnection: async () => ({
+          origin: "http://127.0.0.1:8765",
+          token: "t",
+          label: "MacBook",
+        }),
+        resolveItem: async () => {
+          resolves++;
+          return { ok: false, reason: "server_error" };
+        },
+        readConnectorHealth: async () => null,
+        readAgentRoster: async (origin, token) => {
+          rosterReads++;
+          expect([origin, token]).toEqual(["http://127.0.0.1:8765", "t"]);
+          return { names: ["huddle", "glossary"], version: null };
+        },
+        resolveFile: async () => ({
+          ok: true as const,
+          resolution: { kind: "unsupported" as const },
+        }),
+      },
+      { kind: "resolve", pageUrl: "https://example.com/whatever" },
+    );
+
+    expect(resolves).toBe(0);
+    expect(rosterReads).toBe(1);
+    expect(res).toEqual({
+      kind: "resolve",
+      ok: true,
+      recognition: { ok: false, reason: "unknown-host" },
+      outcome: { kind: "not-indexed", fetchable: false },
+      offeredLanes: ["glossary", "huddle"],
     });
   });
 

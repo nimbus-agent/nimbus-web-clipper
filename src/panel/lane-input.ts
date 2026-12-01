@@ -82,6 +82,8 @@ export interface LaneContext {
    * "we don't know" never blanks the lanes. Read by `visibleLanes`, on `home` only.
    */
   readonly connectorHealthy: boolean;
+  /** The summoned-input lanes the user asked for in this view. Empty until asked. */
+  readonly summoned: readonly AgentLane[];
 }
 
 /** Everything `laneContextFrom` derives a {@link LaneContext} from. The panel
@@ -93,6 +95,8 @@ export interface LaneContextInput {
   readonly file: FileResolution | null;
   readonly offered: readonly AgentLane[] | null;
   readonly term: TermState;
+  /** Defaults to `[]`: nothing is summoned until the user asks. */
+  readonly summoned?: readonly AgentLane[];
 }
 
 /** Everything `lanesFor`/`laneRequestInput`/`laneCanRun` need, from one place —
@@ -121,6 +125,7 @@ export function laneContextFrom(input: LaneContextInput): LaneContext {
     // so a `shown` of some other kind must not silently blank the lanes if that
     // invariant ever stops holding.
     connectorHealthy: shown.kind !== "service" || gatePolicy(shown.connector.state).lanes,
+    summoned: input.summoned ?? [],
   };
 }
 
@@ -136,9 +141,16 @@ export function laneContextFrom(input: LaneContextInput): LaneContext {
  *   a resolved item, not even a page the recogniser will admit to knowing. A
  *   `refused` term still shows the lane, because the refusal is what the user
  *   needs to see.
+ * - a `summoned` lane needs to have been asked for, and a roster that NAMES it.
+ *   `offered === null` ("we could not learn") filters nothing for the other two
+ *   arms, which is what they rendered before the roster existed; a summoned lane
+ *   never rendered before, so not knowing is no reason to offer it.
  */
 export function lanesFor(ctx: LaneContext): readonly AgentLane[] {
   return AGENT_LANES.filter((lane) => {
+    if (LANE_RULES[lane].input === "summoned") {
+      return ctx.summoned.includes(lane) && ctx.offered !== null && ctx.offered.includes(lane);
+    }
     // The gateway's own answer, and it outranks both arms below: a lane this
     // gateway does not serve cannot be answered no matter how good the page is.
     if (ctx.offered !== null && !ctx.offered.includes(lane)) {
@@ -170,8 +182,13 @@ export function laneRequestInput(
   lane: AgentLane,
   ctx: LaneContext,
 ): { readonly itemId?: string; readonly term?: string } {
-  if (LANE_RULES[lane].input === "term") {
+  const { input } = LANE_RULES[lane];
+  if (input === "term") {
     return ctx.term.kind === "ready" ? { term: ctx.term.term } : {};
+  }
+  // Nothing from the page: a summoned lane's request body is `{}`.
+  if (input === "summoned") {
+    return {};
   }
   return ctx.pickedItemId === null ? {} : { itemId: ctx.pickedItemId };
 }
@@ -218,6 +235,7 @@ const LANE_TITLES: Record<AgentLane, string> = {
   glossary: "Definition",
   // Incident-only (`LANE_RULES`), so this IS its item-surface title — no override below.
   oncall: "Who’s on call and what changed",
+  huddle: "What has my team been doing?",
   impact: "What breaks if it lands",
   expert: "Who should review it",
   why: "Why does this change exist",
@@ -310,11 +328,14 @@ function visibleLane(lane: AgentLane, ctx: LaneContext): VisibleLane {
  *
  * On a dashboard whose connector cannot serve lanes this is empty, glossary
  * included: three lanes that can only ever come back empty read as "you have no
- * work", not as "Nimbus cannot ask this connector anything".
+ * work", not as "Nimbus cannot ask this connector anything". A summoned lane is
+ * the exception: its answer comes from teammates' gateways, not this connector.
  */
 export function visibleLanes(ctx: LaneContext): readonly VisibleLane[] {
   if (ctx.surfaceKind === "home" && !ctx.connectorHealthy) {
-    return [];
+    return lanesFor(ctx)
+      .filter((lane) => LANE_RULES[lane].input === "summoned")
+      .map((lane) => visibleLane(lane, ctx));
   }
   return lanesFor(ctx).map((lane) => visibleLane(lane, ctx));
 }

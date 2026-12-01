@@ -38,6 +38,7 @@ function ctx(over: Partial<LaneContext> = {}): LaneContext {
     term: { kind: "none" },
     offered: null,
     connectorHealthy: true,
+    summoned: [],
     ...over,
   };
 }

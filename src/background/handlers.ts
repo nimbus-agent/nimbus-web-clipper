@@ -64,6 +64,7 @@ import {
   itemArmPolicy,
   meetsFloor,
   offeredLanes,
+  offeredOnAnyPage,
 } from "./agents-capability.ts";
 import type { CaptureOutcome } from "./capture-tab.ts";
 import { type RawScopeGap, withLabel } from "./http-json.ts";
@@ -454,13 +455,27 @@ export async function handleResolve(
 ): Promise<ResolveResponse> {
   const recognition = recognise(req.pageUrl, await deps.getOrigins());
   if (!recognition.ok) {
-    // Nothing to ask the gateway about — and no request is made. `fetchable:false`
-    // because an unrecognised page is not a fetch candidate either.
+    // Nothing to RESOLVE — no item, no resolve request. `fetchable:false` because an
+    // unrecognised page is not a fetch candidate either. Paired, the roster is still
+    // read: a summoned lane (`huddle`) is offered on any page, and fails closed
+    // without it. Unpaired, no request at all. The ambient cue never reaches here —
+    // `decideAmbient` stops at an unrecognised page first — so only the user
+    // opening the panel or palette costs this one read.
+    const unrecognised = await deps.getConnection();
+    const offered =
+      unrecognised === null
+        ? {}
+        : {
+            offeredLanes: offeredOnAnyPage(
+              await deps.readAgentRoster(unrecognised.origin, unrecognised.token),
+            ),
+          };
     return {
       kind: "resolve",
       ok: true,
       recognition,
       outcome: { kind: "not-indexed", fetchable: false },
+      ...offered,
     };
   }
   // Read BEFORE the home branch, on purpose: this is a `chrome.storage` read,
@@ -1051,15 +1066,17 @@ function agentParams(
       // already the candidate the user picked.
       return { incidentId: resolved.item.id };
     case "glossary":
+    case "huddle":
     case "catchup":
     case "decisions":
     case "expert":
       // Two facts, one case.
       //
-      // `glossary`, `catchup` and `decisions` are unreachable here:
+      // `glossary`, `huddle`, `catchup` and `decisions` are unreachable here:
       // `LANE_RULES[lane].input` routes `glossary` to `resolveTermLane` (scope
-      // `"term"`) and the two remaining service lanes to the `kind === "home"`
-      // branch (scope `"service"`) above, so `resolveForAgent` never returns
+      // `"term"`), `huddle` to `resolveSummonedLane` (scope `"summoned"`), and the
+      // two remaining service lanes to the `kind === "home"` branch (scope
+      // `"service"`) above, so `resolveForAgent` never returns
       // `scope: "item"` for any of them. They are grouped onto `expert`'s
       // REACHABLE case rather than given a dead one of their own — the value they
       // would need if one ever did land here is the one `expert` returns, and a

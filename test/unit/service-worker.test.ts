@@ -182,10 +182,17 @@ describe("message routing — success shapes", () => {
     expect(res).toEqual({ kind: "recognition", ok: false, reason: "server_error" });
   });
 
-  test("resolve: an unrecognised page answers without a fetch", async () => {
+  // No resolve — an unrecognised page has no item. Paired, the ONE request is the
+  // roster read, so a summoned lane can be offered on a page no recogniser knows.
+  test("resolve: an unrecognised page reads the roster and nothing else", async () => {
     await load();
     harness.storage.set(CONNECTION_KEY, conn);
-    globalThis.fetch = vi.fn();
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ agents: ["huddle", "glossary"], version: "9.0.0" }), {
+          status: 200,
+        }),
+    );
 
     const res = await harness.emitMessage({
       kind: "resolve",
@@ -197,8 +204,10 @@ describe("message routing — success shapes", () => {
       ok: true,
       recognition: { ok: false, reason: "unknown-host" },
       outcome: { kind: "not-indexed", fetchable: false },
+      offeredLanes: ["glossary", "huddle"],
     });
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(String(vi.mocked(globalThis.fetch).mock.calls[0]?.[0])).toMatch(/\/v1\/agents$/);
   });
 
   test("resolve: a recognised page GETs the address-bar URL and returns the outcome", async () => {
