@@ -45,6 +45,7 @@ let listeners: Map<string, Listener[]>;
 let send: ReturnType<typeof vi.fn>;
 let replies: Map<string, (msg: Record<string, unknown>) => unknown>;
 let timers: Array<{ fn: () => void; ms: number; cancelled: boolean }>;
+let rereads: number;
 
 function trusted(type: string, target: Element): void {
   const event = {
@@ -96,6 +97,9 @@ function make() {
       };
     },
     page: () => PAGE,
+    reread: () => {
+      rereads += 1;
+    },
   });
 }
 
@@ -130,6 +134,7 @@ beforeEach(() => {
   });
   replies = new Map();
   timers = [];
+  rereads = 0;
   send = vi.fn(async (msg: Record<string, unknown>) => {
     const reply = replies.get(String(msg["kind"]));
     return reply === undefined ? undefined : reply(msg);
@@ -332,6 +337,8 @@ describe("lifetime", () => {
     answer({ kind: "done", id: "b1", report: REPORT, skipped: [], truncated: [] });
     await flush();
     expect(host.textContent).not.toContain("It adds a retry budget.");
+    section.mount();
+    await flush();
     expect(q<HTMLTextAreaElement>('[data-ask="question"]').value).toBe("");
   });
 
@@ -354,5 +361,68 @@ describe("lifetime", () => {
       box.dispatchEvent(new KeyboardEvent(type, { key: "j", bubbles: true }));
     }
     expect(seen).toEqual([]);
+  });
+
+  it("reset leaves nothing to type into until the section mounts again", async () => {
+    const section = await mounted();
+    section.reset();
+    expect(host.querySelector("textarea")).toBeNull();
+  });
+});
+
+describe("review fixes", () => {
+  it("a url-changed failure offers a Re-read that re-pins the panel", async () => {
+    await mounted();
+    replies.set("brief-panel-start", () => ({ kind: "failed", reason: "url-changed" }));
+    await typeQuestion("why?");
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    const button = q('[data-ask="reread"]');
+    expect(button.textContent).toBe("Re-read this page");
+    button.click(); // untrusted: nothing
+    expect(rereads).toBe(0);
+    trusted("click", button);
+    expect(rereads).toBe(1);
+  });
+
+  it("a latest reply that lands after the user asked does not replace the new run", async () => {
+    let answerLatest: (v: unknown) => void = () => undefined;
+    replies.set(
+      "brief-panel-latest",
+      () =>
+        new Promise((r) => {
+          answerLatest = r;
+        }),
+    );
+    replies.set("brief-panel-start", () => new Promise(() => undefined));
+    make().mount();
+    await flush();
+    await typeQuestion("new question");
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    answerLatest({ run: storedRun({ kind: "done", report: REPORT }) });
+    await flush();
+    expect(host.textContent).not.toContain("It adds a retry budget.");
+    expect(host.textContent).toContain("Reading this page…");
+  });
+
+  it("a latest reply does not replace a question the user has started typing", async () => {
+    let answerLatest: (v: unknown) => void = () => undefined;
+    replies.set(
+      "brief-panel-latest",
+      () =>
+        new Promise((r) => {
+          answerLatest = r;
+        }),
+    );
+    make().mount();
+    await flush();
+    const box = q<HTMLTextAreaElement>('[data-ask="question"]');
+    await typeQuestion("half typed");
+    answerLatest({ run: storedRun({ kind: "running" }) });
+    await flush();
+    expect(q<HTMLTextAreaElement>('[data-ask="question"]')).toBe(box);
+    expect(box.value).toBe("half typed");
+    expect(timers.filter((t) => !t.cancelled)).toEqual([]);
   });
 });

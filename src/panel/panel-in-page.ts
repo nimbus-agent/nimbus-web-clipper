@@ -577,6 +577,9 @@ function createPanel(
       title: pinnedTitle,
       questions: pageQuestions(pinnedRecognition),
     }),
+    reread: () => {
+      reread().catch(() => undefined);
+    },
   });
   let askMounted = false;
   /** Mount the ask section the first time a header lands for this page. */

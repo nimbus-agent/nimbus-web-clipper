@@ -37,6 +37,13 @@ export interface AskSectionDeps {
   readonly setTimer: (fn: () => void, ms: number) => () => void;
   /** The pinned page, read fresh at every use (a re-read changes it). */
   readonly page: () => AskPage;
+  /**
+   * Re-pin the panel to the tab's current page. Offered on `url-changed`: the
+   * worker compares exact URLs, so a sub-tab or an anchor on the SAME item
+   * refuses the ask — and the panel, judging by item, shows no moved-on notice
+   * of its own to re-read from.
+   */
+  readonly reread: () => void;
 }
 
 export interface AskSection {
@@ -252,6 +259,8 @@ export function createAskSection(host: HTMLElement, deps: AskSectionDeps): AskSe
       content.querySelector<HTMLTextAreaElement>('[data-ask="question"]')?.focus();
     } else if (kind === "ask") {
       ask().catch(() => undefined);
+    } else if (kind === "reread") {
+      deps.reread();
     } else if (kind === "again") {
       show(compose());
     }
@@ -294,6 +303,11 @@ export function createAskSection(host: HTMLElement, deps: AskSectionDeps): AskSe
   }
 
   function applyLatest(reply: unknown): void {
+    // The user got there first — a run they started, or a question they are
+    // typing. A remembered answer must never replace either.
+    if (view.kind !== "compose" || question.trim() !== "") {
+      return;
+    }
     if (!isObject(reply) || !isObject(reply["run"])) {
       return;
     }
@@ -335,7 +349,11 @@ export function createAskSection(host: HTMLElement, deps: AskSectionDeps): AskSe
       stopPolling();
       question = "";
       useIndex = false;
-      show(compose());
+      view = compose();
+      // Gone until the next mount(), like the first mount's wait for a header:
+      // anything typed into the old page's section would be repainted away.
+      details.open = false;
+      host.replaceChildren();
     },
     stop() {
       seq += 1;

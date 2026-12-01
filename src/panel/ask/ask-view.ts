@@ -132,6 +132,9 @@ function renderFailed(view: Extract<AskView, { kind: "failed" }>): HTMLElement[]
     }
     out.push(list);
   }
+  if (view.reason === "url-changed") {
+    out.push(button("Re-read this page", "reread", "nimbus-ask__reread"));
+  }
   out.push(button("Ask again", "again", "nimbus-ask__again"));
   return out;
 }
