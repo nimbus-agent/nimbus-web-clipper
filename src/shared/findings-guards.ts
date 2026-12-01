@@ -37,6 +37,8 @@ import type {
   GlossaryFindings,
   GlossaryMatchedVia,
   GlossarySourceRef,
+  HuddleFindings,
+  HuddleItem,
   ImpactFinding,
   ImpactFindings,
   ItemUrlMap,
@@ -993,6 +995,81 @@ const LANE_PARSERS: Record<AgentLane, (raw: Record<string, unknown>) => LaneFind
     ownership: ownershipFindingsFrom,
     oncall: oncallFindingsFrom,
   };
+
+// The `huddle` guard rebuilds every object field by field, so a contribution's
+// `peerId` - and anything else the wire carries - never reaches the projection,
+// and the output parses back to itself for `sanitiseState`.
+function huddleItemFrom(v: unknown): HuddleItem | undefined {
+  if (
+    !isObject(v) ||
+    typeof v["title"] !== "string" ||
+    typeof v["snippet"] !== "string" ||
+    typeof v["service"] !== "string" ||
+    typeof v["modifiedAt"] !== "number" ||
+    !Number.isFinite(v["modifiedAt"])
+  ) {
+    return undefined;
+  }
+  return {
+    title: v["title"],
+    snippet: v["snippet"],
+    service: v["service"],
+    modifiedAt: v["modifiedAt"],
+  };
+}
+
+function huddleItemsFrom(v: unknown): readonly HuddleItem[] | undefined {
+  if (!Array.isArray(v)) {
+    return undefined;
+  }
+  const out: HuddleItem[] = [];
+  for (const el of v) {
+    const item = huddleItemFrom(el);
+    if (item === undefined) {
+      return undefined;
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+type HuddleContributionView = HuddleFindings["contributions"][number];
+
+function huddleContributionFrom(v: unknown): HuddleContributionView | undefined {
+  if (!isObject(v) || !isNullableString(v["who"])) {
+    return undefined;
+  }
+  const prs = huddleItemsFrom(v["prs"]);
+  const tickets = huddleItemsFrom(v["tickets"]);
+  const incidents = huddleItemsFrom(v["incidents"]);
+  if (prs === undefined || tickets === undefined || incidents === undefined) {
+    return undefined;
+  }
+  return { who: v["who"], prs, tickets, incidents };
+}
+
+export function huddleFindingsFrom(raw: Record<string, unknown>): HuddleFindings | undefined {
+  const query = raw["query"];
+  if (!isObject(query)) {
+    return undefined;
+  }
+  const sinceMs = query["sinceMs"];
+  if (typeof sinceMs !== "number" || !Number.isFinite(sinceMs) || sinceMs <= 0) {
+    return undefined;
+  }
+  if (!Array.isArray(raw["contributions"])) {
+    return undefined;
+  }
+  const contributions: HuddleContributionView[] = [];
+  for (const el of raw["contributions"]) {
+    const c = huddleContributionFrom(el);
+    if (c === undefined) {
+      return undefined;
+    }
+    contributions.push(c);
+  }
+  return { kind: "huddle", query: { sinceMs }, contributions };
+}
 
 /**
  * Narrow a raw `findings` payload against the lane that asked for it.

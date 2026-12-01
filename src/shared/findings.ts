@@ -327,6 +327,37 @@ export type OncallFindings = {
   readonly counts: { readonly messages: number; readonly priorIncidents: number };
 };
 
+/** One teammate's item, as the `huddle` lane renders it: the SDK's `FederatedItemLite`, field for field. */
+export type HuddleItem = {
+  readonly title: string;
+  readonly snippet: string;
+  readonly service: string;
+  readonly modifiedAt: number;
+};
+
+/**
+ * The `huddle` lane's payload: a PROJECTION of the SDK's `HuddleBrief`.
+ *
+ * Each contribution's `peerId` is DROPPED here, not merely left unrendered: it
+ * is an opaque federation id, not a name, so nothing downstream can show it. The
+ * reader sees `who`, or "A paired teammate" when `who` is null.
+ *
+ * `query` is KEPT, unlike every other lane's echo of its own request: the panel
+ * sent `{}` and never chose the window, so `query.sinceMs` is the only place
+ * the reader learns how far back "recent" reaches. It stays nested as on the wire
+ * so the guard is idempotent over its own output - `sanitiseState` re-runs it.
+ */
+export type HuddleFindings = {
+  readonly kind: "huddle";
+  readonly query: { readonly sinceMs: number };
+  readonly contributions: readonly {
+    readonly who: string | null;
+    readonly prs: readonly HuddleItem[];
+    readonly tickets: readonly HuddleItem[];
+    readonly incidents: readonly HuddleItem[];
+  }[];
+};
+
 /**
  * The per-lane structured payload. ONE ARM PER SLICE: `why` in C8.1,
  * `glossary` and `decisions` in C8.2, the four lanes C8.3 shipped link-less
@@ -334,7 +365,8 @@ export type OncallFindings = {
  * `expert` and `catchup`, gained an item-id resolver and clickable evidence
  * in 2026-09-08-a-title-you-can-follow; `impact` and `ownership` stay
  * link-less, having no item id to resolve (see their own comments above);
- * and `oncall` in C11.2, whose rows carry their own URLs on the wire.
+ * `oncall` in C11.2, whose rows carry their own URLs on the wire; and `huddle`,
+ * whose federated items carry neither an item id nor a URL.
  *
  * A lane whose arm does not exist yet behaves exactly like a guard rejection —
  * no findings, prose body, and its gaps and provenance still render.
@@ -347,7 +379,8 @@ export type LaneFindings =
   | ImpactFindings
   | CatchupFindings
   | OwnershipFindings
-  | OncallFindings;
+  | OncallFindings
+  | HuddleFindings;
 
 /**
  * `itemId -> the URL the index holds for it`. Absent id = not resolved (either

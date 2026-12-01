@@ -1,5 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { formatAge } from "../../src/shared/freshness.ts";
+import { formatAge, formatWindow } from "../../src/shared/freshness.ts";
+
+describe("formatWindow", () => {
+  const h = 3_600_000;
+
+  it("counts whole hours below two days and whole days from there", () => {
+    expect(formatWindow(1 * h)).toBe("1 hour");
+    expect(formatWindow(24 * h)).toBe("24 hours");
+    expect(formatWindow(47 * h)).toBe("47 hours");
+    expect(formatWindow(48 * h)).toBe("2 days");
+    expect(formatWindow(90 * 24 * h)).toBe("90 days");
+  });
+});
 
 describe("formatAge", () => {
   const now = 1_700_000_000_000;

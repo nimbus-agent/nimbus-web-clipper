@@ -13,6 +13,7 @@ import type {
   DecisionsFindings,
   ExpertFindings,
   GlossaryFindings,
+  HuddleFindings,
   ImpactFindings,
   LaneFindings,
   OncallFindings,
@@ -303,7 +304,7 @@ describe("itemIdsOf", () => {
     expect(itemIdsOf(findings)).toEqual(["github:acme/web#9", "github:acme/web#10", "jira:PROJ-1"]);
   });
 
-  it("returns [] for why, glossary, decisions, impact, ownership and oncall", () => {
+  it("returns [] for why, glossary, decisions, impact, ownership, oncall and huddle", () => {
     const why: WhyFindings = {
       kind: "why",
       findings: [],
@@ -375,7 +376,29 @@ describe("itemIdsOf", () => {
       ],
       counts: { messages: 1, priorIncidents: 1 },
     };
-    const cases: readonly LaneFindings[] = [why, glossary, decisions, impact, ownership, oncall];
+    // A teammate's items reach this gateway as a federated projection: a title,
+    // a snippet, a service and a time, with no item id and no URL to resolve.
+    const huddle: HuddleFindings = {
+      kind: "huddle",
+      query: { sinceMs: 1 },
+      contributions: [
+        {
+          who: null,
+          prs: [{ title: "t", snippet: "s", service: "github", modifiedAt: 1 }],
+          tickets: [],
+          incidents: [],
+        },
+      ],
+    };
+    const cases: readonly LaneFindings[] = [
+      why,
+      glossary,
+      decisions,
+      impact,
+      ownership,
+      oncall,
+      huddle,
+    ];
     for (const findings of cases) {
       expect(itemIdsOf(findings)).toEqual([]);
     }

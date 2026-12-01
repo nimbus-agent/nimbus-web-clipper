@@ -42,3 +42,18 @@ export function formatAge(modifiedAtMs: number, nowMs: number): string {
   }
   return plural(Math.floor(age / DAY_MS), "day");
 }
+
+/**
+ * A DURATION in words - "24 hours", "3 days" - for a window the gateway chose.
+ *
+ * Not `formatAge`, which formats a past timestamp ("3 hours ago"). Whole hours
+ * below two days, so the gateway's 24-hour default reads "24 hours" rather than
+ * "1 day"; whole days from there. Rounded down, so a window is never overstated.
+ */
+export function formatWindow(ms: number): string {
+  if (ms < 2 * DAY_MS) {
+    const hours = Math.floor(ms / HOUR_MS);
+    return `${hours} hour${hours === 1 ? "" : "s"}`;
+  }
+  return `${Math.floor(ms / DAY_MS)} days`;
+}
