@@ -80,7 +80,13 @@ export type RunSubject =
    * repository — and the same path in two repositories — are different subjects,
    * and a key that dropped either would serve one file's run for the other.
    */
-  | { readonly kind: "file"; readonly repo: string; readonly refAndPath: string };
+  | { readonly kind: "file"; readonly repo: string; readonly refAndPath: string }
+  /**
+   * A summoned lane (`huddle`). No fields: it takes no input, so the lane in the
+   * key is the whole subject — ONE run shared across every page it is asked on,
+   * and the gateway's fan-out to teammates runs once per TTL, not once per tab.
+   */
+  | { readonly kind: "summoned" };
 
 export interface StoredRun {
   readonly subject: RunSubject;
@@ -98,6 +104,9 @@ export interface StoredRun {
 const KEY_SEP = "\u0000";
 
 function subjectValue(subject: RunSubject): string {
+  if (subject.kind === "summoned") {
+    return "";
+  }
   if (subject.kind === "item") {
     return subject.id;
   }
@@ -117,6 +126,9 @@ function makeKey(subject: RunSubject, lane: AgentLane): string {
 function isRunSubject(v: unknown): v is RunSubject {
   if (!isObject(v)) {
     return false;
+  }
+  if (v["kind"] === "summoned") {
+    return true;
   }
   if (v["kind"] === "item") {
     return typeof v["id"] === "string";

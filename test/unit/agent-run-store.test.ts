@@ -304,6 +304,39 @@ describe("agent-run-store", () => {
     expect(await getRun(subject, "impact", NOW)).toMatchObject({ runId: "run_file_impact" });
   });
 
+  it("round-trips a summoned subject through storage", async () => {
+    await putRun(
+      {
+        subject: { kind: "summoned" },
+        lane: "huddle",
+        runId: "run_huddle",
+        state: { kind: "done", brief: "B" },
+        expiresAtMs: NOW + 1000,
+      },
+      NOW,
+    );
+    expect(await getRun({ kind: "summoned" }, "huddle", NOW)).toMatchObject({
+      runId: "run_huddle",
+    });
+  });
+
+  it("drops a stored entry whose subject kind it does not know", async () => {
+    chrome.storage.local.set({
+      agentRuns: {
+        [realKey("nope", "", "huddle")]: {
+          subject: { kind: "nope" },
+          lane: "huddle",
+          runId: "r1",
+          state: { kind: "done", brief: "B" },
+          expiresAtMs: NOW + 1000,
+          writtenAtMs: NOW,
+        },
+      },
+    });
+    expect(await listRunning(NOW)).toEqual([]);
+    expect(await getRun({ kind: "nope" } as never, "huddle", NOW)).toBeNull();
+  });
+
   it("keys two files in one repo separately", async () => {
     // subjectValue joins repo and coordinate with the key separator precisely so one
     // file's cached run cannot be served for another.

@@ -735,6 +735,14 @@ type ResolveForAgent =
       readonly term: string;
     }
   | {
+      /** A summoned lane (`huddle`): no page input at all, so nothing but the pairing. */
+      readonly ok: true;
+      readonly scope: "summoned";
+      readonly origin: string;
+      readonly token: string;
+      readonly label: string;
+    }
+  | {
       readonly ok: true;
       readonly scope: "file";
       readonly origin: string;
@@ -803,6 +811,24 @@ async function resolveTermLane(
     label: termConn.label,
     term: req.term,
   };
+}
+
+/**
+ * The summoned-lane half of {@link resolveForAgent}: the pairing and nothing else.
+ *
+ * No recogniser gate and no resolve call, for the term lane's reason and one more:
+ * a summoned lane sends NO page input at all (`huddle` posts `{}`), so the page
+ * the user happens to be on is not part of the question. Like the term lane, it
+ * needs only the `agents` scope.
+ */
+async function resolveSummonedLane(
+  deps: Pick<AgentStateDeps, "getConnection">,
+): Promise<ResolveForAgent> {
+  const conn = await deps.getConnection();
+  if (conn === null) {
+    return { ok: false, reason: "not_paired" };
+  }
+  return { ok: true, scope: "summoned", origin: conn.origin, token: conn.token, label: conn.label };
 }
 
 /** The `item` scope {@link resolveItemLane} answers with once it holds its one item —
@@ -891,6 +917,9 @@ async function resolveForAgent(
   const lane = req.lane;
   if (LANE_RULES[lane].input === "term") {
     return await resolveTermLane(deps, req);
+  }
+  if (LANE_RULES[lane].input === "summoned") {
+    return await resolveSummonedLane(deps);
   }
   const recognition = recognise(req.pageUrl, await deps.getOrigins());
   if (!recognition.ok) {
@@ -992,7 +1021,9 @@ type AgentParams =
    *  incident's item id. Mutually exclusive with `service` — sending both is a -32602. */
   | { incidentId: string }
   /** The forge coordinate, unsplit — `requireFileParam`'s forge arm upstream. */
-  | { service: string; repo: string; refAndPath: string };
+  | { service: string; repo: string; refAndPath: string }
+  /** A summoned lane's body: nothing. `huddle`'s gateway defaults its own window. */
+  | Record<string, never>;
 
 function agentParams(
   lane: AgentLane,
@@ -1015,6 +1046,9 @@ function agentParams(
       repo: resolved.repo,
       refAndPath: resolved.refAndPath,
     };
+  }
+  if (resolved.scope === "summoned") {
+    return {};
   }
   if (resolved.scope === "term") {
     // `{ term }` and nothing else. `agents.glossary` also accepts `limit`, and
@@ -1097,8 +1131,12 @@ function agentParams(
   }
 }
 
-/** The cache key for a lane: the item, the service, or the term it is about. */
+/** The cache key for a lane: the item, the service, or the term it is about — or,
+ *  for a summoned lane, nothing: one run shared across every page it is asked on. */
 function subjectFor(resolved: ResolveForAgent & { ok: true }): RunSubject {
+  if (resolved.scope === "summoned") {
+    return { kind: "summoned" };
+  }
   if (resolved.scope === "service") {
     return { kind: "service", service: resolved.service };
   }
