@@ -31,6 +31,7 @@ import {
   type CaptureResult,
   type FetchTarget,
   type FileResolution,
+  LANE_RULES,
   type LaneState,
   type Product,
   type Recognition,
@@ -713,6 +714,13 @@ function createPanel(
    */
   let term: TermState = { kind: "none" };
   /**
+   * The summoned lanes (`huddle`) the user asked for in this view, from the
+   * palette. Empty until asked: a summoned lane never appears on its own. Per
+   * page, like `term` — `reread()` clears it — and gone with the panel on close.
+   * The ANSWER outlives both: its run is keyed on no page (`{kind:"summoned"}`).
+   */
+  let summoned: AgentLane[] = [];
+  /**
    * The selection a `related` menu entry (or palette selection intent) asked
    * Related about, kept so a LATER selection-less `loadRelated()` asks about it
    * too. Without it, mount's own `loadHeader().then(loadRelated)` — and
@@ -828,6 +836,7 @@ function createPanel(
       file: fileResolution,
       offered: offeredLanes,
       term,
+      summoned,
     });
   }
 
@@ -1076,6 +1085,7 @@ function createPanel(
     // Keeping it would leave a glossary lane on the new page titled with a term
     // lifted from the old one.
     term = { kind: "none" };
+    summoned = [];
     relatedSelection = null;
     relatedBody = (doc) => renderError(doc, "Loading…");
     relatedExpanded = true;
@@ -1932,6 +1942,11 @@ function createPanel(
    * offer runs nothing and focuses the header.
    */
   function applyLaneIntent(lane: AgentLane): void {
+    // Asking IS what makes a summoned lane exist — added before the visibility
+    // check, which still decides (on the roster) whether it may show at all.
+    if (LANE_RULES[lane].input === "summoned" && !summoned.includes(lane)) {
+      summoned = [...summoned, lane];
+    }
     if (!visibleLanes(laneContext()).some((visible) => visible.lane === lane)) {
       heading.focus();
       return;

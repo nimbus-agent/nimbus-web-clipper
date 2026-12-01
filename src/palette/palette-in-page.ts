@@ -21,7 +21,7 @@ import {
   samePage,
 } from "../shared/panel-host.ts";
 import { sameItem } from "../shared/recognise/index.ts";
-import type { Recognition } from "../shared/types.ts";
+import { AGENT_LANES, LANE_RULES, type Recognition } from "../shared/types.ts";
 import { PALETTE_CSS } from "./palette-css.ts";
 import {
   enterAction,
@@ -153,6 +153,13 @@ function readOpenPanel(recognition: Recognition): OpenPanel {
   };
 }
 
+/**
+ * Every summoned-input lane: the palette is where the user summons one, so it
+ * offers each on every page — whenever the roster names it (`lanesFor` fails
+ * closed on the rest).
+ */
+const SUMMONABLE = AGENT_LANES.filter((lane) => LANE_RULES[lane].input === "summoned");
+
 /** The resolve answer → the same header and lane context the panel derives
  *  (panel-in-page.ts `loadHeader`), with the open panel's pick folded in. An
  *  unreadable answer is still `done`: `headerFrom` turns it into an error
@@ -170,6 +177,7 @@ function resolvedFrom(
     file: inputs?.file ?? null,
     offered: inputs?.offered ?? null,
     term: termStateFrom(selectionText === "" ? null : selectionText),
+    summoned: SUMMONABLE,
   });
   return { kind: "done", ctx, header };
 }

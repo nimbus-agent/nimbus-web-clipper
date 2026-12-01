@@ -531,6 +531,55 @@ describe("resolve", () => {
   });
 });
 
+describe("What has my team been doing?", () => {
+  const TEAM = "What has my team been doing?";
+  const PR_WITH_HUDDLE = { ...RESOLVED_PR, offeredLanes: ["impact", "expert", "huddle"] };
+  const UNRECOGNISED_WITH_HUDDLE = { ...UNRECOGNISED, offeredLanes: ["glossary", "huddle"] };
+
+  it("is offered on a recognised page whose gateway serves it", async () => {
+    respond(PR_WITH_HUDDLE);
+    (await load())({ recognition: PR });
+    await settle();
+    expect(rowTitles()).toContain(TEAM);
+  });
+
+  it("is offered on a page no recogniser knows", async () => {
+    respond(UNRECOGNISED_WITH_HUDDLE);
+    (await load())({ recognition: NONE });
+    await settle();
+    expect(rowTitles()).toContain(TEAM);
+  });
+
+  it("is not offered when the gateway does not serve it", async () => {
+    respond(RESOLVED_PR);
+    (await load())({ recognition: PR });
+    await settle();
+    expect(rowTitles()).not.toContain(TEAM);
+  });
+
+  it("is not offered when the roster could not be read", async () => {
+    respond(UNRECOGNISED);
+    (await load())({ recognition: NONE });
+    await settle();
+    expect(rowTitles()).not.toContain(TEAM);
+  });
+
+  it("choosing it sends the huddle lane intent", async () => {
+    respond(UNRECOGNISED_WITH_HUDDLE);
+    (await load())({ recognition: NONE });
+    await settle();
+    typeFilter("team");
+    press("Enter");
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.message).toEqual({
+      kind: "palette-intent",
+      intent: { kind: "lane", lane: "huddle" },
+    });
+  });
+});
+
 describe("keys", () => {
   it("choosing Ask about this page sends exactly {kind:'ask-page'} and closes the palette", async () => {
     respond(RESOLVED_PR);

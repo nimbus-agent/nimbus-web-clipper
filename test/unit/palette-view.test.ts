@@ -423,3 +423,20 @@ describe("paletteRows — the oncall lane", () => {
     expect(ids(paletteRows(input(INCIDENT, done(c))))).not.toContain("lane:oncall");
   });
 });
+
+describe("a summoned lane row", () => {
+  const summonedCtx = (offered: LaneContext["offered"]) =>
+    ctx({ surfaceKind: null, pageSubject: false, offered, summoned: ["huddle"] });
+
+  it("offers the team row, titled as its question, with a lane intent", () => {
+    const row = paletteRows(input(NONE, done(summonedCtx(["huddle"])))).find(
+      (r) => r.id === "lane:huddle",
+    );
+    expect(row?.title).toBe("What has my team been doing?");
+    expect(row?.action).toEqual({ kind: "intent", intent: { kind: "lane", lane: "huddle" } });
+  });
+
+  it("offers no team row when the roster could not be read", () => {
+    expect(ids(paletteRows(input(NONE, done(summonedCtx(null)))))).not.toContain("lane:huddle");
+  });
+});

@@ -1131,6 +1131,25 @@ describe("renderLaneBody", () => {
     );
   });
 
+  // The huddle view renders no gaps of its own; the lane body appends them once.
+  test("a team catch-up with no paired teammates says so exactly once", () => {
+    const gap = "no paired peers — run `nimbus team pair`";
+    const el = renderLaneBody(
+      document,
+      {
+        kind: "done",
+        brief: "prose",
+        findings: { kind: "huddle", query: { sinceMs: 86_400_000 }, contributions: [] },
+        // The category the gateway really sends (`pushFederationReachGaps`).
+        gaps: [{ category: "missing_connector", detail: gap }],
+      },
+      NOW,
+    );
+    expect(el.textContent?.split(gap)).toHaveLength(2);
+    expect(el.textContent).toContain("No activity from your team in the last 24 hours.");
+    expect(el.querySelector("pre.nimbus-related__brief")).toBeNull();
+  });
+
   test("an EMPTY gaps list renders no gaps box at all", () => {
     const el = renderLaneBody(document, { kind: "done", brief: "prose", gaps: [] }, NOW);
     expect(el.querySelector(".nimbus-findings__gaps")).toBeNull();

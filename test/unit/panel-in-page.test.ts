@@ -5045,6 +5045,85 @@ describe("panel intents", () => {
     expect(ofKind(sent, "related").at(-1)?.["selection"]).not.toBe("blast radius");
   });
 
+  describe("a summoned lane", () => {
+    const UNRECOGNISED_OFFERING = (lanes: readonly string[]) => ({
+      ...UNRECOGNISED,
+      outcome: { kind: "not-indexed", fetchable: false },
+      offeredLanes: lanes,
+    });
+    const huddle = (root: ShadowRoot): HTMLDetailsElement | null =>
+      root.querySelector<HTMLDetailsElement>('details[data-lane="huddle"]');
+
+    it("is not rendered until summoned", async () => {
+      window.history.pushState({}, "", "/wiki/runbooks");
+      script({ resolve: () => UNRECOGNISED_OFFERING(["glossary", "huddle"]) });
+      const root = await settled();
+      expect(huddle(root)).toBeNull();
+    });
+
+    it("on a page no recogniser knows: summoning expands it and asks once", async () => {
+      window.history.pushState({}, "", "/wiki/runbooks");
+      const sent = script({ resolve: () => UNRECOGNISED_OFFERING(["glossary", "huddle"]) });
+      const root = await settled();
+      applyIntent({ kind: "lane", lane: "huddle" });
+      await vi.waitFor(() => expect(ofKind(sent, "agent-run")).toHaveLength(1));
+      expect(ofKind(sent, "agent-run")[0]).toMatchObject({ lane: "huddle" });
+      expect(ofKind(sent, "agent-run")[0]).not.toHaveProperty("itemId");
+      expect(huddle(root)?.open).toBe(true);
+      expect(huddle(root)?.querySelector("summary")?.textContent).toContain(
+        "What has my team been doing?",
+      );
+      expect(focusedLane()).toBe("huddle");
+    });
+
+    it("a gateway that does not offer it: summoning runs nothing", async () => {
+      window.history.pushState({}, "", "/wiki/runbooks");
+      const sent = script({ resolve: () => UNRECOGNISED_OFFERING(["glossary"]) });
+      const root = await settled();
+      applyIntent({ kind: "lane", lane: "huddle" });
+      await flush();
+      expect(ofKind(sent, "agent-run")).toHaveLength(0);
+      expect(huddle(root)).toBeNull();
+    });
+
+    // The guard on the other side of the same rule: a PAGE lane is never summoned.
+    it("a page lane intent on an unrecognised page expands nothing", async () => {
+      window.history.pushState({}, "", "/wiki/runbooks");
+      const sent = script({ resolve: () => UNRECOGNISED_OFFERING(["impact", "huddle"]) });
+      const root = await settled();
+      applyIntent({ kind: "lane", lane: "impact" });
+      await flush();
+      expect(ofKind(sent, "agent-run")).toHaveLength(0);
+      expect(root.querySelector('[data-lane="impact"]')).toBeNull();
+    });
+
+    it("a single-page-app navigation clears it, like a term", async () => {
+      const sent = script({
+        resolve: () => ({ ...FOUND, offeredLanes: ["why", "huddle"] }),
+      });
+      const root = await settled();
+      applyIntent({ kind: "lane", lane: "huddle" });
+      await vi.waitFor(() => expect(huddle(root)).not.toBeNull());
+      window.history.pushState({}, "", "/acme/web/pull/517");
+      applyIntent({ kind: "lane", lane: "why" });
+      await vi.waitFor(() => expect(ofKind(sent, "resolve")).toHaveLength(2));
+      await flush();
+      expect(huddle(shadow() as ShadowRoot)).toBeNull();
+    });
+
+    it("closing the panel forgets it", async () => {
+      window.history.pushState({}, "", "/wiki/runbooks");
+      script({ resolve: () => UNRECOGNISED_OFFERING(["huddle"]) });
+      const root = await settled();
+      applyIntent({ kind: "lane", lane: "huddle" });
+      await vi.waitFor(() => expect(huddle(root)).not.toBeNull());
+      callHook("__nimbusClose");
+      await flush();
+      const reopened = await settled();
+      expect(huddle(reopened)).toBeNull();
+    });
+  });
+
   it("teardown with a parked intent, then the resolve settling, sends nothing", async () => {
     const held = heldResolve();
     const sent = script({ resolve: held.resolve });
