@@ -3,7 +3,12 @@
 // messaging — so what the user sees and what Enter does are unit-testable on
 // their own. The overlay that renders these lives in palette-in-page.ts.
 import { deployBelongsOnSurface } from "../panel/deploy/deploy-section.ts";
-import { type LaneContext, visibleLanes } from "../panel/lane-input.ts";
+import {
+  type LaneContext,
+  laneTitle,
+  type VisibleLane,
+  visibleLanes,
+} from "../panel/lane-input.ts";
 import { type HeaderState, headerStatusLine } from "../panel/panel-view.ts";
 import type { PanelIntent } from "../shared/panel-host.ts";
 import type { Recognition } from "../shared/types.ts";
@@ -48,8 +53,48 @@ function intentRow(id: string, title: string, intent: PanelIntent): PaletteRow {
   return { id, title, enabled: true, action: { kind: "intent", intent } };
 }
 
+/** The still-used row's title: generic, never the selected ref. */
+const STILL_USED_TITLE = laneTitle("janitor", null, { kind: "none" });
+
+/**
+ * The `janitor` row. The lane's own title names the ref; the palette's does not
+ * (the row is an offer about the selection, not an answer about it). Its action is
+ * a `selection` intent — a resource lane's input IS the selection — and its hint
+ * says the selection will leave this machine for teammates' gateways.
+ */
+function stillUsedRow(v: VisibleLane, selectionText: string): PaletteRow {
+  const id = `lane:${v.lane}`;
+  if (!v.canRun) {
+    return {
+      id,
+      title: STILL_USED_TITLE,
+      ...(v.refusal === undefined ? {} : { hint: v.refusal }),
+      enabled: false,
+      action: null,
+    };
+  }
+  return {
+    ...intentRow(id, STILL_USED_TITLE, {
+      kind: "selection",
+      text: selectionText,
+      intent: "still-used",
+    }),
+    hint: "Asks your paired teammates",
+  };
+}
+
 function laneRows(ctx: LaneContext, selectionText: string): readonly PaletteRow[] {
-  return visibleLanes(ctx).map((v): PaletteRow => {
+  const visible = visibleLanes(ctx);
+  // Last among the lane rows: never the default Enter target on a page whose own
+  // lanes lead, since choosing it sends the selection to teammates' gateways.
+  const ordered = [
+    ...visible.filter((v) => v.lane !== "janitor"),
+    ...visible.filter((v) => v.lane === "janitor"),
+  ];
+  return ordered.map((v): PaletteRow => {
+    if (v.lane === "janitor") {
+      return stillUsedRow(v, selectionText);
+    }
     const id = `lane:${v.lane}`;
     if (!v.canRun) {
       return {

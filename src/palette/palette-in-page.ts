@@ -11,7 +11,7 @@
 // thing that survives a re-evaluation is the host's `__nimbusClose` expando.
 import { sendMessage } from "../browser/runtime.ts";
 import { headerFrom, laneInputsFrom, withPick } from "../panel/header-state.ts";
-import { laneContextFrom, termStateFrom } from "../panel/lane-input.ts";
+import { laneContextFrom, resourceStateFrom, termStateFrom } from "../panel/lane-input.ts";
 import type { ExtensionRequest } from "../shared/messages.ts";
 import {
   PANEL_HOST_ID,
@@ -178,6 +178,9 @@ function resolvedFrom(
     offered: inputs?.offered ?? null,
     term: termStateFrom(selectionText === "" ? null : selectionText),
     summoned: SUMMONABLE,
+    // The palette is a gesture surface: a selection here may be what the user wants
+    // to ask "still used?" about. The row only offers; nothing is sent until chosen.
+    resource: resourceStateFrom(selectionText.trim() === "" ? null : selectionText),
   });
   return { kind: "done", ctx, header };
 }

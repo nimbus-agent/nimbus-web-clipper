@@ -580,6 +580,52 @@ describe("What has my team been doing?", () => {
   });
 });
 
+describe("Is this resource still used?", () => {
+  const TITLE = "Is this resource still used?";
+  const OFFERING = { ...UNRECOGNISED, offeredLanes: ["glossary", "janitor"] };
+
+  function withSelection(text: string): void {
+    vi.spyOn(window, "getSelection").mockReturnValue({
+      toString: () => text,
+      rangeCount: 0,
+      removeAllRanges: () => undefined,
+      addRange: () => undefined,
+    } as unknown as Selection);
+  }
+
+  it("is offered for a selected resource id when the gateway serves it", async () => {
+    withSelection("arn:aws:s3:::legacy");
+    respond(OFFERING);
+    (await load())({ recognition: NONE });
+    await settle();
+    expect(rowTitles()).toContain(TITLE);
+  });
+
+  it("is not offered with nothing selected", async () => {
+    withSelection("");
+    respond(OFFERING);
+    (await load())({ recognition: NONE });
+    await settle();
+    expect(rowTitles()).not.toContain(TITLE);
+  });
+
+  it("choosing it sends the selection as a still-used intent", async () => {
+    withSelection("arn:aws:s3:::legacy");
+    respond(OFFERING);
+    (await load())({ recognition: NONE });
+    await settle();
+    typeFilter("still used");
+    press("Enter");
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.message).toEqual({
+      kind: "palette-intent",
+      intent: { kind: "selection", text: "arn:aws:s3:::legacy", intent: "still-used" },
+    });
+  });
+});
+
 describe("keys", () => {
   it("choosing Ask about this page sends exactly {kind:'ask-page'} and closes the palette", async () => {
     respond(RESOLVED_PR);

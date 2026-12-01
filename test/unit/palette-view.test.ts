@@ -441,3 +441,54 @@ describe("a summoned lane row", () => {
     expect(ids(paletteRows(input(NONE, done(summonedCtx(null)))))).not.toContain("lane:huddle");
   });
 });
+
+describe("the still-used row", () => {
+  const TITLE = "Is this resource still used?";
+  const READY = { kind: "ready", ref: "arn:aws:s3:::legacy" } as const;
+  const rowsFor = (c: LaneContext, selection = "arn:aws:s3:::legacy") =>
+    paletteRows(input(PR, done(c), selection));
+  const row = (c: LaneContext, selection?: string) =>
+    rowsFor(c, selection).find((r) => r.id === "lane:janitor");
+
+  it("offers the row with a generic title, the teammates hint and a still-used intent", () => {
+    const r = row(ctx({ resource: READY, offered: ["impact", "janitor"] }));
+    expect(r).toEqual({
+      id: "lane:janitor",
+      title: TITLE,
+      hint: "Asks your paired teammates",
+      enabled: true,
+      action: {
+        kind: "intent",
+        intent: { kind: "selection", text: "arn:aws:s3:::legacy", intent: "still-used" },
+      },
+    });
+  });
+
+  // Never the default Enter target on a page whose own lanes lead.
+  it("comes after every other lane row", () => {
+    const ids = rowsFor(ctx({ resource: READY, offered: ["impact", "expert", "janitor"] }))
+      .map((r) => r.id)
+      .filter((id) => id.startsWith("lane:"));
+    expect(ids.at(-1)).toBe("lane:janitor");
+    expect(ids).toContain("lane:impact");
+  });
+
+  it("is disabled with the refusal when the selection is not a resource id", () => {
+    const r = row(
+      ctx({ resource: { kind: "refused", reason: "bad_chars" }, offered: ["janitor"] }),
+      "my bucket",
+    );
+    expect(r).toMatchObject({
+      title: TITLE,
+      enabled: false,
+      action: null,
+      hint: "That isn't a resource id — letters, digits and _ : . - / only.",
+    });
+  });
+
+  it("is absent without a selection, or when the gateway does not offer it", () => {
+    expect(row(ctx({ offered: ["janitor"] }), "")).toBeUndefined();
+    expect(row(ctx({ resource: READY, offered: ["impact"] }))).toBeUndefined();
+    expect(row(ctx({ resource: READY, offered: null }))).toBeUndefined();
+  });
+});
