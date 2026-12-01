@@ -40,6 +40,18 @@ export type StoredBrief = {
   readonly declared: readonly { readonly url: string; readonly title: string }[];
   readonly phase: BriefPhase;
   readonly expiresAtMs: number;
+  /**
+   * `"panel"` when the in-page panel started this run (Phase 1.1). The worker
+   * polls such a run but never broadcasts it: a broadcast would land on an open
+   * brief page and replace what it shows. Absent for the brief page's runs.
+   */
+  readonly surface?: "panel";
+  /**
+   * Titles of sources cut to fit the extraction cap, stored with the `running`
+   * phase so the worker's own poll can still say "shortened to fit" once the
+   * page that started the run has gone.
+   */
+  readonly truncated?: readonly string[];
 };
 
 function isDeclared(v: unknown): v is { url: string; title: string } {
@@ -83,7 +95,10 @@ function isStoredEntry(v: unknown): v is StoredEntry {
     v["declared"].every(isDeclared) &&
     isPhase(v["phase"]) &&
     typeof v["expiresAtMs"] === "number" &&
-    typeof v["writtenAtMs"] === "number"
+    typeof v["writtenAtMs"] === "number" &&
+    (v["surface"] === undefined || v["surface"] === "panel") &&
+    (v["truncated"] === undefined ||
+      (Array.isArray(v["truncated"]) && v["truncated"].every((t) => typeof t === "string")))
   );
 }
 
@@ -95,8 +110,16 @@ function readAll(): Promise<Record<string, StoredEntry>> {
 /** Strip the internal `writtenAtMs` bookkeeping before it crosses the public
  *  `StoredBrief` boundary — callers (and the page) must never see it. */
 function toStoredBrief(entry: StoredEntry): StoredBrief {
-  const { id, question, declared, phase, expiresAtMs } = entry;
-  return { id, question, declared, phase, expiresAtMs };
+  const { id, question, declared, phase, expiresAtMs, surface, truncated } = entry;
+  return {
+    id,
+    question,
+    declared,
+    phase,
+    expiresAtMs,
+    ...(surface === undefined ? {} : { surface }),
+    ...(truncated === undefined ? {} : { truncated }),
+  };
 }
 
 export async function getBriefRun(id: string, nowMs: number): Promise<StoredBrief | null> {
@@ -128,6 +151,28 @@ export function putBriefRun(run: StoredBrief, nowMs: number): Promise<void> {
     }
     await storageSet(STORE_KEY, Object.fromEntries(entries));
   });
+}
+
+/**
+ * The newest unexpired panel run about exactly `pageUrl` that is still worth
+ * showing — `running` (pick the poll back up) or `done` (show the answer).
+ * A failed or still-feeding run is not offered back: the panel shows its
+ * composer instead. Newest by write time, not by key order.
+ */
+export async function latestPanelRun(pageUrl: string, nowMs: number): Promise<StoredBrief | null> {
+  const all = await readAll();
+  const matching = Object.values(all)
+    .filter(
+      (r) =>
+        r.surface === "panel" &&
+        r.expiresAtMs > nowMs &&
+        r.declared.length === 1 &&
+        r.declared[0]?.url === pageUrl &&
+        (r.phase.kind === "running" || r.phase.kind === "done"),
+    )
+    .sort((a, b) => b.writtenAtMs - a.writtenAtMs);
+  const newest = matching[0];
+  return newest === undefined ? null : toStoredBrief(newest);
 }
 
 export async function listBriefRuns(nowMs: number): Promise<StoredBrief[]> {
