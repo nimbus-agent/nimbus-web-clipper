@@ -1261,6 +1261,17 @@ build. Keys and clicks it sends are trusted input.
     — run `nimbus team pair`" exactly once, and no "No activity" line. On a
     gateway that does not serve `huddle`, the row is absent. (Federation needs a second, paired gateway, which neither the mock
     nor CI has.)
+17. **(human — a real federation peer)** With a teammate paired, select a resource
+    id on any page — one their Nimbus mentions, and one it does not — right-click,
+    and choose *Is this resource still used?*. The panel opens with *Is “<id>”
+    still used?* expanded: "Still in use." with their name and how many days ago,
+    or "No teammate has mentioned it lately." with the window and the "hint, not
+    proof" line — and no button or link either way. Repeat from the palette
+    (`Alt+Shift+K`; the row sits after the page's own lanes, hinted "Asks your
+    paired teammates"). Select "my bucket": the lane refuses it and nothing is
+    sent. With no teammate paired: "Can't tell." and "no paired peers — run
+    `nimbus team pair`". With the panel closed, the right-click still opens it with
+    only that lane (no Definition lane). Do this in Chrome and in Firefox.
 
 ## Security check
 

@@ -10,6 +10,14 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **Is this resource still used?** Select a resource id or ARN on any page —
+  a cloud console, a ticket, a cost report — and right-click *Is this resource
+  still used?*, or pick it in the command palette. The panel asks your paired
+  teammates' gateways whether they have mentioned it lately and says who, and
+  when — or that none has, as a hint rather than a verdict. Nothing is cleaned up
+  from the browser. Something that isn't a resource id is refused before anything
+  is sent.
+
 - **What has my team been doing?** In the command palette (`Alt+Shift+K`), asks
   your paired teammates' gateways for their recent pull requests, tickets and
   incidents, and shows them in the panel — on any page, whenever your gateway

@@ -950,7 +950,7 @@ exactly the shape each agent's own scope expects, no more.
   (`gateway-client.ts`) folds both statuses into it before the client ever sees
   a difference. `renderLaneBody` gives `stale` a working Re-run button — as it
   does four other reasons: `not_paired`, `unreachable`, `server_error` and
-  `agent_failed`, five of the ten `AGENT_ERRORS` in all. The rule is whether a
+  `agent_failed`, five of the eleven `AGENT_ERRORS` in all. The rule is whether a
   retry *from this panel* can succeed, not whether the fix is local:
   `unreachable`/`server_error`/`stale` are transport blips, `agent_failed`
   reached the agent and may answer differently next time, and `not_paired` is
@@ -1025,11 +1025,11 @@ exactly the shape each agent's own scope expects, no more.
   renderer for the lane that answered. `findings` narrows into `LaneState.done`
   as a typed `LaneFindings` — one arm per agent — and is rendered by a per-lane
   module under `src/panel/findings/`, never by `panel-view.ts` parsing `brief`
-  itself. **All nine lanes render it as of Phase 1.3**: `why` (C8.1), `glossary`
+  itself. **All ten lanes render it as of Phase 1.4**: `why` (C8.1), `glossary`
   and `decisions` (C8.2), `expert`, `impact`, `ownership` and `catchup`
-  (C8.3), `oncall` (C11.2), then `huddle` (Phase 1.3) — see "The typed lane answer: projection, guard, renderer" below for
+  (C8.3), `oncall` (C11.2), `huddle` (Phase 1.3), then `janitor` (Phase 1.4) — see "The typed lane answer: projection, guard, renderer" below for
   how an arm is structured, and "What can be linked, and what cannot" for which
-  of the nine carry a URL, a resolvable id, or neither. The `textContent` rule
+  of the ten carry a URL, a resolvable id, or neither. The `textContent` rule
   above is unchanged; it now applies **per field** rather than to one blob — a
   `findings` string (`why`'s `title` and `detail`, `glossary`'s `definition`,
   `decisions`' `statement` and `rationale`, and every string field the other
@@ -1076,6 +1076,13 @@ have:
 - `{input: "summoned"}` — the lane takes no input at all and appears only when the
   user asks for it by name. `huddle` is the only member; see "Summoned lanes"
   below.
+- `{input: "resource"}` — the lane's input is a resource id the user selected and
+  explicitly asked about. `janitor` is the only member; see "Resource lanes" below.
+
+Summoned and resource lanes **fail closed** on a roster that could not be read
+(`failsClosed`, `src/shared/types.ts`): page and term lanes rendered before the
+roster existed, so not knowing leaves them as they were; these two never did, and
+both send something off the machine to teammates' gateways.
 
 `impact` and `expert` were previously gated on "the page resolved to an item"
 alone, so a resolved Jira issue or Jenkins build offered *What breaks if it
@@ -1100,9 +1107,9 @@ params.
 
 ### Lanes that take an input (C2.5 · glossary · 4.2)
 
-Two optional fields on `agent-run`/`agent-state` carry everything a lane needs
-beyond the page, both narrowed in `messages.ts` because both arrive from a
-content script. The run and the poll must send identically: they key one cache
+Three optional fields on `agent-run`/`agent-state` carry everything a lane needs
+beyond the page (`itemId`, `term`, `resourceRef`), all narrowed in `messages.ts`
+because they arrive from a content script. The run and the poll must send identically: they key one cache
 entry, so a poll that dropped a field would look up a different subject and
 report `collapsed` forever. `src/panel/lane-input.ts` is the single source both
 read from, which is what makes that impossible rather than merely unlikely.
@@ -1140,14 +1147,15 @@ look exactly like the feature working. The panel renders that refusal itself,
 without a round trip, because it is the side that still has the user in front of
 it; the message guard refuses the same input independently.
 
-`RunSubject` (`agent-run-store.ts`) grew a third arm for terms, with a
-**sub-budget of 6 inside the unchanged 16**: items and services are bounded by
+`RunSubject` (`agent-run-store.ts`) grew an arm for terms, with a
+**sub-budget of 6 inside the unchanged 16** — shared, since Phase 1.4, by resource
+refs, which are as unbounded as terms: items and services are bounded by
 what the user visits, a term is bounded only by what can be selected, so the
 unbounded subject must not evict the bounded ones. A PR brief is expensive to
 regenerate; a term lookup is cheap and usually asked once.
 
-**Delivery.** Two selection-context menu entries — *Define in Nimbus* and *What's
-related to this?* — carry `info.selectionText`, which is authoritative in a way
+**Delivery.** Three selection-context menu entries — *Define in Nimbus*, *What's
+related to this?* and *Is this resource still used?* — carry `info.selectionText`, which is authoritative in a way
 the page is not: the browser captures it when the menu opens, so it survives a
 page script that clears the selection, and it includes text selected inside an
 `<input>` or `<textarea>`, which `window.getSelection()` reports as empty. The
@@ -1160,6 +1168,43 @@ silently, which is the worst way for this to fail. A panel also snapshots any
 live selection when it mounts, so the lane appears — collapsed — without a menu
 entry at all; that is the convenience path, and the menu is the contract.
 
+#### Resource lanes (Phase 1.4 · is this resource still used?)
+
+`janitor` answers "is anyone still using this?" about a selected resource id:
+`POST /v1/agents/janitor` with `{ resourceRef }` and nothing else. The gateway does
+not look at the cloud: it sends the id to **every paired teammate's gateway**, each
+of which checks its own index (by substring over titles and previews) and answers
+only "seen, N days ago" or "not seen". So the answer is about mentions by paired
+teammates — not the asker's own index, not the cloud — and the copy says so: never
+"idle" as a verdict, never a cleanup control. `idleDays`, `cleanupAction` and
+`allowGaps` are never sent; the gateway's strict defaults stand.
+
+- **Asked only by an explicit gesture.** The right-click entry *Is this resource still
+  used?* (on every selection; Chrome cannot hide an entry by content) or the palette
+  row of the same title (last among the lane rows, hinted "Asks your paired
+  teammates"). Both send a `selection` intent with `intent: "still-used"`; a bare
+  `{kind:"lane", lane:"janitor"}` is refused by `isPanelIntent`, as for a term lane.
+- **Validated where the user is** (`shared/resource-ref.ts`): trimmed, 4–512
+  characters, `[A-Za-z0-9_:./-]` only — the gateway's probe rule, plus our upper
+  bound (the ref keys a cached run). Refused, never truncated; the lane renders why.
+- **The panel's resource is its own state** (`ResourceState`), never the term: a
+  still-used selection REPLACES a fresh mount's term snapshot, so no Definition lane
+  appears beside it.
+- **It waits for the header.** Unlike `define`, the intent parks until the roster is
+  known; if `janitor` is then not visible (not offered, unreadable, unpaired), the
+  panel says so in one line (`PanelState.notice`) and sends nothing.
+- **A new ref supersedes the old one.** Runs and polls carry `resourceSeq`; an answer
+  for a question that moved on is dropped, the old poll timer and in-flight mark are
+  cleared, and a poll is never sent without a ref.
+- **One run per ref**, `RunSubject {kind:"resource", ref}`, shared across pages and
+  counted against the term sub-budget.
+- **The answer** (`JanitorFindings`) drops each touch's peer id, the echoed ref and
+  `cleanupAction`, and keeps `query.idleDays` so the copy names the window the gateway
+  used. A touch outranks the brief's `idle` flag; a brief that asked nobody and
+  carries no gap says "No teammate could be asked."
+- Upstream asks (ROADMAP): check the owner's own index too; count a peer that
+  answered with an error object as not clear.
+
 #### Summoned lanes (Phase 1.3 · team catch-up)
 
 `huddle` answers "what has my team been doing?": `POST /v1/agents/huddle` with
@@ -1168,8 +1213,8 @@ entry at all; that is the convenience path, and the menu is the contract.
 incidents. Nothing from the page is sent, so the lane belongs on no surface: it
 appears when the user picks *What has my team been doing?* in the command palette,
 which sends the ordinary `{kind:"lane", lane:"huddle"}` intent. The message guard
-(`isPanelIntent`) accepts a page or a summoned lane there; the term lane still
-only crosses as a selection. Browser-triggered fan-out was confirmed with the
+(`isPanelIntent`) accepts a page or a summoned lane there; the term and resource
+lanes still only cross as a selection. Browser-triggered fan-out was confirmed with the
 gateway owner as intended for this agent.
 
 - **It fails closed on an unknown roster.** `offered === null` means "filter
@@ -1805,7 +1850,7 @@ each is deliberately narrower than the one before it:
    exactly as wide as the lane needs, no wider.
 3. **Renderer** (`src/panel/findings/<lane>-view.ts`) — a pure module taking a
    typed `<Lane>Findings`, a `Document` and `nowMs`, returning a fragment.
-   `renderFindings` (`panel-view.ts`) is the one place all eight meet: a
+   `renderFindings` (`panel-view.ts`) is the one place all ten meet: a
    `switch` on `findings.kind` with a `return` in every arm and **no
    `default`** — exhaustiveness is enforced by the declared return type, so
    adding an arm to `LaneFindings` without a case here is a compile error, not
@@ -1900,14 +1945,15 @@ this reason.
 
 ### What can be linked, and what cannot (§4.6)
 
-Exhaustive inventory of every URL and every id across the nine lanes'
-findings, current as of Phase 1.3:
+Exhaustive inventory of every URL and every id across the ten lanes'
+findings, current as of Phase 1.4:
 
 | carries a URL | carries a resolvable item id, resolved | carries neither |
 | --- | --- | --- |
 | `why.findings[].url`, `why.changeSubject.url`, `why.itemSubject.url` | `catchup.sections[].items[].itemId` | `impact` |
 | `decisions.entries[].evidence[].url` | `expert.ranked[].evidence[].itemId` | `ownership` |
 | | | `huddle` (a teammate's federated items: no id, no URL) |
+| | | `janitor` (a recency verdict about a selected resource id) |
 | `glossary.entries[].topSources[].url` | | |
 | `oncall.deployment.url`, `.change.url`, `.ciRun.url`, `.messages[].url`, `.priorIncidents[].url` | | |
 
@@ -2956,8 +3002,8 @@ trying to reach. The five arms:
 
 | Intent | Meaning |
 |---|---|
-| `selection` (`define` / `related`) | the context menu's two entries, and the palette's glossary row |
-| `lane` | expand a PAGE lane and ask it; never `glossary` |
+| `selection` (`define` / `related` / `still-used`) | the context menu's three entries, the palette's glossary row and its still-used row |
+| `lane` | expand a page lane, or summon a summoned one, and ask it; never `glossary` or `janitor` |
 | `deploy` | scroll to the deploy-readiness section (it already asks on mount) |
 | `related` | bring the panel up with Related focused |
 | `candidates` | open at the ambiguous-resolve picker |
@@ -3000,7 +3046,7 @@ is released). Until then the mount-time focus on the close button stands.
 
 | Intent | Receives focus |
 |---|---|
-| `lane`, `selection` (define) | that lane's `<summary>` |
+| `lane`, `selection` (define, still-used) | that lane's `<summary>` |
 | `related` | the Related lane's `<summary>` |
 | `candidates` | the first candidate button |
 | `deploy` | the deploy heading, `tabIndex = -1`: it has no control while it reads "Checking deploy readiness..." |

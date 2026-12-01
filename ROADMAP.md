@@ -103,7 +103,7 @@ browser user would otherwise switch to, where one exists.
 | Capability | CLI | HTTP route | Browser |
 | --- | --- | --- | --- |
 | What an agent recommends, inside its answer | (each agent) | `GET /v1/agents/runs/{id}` (`agents`) | ✅ typed lane findings |
-| Is a resource idle enough to clean up | `nimbus janitor` | `POST /v1/agents/janitor` (`agents`) | [Phase 1](#14-is-this-resource-still-used) |
+| Is a resource idle enough to clean up | `nimbus janitor` | `POST /v1/agents/janitor` (`agents`) | ✅ selection lane (a hint, never a cleanup) |
 | What is waiting for your approval | `nimbus approvals` | none | [needs a route](#upstream-asks) — shown read-only, approved at the terminal |
 
 ### Deploy & metrics
@@ -163,23 +163,6 @@ client already holds.*
 > it is several times the work, in the panel's largest file.
 > **Done when** From the panel, a question about the page is answered in the
 > panel, with this page and the index as named sources.
-> **Depends** Nothing upstream.
-
-### 1.4 Is this resource still used?
-> **What** Select a cloud resource id or ARN on any page — a console, a ticket, a
-> cost report — and ask `janitor` whether it looks idle enough to clean up.
-> **Why** "Is anyone still using this?" is asked in a cloud console and answered
-> today by a terminal command or a chat thread.
-> **Touches** `src/shared/types.ts` (a lane with an input, like `glossary`),
-> `src/shared/term.ts`-style normaliser, a renderer under `src/panel/findings/`.
-> **Approach** Selection-driven, like `glossary`: no recogniser needed for a first
-> version. The gateway accepts a `resourceRef` of at least the minimum length,
-> letters, digits and `_ : . - /` only — validate the same rule client-side and
-> refuse rather than truncate. The answer is a suggestion; the cleanup itself
-> stays at the terminal. It fans out to paired teammates, like `huddle`. A recogniser for console
-> resource pages is a later, optional step.
-> **Done when** A selected id gets an idle / in-use / not-enough-data answer with
-> the gateway's evidence, and never a cleanup button.
 > **Depends** Nothing upstream.
 
 ## Phases that follow the gateway
@@ -337,6 +320,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | Cancelling an agent run | A real Stop control on a running lane; a UI-only stop would lie | 8, Wave 7 (proposed) | **no** |
 | Deleting a just-made clip | One-press undo from the clip toast | 8, Wave 7 (proposed) | **no** |
 | `huddle` over HTTP discovers its namespaces from grants, and its gaps name no peer id or raw error | Team catch-up answers for a freshly paired owner, and an offline teammate is named, not identified (see architecture.md, "Summoned lanes") | 8, Wave 7 (proposed) | **no** |
+| `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see architecture.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** |
 | A local-index mode for `ghost` and `conflicts` on a forge file | Who else is touching this file, without federation fan-out | 8, Wave 7 (proposed) | **no** |
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |
