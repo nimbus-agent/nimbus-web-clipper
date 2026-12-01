@@ -339,6 +339,7 @@ describe("offeredLanes", () => {
       "glossary",
       "oncall",
       "huddle",
+      "janitor",
       "impact",
       "expert",
       "why",
@@ -446,9 +447,9 @@ describe("offeredLanes and the existence-required oncall lane", () => {
 // this is the answer the palette and panel read there, and the one place a
 // summoned lane (`huddle`) is most likely to be asked for.
 describe("offeredOnAnyPage", () => {
-  it("withholds only the summoned lanes when the roster could not be read", () => {
+  it("withholds only the fail-closed lanes when the roster could not be read", () => {
     expect(offeredOnAnyPage({ unavailable: true })).toEqual(
-      AGENT_LANES.filter((lane) => lane !== "huddle"),
+      AGENT_LANES.filter((lane) => lane !== "huddle" && lane !== "janitor"),
     );
   });
 
@@ -460,7 +461,7 @@ describe("offeredOnAnyPage", () => {
   });
 
   it("ignores a published name no lane answers to", () => {
-    expect(offeredOnAnyPage({ names: ["janitor", "huddle"], version: "9.0.0" })).toEqual([
+    expect(offeredOnAnyPage({ names: ["standup", "huddle"], version: "9.0.0" })).toEqual([
       "huddle",
     ]);
   });
@@ -479,4 +480,13 @@ describe("offeredLanes and a summoned lane", () => {
   it("offers huddle when published, with no floor", () => {
     expect(offeredLanes({ names: ["huddle"], version: null }, "issue")).toEqual(["huddle"]);
   });
+});
+
+describe("offeredLanes and a resource lane", () => {
+  it.each(["issue", "incident"] as const)(
+    "withholds janitor on %s when the roster is unavailable",
+    (kind) => {
+      expect(offeredLanes({ unavailable: true }, kind)).not.toContain("janitor");
+    },
+  );
 });

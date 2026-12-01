@@ -238,3 +238,11 @@ describe("a summoned lane", () => {
     }
   });
 });
+
+describe("a resource lane", () => {
+  it("belongs on no surface", () => {
+    for (const kind of SURFACE_KINDS) {
+      expect(laneBelongsOnSurface("janitor", kind), kind).toBe(false);
+    }
+  });
+});

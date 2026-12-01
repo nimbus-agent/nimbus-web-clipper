@@ -1135,6 +1135,22 @@ describe("laneFindingsFrom is idempotent over its own projection", () => {
     ["ownership", validOwnership],
     ["oncall", validOncall],
     [
+      "janitor",
+      {
+        kind: "janitor",
+        agentVersion: 1,
+        generatedAt: 1,
+        latencyMs: 1,
+        gaps: [],
+        query: { resourceRef: "i-0abc123", idleDays: 14 },
+        idle: false,
+        proposalSuppressed: false,
+        cleanupAction: null,
+        peersClear: 1,
+        peersTouched: [{ peerId: "p", who: "Ada", lastSeenDaysAgo: 2 }],
+      },
+    ],
+    [
       "huddle",
       {
         kind: "huddle",

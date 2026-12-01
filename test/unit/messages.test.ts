@@ -652,6 +652,23 @@ describe("isFetchResponse", () => {
 });
 
 describe("agent-lane guards", () => {
+  // Like `term`, the ref must arrive already normalised: the boundary refuses,
+  // never repairs.
+  test("isAgentRunRequest and isAgentStateRequest accept only a normalised resourceRef", () => {
+    const run = (resourceRef: unknown) => ({
+      kind: "agent-run",
+      lane: "janitor",
+      pageUrl: "https://x/y",
+      resourceRef,
+    });
+    expect(isAgentRunRequest(run("i-0abc123"))).toBe(true);
+    expect(isAgentRunRequest(run(" i-0abc123"))).toBe(false);
+    expect(isAgentRunRequest(run("abc"))).toBe(false);
+    expect(isAgentRunRequest(run(42))).toBe(false);
+    expect(isAgentStateRequest({ ...run("i-0abc123"), kind: "agent-state" })).toBe(true);
+    expect(isAgentStateRequest({ ...run("my bucket"), kind: "agent-state" })).toBe(false);
+  });
+
   test("isAgentRunRequest accepts a well-formed request", () => {
     expect(isAgentRunRequest({ kind: "agent-run", lane: "impact", pageUrl: "https://x/y" })).toBe(
       true,
@@ -2176,14 +2193,22 @@ describe("isPaletteIntentRequest", () => {
   });
 
   // A summoned lane is asked for from the palette by name, so it crosses as a
-  // `lane` intent; the term lane's question is a selection and never does.
-  test("accepts every page and summoned lane and no term lane", () => {
+  // `lane` intent; a term or resource lane's question is a selection and never does.
+  test("accepts every page and summoned lane, and no term or resource lane", () => {
     for (const lane of AGENT_LANES) {
+      const { input } = LANE_RULES[lane];
       expect(isPaletteIntentRequest(req({ kind: "lane", lane }))).toBe(
-        LANE_RULES[lane].input !== "term",
+        input === "page" || input === "summoned",
       );
     }
     expect(isPaletteIntentRequest(req({ kind: "lane", lane: "huddle" }))).toBe(true);
+    expect(isPaletteIntentRequest(req({ kind: "lane", lane: "janitor" }))).toBe(false);
+  });
+
+  test("accepts a still-used selection", () => {
+    expect(
+      isPaletteIntentRequest(req({ kind: "selection", text: "i-0abc123", intent: "still-used" })),
+    ).toBe(true);
   });
 
   test("rejects a lane outside AGENT_LANES, the term lane, and a missing lane", () => {
@@ -2202,7 +2227,7 @@ describe("isPaletteIntentRequest", () => {
     expect(isPaletteIntentRequest(sel(42))).toBe(false);
   });
 
-  test("rejects a selection whose intent is not define or related", () => {
+  test("rejects a selection whose intent is not define, related or still-used", () => {
     expect(isPaletteIntentRequest(req({ kind: "selection", text: "cache", intent: null }))).toBe(
       false,
     );

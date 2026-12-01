@@ -10,11 +10,17 @@
 // is now a decision over four inputs with two independent gates, and inlining it
 // would bury the C2.5 rule inside a 60-line repaint function.
 import { gatePolicy } from "../shared/connector-health.ts";
+import {
+  normaliseResourceRef,
+  RESOURCE_REFUSALS,
+  type ResourceRefRefusal,
+} from "../shared/resource-ref.ts";
 import { normaliseTerm } from "../shared/term.ts";
 import {
   AGENT_LANES,
   type AgentLane,
   type FileResolution,
+  failsClosed,
   LANE_RULES,
   laneBelongsOnSurface,
   type Recognition,
@@ -46,6 +52,32 @@ export function termStateFrom(raw: string | null): TermState {
     ? { kind: "ready", term: checked.term }
     : { kind: "refused", reason: checked.reason };
 }
+
+/**
+ * The resource id a `{input:"resource"}` lane (`janitor`) was asked about — the
+ * twin of {@link TermState}, and SEPARATE from it: asking "is this still used?"
+ * must not make the glossary lane appear, and a definition must not make the
+ * janitor lane appear. Set only by the explicit gesture, never by a mount
+ * snapshot. `refused` renders the reason locally, as a refused term does.
+ */
+export type ResourceState =
+  | { readonly kind: "none" }
+  | { readonly kind: "ready"; readonly ref: string }
+  | { readonly kind: "refused"; readonly reason: ResourceRefRefusal };
+
+/** Wrap a raw selection in the resource state the panel renders from; `null` is
+ *  the one input that yields `none`. */
+export function resourceStateFrom(raw: string | null): ResourceState {
+  if (raw === null) {
+    return { kind: "none" };
+  }
+  const checked = normaliseResourceRef(raw);
+  return checked.ok
+    ? { kind: "ready", ref: checked.ref }
+    : { kind: "refused", reason: checked.reason };
+}
+
+const NO_RESOURCE: ResourceState = { kind: "none" };
 
 export interface LaneContext {
   /** The pinned page's recognised surface, or `null` when the recogniser
@@ -85,6 +117,8 @@ export interface LaneContext {
   readonly connectorHealthy: boolean;
   /** The summoned-input lanes the user asked for in this view. Empty until asked. */
   readonly summoned: readonly AgentLane[];
+  /** The resource id asked about in this view, for a `{input:"resource"}` lane. */
+  readonly resource: ResourceState;
 }
 
 /** Everything `laneContextFrom` derives a {@link LaneContext} from. The panel
@@ -98,6 +132,8 @@ export interface LaneContextInput {
   readonly term: TermState;
   /** Defaults to `[]`: nothing is summoned until the user asks. */
   readonly summoned?: readonly AgentLane[];
+  /** Defaults to `none`: no resource is asked about until the user asks. */
+  readonly resource?: ResourceState;
 }
 
 /** Everything `lanesFor`/`laneRequestInput`/`laneCanRun` need, from one place —
@@ -127,6 +163,7 @@ export function laneContextFrom(input: LaneContextInput): LaneContext {
     // invariant ever stops holding.
     connectorHealthy: shown.kind !== "service" || gatePolicy(shown.connector.state).lanes,
     summoned: input.summoned ?? [],
+    resource: input.resource ?? NO_RESOURCE,
   };
 }
 
@@ -142,15 +179,20 @@ export function laneContextFrom(input: LaneContextInput): LaneContext {
  *   a resolved item, not even a page the recogniser will admit to knowing. A
  *   `refused` term still shows the lane, because the refusal is what the user
  *   needs to see.
- * - a `summoned` lane needs to have been asked for, and a roster that NAMES it.
+ * - a `summoned` lane needs to have been asked for, and a roster that NAMES it;
+ *   so does a `resource` lane, whose asking is a resource ref in the context.
  *   `offered === null` ("we could not learn") filters nothing for the other two
  *   arms, which is what they rendered before the roster existed; a summoned lane
  *   never rendered before, so not knowing is no reason to offer it.
  */
 export function lanesFor(ctx: LaneContext): readonly AgentLane[] {
   return AGENT_LANES.filter((lane) => {
-    if (LANE_RULES[lane].input === "summoned") {
-      return ctx.summoned.includes(lane) && ctx.offered !== null && ctx.offered.includes(lane);
+    if (failsClosed(lane)) {
+      const asked =
+        LANE_RULES[lane].input === "summoned"
+          ? ctx.summoned.includes(lane)
+          : ctx.resource.kind !== "none";
+      return asked && ctx.offered !== null && ctx.offered.includes(lane);
     }
     // The gateway's own answer, and it outranks both arms below: a lane this
     // gateway does not serve cannot be answered no matter how good the page is.
@@ -182,7 +224,7 @@ export function lanesFor(ctx: LaneContext): readonly AgentLane[] {
 export function laneRequestInput(
   lane: AgentLane,
   ctx: LaneContext,
-): { readonly itemId?: string; readonly term?: string } {
+): { readonly itemId?: string; readonly term?: string; readonly resourceRef?: string } {
   const { input } = LANE_RULES[lane];
   if (input === "term") {
     return ctx.term.kind === "ready" ? { term: ctx.term.term } : {};
@@ -191,13 +233,26 @@ export function laneRequestInput(
   if (input === "summoned") {
     return {};
   }
+  // The ref and nothing else — never the picked item or the term.
+  if (input === "resource") {
+    return ctx.resource.kind === "ready" ? { resourceRef: ctx.resource.ref } : {};
+  }
   return ctx.pickedItemId === null ? {} : { itemId: ctx.pickedItemId };
 }
 
 /** Is this lane ready to be asked anything? False for a term lane whose term was
  *  refused — the one case where a lane renders but must never send. */
 export function laneCanRun(lane: AgentLane, ctx: LaneContext): boolean {
-  return LANE_RULES[lane].input !== "term" || ctx.term.kind === "ready";
+  const { input } = LANE_RULES[lane];
+  if (input === "term") {
+    return ctx.term.kind === "ready";
+  }
+  return input !== "resource" || ctx.resource.kind === "ready";
+}
+
+/** Why the current resource will not be sent — only ever for a refused ref. */
+export function resourceRefusal(resource: ResourceState): string {
+  return resource.kind === "refused" ? RESOURCE_REFUSALS[resource.reason] : RESOURCE_REFUSALS.empty;
 }
 
 /**
@@ -237,6 +292,8 @@ const LANE_TITLES: Record<AgentLane, string> = {
   // Incident-only (`LANE_RULES`), so this IS its item-surface title — no override below.
   oncall: "Who’s on call and what changed",
   huddle: "What has my team been doing?",
+  // The fallback only — a lane with a ready ref wears the ref (see `laneTitle`).
+  janitor: "Is this resource still used?",
   impact: "What breaks if it lands",
   expert: "Who should review it",
   why: "Why does this change exist",
@@ -299,9 +356,13 @@ export function laneTitle(
   lane: AgentLane,
   surfaceKind: SurfaceKind | null,
   term: TermState,
+  resource: ResourceState = NO_RESOURCE,
 ): string {
   if (lane === "glossary" && term.kind === "ready") {
     return `“${term.term}”`;
+  }
+  if (lane === "janitor" && resource.kind === "ready") {
+    return `Is “${resource.ref}” still used?`;
   }
   const override = surfaceKind === null ? undefined : SURFACE_LANE_TITLES[surfaceKind]?.[lane];
   return override ?? LANE_TITLES[lane];
@@ -317,10 +378,13 @@ export interface VisibleLane {
 }
 
 function visibleLane(lane: AgentLane, ctx: LaneContext): VisibleLane {
-  const title = laneTitle(lane, ctx.surfaceKind, ctx.term);
-  return laneCanRun(lane, ctx)
-    ? { lane, title, canRun: true }
-    : { lane, title, canRun: false, refusal: termRefusal(ctx.term) };
+  const title = laneTitle(lane, ctx.surfaceKind, ctx.term, ctx.resource);
+  if (laneCanRun(lane, ctx)) {
+    return { lane, title, canRun: true };
+  }
+  const refusal =
+    LANE_RULES[lane].input === "resource" ? resourceRefusal(ctx.resource) : termRefusal(ctx.term);
+  return { lane, title, canRun: false, refusal };
 }
 
 /**
@@ -329,13 +393,14 @@ function visibleLane(lane: AgentLane, ctx: LaneContext): VisibleLane {
  *
  * On a dashboard whose connector cannot serve lanes this is empty, glossary
  * included: three lanes that can only ever come back empty read as "you have no
- * work", not as "Nimbus cannot ask this connector anything". A summoned lane is
- * the exception: its answer comes from teammates' gateways, not this connector.
+ * work", not as "Nimbus cannot ask this connector anything". The fail-closed
+ * lanes (summoned and resource) are the exception: their answers come from
+ * teammates' gateways, not this connector.
  */
 export function visibleLanes(ctx: LaneContext): readonly VisibleLane[] {
   if (ctx.surfaceKind === "home" && !ctx.connectorHealthy) {
     return lanesFor(ctx)
-      .filter((lane) => LANE_RULES[lane].input === "summoned")
+      .filter(failsClosed)
       .map((lane) => visibleLane(lane, ctx));
   }
   return lanesFor(ctx).map((lane) => visibleLane(lane, ctx));

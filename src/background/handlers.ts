@@ -1101,14 +1101,16 @@ function agentParams(
       return { incidentId: resolved.item.id };
     case "glossary":
     case "huddle":
+    case "janitor":
     case "catchup":
     case "decisions":
     case "expert":
       // Two facts, one case.
       //
-      // `glossary`, `huddle`, `catchup` and `decisions` are unreachable here:
+      // `glossary`, `huddle`, `janitor`, `catchup` and `decisions` are unreachable here:
       // `LANE_RULES[lane].input` routes `glossary` to `resolveTermLane` (scope
-      // `"term"`), `huddle` to `resolveSummonedLane` (scope `"summoned"`), and the
+      // `"term"`), `huddle` to `resolveSummonedLane` (scope `"summoned"`), `janitor` to
+      // `resolveResourceLane` (scope `"resource"`), and the
       // two remaining service lanes to the `kind === "home"` branch (scope
       // `"service"`) above, so `resolveForAgent` never returns
       // `scope: "item"` for any of them. They are grouped onto `expert`'s

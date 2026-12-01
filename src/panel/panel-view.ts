@@ -1143,6 +1143,15 @@ function renderFailedLaneBody(
     );
     return;
   }
+  if (state.reason === "no_resource") {
+    // The resource lane's `no_term`: unreachable from this UI (the lane runs only a
+    // ready ref), the honest answer to a forged or stale message. No Re-run, for
+    // the same reason — the remedy is a selection.
+    box.append(
+      line(doc, "nimbus-related__status", "Select a resource id first — this lane needs one."),
+    );
+    return;
+  }
   if (state.reason === "stale") {
     box.append(line(doc, "nimbus-related__status", "This run is gone — re-run it."));
     box.append(actionButton(doc, "nimbus-related__action", "Re-run", () => onRerun?.()));
@@ -1199,10 +1208,10 @@ function renderFailedLaneBody(
  * Renders the body of one agent lane — never the shared "related" lane, which
  * keeps its own `relatedBody` render path.
  *
- * Re-run is offered for five of the ten `AgentError` reasons — `not_paired`,
+ * Re-run is offered for five of the eleven `AgentError` reasons — `not_paired`,
  * `stale`, `unreachable`, `server_error`, `agent_failed` — and withheld for the
- * other five (`unauthorized`, `insufficient_scope`, `unsupported`,
- * `not_resolved`, `no_term`).
+ * other six (`unauthorized`, `insufficient_scope`, `unsupported`,
+ * `not_resolved`, `no_term`, `no_resource`).
  *
  * `stale`/`unreachable`/`server_error` are transport-level blips, and
  * `agent_failed` means the run reached the agent and it could not answer (which a

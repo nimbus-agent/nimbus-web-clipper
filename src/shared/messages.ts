@@ -46,6 +46,7 @@ import type { PanelIntent, PanelSelection } from "./panel-host.ts";
 import type { ClipPreview } from "./preview.ts";
 import type { QueuedClipView } from "./queue.ts";
 import { isRelatedHit } from "./related.ts";
+import { isNormalisedResourceRef } from "./resource-ref.ts";
 import { safeHttpUrl } from "./safe-url.ts";
 import { isServiceBinding, type ServiceBinding } from "./services.ts";
 import { isNormalisedTerm } from "./term.ts";
@@ -273,6 +274,11 @@ interface LaneInput {
    * so an unnormalised or over-long term never reaches the handler.
    */
   readonly term?: string;
+  /**
+   * The selected resource id for a `{input:"resource"}` lane. Already normalised by
+   * `normaliseResourceRef` (shared/resource-ref.ts); the guard re-checks it.
+   */
+  readonly resourceRef?: string;
 }
 
 /** Expand a lane: run its agent (or return the cached state if one already
@@ -817,6 +823,7 @@ export const MAX_INTENT_TEXT = 8192;
 const SELECTION_INTENTS: readonly string[] = [
   "define",
   "related",
+  "still-used",
 ] satisfies readonly PanelSelection["intent"][];
 const BARE_INTENT_KINDS: ReadonlySet<string> = new Set(["deploy", "related", "candidates"]);
 
@@ -824,9 +831,14 @@ function isIntentText(v: unknown): v is string {
   return typeof v === "string" && v !== "" && v.length <= MAX_INTENT_TEXT;
 }
 
-/** A page or summoned lane: the term lane's question is a selection, sent as one. */
+/** A page or summoned lane: a term or resource lane's question is a selection,
+ *  sent as one, so a bare lane intent for either is refused. */
 function isIntentLane(v: unknown): v is AgentLane {
-  return isAgentLane(v) && LANE_RULES[v].input !== "term";
+  if (!isAgentLane(v)) {
+    return false;
+  }
+  const { input } = LANE_RULES[v];
+  return input === "page" || input === "summoned";
 }
 
 /**
@@ -1094,7 +1106,7 @@ export function isAgentError(v: unknown): v is AgentError {
 }
 
 /**
- * The two optional lane inputs, narrowed identically for the run and the poll.
+ * The three optional lane inputs, narrowed identically for the run and the poll.
  *
  * `itemId` is checked for shape only — whether it names a real candidate is a
  * question about a resolve answer this module has never seen, so the handler
@@ -1112,9 +1124,11 @@ export function isAgentError(v: unknown): v is AgentError {
 function hasValidLaneInput(v: Record<string, unknown>): boolean {
   const itemId = v["itemId"];
   const term = v["term"];
+  const resourceRef = v["resourceRef"];
   return (
     (itemId === undefined || (typeof itemId === "string" && itemId !== "")) &&
-    (term === undefined || isNormalisedTerm(term))
+    (term === undefined || isNormalisedTerm(term)) &&
+    (resourceRef === undefined || isNormalisedResourceRef(resourceRef))
   );
 }
 

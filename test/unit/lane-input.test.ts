@@ -7,6 +7,7 @@ import {
   laneRequestInput,
   lanesFor,
   laneTitle,
+  resourceStateFrom,
   showsRelated,
   type TermState,
   termStateFrom,
@@ -27,6 +28,7 @@ function ctx(over: Partial<LaneContext> = {}): LaneContext {
     offered: null,
     connectorHealthy: true,
     summoned: [],
+    resource: { kind: "none" },
     ...over,
   };
 }
@@ -387,5 +389,83 @@ describe("a summoned lane", () => {
       term: NO_TERM,
     });
     expect(c.summoned).toEqual([]);
+  });
+});
+
+describe("a resource lane", () => {
+  const READY = { kind: "ready", ref: "arn:aws:s3:::legacy" } as const;
+  const REFUSED = { kind: "refused", reason: "bad_chars" } as const;
+
+  it("is hidden until a resource is asked about", () => {
+    expect(lanesFor(ctx({ offered: ["janitor"] }))).not.toContain("janitor");
+  });
+
+  it("fails closed on an unknown roster, and when not offered", () => {
+    expect(lanesFor(ctx({ resource: READY, offered: null }))).not.toContain("janitor");
+    expect(lanesFor(ctx({ resource: READY, offered: ["why"] }))).not.toContain("janitor");
+  });
+
+  it("shows for a ready or a refused ref when offered, on any page", () => {
+    for (const resource of [READY, REFUSED]) {
+      expect(
+        lanesFor(ctx({ surfaceKind: null, pageSubject: false, resource, offered: ["janitor"] })),
+      ).toEqual(["janitor"]);
+    }
+  });
+
+  it("is independent of the term, both ways", () => {
+    const term: TermState = { kind: "ready", term: "canary" };
+    expect(lanesFor(ctx({ term, offered: ["glossary", "janitor"] }))).toEqual(["glossary"]);
+    expect(lanesFor(ctx({ resource: READY, offered: ["glossary", "janitor"] }))).toEqual([
+      "janitor",
+    ]);
+  });
+
+  it("runs only a ready ref, and sends nothing but the ref", () => {
+    expect(laneCanRun("janitor", ctx({ resource: READY }))).toBe(true);
+    expect(laneCanRun("janitor", ctx({ resource: REFUSED }))).toBe(false);
+    expect(
+      laneRequestInput(
+        "janitor",
+        ctx({ resource: READY, pickedItemId: "x", term: { kind: "ready", term: "t" } }),
+      ),
+    ).toEqual({ resourceRef: "arn:aws:s3:::legacy" });
+    expect(laneRequestInput("janitor", ctx({ resource: REFUSED }))).toEqual({});
+  });
+
+  it("is titled with the ref it asks about", () => {
+    expect(laneTitle("janitor", null, NO_TERM, READY)).toBe("Is “arn:aws:s3:::legacy” still used?");
+    expect(laneTitle("janitor", "pr", NO_TERM, REFUSED)).toBe("Is this resource still used?");
+    expect(laneTitle("janitor", null, NO_TERM)).toBe("Is this resource still used?");
+  });
+
+  it("renders the ref's refusal, not the term's", () => {
+    const [lane] = visibleLanes(ctx({ resource: REFUSED, offered: ["janitor"] }));
+    expect(lane).toMatchObject({ lane: "janitor", canRun: false });
+    expect(lane?.refusal).toBe("That isn't a resource id — letters, digits and _ : . - / only.");
+  });
+
+  it("survives an unhealthy dashboard connector", () => {
+    const lanes = visibleLanes(
+      ctx({ surfaceKind: "home", connectorHealthy: false, resource: READY, offered: ["janitor"] }),
+    );
+    expect(lanes.map((l) => l.lane)).toEqual(["janitor"]);
+  });
+
+  it("defaults to no resource", () => {
+    const c = laneContextFrom({
+      shown: { kind: "unrecognised" } as HeaderState,
+      recognition: null,
+      file: null,
+      offered: ["janitor"],
+      term: NO_TERM,
+    });
+    expect(c.resource).toEqual({ kind: "none" });
+  });
+
+  it("turns a raw selection into its resource state", () => {
+    expect(resourceStateFrom(null)).toEqual({ kind: "none" });
+    expect(resourceStateFrom(" i-0abc123 ")).toEqual({ kind: "ready", ref: "i-0abc123" });
+    expect(resourceStateFrom("my bucket")).toEqual({ kind: "refused", reason: "bad_chars" });
   });
 });

@@ -478,12 +478,14 @@ export type FetchError =
  *
  * `huddle` is THIRD: it is summoned (see `LaneRule`), so it renders only when the
  * user asked for it by name — and then it is the answer they asked for, ahead of
- * whatever the page offers.
+ * whatever the page offers. `janitor` follows it for the same reason: it renders only
+ * when the user asked "is this resource still used?" about a selection.
  */
 export const AGENT_LANES = [
   "glossary",
   "oncall",
   "huddle",
+  "janitor",
   "impact",
   "expert",
   "why",
@@ -542,7 +544,8 @@ export type LaneSurfaceMap = Readonly<Partial<Record<SurfaceKind, LaneScope>>>;
 export type LaneRule =
   | { readonly input: "page"; readonly surfaces: LaneSurfaceMap }
   | { readonly input: "term" }
-  | { readonly input: "summoned" };
+  | { readonly input: "summoned" }
+  | { readonly input: "resource" };
 
 /**
  * Which lane belongs where, and on what input.
@@ -573,6 +576,10 @@ export const LANE_RULES: Record<AgentLane, LaneRule> = {
   // fans out to the owner's paired teammates. Nothing from the page is sent, so it
   // belongs on no surface; the user summons it from the palette.
   huddle: { input: "summoned" },
+  // "Is this resource still used?" — `POST /v1/agents/janitor` with `{ resourceRef }`:
+  // the gateway asks every paired teammate's gateway whether it has mentioned that id
+  // lately. The input is a selection, set only by an explicit gesture; no surface.
+  janitor: { input: "resource" },
   impact: { input: "page", surfaces: { pr: "item", file: "file" } },
   expert: {
     input: "page",
@@ -608,6 +615,21 @@ export const LANE_RULES: Record<AgentLane, LaneRule> = {
  * than throwing keeps the two call sites (the panel's render gate and the
  * handler's forged-message check) from each inventing their own default.
  */
+/**
+ * Is this a lane that appears only when the gateway's roster NAMES it?
+ *
+ * Page and term lanes rendered before the roster existed, so a roster we could not
+ * read must leave them as they were ("filter nothing"). A summoned lane (`huddle`)
+ * and a resource lane (`janitor`) never did, so not knowing is no reason to offer
+ * them — and both send something off this machine to teammates' gateways. One
+ * predicate for `lanesFor`, `offeredLanes` and `offeredOnAnyPage`, so the three
+ * cannot disagree.
+ */
+export function failsClosed(lane: AgentLane): boolean {
+  const { input } = LANE_RULES[lane];
+  return input === "summoned" || input === "resource";
+}
+
 export function laneBelongsOnSurface(lane: AgentLane, kind: SurfaceKind): boolean {
   return scopeForLane(lane, kind) !== null;
 }
@@ -726,6 +748,12 @@ export const AGENT_ERRORS = [
    * never the source of.
    */
   "no_term",
+  /**
+   * A `{input:"resource"}` lane was asked to run with no resource ref — the
+   * resource lane's `no_term`, for the same reason: a forged or stale message
+   * deserves an answer that names what is missing.
+   */
+  "no_resource",
   "stale",
   "unreachable",
   "server_error",

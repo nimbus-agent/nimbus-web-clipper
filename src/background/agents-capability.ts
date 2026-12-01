@@ -12,7 +12,7 @@
 
 import { endpointUrl, isLoopbackOrigin } from "../shared/gateway.ts";
 import { isObject } from "../shared/is-object.ts";
-import { AGENT_LANES, type AgentLane, LANE_RULES, type SurfaceKind } from "../shared/types.ts";
+import { AGENT_LANES, type AgentLane, failsClosed, type SurfaceKind } from "../shared/types.ts";
 import { readJson, withTimeout } from "./http-json.ts";
 
 /** A list read over a local index. The same bound the egress reads take. */
@@ -319,7 +319,7 @@ export function offeredLanes(roster: AgentRoster, kind: SurfaceKind): readonly A
     required(lane) || existenceRequired(lane, kind);
   if ("unavailable" in roster) {
     if (!AGENT_LANES.some(withheldWhenUnknown)) return null;
-    return AGENT_LANES.filter((lane) => !withheldWhenUnknown(lane) && !isSummoned(lane));
+    return AGENT_LANES.filter((lane) => !withheldWhenUnknown(lane) && !failsClosed(lane));
   }
   // An existence-required lane needs only `published.has(lane)` here — it is never
   // item-required, so the floor clause below is already true for it.
@@ -328,10 +328,6 @@ export function offeredLanes(roster: AgentRoster, kind: SurfaceKind): readonly A
     (lane) =>
       published.has(lane) && (!required(lane) || meetsFloor(roster.version, ITEM_ARM_FLOOR)),
   );
-}
-
-function isSummoned(lane: AgentLane): boolean {
-  return LANE_RULES[lane].input === "summoned";
 }
 
 /**
@@ -346,7 +342,7 @@ function isSummoned(lane: AgentLane): boolean {
  */
 export function offeredOnAnyPage(roster: AgentRoster): readonly AgentLane[] {
   if ("unavailable" in roster) {
-    return AGENT_LANES.filter((lane) => !isSummoned(lane));
+    return AGENT_LANES.filter((lane) => !failsClosed(lane));
   }
   const published = new Set(roster.names);
   return AGENT_LANES.filter((lane) => published.has(lane));

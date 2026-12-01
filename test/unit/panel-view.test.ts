@@ -747,6 +747,7 @@ describe("renderLaneBody", () => {
       "unsupported",
       "not_resolved",
       "no_term",
+      "no_resource",
     ] as const) {
       const el = renderLaneBody(document, { kind: "failed", reason }, NOW, () => undefined);
       expect(el.querySelector("button")).toBeNull();
@@ -775,6 +776,7 @@ describe("renderLaneBody", () => {
       "unsupported",
       "not_resolved",
       "no_term",
+      "no_resource",
       "agent_failed",
       "unreachable",
       "server_error",
@@ -846,6 +848,17 @@ describe("renderLaneBody", () => {
   // The strongest guard, and the one that survives every rewording: no two reasons
   // may render the same sentence. Collapsing any two is how each of this branch's
   // copy bugs began.
+  it("asks for a resource id when a resource lane had none", () => {
+    const el = renderLaneBody(
+      document,
+      { kind: "failed", reason: "no_resource" },
+      NOW,
+      () => undefined,
+    );
+    expect(el.textContent).toContain("Select a resource id first — this lane needs one.");
+    expect(el.querySelector("button")).toBeNull();
+  });
+
   it("gives every AgentError its own distinct copy", () => {
     const seen = new Map<string, string>();
     for (const reason of AGENT_ERRORS) {

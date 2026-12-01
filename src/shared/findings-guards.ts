@@ -997,6 +997,7 @@ const LANE_PARSERS: Record<AgentLane, (raw: Record<string, unknown>) => LaneFind
     ownership: ownershipFindingsFrom,
     oncall: oncallFindingsFrom,
     huddle: huddleFindingsFrom,
+    janitor: janitorFindingsFrom,
   };
 
 // The `huddle` guard rebuilds every object field by field, so a contribution's

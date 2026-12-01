@@ -33,8 +33,10 @@ export interface PanelSelection {
    *   lane still appears, collapsed and unrun: the term is now visible to the
    *   panel, but nobody asked for a definition, and spending an agent run on an
    *   unasked question is how ambient UI earns its reputation for noise.
+   * - `still-used` — ask the `janitor` lane about this selection as a resource
+   *   id. Sets the panel's resource, never its term (no glossary lane appears).
    */
-  readonly intent: "define" | "related";
+  readonly intent: "define" | "related" | "still-used";
 }
 
 /**
