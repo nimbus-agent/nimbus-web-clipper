@@ -7,6 +7,7 @@ import {
   laneRequestInput,
   lanesFor,
   laneTitle,
+  resourceRefusal,
   resourceStateFrom,
   showsRelated,
   type TermState,
@@ -467,5 +468,12 @@ describe("a resource lane", () => {
     expect(resourceStateFrom(null)).toEqual({ kind: "none" });
     expect(resourceStateFrom(" i-0abc123 ")).toEqual({ kind: "ready", ref: "i-0abc123" });
     expect(resourceStateFrom("my bucket")).toEqual({ kind: "refused", reason: "bad_chars" });
+  });
+
+  it("explains a missing resource as the empty refusal", () => {
+    expect(resourceRefusal({ kind: "none" })).toBe("Select a resource id — at least 4 characters.");
+    expect(resourceRefusal({ kind: "refused", reason: "too_long" })).toContain(
+      "longer than any resource id",
+    );
   });
 });

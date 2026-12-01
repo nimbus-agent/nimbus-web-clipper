@@ -1361,7 +1361,7 @@ function createPanel(
         // nothing — the only lane in this panel that is shown precisely so it can
         // say why it will not ask.
         visible.canRun
-          ? renderLaneBody(doc, laneState[visible.lane], nowMs, runLane(visible.lane))
+          ? renderLaneBody(doc, laneState[visible.lane], nowMs, runLane(visible.lane), visible.lane)
           : renderError(doc, visible.refusal ?? ""),
     }));
     const lanes: Lane[] = showsRelated(laneCtx)
@@ -2041,7 +2041,7 @@ function createPanel(
       resourceSeq += 1;
       notice = CANT_ANSWER_STILL_USED;
       paint();
-      heading.focus();
+      focusIn(".nimbus-panel__notice");
       return;
     }
     expandLane("janitor");

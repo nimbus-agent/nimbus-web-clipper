@@ -1192,7 +1192,9 @@ teammates — not the asker's own index, not the cloud — and the copy says so:
   appears beside it.
 - **It waits for the header.** Unlike `define`, the intent parks until the roster is
   known; if `janitor` is then not visible (not offered, unreadable, unpaired), the
-  panel says so in one line (`PanelState.notice`) and sends nothing.
+  panel says so in one line (`PanelState.notice`) and sends nothing. Focus moves onto
+  that line: a `role="status"` inserted already holding its text is not reliably
+  announced.
 - **A new ref supersedes the old one.** Runs and polls carry `resourceSeq`; an answer
   for a question that moved on is dropped, the old poll timer and in-flight mark are
   cleared, and a poll is never sent without a ref.
@@ -1202,6 +1204,10 @@ teammates — not the asker's own index, not the cloud — and the copy says so:
   `cleanupAction`, and keeps `query.idleDays` so the copy names the window the gateway
   used. A touch outranks the brief's `idle` flag; a brief that asked nobody and
   carries no gap says "No teammate could be asked."
+- **Its prose is never shown.** The gateway writes the janitor's brief for its CLI
+  ("Consider cleanup." and the owner's cleanup command). The lane is the one
+  exception to the prose fallback: without a typed answer it says where to read
+  one (`nimbus janitor`), and its gaps still render.
 - Upstream asks (ROADMAP): check the owner's own index too; count a peer that
   answered with an error object as not clear.
 

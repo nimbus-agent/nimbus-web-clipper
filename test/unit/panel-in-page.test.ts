@@ -4697,6 +4697,7 @@ describe("panel intents", () => {
   interface Answers {
     readonly resolve?: (m: Msg) => unknown;
     readonly agentRun?: (m: Msg) => unknown;
+    readonly agentState?: (m: Msg) => unknown;
     readonly recognise?: (m: Msg) => unknown;
   }
 
@@ -4732,6 +4733,11 @@ describe("panel intents", () => {
           return { kind: "deploy-preflight", ok: false, reason: "unreachable" };
         case "recognise":
           return (answers.recognise ?? recogniseByUrl)(m);
+        case "agent-state":
+          if (answers.agentState !== undefined) {
+            return answers.agentState(m);
+          }
+          return { kind: "agent-state", lane: m["lane"], state: { kind: "collapsed" } };
         default:
           return { kind: "agent-state", lane: m["lane"], state: { kind: "collapsed" } };
       }
@@ -5080,6 +5086,19 @@ describe("panel intents", () => {
       root?.querySelector<HTMLDetailsElement>('details[data-lane="janitor"]') ?? null;
     const stillUsed = (text: string) => ({ kind: "selection", text, intent: "still-used" });
     const runs = (sent: Msg[]) => ofKind(sent, "agent-run");
+    /** A typed janitor answer naming one teammate — the janitor's prose is never shown. */
+    const toldBy = (who: string) => ({
+      kind: "done",
+      brief: "",
+      findings: {
+        kind: "janitor",
+        query: { idleDays: 30 },
+        idle: false,
+        proposalSuppressed: false,
+        peersClear: 0,
+        peersTouched: [{ who, lastSeenDaysAgo: 2 }],
+      },
+    });
 
     beforeEach(() => {
       window.history.pushState({}, "", "/console/s3");
@@ -5127,6 +5146,91 @@ describe("panel intents", () => {
       expect(runs(sent)).toHaveLength(0);
       expect(janitor(root)).toBeNull();
       expect(shadow()?.textContent).toContain(CANT);
+      // Focus lands on the line itself, so a screen reader reads it out.
+      expect(shadow()?.activeElement?.classList.contains("nimbus-panel__notice")).toBe(true);
+    });
+
+    // The gateway's prose is CLI copy ("Consider cleanup."); with no typed answer
+    // the lane says where to read one instead.
+    it("never shows the gateway's cleanup prose when the typed answer is missing", async () => {
+      const sent = script({
+        resolve: () => OFFERING(["janitor"]),
+        agentRun: () => ({
+          kind: "agent-state",
+          lane: "janitor",
+          state: { kind: "done", brief: "Idle ≥ 30d across 1 peer(s). Consider cleanup." },
+        }),
+      });
+      await settled();
+      applyIntent(stillUsed(REF));
+      await vi.waitFor(() => expect(runs(sent)).toHaveLength(1));
+      await flush();
+      expect(janitor(shadow())?.textContent).not.toContain("Consider cleanup");
+      expect(janitor(shadow())?.textContent).toContain("can't show");
+    });
+
+    // A snapshot term on a fresh mount, and the still-used gesture arriving while
+    // the header still loads: no Definition lane may flash up meanwhile.
+    it("shows no glossary lane while the header loads either", async () => {
+      const sel = vi.spyOn(window, "getSelection").mockReturnValue({
+        toString: () => REF,
+      } as unknown as Selection);
+      const held = heldResolve(OFFERING(["glossary", "janitor"]));
+      script({ resolve: held.resolve });
+      await loadPanel();
+      sel.mockRestore();
+      applyIntent(stillUsed(REF));
+      await flush();
+      expect(shadow()?.querySelector('[data-lane="glossary"]')).toBeNull();
+      held.release();
+      await vi.waitFor(() => expect(janitor(shadow())).not.toBeNull());
+      expect(shadow()?.querySelector('[data-lane="glossary"]')).toBeNull();
+    });
+
+    // A poll for ref A is already out when the user asks about B: A's late poll
+    // answer must not land on B's lane.
+    it("drops a poll answer for a ref that moved on while it was in flight", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        let releasePoll: (v: unknown) => void = () => undefined;
+        const sent = script({
+          resolve: () => OFFERING(["janitor"]),
+          agentRun: (m) => ({
+            kind: "agent-state",
+            lane: "janitor",
+            state: { kind: "running", runId: `run-${String(m["resourceRef"])}` },
+          }),
+          agentState: (m) =>
+            m["resourceRef"] === "i-0aaa111"
+              ? new Promise((r) => {
+                  releasePoll = r;
+                })
+              : {
+                  kind: "agent-state",
+                  lane: "janitor",
+                  state: { kind: "running", runId: "run-B" },
+                },
+        });
+        await settled();
+        applyIntent(stillUsed("i-0aaa111"));
+        await vi.waitFor(() => expect(runs(sent)).toHaveLength(1));
+        await vi.waitFor(async () => {
+          await vi.advanceTimersByTimeAsync(1_000);
+          expect(ofKind(sent, "agent-state").some((m) => m["resourceRef"] === "i-0aaa111")).toBe(
+            true,
+          );
+        });
+        applyIntent(stillUsed("i-0bbb222"));
+        await vi.waitFor(() => expect(runs(sent)).toHaveLength(2));
+        releasePoll({ kind: "agent-state", lane: "janitor", state: toldBy("LATE A") });
+        await flush();
+        await flush();
+        const lane = janitor(shadow());
+        expect(lane?.querySelector("summary")?.textContent).toContain("i-0bbb222");
+        expect(lane?.textContent).not.toContain("LATE A");
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it.each([
@@ -5178,7 +5282,7 @@ describe("panel intents", () => {
             : {
                 kind: "agent-state",
                 lane: "janitor",
-                state: { kind: "done", brief: "Answer for B" },
+                state: toldBy("Answer for B"),
               },
       });
       await settled();
@@ -5190,7 +5294,7 @@ describe("panel intents", () => {
       releaseA({
         kind: "agent-state",
         lane: "janitor",
-        state: { kind: "done", brief: "Answer for A" },
+        state: toldBy("Answer for A"),
       });
       await flush();
       await flush();
@@ -5294,7 +5398,7 @@ describe("panel intents", () => {
       releases[0]?.({
         kind: "agent-state",
         lane: "janitor",
-        state: { kind: "done", brief: "FIRST A" },
+        state: toldBy("FIRST A"),
       });
       await flush();
       await flush();
@@ -5302,7 +5406,7 @@ describe("panel intents", () => {
       releases[2]?.({
         kind: "agent-state",
         lane: "janitor",
-        state: { kind: "done", brief: "SECOND A" },
+        state: toldBy("SECOND A"),
       });
       await flush();
       await flush();

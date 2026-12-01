@@ -192,7 +192,7 @@ export function lanesFor(ctx: LaneContext): readonly AgentLane[] {
         LANE_RULES[lane].input === "summoned"
           ? ctx.summoned.includes(lane)
           : ctx.resource.kind !== "none";
-      return asked && ctx.offered !== null && ctx.offered.includes(lane);
+      return asked && ctx.offered?.includes(lane) === true;
     }
     // The gateway's own answer, and it outranks both arms below: a lane this
     // gateway does not serve cannot be answered no matter how good the page is.

@@ -12,6 +12,7 @@ import { productCorpus, productName } from "../shared/recognise/registry.ts";
 import { safeHttpUrl } from "../shared/safe-url.ts";
 import { scopeCommand } from "../shared/scope-command.ts";
 import type {
+  AgentLane,
   FetchTarget,
   LaneState,
   Product,
@@ -280,7 +281,8 @@ export interface PanelState {
   /**
    * One line the panel owes the user about a gesture it could not carry out —
    * today, "still used?" asked of a gateway that cannot answer it here. Rendered
-   * between the header and the lanes, as text, with `role="status"`.
+   * between the header and the lanes, as text, with `role="status"`, and
+   * focusable from script so the panel can move focus onto it.
    */
   readonly notice?: string;
   /**
@@ -1001,6 +1003,10 @@ function renderFindings(
   }
 }
 
+/** What a janitor lane says when its typed answer could not be read. */
+const JANITOR_UNREADABLE =
+  "Nimbus answered in a form this panel can't show — run nimbus janitor on your gateway to read it.";
+
 /**
  * Renders the `done` lane body — the structured `findings` view when we have
  * one, the prose fallback `<pre>` when we do not, and then `gaps` /
@@ -1012,6 +1018,7 @@ function renderDoneLaneBody(
   box: HTMLElement,
   state: Extract<LaneState, { kind: "done" }>,
   nowMs: number,
+  lane: AgentLane | undefined,
 ): void {
   // The structured view REPLACES the prose body when we have it, and falls
   // back to the prose `<pre>` when we do not — a guard rejection, the storage
@@ -1020,6 +1027,12 @@ function renderDoneLaneBody(
   if (state.findings !== undefined) {
     const hasGaps = state.gaps !== undefined && state.gaps.length > 0;
     box.append(renderFindings(doc, state.findings, nowMs, state.itemUrls, hasGaps));
+  } else if (lane === "janitor") {
+    // The one lane whose prose is never shown: the gateway writes it for its CLI
+    // ("Consider cleanup." and the owner's cleanup command), and this extension
+    // never proposes a cleanup. Without the typed answer there is no safe verdict
+    // to give — only where to read one. Gaps still render below.
+    box.append(line(doc, "nimbus-related__status", JANITOR_UNREADABLE));
   } else {
     const pre = doc.createElement("pre");
     pre.className = "nimbus-related__brief";
@@ -1239,6 +1252,7 @@ export function renderLaneBody(
   state: LaneState,
   nowMs: number,
   onRerun?: () => void,
+  lane?: AgentLane,
 ): HTMLElement {
   const box = doc.createElement("div");
   box.className = "nimbus-related__lane-body";
@@ -1255,7 +1269,7 @@ export function renderLaneBody(
   }
 
   if (state.kind === "done") {
-    renderDoneLaneBody(doc, box, state, nowMs);
+    renderDoneLaneBody(doc, box, state, nowMs, lane);
     return box;
   }
 
@@ -1371,6 +1385,10 @@ export function renderShell(
     const notice = doc.createElement("p");
     notice.className = "nimbus-related__status nimbus-panel__notice";
     notice.setAttribute("role", "status");
+    // A live region inserted already holding its text is not reliably announced,
+    // so the panel also moves focus here (`applyStillUsed`) — which a screen
+    // reader always reads. -1: focusable from script, not a Tab stop.
+    notice.tabIndex = -1;
     notice.textContent = state.notice;
     shell.append(notice);
   }

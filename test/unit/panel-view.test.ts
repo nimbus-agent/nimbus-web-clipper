@@ -655,6 +655,39 @@ describe("renderLaneBody", () => {
     expect(el.textContent).toContain("## Impact");
   });
 
+  // The gateway's janitor prose is written for its CLI: "Consider cleanup." and the
+  // owner's cleanup command. The extension never proposes a cleanup, so when the
+  // typed answer is missing (guard rejection, byte bound) the prose is withheld.
+  it("withholds the janitor's prose when the typed answer is missing", () => {
+    const el = renderLaneBody(
+      document,
+      {
+        kind: "done",
+        brief: "Idle ≥ 30d across 2 peer(s). Consider cleanup.",
+        gaps: [{ category: "missing_connector", detail: "peer bob unreachable" }],
+      },
+      NOW,
+      undefined,
+      "janitor",
+    );
+    expect(el.textContent).not.toContain("Consider cleanup");
+    expect(el.querySelector("pre")).toBeNull();
+    expect(el.textContent).toContain("can't show");
+    expect(el.textContent).toContain("nimbus janitor");
+    expect(el.textContent).toContain("peer bob unreachable");
+  });
+
+  it("keeps the prose fallback for every other lane", () => {
+    const el = renderLaneBody(
+      document,
+      { kind: "done", brief: "Plain answer." },
+      NOW,
+      undefined,
+      "why",
+    );
+    expect(el.querySelector("pre")?.textContent).toBe("Plain answer.");
+  });
+
   it("shows progress while running, with no result text", () => {
     const el = renderLaneBody(document, { kind: "running", runId: "r1" }, NOW);
     expect(el.textContent).toContain("Working");
@@ -1259,6 +1292,28 @@ describe("the navigated-away notice", () => {
     expect(classes[0]).toContain("nimbus-related__header-state");
     expect(classes[1]).toContain("nimbus-related__navaway");
     expect(shell.querySelectorAll("[disabled]")).toHaveLength(0);
+  });
+});
+
+describe("the panel notice", () => {
+  // A live region inserted already holding its text is not reliably announced, so
+  // the notice is also a focus target: the panel moves focus onto it.
+  it("is a focusable status line between the header and the lanes", () => {
+    const shell = renderShell(document, {
+      header: { kind: "loading" },
+      lanes: [],
+      notice: "Nimbus can't answer here.",
+    });
+    const notice = shell.querySelector<HTMLElement>(".nimbus-panel__notice");
+    expect(notice?.textContent).toBe("Nimbus can't answer here.");
+    expect(notice?.getAttribute("role")).toBe("status");
+    expect(notice?.getAttribute("tabindex")).toBe("-1");
+    expect(shell.children[1]).toBe(notice);
+  });
+
+  it("renders nothing when there is no notice", () => {
+    const shell = renderShell(document, { header: { kind: "loading" }, lanes: [] });
+    expect(shell.querySelector(".nimbus-panel__notice")).toBeNull();
   });
 });
 
