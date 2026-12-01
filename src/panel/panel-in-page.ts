@@ -1458,6 +1458,11 @@ function createPanel(
       const index = [...body.querySelectorAll(".nimbus-related__candidate")].indexOf(active);
       return () => body.querySelectorAll<HTMLElement>(".nimbus-related__candidate").item(index);
     }
+    if (active.classList.contains("nimbus-panel__notice")) {
+      // The can't-answer notice takes focus so a screen reader reads it; a repaint
+      // replaces it, and focus must follow it rather than fall out of the panel.
+      return () => body.querySelector<HTMLElement>(".nimbus-panel__notice");
+    }
     return () => (active.isConnected ? active : null);
   }
 

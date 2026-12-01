@@ -5150,6 +5150,39 @@ describe("panel intents", () => {
       expect(shadow()?.activeElement?.classList.contains("nimbus-panel__notice")).toBe(true);
     });
 
+    // Another lane's poll repaints the panel while the notice holds focus: the
+    // repaint replaces the notice, and focus must follow it, not fall out of the panel.
+    it("keeps focus on the notice across another lane's repaint", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const sent = script({
+          resolve: () => OFFERING(["glossary"]),
+          agentRun: () => ({
+            kind: "agent-state",
+            lane: "glossary",
+            state: { kind: "running", runId: "rg" },
+          }),
+          agentState: () => ({
+            kind: "agent-state",
+            lane: "glossary",
+            state: { kind: "running", runId: "rg" },
+          }),
+        });
+        await settled();
+        applyIntent({ kind: "selection", text: "canary", intent: "define" });
+        await vi.waitFor(() => expect(runs(sent)).toHaveLength(1));
+        applyIntent(stillUsed(REF));
+        await flush();
+        expect(shadow()?.activeElement?.classList.contains("nimbus-panel__notice")).toBe(true);
+        const polls = ofKind(sent, "agent-state").length;
+        await vi.advanceTimersByTimeAsync(3_000);
+        expect(ofKind(sent, "agent-state").length).toBeGreaterThan(polls);
+        expect(shadow()?.activeElement?.classList.contains("nimbus-panel__notice")).toBe(true);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     // The gateway's prose is CLI copy ("Consider cleanup."); with no typed answer
     // the lane says where to read one instead.
     it("never shows the gateway's cleanup prose when the typed answer is missing", async () => {
