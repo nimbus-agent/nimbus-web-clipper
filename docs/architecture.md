@@ -2946,7 +2946,7 @@ inside the command gesture (the activeTab grant outlives the storage await, as
 second `executeScript` call's `args`. That makes the surface-dependent instant
 rows exact from the first frame: Related is withheld on `home`, and Deploy
 readiness is decided by `deployBelongsOnSurface` plus `scope`/`origin`, exactly as
-`appendDeploySection` decides it. Deploy readiness does not wait for resolve and
+`syncDeploySection` decides it. Deploy readiness does not wait for resolve and
 does not depend on its outcome, because the panel mounts the section from the
 recognition alone and `/v1/preflight/deploy` is tokenless.
 
@@ -3058,12 +3058,21 @@ is released). Until then the mount-time focus on the close button stands.
 | `deploy` | the deploy heading, `tabIndex = -1`: it has no control while it reads "Checking deploy readiness..." |
 | any fallback above | the header (`.nimbus-related__heading`, also `tabIndex = -1`) |
 
-**The focus keeper in `paint()`.** `paint()` rebuilds the body, which drops focus
+**The panel body is three permanent hosts.** `createPanel` appends `shellHost`
+(header and lanes), `deployHost` and `askHost` to the body once, and nothing moves
+them again. `paint()` rebuilds only `shellHost`; `syncDeploySection` mounts the
+deploy section into `deployHost` on a deploy surface and `unmountDeploySection`
+empties it anywhere else (deleting the section's idempotency key and mount token, so
+a same-ctx return re-asks and a late bind from the old mount renders nothing). The
+ask section (Phase 1.1) lives in `askHost`, so a lane poll never disconnects a
+half-typed question: its value, focus and IME composition survive every repaint.
+
+**The focus keeper in `paint()`.** `paint()` rebuilds the shell, which drops focus
 from whatever held it, and an answer repainting a moment after an intent would
 throw focus back to the document. `focusKeeper()` captures the focused element
 before the rebuild and `refinder()` finds its equivalent in the new render: a
-lane `<summary>` by lane id, a candidate button by position, the deploy heading
-(re-appended, not re-created). It runs for any focus on those elements, not only
+lane `<summary>` by lane id, a candidate button by position. Focus in the deploy
+or ask host is left alone — those hosts are not rebuilt. It runs for any focus on those elements, not only
 the one an intent placed, so it also holds focus across repaints after an
 ordinary user click. It restores with `preventScroll`, so an unrelated answer
 landing never yanks a reader back to the lane. Any other focused element is

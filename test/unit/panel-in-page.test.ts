@@ -3368,8 +3368,8 @@ describe("following a client-side navigation", () => {
   // differs) must not repaint at all — only an actual flip may.
   it("paints on a navAway flip, and only on a flip", async () => {
     const root = await mountWatching({ "/pull/482": PR482, "/pull/517": PR517 });
-    const body = root.querySelector<HTMLElement>(".nimbus-related__body");
-    if (body === null) throw new Error("panel body not found");
+    const body = root.querySelector<HTMLElement>(".nimbus-related__shell");
+    if (body === null) throw new Error("panel shell host not found");
     const replaceChildren = vi.spyOn(body, "replaceChildren");
     replaceChildren.mockClear(); // drop the mount-time paints; count only from here
 
@@ -5685,5 +5685,148 @@ describe("panel intents", () => {
       ).toBeNull();
       held.release();
     });
+  });
+});
+
+describe("the panel body's three permanent hosts (Phase 1.1)", () => {
+  const PR482 = {
+    ok: true,
+    product: "github",
+    kind: "pr",
+    label: "GitHub PR",
+    ref: "acme/web #482",
+    resolveUrl: "https://github.com/acme/web/pull/482",
+    scope: "acme/web",
+    origin: "https://github.com",
+  };
+  const ISSUE = {
+    ok: true,
+    product: "github",
+    kind: "issue",
+    label: "GitHub issue",
+    ref: "acme/web #9",
+    resolveUrl: "https://github.com/acme/web/issues/9",
+  };
+  const TABLE: Record<string, unknown> = { "/pull/482": PR482, "/issues/9": ISSUE };
+
+  function recognitionFor(url: string): unknown {
+    const hit = Object.entries(TABLE).find(([path]) => url.includes(path));
+    return hit?.[1] ?? { ok: false, reason: "unrecognised-path" };
+  }
+
+  let preflights = 0;
+
+  async function mountOn(path: string): Promise<ShadowRoot> {
+    preflights = 0;
+    harness.sendMessage.mockImplementation(async (message: unknown) => {
+      const m = message as { kind?: string; pageUrl?: string };
+      if (m.kind === "resolve") {
+        return {
+          kind: "resolve",
+          ok: true,
+          recognition: recognitionFor(m.pageUrl ?? ""),
+          outcome: { kind: "not-indexed", fetchable: false },
+        };
+      }
+      if (m.kind === "recognise") {
+        return { kind: "recognition", ok: true, recognition: recognitionFor(m.pageUrl ?? "") };
+      }
+      if (m.kind === "deploy-preflight") {
+        preflights += 1;
+        return { kind: "deploy-preflight", ok: false, reason: "unreachable" };
+      }
+      return { kind: "related", ok: true, items: [] };
+    });
+    window.history.pushState({}, "", path);
+    await loadPanel();
+    await vi.waitFor(() => expect(headerText()).not.toContain("Checking Nimbus"));
+    const root = shadow();
+    if (root === null) throw new Error("panel shadow root not found");
+    return root;
+  }
+
+  function bodyOf(root: ShadowRoot): HTMLElement {
+    const body = root.querySelector<HTMLElement>(".nimbus-related__body");
+    if (body === null) throw new Error("panel body not found");
+    return body;
+  }
+
+  /** Moves the tab to `path` and clicks the notice's Re-read. */
+  async function rereadTo(root: ShadowRoot, path: string): Promise<void> {
+    window.history.pushState({}, "", path);
+    await advanceTimers(600);
+    const button = root.querySelector<HTMLButtonElement>(".nimbus-related__navaway button");
+    if (button === null) throw new Error("the navigation notice never appeared");
+    button.click();
+    await advanceTimers(0);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps the same three hosts through repaints and a re-read", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    const body = bodyOf(root);
+    const hosts = [...body.children];
+    expect(hosts).toHaveLength(3);
+    expect(hosts[0]?.classList.contains("nimbus-related__shell")).toBe(true);
+
+    window.history.pushState({}, "", "/acme/web/issues/9");
+    await advanceTimers(600); // a navAway repaint
+    expect([...body.children]).toEqual(hosts);
+
+    const button = root.querySelector<HTMLButtonElement>(".nimbus-related__navaway button");
+    button?.click();
+    await advanceTimers(0);
+    expect([...body.children]).toEqual(hosts);
+  });
+
+  it("clears the deploy host off a deploy page and re-mounts it on the way back", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    const body = bodyOf(root);
+    const deployHost = body.children[1] as HTMLElement;
+    await vi.waitFor(() => expect(deployHost.textContent).not.toBe(""));
+    expect(preflights).toBe(1);
+
+    await rereadTo(root, "/acme/web/issues/9");
+    expect(body.children[1]).toBe(deployHost);
+    expect(deployHost.childNodes).toHaveLength(0);
+    expect(deployHost.className).toBe("");
+
+    await rereadTo(root, "/acme/web/pull/482");
+    await vi.waitFor(() => expect(preflights).toBe(2));
+    expect(body.children[1]).toBe(deployHost);
+    await vi.waitFor(() => expect(deployHost.textContent).not.toBe(""));
+  });
+
+  it("a control in the ask host keeps its focus and value through a repaint", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    const askHost = bodyOf(root).children[2] as HTMLElement;
+    const input = document.createElement("input");
+    askHost.append(input);
+    input.value = "half a question";
+    input.focus();
+    expect(root.activeElement).toBe(input);
+
+    window.history.pushState({}, "", "/acme/web/issues/9");
+    await advanceTimers(600); // a navAway repaint
+    expect(root.querySelector(".nimbus-related__navaway")).not.toBeNull();
+    expect(input.isConnected).toBe(true);
+    expect(root.activeElement).toBe(input);
+    expect(input.value).toBe("half a question");
+  });
+
+  it("an Escape that is part of an IME composition does not close the panel", async () => {
+    await mountOn("/acme/web/pull/482");
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, isComposing: true }),
+    );
+    expect(host()).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(host()).toBeNull();
   });
 });
