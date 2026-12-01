@@ -29,6 +29,7 @@ import {
 import { doraPagePath } from "../shared/dora.ts";
 import type { ItemUrlMap, LaneFindings } from "../shared/findings.ts";
 import { gapsOfBrief, laneFindingsFrom, synthesisFrom } from "../shared/findings-guards.ts";
+import { isObject } from "../shared/is-object.ts";
 import {
   type AgentStateResponse,
   type ClipRequest,
@@ -36,6 +37,8 @@ import {
   isAgentRunRequest,
   isAgentStateRequest,
   isAskPageRequest,
+  isBriefPanelLatestRequest,
+  isBriefPanelStartRequest,
   isBriefStartRequest,
   isCaptureRequest,
   isClipLookupRequest,
@@ -95,7 +98,13 @@ import {
   handleBriefTabs,
 } from "./brief-handlers.ts";
 import { appendLogEntry, clearLog, readLog, updateLogEntry } from "./brief-log-store.ts";
-import { clearBriefRuns, getBriefRun, listBriefRuns, putBriefRun } from "./brief-run-store.ts";
+import {
+  clearBriefRuns,
+  getBriefRun,
+  latestPanelRun,
+  listBriefRuns,
+  putBriefRun,
+} from "./brief-run-store.ts";
 import { captureTab } from "./capture-tab.ts";
 import { getQueue, updateQueue } from "./clip-queue-store.ts";
 import {
@@ -691,6 +700,29 @@ const briefDeps: BriefDeps = {
 };
 
 /**
+ * The brief engine as the in-page panel drives it (Phase 1.1).
+ *
+ * Two differences from `briefDeps`, both load-bearing. Every write is stamped
+ * `surface: "panel"`, so the tick and the alarm's resume know the run is the
+ * panel's. And `onState` NEVER broadcasts: a `brief-state` broadcast lands on
+ * an open brief page, which would replace what it shows with the panel's run.
+ * It only starts the poll loop — the one thing `broadcastBriefState` did that
+ * a panel run still needs. The panel polls `brief-state` itself.
+ */
+const panelBriefDeps: BriefDeps = {
+  ...briefDeps,
+  store: {
+    get: getBriefRun,
+    put: (run, nowMs) => putBriefRun({ ...run, surface: "panel" }, nowMs),
+  },
+  onState: (state) => {
+    if (state.kind === "running") {
+      startBriefPollLoop(state.id);
+    }
+  },
+};
+
+/**
  * Push a state to the brief page if it is open, and keep the loop alive.
  *
  * A broadcast with no listener rejects ("Receiving end does not exist"), which
@@ -714,13 +746,30 @@ function scheduleBriefPoll(id: string, delayMs: number, generation: number): voi
 
 /** One poll, then either reschedule or stop. Honours `pairingGeneration` for the
  *  same reason `tickAgentPoll` does: a poll that outlives its pairing must write
- *  nothing, not even a terminal state. */
+ *  nothing, not even a terminal state.
+ *
+ *  The stored run is read FIRST, to learn whose run it is: a panel run is polled
+ *  under `panelBriefDeps` and never broadcast (see there). A run that is gone is
+ *  dropped without a poll or a broadcast. And an `idle` answer — the run vanished
+ *  between this read and the handler's own — is never broadcast either: it would
+ *  blank whatever an open brief page is showing. */
 async function tickBriefPoll(id: string, delayMs: number, generation: number): Promise<void> {
   if (pairingChangedSince(generation)) {
     activeBriefPolls.delete(id);
     return;
   }
-  const state = await handleBriefPoll(briefDeps, id);
+  const stored = await getBriefRun(id, Date.now());
+  if (pairingChangedSince(generation)) {
+    activeBriefPolls.delete(id);
+    return;
+  }
+  if (stored === null) {
+    activeBriefPolls.delete(id);
+    await disarmBriefAlarmIfIdle();
+    return;
+  }
+  const isPanel = stored.surface === "panel";
+  const state = await handleBriefPoll(isPanel ? panelBriefDeps : briefDeps, id);
   if (pairingChangedSince(generation)) {
     activeBriefPolls.delete(id);
     return;
@@ -730,7 +779,9 @@ async function tickBriefPoll(id: string, delayMs: number, generation: number): P
     return;
   }
   activeBriefPolls.delete(id);
-  chrome.runtime.sendMessage({ kind: "brief-state", state }).catch(() => undefined);
+  if (!isPanel && state.kind !== "idle") {
+    chrome.runtime.sendMessage({ kind: "brief-state", state }).catch(() => undefined);
+  }
   await disarmBriefAlarmIfIdle();
 }
 
@@ -1530,7 +1581,58 @@ function routeDora(message: unknown, respond: Respond): Routed {
   return null;
 }
 
+/**
+ * The panel's two brief kinds (Phase 1.1). `null` for anything else.
+ *
+ * The tab is `sender.tabId` — never a payload field — so a content script can
+ * only ever ask about its own tab, and only while that tab is still on the page
+ * the panel is pinned to.
+ */
+function routeBriefPanel(message: unknown, sender: SenderInfo): Promise<unknown> | null {
+  if (isObject(message) && message["kind"] === "brief-panel-start") {
+    return startPanelBrief(message, sender);
+  }
+  if (isObject(message) && message["kind"] === "brief-panel-latest") {
+    return isBriefPanelLatestRequest(message)
+      ? latestPanelRun(message.pageUrl, Date.now()).then((run) => ({ run }))
+      : Promise.resolve({ run: null });
+  }
+  return null;
+}
+
+async function startPanelBrief(message: unknown, sender: SenderInfo): Promise<BriefState> {
+  if (!isBriefPanelStartRequest(message)) {
+    return { kind: "failed", reason: "invalid_request" };
+  }
+  const tabId = sender.tabId;
+  if (tabId === undefined) {
+    return { kind: "failed", reason: "no_sources" };
+  }
+  const url = await tabUrl(tabId);
+  if (url === null) {
+    return { kind: "failed", reason: "no_sources" };
+  }
+  if (url !== message.pageUrl) {
+    return { kind: "failed", reason: "url-changed" };
+  }
+  return handleBriefStart(panelBriefDeps, {
+    kind: "brief-start",
+    question: message.question,
+    useIndex: message.useIndex,
+    picks: [{ kind: "tab", id: tabId, url: message.pageUrl }],
+  });
+}
+
 function routeSubRouters(message: unknown, respond: Respond, sender: SenderInfo): Routed {
+  // BEFORE the brief branch: `isBriefMessage` matches on a `brief-` prefix, so
+  // it would swallow `brief-panel-*` and answer `unknown_brief_message`.
+  const panel = routeBriefPanel(message, sender);
+  if (panel !== null) {
+    panel.then(respond).catch(() => {
+      respond({ kind: "failed", reason: "server_error" });
+    });
+    return true;
+  }
   // ONE branch for the three ledger reads, same shape and same reason as the
   // brief branch below.
   if (isEgressMessage(message)) {
