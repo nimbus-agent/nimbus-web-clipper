@@ -1593,11 +1593,25 @@ function routeBriefPanel(message: unknown, sender: SenderInfo): Promise<unknown>
     return startPanelBrief(message, sender);
   }
   if (isObject(message) && message["kind"] === "brief-panel-latest") {
-    return isBriefPanelLatestRequest(message)
-      ? latestPanelRun(message.pageUrl, Date.now()).then((run) => ({ run }))
-      : Promise.resolve({ run: null });
+    return latestForSender(message, sender);
   }
   return null;
+}
+
+/**
+ * Bound to the sender tab like the start is: the payload's `pageUrl` must be the
+ * page that tab is on now, so a content script can only read back an answer
+ * about its own page — never another page's, by naming its URL.
+ */
+async function latestForSender(message: unknown, sender: SenderInfo): Promise<unknown> {
+  if (!isBriefPanelLatestRequest(message) || sender.tabId === undefined) {
+    return { run: null };
+  }
+  const url = await tabUrl(sender.tabId);
+  if (url !== message.pageUrl) {
+    return { run: null };
+  }
+  return { run: await latestPanelRun(url, Date.now()) };
 }
 
 async function startPanelBrief(message: unknown, sender: SenderInfo): Promise<BriefState> {

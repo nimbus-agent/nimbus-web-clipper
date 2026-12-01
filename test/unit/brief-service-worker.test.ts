@@ -706,6 +706,7 @@ describe("service worker brief poll loop", () => {
           declared: [{ url: PAGE, title: "A" }],
         }),
       });
+      harness.tabsGet.mockResolvedValue({ url: PAGE });
       await bootPaired();
       const res = (await harness.emitMessageFromTab(
         { kind: "brief-panel-latest", pageUrl: PAGE },
@@ -715,6 +716,20 @@ describe("service worker brief poll loop", () => {
       expect(
         await harness.emitMessageFromTab({ kind: "brief-panel-latest", pageUrl: "data:x" }, 4),
       ).toEqual({ run: null });
+    });
+
+    it("brief-panel-latest answers only about the sender tab's own page", async () => {
+      harness.storage.set("briefRuns", {
+        b1: storedRun("b1", "running", Date.now(), {
+          surface: "panel",
+          declared: [{ url: PAGE, title: "A" }],
+        }),
+      });
+      harness.tabsGet.mockResolvedValue({ url: "https://example.com/elsewhere" });
+      await bootPaired();
+      const latest = { kind: "brief-panel-latest", pageUrl: PAGE };
+      expect(await harness.emitMessageFromTab(latest, 4)).toEqual({ run: null });
+      expect(await harness.emitMessage(latest)).toEqual({ run: null });
     });
   });
 });

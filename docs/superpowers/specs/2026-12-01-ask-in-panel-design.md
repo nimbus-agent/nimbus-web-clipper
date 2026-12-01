@@ -101,7 +101,9 @@ asked for it (2026-12-01). Recorded here because the roadmap stated the conditio
   `[]` (the brief page gains this too). The `failed` `BriefState` gains
   `skipped?: readonly SkippedSource[]` on `no_sources_captured` (reply only, not stored).
   All new fields optional and guarded; stored runs without them still read.
-- **Reattach.** `brief-panel-latest { pageUrl }` → `{ run }`: the newest unexpired
+- **Reattach.** `brief-panel-latest { pageUrl }` → `{ run }`, `null` unless `pageUrl` is the
+  sender tab's current URL (bound to `sender.tabId` like the start, so a content script reads
+  back only its own page's answer): the newest unexpired
   `surface: "panel"` run whose single declared URL is `pageUrl` **and whose phase is
   `running` or `done`**, else `null`. A failed run is never reattached (the composer shows
   instead); a `feeding` run is not either (its start is still in flight in the worker, and
