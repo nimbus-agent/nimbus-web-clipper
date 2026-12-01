@@ -496,8 +496,8 @@ export type AgentLane = (typeof AGENT_LANES)[number];
 /**
  * What a lane needs before it can be asked anything.
  *
- * A discriminated union rather than two parallel tables, because the two arms
- * are genuinely exclusive and each carries a field the other must not have:
+ * A discriminated union rather than parallel tables, because the arms are
+ * genuinely exclusive and each carries a field the others must not have:
  *
  * - `page` — the lane's whole input is derived from the page, so it must declare
  *   which recognised `SurfaceKind`s it belongs on. Every lane through C2.3.

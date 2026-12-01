@@ -1250,6 +1250,16 @@ build. Keys and clicks it sends are trusted input.
     the page is no longer ticked and the "can't be read any more" notice shows.
     Do this in Chrome and in Firefox. (Playwright cannot press a `commands` key,
     and injection grants no `activeTab`.)
+16. **(human — a real federation peer)** On a gateway with a teammate paired
+    (`nimbus team pair`), open the palette on any page — a recognised one and
+    one no recogniser knows — and choose *What has my team been doing?*. The
+    panel opens with that lane expanded, listing each teammate by name (or "A
+    paired teammate") with their pull requests, tickets and incidents, and no
+    links. On a gateway with no teammate paired, the lane says "no paired peers —
+    run `nimbus team pair`" exactly once, beside "No activity from your team in
+    the last 24 hours." On a gateway that does not serve `huddle`, the row is
+    absent. (Federation needs a second, paired gateway, which neither the mock
+    nor CI has.)
 
 ## Security check
 

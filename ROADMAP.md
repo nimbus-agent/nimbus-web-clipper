@@ -82,7 +82,7 @@ browser user would otherwise switch to, where one exists.
 | Related items for a page | — | `POST /v1/clips/related` (`clip`) | ✅ panel |
 | A free-form, conversational question | `nimbus ask` | none | [needs a route](#upstream-asks) |
 | Search the index | `nimbus search` | none (`GET /v1/items` is browse-only and `data`-scoped) | [needs a route](#upstream-asks) |
-| What teammates have been doing | `nimbus huddle` | `POST /v1/agents/huddle` (`agents`) | [Phase 1](#13-team-catch-up-in-the-palette) |
+| What teammates have been doing | `nimbus huddle` | `POST /v1/agents/huddle` (`agents`) | ✅ palette |
 | Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
 | Pre-review brief on a pull request | `nimbus pre-review` | none | [N8](#phase-n8--engineering-excellence) |
 | Incident record on an alert page | `nimbus incident …` | none | [N8](#phase-n8--engineering-excellence) |
@@ -165,23 +165,6 @@ client already holds.*
 > panel, with this page and the index as named sources.
 > **Depends** Nothing upstream.
 
-### 1.3 Team catch-up in the palette
-> **What** "What has my team been doing?" — `huddle` as a palette entry, rendering
-> each paired teammate's recent pull requests, tickets and incidents.
-> **Why** The morning question a manager or an on-call engineer asks before
-> opening anything; today it needs the terminal.
-> **Touches** `src/shared/types.ts` (`AGENT_LANES`, `LANE_RULES`), `src/palette/`,
-> a renderer under `src/panel/findings/`.
-> **Approach** `huddle` has no page subject (`since` and namespaces only), so it
-> is a palette row, not a lane on a surface. It fans out to federation peers: it
-> is only useful to someone who has run `nimbus team pair`, and with no peers it
-> must say so in words, not render an empty list. Confirm with the gateway owner
-> that fan-out from an `agents`-scoped HTTP caller is intended for this agent
-> (the forge-file shape refuses it for `ghost`/`conflicts`) before shipping.
-> **Done when** With peers, the palette entry renders each contribution with its
-> links; without, it says "no paired teammates" and how to pair.
-> **Depends** Nothing to build upstream; the fan-out question above.
-
 ### 1.4 Is this resource still used?
 > **What** Select a cloud resource id or ARN on any page — a console, a ticket, a
 > cost report — and ask `janitor` whether it looks idle enough to clean up.
@@ -193,7 +176,7 @@ client already holds.*
 > version. The gateway accepts a `resourceRef` of at least the minimum length,
 > letters, digits and `_ : . - /` only — validate the same rule client-side and
 > refuse rather than truncate. The answer is a suggestion; the cleanup itself
-> stays at the terminal. Same federation caveat as 1.3. A recogniser for console
+> stays at the terminal. It fans out to paired teammates, like `huddle`. A recogniser for console
 > resource pages is a later, optional step.
 > **Done when** A selected id gets an idle / in-use / not-enough-data answer with
 > the gateway's evidence, and never a cleanup button.

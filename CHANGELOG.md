@@ -10,6 +10,11 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **What has my team been doing?** In the command palette (`Alt+Shift+K`), asks
+  your paired teammates' gateways for their recent pull requests, tickets and
+  incidents, and shows them in the panel — on any page, whenever your gateway
+  serves it. With no teammates paired, it says so and how to pair.
+
 - **The Activity page names every kind of row your gateway records.** Chat posts,
   model calls, connector actions, browser and generated-tool requests, extension
   registry fetches and the gateway's own restarts and retention prunes each have

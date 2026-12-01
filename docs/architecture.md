@@ -410,7 +410,8 @@ panel-in-page.ts  ──{ kind:"resolve", pageUrl: location.href }──►  ser
                     ┌──────────────┴───────────────┐
                     │                              │
               not recognised                  recognised
-              (no gateway call)         { product, kind, ref, resolveUrl }
+              (no resolve call;         { product, kind, ref, resolveUrl }
+               paired: roster only)
                     │                              │
                     │                    resolveItem(resolveUrl)
                     │                    GET /v1/items/resolve?url=
@@ -1059,7 +1060,7 @@ exactly the shape each agent's own scope expects, no more.
 
 `LANE_RULES` (`src/shared/types.ts`) says what each lane needs before it can be
 asked anything. It is a discriminated union, not a table of independent fields,
-because the two arms are exclusive and each carries something the other must not
+because the arms are exclusive and each carries something the others must not
 have:
 
 - `{input: "page", surfaces}` — the lane's whole input comes from the page. Since
@@ -1072,6 +1073,9 @@ have:
   `"home"` is, and "Item lanes vs. service lanes" below for the item surfaces.
 - `{input: "term"}` — the lane's input is a selection the user made, so a surface
   list would be meaningless. `glossary` is the only member.
+- `{input: "summoned"}` — the lane takes no input at all and appears only when the
+  user asks for it by name. `huddle` is the only member; see "Summoned lanes"
+  below.
 
 `impact` and `expert` were previously gated on "the page resolved to an item"
 alone, so a resolved Jira issue or Jenkins build offered *What breaks if it
@@ -1156,6 +1160,46 @@ silently, which is the worst way for this to fail. A panel also snapshots any
 live selection when it mounts, so the lane appears — collapsed — without a menu
 entry at all; that is the convenience path, and the menu is the contract.
 
+#### Summoned lanes (Phase 1.3 · team catch-up)
+
+`huddle` answers "what has my team been doing?": `POST /v1/agents/huddle` with
+`{}`, and the gateway fans out to the owner's paired teammates
+(`nimbus team pair`) and returns each one's recent pull requests, tickets and
+incidents. Nothing from the page is sent, so the lane belongs on no surface: it
+appears when the user picks *What has my team been doing?* in the command palette,
+which sends the ordinary `{kind:"lane", lane:"huddle"}` intent. The message guard
+(`isPanelIntent`) accepts a page or a summoned lane there; the term lane still
+only crosses as a selection. Browser-triggered fan-out was confirmed with the
+gateway owner as intended for this agent.
+
+- **It fails closed on an unknown roster.** `offered === null` means "filter
+  nothing" to a page or term lane — that is what they rendered before the roster
+  existed. A summoned lane never rendered before, so not knowing is no reason to
+  offer it: `lanesFor` shows it only when the roster names it, and `offeredLanes`
+  withholds it from the list an unreadable roster yields on an item surface.
+- **The roster is read on an unrecognised page.** That is where a summoned lane
+  is most likely to be asked for, and `offeredLanes` needs a `SurfaceKind` such a
+  page does not have, so `handleResolve` returns `offeredOnAnyPage(roster)`
+  there — one `GET /v1/agents`, only when paired (it carries the token), and
+  still no resolve call. The ambient cue never triggers it: `decideAmbient` stops
+  at an unrecognised page before resolving, so only the user opening the panel or
+  palette costs the read.
+- **One run, shared across pages.** The run is cached under
+  `RunSubject {kind:"summoned"}` — no fields, the lane in the key is the whole
+  subject — so the fan-out runs once per run TTL, not once per tab. The panel's
+  summoned set is per view: `reread()` (a single-page-app navigation) and close
+  both clear it, like the term; the answer outlives both in the cache.
+- **The answer** follows the C8 pattern. `HuddleFindings` drops each
+  contribution's `peerId` in the guard — an opaque federation id is not a name —
+  so the renderer shows `who`, or "A paired teammate". Items carry no URL and
+  none is built from a title, so there are no links. Gaps ("no paired peers —
+  run `nimbus team pair`") render once, from the lane body like every lane's; an
+  empty list renders "No activity from your team in the last <window>", the
+  window being the gateway's own `query.sinceMs`.
+- **A dashboard whose connector is down** still shows a summoned lane: the
+  connector-health gate blanks the lanes whose answers come from that connector,
+  and a teammate's activity does not.
+
 #### Capture as the last resort (Phase C3.2)
 
 Capture is the fallback for a page nothing else can help with, not a second way
@@ -1214,7 +1258,8 @@ SDK seam" below) exists to absorb.
 **The durability that header promises holds only on a recognised page.** A
 resolve request is only ever sent for a page the pure recogniser accepts —
 `handleResolve` (`src/background/handlers.ts`) short-circuits to
-`not-indexed` on an unrecognised URL, before any gateway call, and that gate is
+`not-indexed` on an unrecognised URL, before any resolve call (the one request it
+may make there, paired, is the agent roster — which carries no URL), and that gate is
 deliberate: it is the C1.4 page-access privacy boundary, and loosening it to
 ask the gateway about arbitrary un-configured URLs was considered and
 rejected. So a wiki page captured today can never come back as a resolved
