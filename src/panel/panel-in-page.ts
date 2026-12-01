@@ -3,6 +3,7 @@
 // panel. Mounts a Shadow-DOM overlay (inlined styles — no web_accessible_resources),
 // reads the page context, asks the SW for related items, and renders them.
 import { sendMessage } from "../browser/runtime.ts";
+import { pageQuestions } from "../shared/brief.ts";
 import { declaredCanonicalHref, resolveCanonical } from "../shared/canonical.ts";
 import {
   type ClipResponse,
@@ -39,6 +40,7 @@ import {
   type ResolveCandidate,
 } from "../shared/types.ts";
 import { ASK_CSS } from "./ask/ask-css.ts";
+import { createAskSection } from "./ask/ask-section.ts";
 import { DEPLOY_CSS } from "./deploy/deploy-css.ts";
 import {
   deployBelongsOnSurface,
@@ -496,6 +498,7 @@ function createPanel(
   loadHeader: () => Promise<void>;
   loadRelated: (selection?: string) => Promise<void>;
   stopPolling: () => void;
+  stopAsk: () => void;
   checkNavigation: () => Promise<void>;
   applySelection: (text: string, intent: PanelSelection["intent"] | null) => void;
   applyIntent: (intent: PanelIntent) => void;
@@ -550,6 +553,39 @@ function createPanel(
    * until a later resolve actually succeeds.
    */
   let pinnedRecognition: Recognition | null = null;
+  /**
+   * The pinned page's title, for the ask section's preview — captured with
+   * `pinnedUrl` (at mount and at `reread()`), never read live, for the same
+   * reason the URL is pinned.
+   */
+  let pinnedTitle = document.title;
+  /**
+   * "Ask about this page" (Phase 1.1), in its own permanent host. Mounted once
+   * the header has landed — on every header arm, because pairedness and the
+   * `briefs` scope cannot be known before asking — and reset by `reread()`.
+   */
+  const ask = createAskSection(askHost, {
+    send: sendMessage,
+    setTimer: (fn, ms) => {
+      const timer = setInterval(fn, ms);
+      return () => {
+        clearInterval(timer);
+      };
+    },
+    page: () => ({
+      url: pinnedUrl,
+      title: pinnedTitle,
+      questions: pageQuestions(pinnedRecognition),
+    }),
+  });
+  let askMounted = false;
+  /** Mount the ask section the first time a header lands for this page. */
+  function mountAskOnce(): void {
+    if (!askMounted) {
+      askMounted = true;
+      ask.mount();
+    }
+  }
   /**
    * What the gateway told us it can serve here, from the resolve answer. `null`
    * until an answer arrives, and after one that carried no list — both mean the
@@ -1100,6 +1136,11 @@ function createPanel(
     // `attachLaneToggle` swallows the programmatic re-open, so no run starts).
     shellHost.replaceChildren();
     pinnedUrl = window.location.href;
+    pinnedTitle = document.title;
+    // The old page's question and run belong to the old page; the section
+    // mounts again, for this one, once this re-read's header lands.
+    ask.reset();
+    askMounted = false;
     lastCheckedUrl = pinnedUrl;
     pinnedRecognition = null;
     // Belongs with the other per-page resets above/below for the same reason as
@@ -1508,6 +1549,7 @@ function createPanel(
       header = { kind: "error", surface: null, message: "Couldn't connect to Nimbus." };
       fetchState = null;
       paint();
+      mountAskOnce();
       releaseParked();
       return;
     }
@@ -1560,6 +1602,7 @@ function createPanel(
       captureState = null;
     }
     paint();
+    mountAskOnce();
     releaseParked();
   }
 
@@ -2192,6 +2235,9 @@ function createPanel(
     loadHeader,
     loadRelated,
     stopPolling: stopAgentPolls,
+    stopAsk: () => {
+      ask.stop();
+    },
     checkNavigation,
     applySelection,
     applyIntent,
@@ -2244,6 +2290,7 @@ function mount(): void {
   const teardown = (): void => {
     controller.abort();
     view.stopPolling();
+    view.stopAsk();
     host.remove();
   };
   host.__nimbusClose = teardown;
