@@ -14,6 +14,7 @@ import { onPermissionsAdded } from "../browser/permissions.ts";
 import { addBroadcastListener, sendMessage } from "../browser/runtime.ts";
 import type { CandidateTab } from "../browser/tabs.ts";
 import { BRIEF_CAPS } from "../shared/brief.ts";
+import { isObject } from "../shared/is-object.ts";
 import type { BriefPick, PassageClearRequest, PassageDropRequest } from "../shared/messages.ts";
 import { groupKey, type PassageGroup } from "../shared/passage.ts";
 import { type BriefPreviewSource, buildBriefPreview } from "../shared/preview.ts";
@@ -460,13 +461,14 @@ root("state").addEventListener("click", (ev) => {
     });
 });
 
+// A broadcast carries a `state`. A message with the same kind and no state is
+// another surface's poll REQUEST — a content script's `sendMessage` reaches
+// every extension page, not only the worker, so the panel's `brief-state { id }`
+// (Phase 1.1) lands here too. It is not addressed to this page and must not
+// repaint it.
 addBroadcastListener((msg: unknown) => {
-  if (
-    typeof msg === "object" &&
-    msg !== null &&
-    (msg as { kind?: string }).kind === "brief-state"
-  ) {
-    show((msg as { state: BriefState }).state);
+  if (isObject(msg) && msg["kind"] === "brief-state" && isObject(msg["state"])) {
+    show(msg["state"] as BriefState);
   }
 });
 

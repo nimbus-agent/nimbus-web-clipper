@@ -2610,7 +2610,9 @@ run outlives it. So `brief.html` is a normal extension page, reached from a popu
 button and an Options link — both click-driven, deliberately not a `commands`
 entry (see C1.5 on why a hotkey-only capability can vanish silently).
 
-**"Ask about this page" (Phase 1.1) is a third way in, from the palette.** The
+**"Ask about this page" (Phase 1.1) is a third way in, from the palette.** (The
+panel answers the same question in place — see "Asking about one page from the
+panel (1.1)" below.) The
 row sends `AskPageRequest` — no payload; the worker takes the tab from
 `sender.tabId` — and the worker opens `brief.html?tab=<id>`. It needs no page
 access: the palette opens only from its keyboard command, which grants
@@ -2787,6 +2789,41 @@ The index widens what a brief may draw on; it does not replace what the user
 chose — `POST /v1/briefs` 400s on an empty `sources` array regardless of
 `useIndex`, so a brief cannot be built from the index alone, and the composer
 still requires at least one picked tab or passage.
+
+### Asking about one page from the panel (1.1)
+
+The panel's *Ask about this page* section runs the same engine
+(`handleBriefStart`) with a one-tab pick, through `brief-panel-start`. The worker
+takes the tab from `sender.tabId`, never the payload, and refuses unless that
+tab is still on the panel's pinned URL (`url-changed`); the pick carries that URL
+too, so `resolvePick` drops the tab if it moves while the run starts.
+`brief-panel-latest` reads back the newest running-or-done panel run for the
+page, and is bound to the sender tab's current URL the same way — a content
+script reads back only its own page's answer.
+
+**Panel runs are never broadcast.** `panelBriefDeps` stamps every write
+`surface: "panel"`, and its `onState` only starts the poll loop. The tick reads
+the stored run first: a panel run is polled under `panelBriefDeps` and its end is
+not broadcast; a run that is gone is dropped with no poll and no broadcast; and
+an `idle` answer is never broadcast at all. A `brief-state` broadcast lands on an
+open brief page and replaces what it shows, so a panel run reaching it would
+overwrite the user's brief with an answer about another page. The panel polls
+the stored run itself (`brief-state { id }`, once a second, a local read).
+
+**A request is not a broadcast.** A content script's `runtime.sendMessage`
+reaches every extension page, not only the worker, so the panel's poll request
+`{ kind: "brief-state", id }` arrives at an open brief page too. The page acts
+only on a message carrying a `state` object; before 1.1 it acted on the kind
+alone, and the panel's request blanked it.
+
+`truncated` is stored with the `running` phase, so a poll the worker resumes
+after the starting call has returned still reports "shortened to fit".
+`skipped` is not: it is per-attempt and only the start's reply carries it.
+
+The question and the index choice live in the section's closure and change only
+on trusted events; index search starts off every time and is never stored. Both
+surfaces share `renderBriefReport` (the panel passes `save: false`) and
+`briefFailureText`, so failure copy is the same words in both places.
 
 ### What the client cannot promise
 

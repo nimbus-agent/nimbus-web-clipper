@@ -10,6 +10,13 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **Ask about this page, in the panel.** The panel has an *Ask about this page*
+  section below its lanes: two questions the page earns (a PR's, an issue's, a
+  failed build's, or general ones), or your own, answered by your gateway right
+  there in the panel — no tab switch. It reads only the page the panel is open on,
+  searches your index only if you tick the box for that question, and picks a
+  running or finished answer back up when you reopen the panel on the same page.
+
 - **Is this resource still used?** Select a resource id or ARN on any page —
   a cloud console, a ticket, a cost report — and right-click *Is this resource
   still used?*, or pick it in the command palette. The panel asks your paired
@@ -40,6 +47,14 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   clips.
 
 ### Fixed
+
+- Research briefs explain a failure in plain words — "pair this browser in
+  Options", "three briefs are already running" — instead of a raw code, and say
+  why each unread page could not be read.
+- A brief's "shortened to fit" note no longer disappears when the answer
+  arrives after you switched away from the brief page.
+- Pressing Escape to cancel an input method's candidate list no longer closes the
+  panel.
 
 - **The Activity page no longer calls things clients that are not.** A model, a
   terminal session or a chat channel used to be shown as "another client", and

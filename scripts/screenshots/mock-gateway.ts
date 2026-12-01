@@ -112,12 +112,18 @@ function isObject(v: unknown): v is Record<string, unknown> {
  * map would silently start reissuing ids the moment something did.
  */
 export interface BriefRuns {
-  readonly byId: Map<string, { expected: number; received: number; useIndex: boolean }>;
+  readonly byId: Map<
+    string,
+    { expected: number; received: number; useIndex: boolean; polls: number }
+  >;
   nextId(): string;
 }
 
 export function newBriefRuns(): BriefRuns {
-  const byId = new Map<string, { expected: number; received: number; useIndex: boolean }>();
+  const byId = new Map<
+    string,
+    { expected: number; received: number; useIndex: boolean; polls: number }
+  >();
   let counter = 0;
   return {
     byId,
@@ -359,7 +365,7 @@ export async function handleRequest(
     const useIndex = isObject(body) && body["useIndex"] === true;
     scenario.onBriefCreate?.((isObject(body) ? body : {}) as FedBriefCreate);
     const id = runs.nextId();
-    runs.byId.set(id, { expected: sources.length, received: 0, useIndex });
+    runs.byId.set(id, { expected: sources.length, received: 0, useIndex, polls: 0 });
     return jsonResponse({ id, status: "collecting", expected: sources.length });
   }
   const brief = /^\/v1\/briefs\/([^/]+)(?:\/(sources|run|save))?$/.exec(url.pathname);
@@ -398,6 +404,12 @@ export async function handleRequest(
     }
     if (req.method !== "GET") {
       return new Response(null, { status: 405 });
+    }
+    // `briefRunningPolls` answers that many polls of each run with `running`
+    // first, so a client's own poll loop is exercised rather than skipped.
+    run.polls += 1;
+    if (run.polls <= (scenario.briefRunningPolls ?? 0)) {
+      return jsonResponse({ status: "running" });
     }
     // Only a run that asked to search the index ever gets clip citations back
     // — a run that did not must see none at all, the same as the real gateway.
