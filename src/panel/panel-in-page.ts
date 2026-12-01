@@ -38,6 +38,7 @@ import {
   type RelatedHit,
   type ResolveCandidate,
 } from "../shared/types.ts";
+import { ASK_CSS } from "./ask/ask-css.ts";
 import { DEPLOY_CSS } from "./deploy/deploy-css.ts";
 import {
   deployBelongsOnSurface,
@@ -308,6 +309,7 @@ const STYLES = `
 .nimbus-related__fetch-cancel { background: var(--nimbus-border); color: var(--nimbus-fg); }
 ${FINDINGS_CSS}
 ${DEPLOY_CSS}
+${ASK_CSS}
 `;
 
 interface NimbusHost extends HTMLElement {
