@@ -8,6 +8,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-02
+
 ### Added
 
 - **Ask about this page, in the panel.** The panel has an *Ask about this page*
@@ -882,7 +884,8 @@ silently or showing an empty result.
   extension storage; never logged, never placed in the page or popup/options
   DOM, and never returned to the UI. The pairing code is likewise never logged.
 
-[Unreleased]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.9.0...v0.10.0

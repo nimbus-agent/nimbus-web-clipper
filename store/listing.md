@@ -49,6 +49,9 @@ Features:
 - Never clip twice — open the popup on a page you already saved and it says when you clipped it, and offers to update that copy instead of adding a second one.
 - Quick clip — clip the page or a selection without opening the popup: right-click → "Clip page / Clip selection to Nimbus", or press Alt+Shift+D / Alt+Shift+S. A small in-page toast confirms the result.
 - Command palette — press Alt+Shift+K on any page to see everything Nimbus can do there, filter by typing, and run it with Enter: ask one of your gateway's agents, check deploy readiness, see related items, define a selection, or clip. The answer opens in the Nimbus panel.
+- Ask about this page — from the palette or the panel, ask a question about the page you are on, starting from two questions that fit it (a pull request, an issue, a build) or your own. The panel answers in place; it reads only that page, and searches your index only if you tick the box for that question.
+- What has my team been doing? — from the palette, on any page, ask your paired teammates' gateways for their recent pull requests, tickets and incidents.
+- Is this resource still used? — select a resource id or ARN on any page and ask whether your paired teammates have mentioned it lately: who, and when. A hint, never a verdict, and nothing is cleaned up from the browser.
 - Knows where you are — on a pull request, a build, an issue, an incident, a wiki page or a single source file, the panel names the item your index already holds for that page. GitHub, GitLab, Bitbucket, Jenkins, Jira, Linear, CircleCI, Confluence and PagerDuty are recognised. Self-hosted instances are configurable, and page access is granted per site, off by default.
 - Ask your own agents — on a resolved pull request, issue, incident or source file, ask why a change exists, what breaks if it changes, or who to talk to, answered by the agents already running on your gateway. On a product's own dashboard, ask what happened while you were away.
 - Answers with structure, not a wall of text — "why does this change exist" comes back as a timeline of what led to the change, each entry linking to the pull request, ticket or discussion it came from. Every answer also says whether a model wrote it and whether that model was running on your machine, and when an answer is empty it says why rather than looking like there is nothing.
@@ -58,7 +61,7 @@ Features:
 - Research briefs — ask one question across several tabs you have open, or across passages you highlighted, and get an answer with citations back to the sources.
 - Related items — an on-demand panel of related items already in your index, with what each one is and how fresh it is.
 - See what leaves, before it leaves — clipping from the toolbar shows the whole payload and sends nothing until you confirm.
-- Activity — what your gateway did on your behalf: what it fetched, when, and how each one ended, read from the gateway's own tamper-evident record.
+- Activity — what your gateway did on your behalf: what it fetched, posted or asked a model, when, and how each one ended, with every kind of entry named — read from the gateway's own tamper-evident record.
 - Offline retry queue — clips made while the gateway is down are saved and retried automatically.
 
 Requires a running Nimbus gateway with the web-clipper surface, version 10.66.0 or later to get all of the features listed above. An older gateway still works with most of them: each surface tells you what that gateway cannot do rather than failing silently. See https://nimbus-agent.dev/user-guide/install/.
