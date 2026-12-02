@@ -4,6 +4,7 @@ import { describe, expect, test, vi } from "vitest";
 import {
   deployBelongsOnSurface,
   mountDeploySection,
+  unmountDeploySection,
 } from "../../src/panel/deploy/deploy-section.ts";
 
 const okEnvelope = {
@@ -566,5 +567,108 @@ describe("mountDeploySection", () => {
     expect(link?.textContent).toBe("Delivery metrics for web-ci →");
     link?.click();
     expect(send).toHaveBeenCalledWith({ kind: "open-dora", serviceId: "web-ci" });
+  });
+});
+
+describe("unmountDeploySection (Phase 1.1)", () => {
+  const unbound = {
+    kind: "deploy-preflight",
+    ok: false,
+    reason: "unbound",
+    resolution: { kind: "unclaimed" },
+    guessServiceId: "web",
+  };
+  const verdict = {
+    kind: "deploy-preflight",
+    ok: true,
+    serviceId: "web",
+    refBasis: "page",
+    preflight: okEnvelope,
+  };
+  const preflights = (send: ReturnType<typeof vi.fn>) =>
+    send.mock.calls.filter((c) => (c[0] as { kind: string }).kind === "deploy-preflight");
+
+  /** A send whose service-bind call waits for `release`; every preflight is unbound first. */
+  function gatedBind() {
+    let release: (v: unknown) => void = () => undefined;
+    const bindAnswer = new Promise((r) => {
+      release = r;
+    });
+    let asked = 0;
+    const send = vi.fn((msg: unknown) => {
+      if ((msg as { kind?: unknown }).kind === "service-bind") {
+        return bindAnswer;
+      }
+      asked += 1;
+      return Promise.resolve(asked === 1 ? unbound : verdict);
+    });
+    return { send, release: (v: unknown) => release(v) };
+  }
+
+  test("empties the host and drops the section's class", async () => {
+    const host = document.createElement("div");
+    mountDeploySection(
+      host,
+      ctx,
+      vi.fn(async () => verdict),
+    );
+    await flush();
+    unmountDeploySection(host);
+    expect(host.childNodes).toHaveLength(0);
+    expect(host.className).toBe("");
+  });
+
+  test("a same-ctx mount after unmount asks again and renders", async () => {
+    const host = document.createElement("div");
+    const send = vi.fn(async () => verdict);
+    mountDeploySection(host, ctx, send);
+    await flush();
+    unmountDeploySection(host);
+    mountDeploySection(host, ctx, send);
+    await flush();
+    expect(preflights(send)).toHaveLength(2);
+    expect(host.textContent).toMatch(/Clear to deploy web/);
+  });
+
+  test("a bind that lands after unmount sends no follow-up ask", async () => {
+    const host = document.createElement("div");
+    const { send, release } = gatedBind();
+    mountDeploySection(host, ctx, send);
+    await flush();
+    host.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flush();
+    unmountDeploySection(host);
+    release({ kind: "service-bind", ok: true });
+    await flush();
+    await flush();
+    expect(preflights(send)).toHaveLength(1);
+    expect(host.childNodes).toHaveLength(0);
+  });
+
+  test("a bind that lands after a same-ctx remount neither asks nor paints", async () => {
+    const host = document.createElement("div");
+    const { send, release } = gatedBind();
+    mountDeploySection(host, ctx, send);
+    await flush();
+    host.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
+    await flush();
+    unmountDeploySection(host);
+    mountDeploySection(host, ctx, send); // asks once more: verdict
+    await flush();
+    const before = host.innerHTML;
+    release({ kind: "service-bind", ok: true });
+    await flush();
+    await flush();
+    expect(preflights(send)).toHaveLength(2);
+    expect(host.innerHTML).toBe(before);
+  });
+
+  test("mounting the same ctx twice without unmount stays idempotent", async () => {
+    const host = document.createElement("div");
+    const send = vi.fn(async () => verdict);
+    mountDeploySection(host, ctx, send);
+    mountDeploySection(host, ctx, send);
+    await flush();
+    expect(preflights(send)).toHaveLength(1);
   });
 });

@@ -550,6 +550,18 @@ describe("pushed state", () => {
     await harness.emitMessage({ kind: "clip", ok: true });
     expect($("state").textContent).toBe("");
   });
+
+  // A content script's `sendMessage` reaches every extension page, not only
+  // the worker — so the panel's own poll REQUEST (`brief-state` + `id`, no
+  // `state`) arrives here too (Phase 1.1). It is not a broadcast, and must
+  // neither blank what the page shows nor throw.
+  test("another surface's brief-state request is not mistaken for a broadcast", async () => {
+    await loadPage();
+    await harness.emitMessage({ kind: "brief-state", state: { kind: "running", id: "b1" } });
+    const shown = $("state").textContent;
+    await harness.emitMessage({ kind: "brief-state", id: "panel-run" });
+    expect($("state").textContent).toBe(shown);
+  });
 });
 
 describe("save", () => {

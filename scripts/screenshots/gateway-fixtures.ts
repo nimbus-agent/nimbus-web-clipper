@@ -1506,6 +1506,9 @@ export interface Scenario {
    *  test can make: whether `useIndex` actually left the browser, rather than
    *  the client's own idea of what it sent. */
   readonly onBriefCreate?: (body: FedBriefCreate) => void;
+  /** How many polls of each brief run answer `running` before it reports
+   *  `done`. Absent (0): done on the first poll, as before. */
+  readonly briefRunningPolls?: number;
   /** Called with every `POST /v1/clips` body — the assertion no unit test and
    *  no preview check can make: whether `canonicalUrl` actually left the
    *  browser. A regression could hide the preview's Canonical URL row while

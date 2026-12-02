@@ -1273,6 +1273,31 @@ build. Keys and clicks it sends are trusted input.
     `nimbus team pair`". With the panel closed, the right-click still opens it with
     only that lane (no Definition lane). Do this in Chrome and in Firefox.
 
+## Manual verification — Ask about this page in the panel (1.1)
+
+The panel's *Ask about this page* section, below the lanes. It appears once
+the header has loaded, collapsed, and never runs on its own.
+
+1. <!-- e2e:ask-panel-1 --> With the brief page open in another tab, open the
+   panel on a page, expand *Ask about this page*, click a suggested question
+   (it fills the box and sends nothing), then *Ask*. The panel shows "Reading
+   this page…", then "Your gateway is writing the answer.", then the report —
+   with no *Save* button — and *Ask another*. One brief is created declaring
+   exactly that page, with index search off, and its text is fed. The brief
+   page shows what it showed before: a panel run is never broadcast to it.
+2. **(human — a site with no page-access grant)** On a site you have NOT
+   granted page access to, open the panel from the toolbar button and ask a
+   question. It answers: the toolbar click's `activeTab` grant is what lets the
+   worker read the tab. Do this in Chrome and in Firefox.
+   (Playwright cannot click the toolbar button, so no e2e run holds a real
+   `activeTab` grant.)
+3. **(covered by unit tests — not e2e)** A page script cannot turn on index
+   search, fill the question or send (untrusted events are ignored and the
+   checkbox reverts); typing a question never fires the page's single-key
+   shortcuts; a lane poll never disturbs a half-typed question; a re-read
+   resets the section; closing the panel stops its poll; and reopening the
+   panel on the same page picks a running or finished answer back up.
+
 ## Security check
 
 - The bearer token never appears in the page DOM, the popup/options DOM, or any

@@ -72,6 +72,7 @@ function deps(over: Partial<BriefDeps> = {}): BriefDeps {
     },
     log: { append: vi.fn(() => Promise.resolve()), update: vi.fn(() => Promise.resolve()) },
     onState: vi.fn(),
+    pairingGeneration: () => 0,
     ...over,
   } as unknown as BriefDeps;
 }
@@ -368,6 +369,60 @@ describe("handleBriefStart", () => {
     const put = d.store.put as ReturnType<typeof vi.fn>;
     const written = JSON.stringify(put.mock.calls.map((c) => c[0]));
     expect(written.toLowerCase()).not.toContain("body text");
+  });
+});
+
+describe("handleBriefStart across an unpair", () => {
+  it("an unpair during the create writes no run, feeds nothing and emits nothing", async () => {
+    let gen = 0;
+    const c = client({
+      createBrief: vi.fn(() => {
+        gen += 1;
+        return Promise.resolve({ ok: true, id: "b1", expected: 2 });
+      }) as never,
+    });
+    const d = deps({ client: c, pairingGeneration: () => gen });
+    const out = await handleBriefStart(d, start);
+    expect(out).toEqual({ kind: "failed", reason: "not_paired" });
+    expect(d.store.put).not.toHaveBeenCalled();
+    expect(c.feedBriefSource).not.toHaveBeenCalled();
+    expect(c.runBrief).not.toHaveBeenCalled();
+    expect(d.onState).not.toHaveBeenCalled();
+  });
+
+  it("an unpair during the feed sends no further source and never runs", async () => {
+    let gen = 0;
+    const c = client({
+      feedBriefSource: vi.fn(() => {
+        gen += 1;
+        return Promise.resolve({ ok: true, received: 1, expected: 2 });
+      }) as never,
+    });
+    const d = deps({ client: c, pairingGeneration: () => gen });
+    const out = await handleBriefStart(d, start);
+    expect(out).toEqual({ kind: "failed", reason: "not_paired" });
+    expect(c.feedBriefSource).toHaveBeenCalledTimes(1);
+    expect(c.runBrief).not.toHaveBeenCalled();
+  });
+
+  it("an unpair during /run still logs the egress but stores no running run", async () => {
+    let gen = 0;
+    const c = client({
+      runBrief: vi.fn(() => {
+        gen += 1;
+        return Promise.resolve({ ok: true });
+      }) as never,
+    });
+    const d = deps({ client: c, pairingGeneration: () => gen });
+    const out = await handleBriefStart(d, start);
+    expect(out).toEqual({ kind: "failed", reason: "not_paired" });
+    expect(d.log.append).toHaveBeenCalledTimes(1);
+    const phases = vi
+      .mocked(d.store.put)
+      .mock.calls.map(([run]) => (run as { phase: { kind: string } }).phase.kind);
+    expect(phases).not.toContain("running");
+    expect(c.getBrief).not.toHaveBeenCalled();
+    expect(d.onState).not.toHaveBeenCalledWith(expect.objectContaining({ kind: "running" }));
   });
 });
 
@@ -856,5 +911,108 @@ describe("handleBriefSave", () => {
     const d = deps({ connection: () => Promise.resolve(null) });
     const state = await handleBriefSave(d, "b1");
     expect(state).toEqual({ kind: "save-failed", id: "b1", reason: "not_paired" });
+  });
+});
+
+describe("Phase 1.1 panel support", () => {
+  const BIG = "y".repeat(300 * 1024);
+  const lastPut = (d: BriefDeps, id: string) => {
+    const calls = (d.store.put as ReturnType<typeof vi.fn>).mock.calls;
+    const mine = calls.filter((c) => (c[0] as { id: string }).id === id);
+    return mine[mine.length - 1]?.[0] as Record<string, unknown> | undefined;
+  };
+
+  it("drops a tab pick whose tab has moved off the pick's url", async () => {
+    const d = deps({
+      listTabs: () =>
+        Promise.resolve({
+          named: [tab(1, "https://a.test/y")],
+          hiddenCount: 0,
+          enumerationFailed: false,
+        }),
+    });
+    const state = await handleBriefStart(d, {
+      ...start,
+      picks: [{ kind: "tab", id: 1, url: "https://a.test/x" }],
+    });
+    expect(state).toMatchObject({ kind: "failed", reason: "no_sources" });
+    expect(d.client.createBrief).not.toHaveBeenCalled();
+  });
+
+  it("keeps a tab pick whose tab is still on the pick's url", async () => {
+    const d = deps({
+      listTabs: () =>
+        Promise.resolve({
+          named: [tab(1, "https://a.test/x", "X")],
+          hiddenCount: 0,
+          enumerationFailed: false,
+        }),
+    });
+    await handleBriefStart(d, {
+      ...start,
+      picks: [{ kind: "tab", id: 1, url: "https://a.test/x" }],
+    });
+    const body = (d.client.createBrief as ReturnType<typeof vi.fn>).mock.calls[0]?.[2] as {
+      sources: { url: string }[];
+    };
+    expect(body.sources.map((s) => s.url)).toEqual(["https://a.test/x"]);
+  });
+
+  it("stores what was shortened with the running phase", async () => {
+    const d = deps({
+      client: client({
+        getBrief: vi.fn(() => Promise.resolve({ ok: true, status: "running" })) as never,
+      }),
+      capture: () => Promise.resolve(capture("https://example.com/a", "A", BIG)),
+    });
+    await handleBriefStart(d, { ...start, picks: [{ kind: "tab", id: 1 }] });
+    const put = lastPut(d, "b1");
+    expect(put?.["phase"]).toEqual({ kind: "running" });
+    expect(put?.["truncated"]).toEqual(["A"]);
+  });
+
+  it("stores no truncated key when nothing was shortened", async () => {
+    const d = deps({
+      client: client({
+        getBrief: vi.fn(() => Promise.resolve({ ok: true, status: "running" })) as never,
+      }),
+    });
+    await handleBriefStart(d, { ...start, picks: [{ kind: "tab", id: 1 }] });
+    expect(lastPut(d, "b1") !== undefined && "truncated" in (lastPut(d, "b1") ?? {})).toBe(false);
+  });
+
+  it("a poll and a save both report what was shortened, from the store", async () => {
+    let status = "running";
+    const d = deps({
+      client: client({
+        getBrief: vi.fn(() =>
+          Promise.resolve(
+            status === "done" ? { ok: true, status, report: REPORT } : { ok: true, status },
+          ),
+        ) as never,
+      }),
+      capture: () => Promise.resolve(capture("https://example.com/a", "A", BIG)),
+    });
+    await handleBriefStart(d, { ...start, picks: [{ kind: "tab", id: 1 }] });
+    status = "done";
+    const polled = await handleBriefPoll(d, "b1");
+    expect(polled.kind === "done" && polled.truncated).toEqual(["A"]);
+    const saved = await handleBriefSave(d, "b1");
+    expect(saved.kind === "done" && saved.truncated).toEqual(["A"]);
+  });
+
+  it("no_sources_captured names each source it could not read", async () => {
+    const d = deps({
+      capture: () => Promise.resolve({ ok: false as const, reason: "restricted" as const }),
+    });
+    const state = await handleBriefStart(d, start);
+    expect(state).toMatchObject({
+      kind: "failed",
+      reason: "no_sources_captured",
+      skipped: [
+        { title: "A", reason: "restricted" },
+        { title: "B", reason: "restricted" },
+      ],
+    });
   });
 });

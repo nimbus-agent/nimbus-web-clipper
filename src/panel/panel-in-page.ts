@@ -3,6 +3,7 @@
 // panel. Mounts a Shadow-DOM overlay (inlined styles — no web_accessible_resources),
 // reads the page context, asks the SW for related items, and renders them.
 import { sendMessage } from "../browser/runtime.ts";
+import { pageQuestions } from "../shared/brief.ts";
 import { declaredCanonicalHref, resolveCanonical } from "../shared/canonical.ts";
 import {
   type ClipResponse,
@@ -38,8 +39,15 @@ import {
   type RelatedHit,
   type ResolveCandidate,
 } from "../shared/types.ts";
+import { ASK_CSS } from "./ask/ask-css.ts";
+import { createAskSection } from "./ask/ask-section.ts";
 import { DEPLOY_CSS } from "./deploy/deploy-css.ts";
-import { deployBelongsOnSurface, mountDeploySection, type Send } from "./deploy/deploy-section.ts";
+import {
+  deployBelongsOnSurface,
+  mountDeploySection,
+  type Send,
+  unmountDeploySection,
+} from "./deploy/deploy-section.ts";
 import { FINDINGS_CSS } from "./findings/findings-css.ts";
 import { headerFrom, laneInputsFrom } from "./header-state.ts";
 import {
@@ -303,6 +311,7 @@ const STYLES = `
 .nimbus-related__fetch-cancel { background: var(--nimbus-border); color: var(--nimbus-fg); }
 ${FINDINGS_CSS}
 ${DEPLOY_CSS}
+${ASK_CSS}
 `;
 
 interface NimbusHost extends HTMLElement {
@@ -489,19 +498,33 @@ function createPanel(
   loadHeader: () => Promise<void>;
   loadRelated: (selection?: string) => Promise<void>;
   stopPolling: () => void;
+  stopAsk: () => void;
   checkNavigation: () => Promise<void>;
   applySelection: (text: string, intent: PanelSelection["intent"] | null) => void;
   applyIntent: (intent: PanelIntent) => void;
   state: () => PanelHostState;
 } {
   let header: HeaderState = { kind: "loading" };
-  /** The deploy-readiness section's own host, created once per panel mount and
-   *  re-appended (never re-created) on every repaint — `mountDeploySection`
-   *  keys its idempotency off this element's identity, so a fresh one each
-   *  paint would re-ask on every tick. Bare here on purpose: the section
-   *  classes and fills it (`.nimbus-deploy-section`, deploy-section.ts), so its
-   *  title and insets live beside its own CSS rather than here. */
+  /**
+   * The body is THREE permanent hosts, appended once here and never moved:
+   * `shellHost` (the header and lanes — the only one `paint()` rebuilds),
+   * `deployHost` and `askHost` (Phase 1.1). A repaint replaces the shell's
+   * children and nothing else, so the deploy section and the ask section stay
+   * connected — a half-typed question keeps its value, focus and IME
+   * composition through every lane poll.
+   *
+   * `deployHost` is created once per panel mount — `mountDeploySection` keys
+   * its idempotency off this element's identity, so a fresh one each paint
+   * would re-ask on every tick. Bare here on purpose: the section classes and
+   * fills it (`.nimbus-deploy-section`, deploy-section.ts), so its title and
+   * insets live beside its own CSS rather than here. Off a deploy surface it is
+   * emptied with `unmountDeploySection`, never removed.
+   */
+  const shellHost = document.createElement("div");
+  shellHost.className = "nimbus-related__shell";
   const deployHost = document.createElement("div");
+  const askHost = document.createElement("div");
+  body.append(shellHost, deployHost, askHost);
   /**
    * The page this panel describes, captured ONCE at mount.
    *
@@ -530,6 +553,46 @@ function createPanel(
    * until a later resolve actually succeeds.
    */
   let pinnedRecognition: Recognition | null = null;
+  /**
+   * The pinned page's title, for the ask section's preview — captured with
+   * `pinnedUrl` (at mount and at `reread()`), never read live, for the same
+   * reason the URL is pinned.
+   */
+  let pinnedTitle = document.title;
+  /**
+   * "Ask about this page" (Phase 1.1), in its own permanent host. Mounted once
+   * the header has landed — on every header arm, because pairedness and the
+   * `briefs` scope cannot be known before asking — and reset by `reread()`.
+   */
+  const ask = createAskSection(askHost, {
+    send: sendMessage,
+    setTimer: (fn, ms) => {
+      const timer = setInterval(fn, ms);
+      return () => {
+        clearInterval(timer);
+      };
+    },
+    page: () => ({
+      url: pinnedUrl,
+      title: pinnedTitle,
+      questions: pageQuestions(pinnedRecognition),
+    }),
+    reread: () => {
+      reread().catch(() => undefined);
+    },
+  });
+  let askMounted = false;
+  /**
+   * Mount the ask section the first time a header lands for this page — never
+   * once the panel has closed: a resolve that settles after teardown would
+   * otherwise start a poll on a detached panel (`closed`'s doc comment).
+   */
+  function mountAskOnce(): void {
+    if (!askMounted && !closed) {
+      askMounted = true;
+      ask.mount();
+    }
+  }
   /**
    * What the gateway told us it can serve here, from the resolve answer. `null`
    * until an answer arrives, and after one that carried no list — both mean the
@@ -1078,8 +1141,13 @@ function createPanel(
     // on the old item would reopen EMPTY on the new one (its `laneState` is now
     // `collapsed`, whose rendered body is deliberately blank, and
     // `attachLaneToggle` swallows the programmatic re-open, so no run starts).
-    body.replaceChildren();
+    shellHost.replaceChildren();
     pinnedUrl = window.location.href;
+    pinnedTitle = document.title;
+    // The old page's question and run belong to the old page; the section
+    // mounts again, for this one, once this re-read's header lands.
+    ask.reset();
+    askMounted = false;
     lastCheckedUrl = pinnedUrl;
     pinnedRecognition = null;
     // Belongs with the other per-page resets above/below for the same reason as
@@ -1262,12 +1330,12 @@ function createPanel(
    *  before replacing it, so a lane the user toggled doesn't spring back to its
    *  previous state. */
   function readOpenState(): void {
-    const open = body.querySelector<HTMLDetailsElement>('[data-lane="related"]');
+    const open = shellHost.querySelector<HTMLDetailsElement>('[data-lane="related"]');
     if (open !== null) {
       relatedExpanded = open.open;
     }
     for (const lane of AGENT_LANES) {
-      const el = body.querySelector<HTMLDetailsElement>(`[data-lane="${lane}"]`);
+      const el = shellHost.querySelector<HTMLDetailsElement>(`[data-lane="${lane}"]`);
       if (el !== null) {
         laneOpen[lane] = el.open;
       }
@@ -1289,7 +1357,7 @@ function createPanel(
    *  it, independent of whatever the caller's state happens to be. */
   function attachLaneToggles(): void {
     for (const lane of AGENT_LANES) {
-      const el = body.querySelector<HTMLDetailsElement>(`[data-lane="${lane}"]`);
+      const el = shellHost.querySelector<HTMLDetailsElement>(`[data-lane="${lane}"]`);
       if (el === null) {
         continue;
       }
@@ -1297,13 +1365,13 @@ function createPanel(
     }
   }
 
-  /** `paint`'s last step: the deploy-readiness section, below the shell, on a
-   *  surface it belongs on — re-appended into the panel's one `deployHost` (see
-   *  that element's doc comment for why it is never re-created). `shown` is the
-   *  header this repaint rendered, read for the item id it names. Extracted to
-   *  bring `paint` under the cognitive-complexity gate (Sonar `S3776`); what
-   *  renders is unchanged. */
-  function appendDeploySection(shown: HeaderState): void {
+  /** `paint`'s last step: the deploy-readiness section, mounted into the
+   *  panel's one permanent `deployHost` on a surface it belongs on, and
+   *  unmounted from it anywhere else (see that element's doc comment). `shown`
+   *  is the header this repaint rendered, read for the item id it names.
+   *  Extracted to bring `paint` under the cognitive-complexity gate (Sonar
+   *  `S3776`). */
+  function syncDeploySection(shown: HeaderState): void {
     if (
       pinnedRecognition?.ok === true &&
       pinnedRecognition.scope !== undefined &&
@@ -1316,7 +1384,6 @@ function createPanel(
       deployBelongsOnSurface(pinnedRecognition.kind)
     ) {
       const itemId = shownItemId(shown);
-      body.append(deployHost);
       mountDeploySection(
         deployHost,
         {
@@ -1327,7 +1394,9 @@ function createPanel(
         },
         sendToWorker,
       );
+      return;
     }
+    unmountDeploySection(deployHost);
   }
 
   function paint(): void {
@@ -1387,7 +1456,7 @@ function createPanel(
         ? undefined
         : { preview: capturePreview, onSend: confirmCapture, onCancel: cancelCapturePreview };
     const restoreFocus = focusKeeper();
-    body.replaceChildren(
+    shellHost.replaceChildren(
       renderShell(
         document,
         {
@@ -1419,23 +1488,24 @@ function createPanel(
       ),
     );
     attachLaneToggles();
-    appendDeploySection(shown);
+    syncDeploySection(shown);
     restoreFocus();
   }
 
   /**
-   * `paint` rebuilds the body, which drops focus from whatever held it. An
+   * `paint` rebuilds the shell, which drops focus from whatever held it. An
    * intent lands focus on purpose (`applyIntent`), and the answer's repaint a
    * moment later would otherwise throw it back to the document. Returns the step
    * that puts focus back on the equivalent element of the NEW render: a lane's
-   * summary by its lane id, a candidate button by its position, or the deploy
-   * heading (whose host is re-appended, not re-created). Anything else is left
-   * where the rebuild leaves it, which is what every paint did before this.
+   * summary by its lane id, or a candidate button by its position. Focus outside
+   * the shell — the deploy heading, the ask section — is never touched: those
+   * hosts are not rebuilt, so their focus survives on its own. Anything else is
+   * left where the rebuild leaves it, which is what every paint did before this.
    */
   function focusKeeper(): () => void {
-    const root = body.getRootNode();
+    const root = shellHost.getRootNode();
     const active = root instanceof ShadowRoot ? root.activeElement : null;
-    if (!(active instanceof HTMLElement) || !body.contains(active)) {
+    if (!(active instanceof HTMLElement) || !shellHost.contains(active)) {
       return () => undefined;
     }
     const find = refinder(active);
@@ -1452,16 +1522,17 @@ function createPanel(
     if (active.classList.contains("nimbus-related__lane-title")) {
       const lane = active.closest<HTMLElement>("[data-lane]")?.dataset["lane"] ?? "";
       return () =>
-        body.querySelector<HTMLElement>(`[data-lane="${lane}"] .nimbus-related__lane-title`);
+        shellHost.querySelector<HTMLElement>(`[data-lane="${lane}"] .nimbus-related__lane-title`);
     }
     if (active.classList.contains("nimbus-related__candidate")) {
-      const index = [...body.querySelectorAll(".nimbus-related__candidate")].indexOf(active);
-      return () => body.querySelectorAll<HTMLElement>(".nimbus-related__candidate").item(index);
+      const index = [...shellHost.querySelectorAll(".nimbus-related__candidate")].indexOf(active);
+      return () =>
+        shellHost.querySelectorAll<HTMLElement>(".nimbus-related__candidate").item(index);
     }
     if (active.classList.contains("nimbus-panel__notice")) {
       // The can't-answer notice takes focus so a screen reader reads it; a repaint
       // replaces it, and focus must follow it rather than fall out of the panel.
-      return () => body.querySelector<HTMLElement>(".nimbus-panel__notice");
+      return () => shellHost.querySelector<HTMLElement>(".nimbus-panel__notice");
     }
     return () => (active.isConnected ? active : null);
   }
@@ -1485,6 +1556,7 @@ function createPanel(
       header = { kind: "error", surface: null, message: "Couldn't connect to Nimbus." };
       fetchState = null;
       paint();
+      mountAskOnce();
       releaseParked();
       return;
     }
@@ -1537,6 +1609,7 @@ function createPanel(
       captureState = null;
     }
     paint();
+    mountAskOnce();
     releaseParked();
   }
 
@@ -2169,6 +2242,9 @@ function createPanel(
     loadHeader,
     loadRelated,
     stopPolling: stopAgentPolls,
+    stopAsk: () => {
+      ask.stop();
+    },
     checkNavigation,
     applySelection,
     applyIntent,
@@ -2221,6 +2297,7 @@ function mount(): void {
   const teardown = (): void => {
     controller.abort();
     view.stopPolling();
+    view.stopAsk();
     host.remove();
   };
   host.__nimbusClose = teardown;
@@ -2231,7 +2308,9 @@ function mount(): void {
   document.addEventListener(
     "keydown",
     (event) => {
-      if (event.key === "Escape") {
+      // Not while composing: an IME uses Escape to cancel its candidate list,
+      // and that must not also close the panel under a half-typed question.
+      if (event.key === "Escape" && !event.isComposing) {
         event.stopPropagation();
         event.preventDefault();
         teardown();

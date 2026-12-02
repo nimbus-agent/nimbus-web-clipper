@@ -18,6 +18,7 @@ import {
 import { el } from "../shared/dom.ts";
 import { groupKey, type PassageGroup } from "../shared/passage.ts";
 import { safeHttpUrl } from "../shared/safe-url.ts";
+import { briefFailureText, sourceReasonText } from "./brief-failure.ts";
 
 export type ComposerModel = {
   readonly named: readonly CandidateTab[];
@@ -507,30 +508,38 @@ function renderBanner(root: HTMLElement, report: BriefReport): void {
   root.appendChild(el("p", `Model: ${model}`, "brief__model"));
 }
 
+function renderSkipped(root: HTMLElement, skipped: readonly SkippedSource[]): void {
+  if (skipped.length === 0) {
+    return;
+  }
+  root.appendChild(el("h2", "Pages that couldn't be read"));
+  const list = el("ul", undefined, "brief__skipped");
+  for (const s of skipped) {
+    list.appendChild(el("li", `${s.title} — ${sourceReasonText(s.reason)}`));
+  }
+  root.appendChild(list);
+}
+
 function renderShortfall(
   root: HTMLElement,
   skipped: readonly SkippedSource[],
   truncated: readonly string[],
 ): void {
-  if (skipped.length > 0) {
-    root.appendChild(el("h2", "Pages that couldn't be read"));
-    const list = el("ul", undefined, "brief__skipped");
-    for (const s of skipped) {
-      list.appendChild(el("li", `${s.title} — ${s.reason}`));
-    }
-    root.appendChild(list);
-  }
+  renderSkipped(root, skipped);
   if (truncated.length > 0) {
     root.appendChild(el("p", `Shortened to fit: ${truncated.join(", ")}.`, "brief__note"));
   }
 }
 
-function renderSaveControls(root: HTMLElement, state: Extract<BriefState, { kind: "done" }>): void {
-  if (state.savedItemId === undefined) {
+/** The page's Save state. The panel passes `save: false` and gets none of it. */
+export type BriefSaveView = { readonly savedItemId?: string; readonly saveError?: string };
+
+function renderSaveControls(root: HTMLElement, report: BriefReport, saved: BriefSaveView): void {
+  if (saved.savedItemId === undefined) {
     // The error goes ABOVE the button, and the button stays: a refusal the user
     // can retry is not a dead end, and the report is still here.
-    if (state.saveError !== undefined) {
-      root.appendChild(el("p", saveErrorText(state.saveError), "brief__error"));
+    if (saved.saveError !== undefined) {
+      root.appendChild(el("p", saveErrorText(saved.saveError), "brief__error"));
     }
     const save = el("button", "Save to Nimbus", "brief__save");
     save.type = "button";
@@ -541,15 +550,28 @@ function renderSaveControls(root: HTMLElement, state: Extract<BriefState, { kind
   root.appendChild(el("p", "Saved to your index.", "brief__note"));
   // Save is not lossless over the item metadata ceiling — say so rather than
   // present a thinner copy as what the user just read.
-  if (quotesWereOmitted(state.report)) {
+  if (quotesWereOmitted(report)) {
     root.appendChild(
       el("p", "The saved copy left out the supporting quotes (size limit).", "brief__note"),
     );
   }
 }
 
-function renderReport(root: HTMLElement, state: Extract<BriefState, { kind: "done" }>): void {
-  const report = state.report;
+/**
+ * A finished brief: banner, summary, findings, conflicts, gaps and the
+ * shortfall — the ONE renderer the brief page and the panel's ask section
+ * share (Phase 1.1). `save: false` leaves out the Save controls; the panel
+ * offers no Save.
+ */
+export function renderBriefReport(
+  root: HTMLElement,
+  report: BriefReport,
+  opts: {
+    readonly skipped: readonly SkippedSource[];
+    readonly truncated: readonly string[];
+    readonly save: false | BriefSaveView;
+  },
+): void {
   renderBanner(root, report);
   root.appendChild(el("h2", "Summary"));
   root.appendChild(el("p", report.summary));
@@ -567,8 +589,21 @@ function renderReport(root: HTMLElement, state: Extract<BriefState, { kind: "don
     root.appendChild(list);
   }
 
-  renderShortfall(root, state.skipped, state.truncated);
-  renderSaveControls(root, state);
+  renderShortfall(root, opts.skipped, opts.truncated);
+  if (opts.save !== false) {
+    renderSaveControls(root, report, opts.save);
+  }
+}
+
+function renderReport(root: HTMLElement, state: Extract<BriefState, { kind: "done" }>): void {
+  renderBriefReport(root, state.report, {
+    skipped: state.skipped,
+    truncated: state.truncated,
+    save: {
+      ...(state.savedItemId === undefined ? {} : { savedItemId: state.savedItemId }),
+      ...(state.saveError === undefined ? {} : { saveError: state.saveError }),
+    },
+  });
 }
 
 export function renderState(root: HTMLElement, state: BriefState): void {
@@ -586,10 +621,11 @@ export function renderState(root: HTMLElement, state: BriefState): void {
   }
   if (state.kind === "failed") {
     root.appendChild(el("h2", "Couldn't finish this brief"));
-    root.appendChild(el("p", state.reason, "brief__error"));
+    root.appendChild(el("p", briefFailureText(state.reason, "page"), "brief__error"));
     if (state.hint !== undefined) {
       root.appendChild(el("p", state.hint, "brief__note"));
     }
+    renderSkipped(root, state.skipped ?? []);
     return;
   }
   if (state.kind === "save-failed") {

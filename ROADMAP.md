@@ -37,7 +37,7 @@ item here.
 1. **[The coverage map](#the-coverage-map)** lists the gateway's capabilities,
    grouped by what a person is trying to do, and whether the browser reaches each.
 2. **[Phase 1](#phase-1--todays-gateway-fully-reachable)** closes every gap the
-   gateway already serves over HTTP.
+   gateway already serves over HTTP — empty today, because every one is closed.
 3. **Phases N7, N8, …** follow the open phases of the Nimbus roadmap, in its
    build order, and carry **its** phase numbers (`N8` is the browser side of Nimbus
    Phase 8). When Nimbus renumbers, these follow.
@@ -78,7 +78,7 @@ browser user would otherwise switch to, where one exists.
 | Who is on call and what changed, on an incident | `nimbus oncall` | `POST /v1/agents/oncall` (`agents`) | ✅ incident lane |
 | What a selected term means | `nimbus glossary` | `POST /v1/agents/glossary` (`agents`) | ✅ selection lane |
 | A question across tabs, passages and the index | — | `/v1/briefs*` (`briefs`) | ✅ brief page |
-| A question about **this** page, in one click | — | `/v1/briefs*` (`briefs`) | ✅ palette · inside the panel: [Phase 1](#11-ask-about-this-page-inside-the-panel) |
+| A question about **this** page, in one click | — | `/v1/briefs*` (`briefs`) | ✅ palette · panel |
 | Related items for a page | — | `POST /v1/clips/related` (`clip`) | ✅ panel |
 | A free-form, conversational question | `nimbus ask` | none | [needs a route](#upstream-asks) |
 | Search the index | `nimbus search` | none (`GET /v1/items` is browse-only and `data`-scoped) | [needs a route](#upstream-asks) |
@@ -150,20 +150,8 @@ owner-scoped by construction). They are not gaps this roadmap can close.
 *Every item here is `reachable`: the route is served today under a scope the
 client already holds.*
 
-### 1.1 Ask about this page, inside the panel
-> **What** Ask the question and read the answer in the in-page panel, without
-> leaving the page.
-> **Why** "Ask about this page" shipped from the palette (`Alt+Shift+K`): it opens
-> the brief page with the page already picked. That is one keystroke and one
-> click, but the answer still lands in another tab.
-> **Touches** `src/panel/` (a question box and a brief renderer), reusing
-> `src/brief/brief-view.ts`'s pure renderers.
-> **Approach** The brief path end to end, as the palette entry uses it; only the
-> place the answer renders is new. Build it only if the palette entry is used —
-> it is several times the work, in the panel's largest file.
-> **Done when** From the panel, a question about the page is answered in the
-> panel, with this page and the index as named sources.
-> **Depends** Nothing upstream.
+Nothing is left here: every capability the gateway serves today under a scope
+the client holds is reached from the browser (the coverage map above).
 
 ## Phases that follow the gateway
 
@@ -320,7 +308,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | Cancelling an agent run | A real Stop control on a running lane; a UI-only stop would lie | 8, Wave 7 (proposed) | **no** |
 | Deleting a just-made clip | One-press undo from the clip toast | 8, Wave 7 (proposed) | **no** |
 | `huddle` over HTTP discovers its namespaces from grants, and its gaps name no peer id or raw error | Team catch-up answers for a freshly paired owner, and an offline teammate is named, not identified (see architecture.md, "Summoned lanes") | 8, Wave 7 (proposed) | **no** |
-| `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see architecture.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** |
+| `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see architecture.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** — the failed-peer half is Nimbus#2278 (open) |
 | A local-index mode for `ghost` and `conflicts` on a forge file | Who else is touching this file, without federation fan-out | 8, Wave 7 (proposed) | **no** |
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |

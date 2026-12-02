@@ -2085,6 +2085,11 @@ describe("panel-in-page agent lanes", () => {
       if (kind === "related") {
         return { kind: "related", ok: true, items: [] };
       }
+      // The ask section (Phase 1.1) asks for this page's latest run on every
+      // header arm — the ambiguous one included. It runs nothing.
+      if (kind === "brief-panel-latest") {
+        return { run: null };
+      }
       sent.push(String(kind));
       throw new Error(`ambiguous panel must not send ${String(kind)}`);
     });
@@ -2412,6 +2417,10 @@ describe("panel-in-page agent lanes", () => {
         }
         if (kind === "related") {
           return { kind: "related", ok: true, items: [] };
+        }
+        // The ask section's one mount-time read (Phase 1.1) — not lane traffic.
+        if (kind === "brief-panel-latest") {
+          return { run: null };
         }
         sent.push(String(kind));
         if (kind === "agent-run") {
@@ -3368,8 +3377,8 @@ describe("following a client-side navigation", () => {
   // differs) must not repaint at all — only an actual flip may.
   it("paints on a navAway flip, and only on a flip", async () => {
     const root = await mountWatching({ "/pull/482": PR482, "/pull/517": PR517 });
-    const body = root.querySelector<HTMLElement>(".nimbus-related__body");
-    if (body === null) throw new Error("panel body not found");
+    const body = root.querySelector<HTMLElement>(".nimbus-related__shell");
+    if (body === null) throw new Error("panel shell host not found");
     const replaceChildren = vi.spyOn(body, "replaceChildren");
     replaceChildren.mockClear(); // drop the mount-time paints; count only from here
 
@@ -5685,5 +5694,355 @@ describe("panel intents", () => {
       ).toBeNull();
       held.release();
     });
+  });
+});
+
+describe("the panel body's three permanent hosts (Phase 1.1)", () => {
+  const PR482 = {
+    ok: true,
+    product: "github",
+    kind: "pr",
+    label: "GitHub PR",
+    ref: "acme/web #482",
+    resolveUrl: "https://github.com/acme/web/pull/482",
+    scope: "acme/web",
+    origin: "https://github.com",
+  };
+  const ISSUE = {
+    ok: true,
+    product: "github",
+    kind: "issue",
+    label: "GitHub issue",
+    ref: "acme/web #9",
+    resolveUrl: "https://github.com/acme/web/issues/9",
+  };
+  const TABLE: Record<string, unknown> = { "/pull/482": PR482, "/issues/9": ISSUE };
+
+  function recognitionFor(url: string): unknown {
+    const hit = Object.entries(TABLE).find(([path]) => url.includes(path));
+    return hit?.[1] ?? { ok: false, reason: "unrecognised-path" };
+  }
+
+  let preflights = 0;
+
+  async function mountOn(path: string): Promise<ShadowRoot> {
+    preflights = 0;
+    harness.sendMessage.mockImplementation(async (message: unknown) => {
+      const m = message as { kind?: string; pageUrl?: string };
+      if (m.kind === "resolve") {
+        return {
+          kind: "resolve",
+          ok: true,
+          recognition: recognitionFor(m.pageUrl ?? ""),
+          outcome: { kind: "not-indexed", fetchable: false },
+        };
+      }
+      if (m.kind === "recognise") {
+        return { kind: "recognition", ok: true, recognition: recognitionFor(m.pageUrl ?? "") };
+      }
+      if (m.kind === "deploy-preflight") {
+        preflights += 1;
+        return { kind: "deploy-preflight", ok: false, reason: "unreachable" };
+      }
+      return { kind: "related", ok: true, items: [] };
+    });
+    window.history.pushState({}, "", path);
+    await loadPanel();
+    await vi.waitFor(() => expect(headerText()).not.toContain("Checking Nimbus"));
+    const root = shadow();
+    if (root === null) throw new Error("panel shadow root not found");
+    return root;
+  }
+
+  function bodyOf(root: ShadowRoot): HTMLElement {
+    const body = root.querySelector<HTMLElement>(".nimbus-related__body");
+    if (body === null) throw new Error("panel body not found");
+    return body;
+  }
+
+  /** Moves the tab to `path` and clicks the notice's Re-read. */
+  async function rereadTo(root: ShadowRoot, path: string): Promise<void> {
+    window.history.pushState({}, "", path);
+    await advanceTimers(600);
+    const button = root.querySelector<HTMLButtonElement>(".nimbus-related__navaway button");
+    if (button === null) throw new Error("the navigation notice never appeared");
+    button.click();
+    await advanceTimers(0);
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps the same three hosts through repaints and a re-read", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    const body = bodyOf(root);
+    const hosts = [...body.children];
+    expect(hosts).toHaveLength(3);
+    expect(hosts[0]?.classList.contains("nimbus-related__shell")).toBe(true);
+
+    window.history.pushState({}, "", "/acme/web/issues/9");
+    await advanceTimers(600); // a navAway repaint
+    expect([...body.children]).toEqual(hosts);
+
+    const button = root.querySelector<HTMLButtonElement>(".nimbus-related__navaway button");
+    button?.click();
+    await advanceTimers(0);
+    expect([...body.children]).toEqual(hosts);
+  });
+
+  it("clears the deploy host off a deploy page and re-mounts it on the way back", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    const body = bodyOf(root);
+    const deployHost = body.children[1] as HTMLElement;
+    await vi.waitFor(() => expect(deployHost.textContent).not.toBe(""));
+    expect(preflights).toBe(1);
+
+    await rereadTo(root, "/acme/web/issues/9");
+    expect(body.children[1]).toBe(deployHost);
+    expect(deployHost.childNodes).toHaveLength(0);
+    expect(deployHost.className).toBe("");
+
+    await rereadTo(root, "/acme/web/pull/482");
+    await vi.waitFor(() => expect(preflights).toBe(2));
+    expect(body.children[1]).toBe(deployHost);
+    await vi.waitFor(() => expect(deployHost.textContent).not.toBe(""));
+  });
+
+  it("a control in the ask host keeps its focus and value through a repaint", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    const askHost = bodyOf(root).children[2] as HTMLElement;
+    const input = document.createElement("input");
+    askHost.append(input);
+    input.value = "half a question";
+    input.focus();
+    expect(root.activeElement).toBe(input);
+
+    window.history.pushState({}, "", "/acme/web/issues/9");
+    await advanceTimers(600); // a navAway repaint
+    expect(root.querySelector(".nimbus-related__navaway")).not.toBeNull();
+    expect(input.isConnected).toBe(true);
+    expect(root.activeElement).toBe(input);
+    expect(input.value).toBe("half a question");
+  });
+
+  it("an Escape that is part of an IME composition does not close the panel", async () => {
+    await mountOn("/acme/web/pull/482");
+    document.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Escape", bubbles: true, isComposing: true }),
+    );
+    expect(host()).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(host()).toBeNull();
+  });
+});
+
+describe("Ask about this page, in the panel (Phase 1.1)", () => {
+  const PR482 = {
+    ok: true,
+    product: "github",
+    kind: "pr",
+    label: "GitHub PR",
+    ref: "acme/web #482",
+    resolveUrl: "https://github.com/acme/web/pull/482",
+  };
+  const PR517 = {
+    ...PR482,
+    ref: "acme/web #517",
+    resolveUrl: "https://github.com/acme/web/pull/517",
+  };
+
+  function recognitionFor(url: string): unknown {
+    if (url.includes("/pull/517")) return PR517;
+    if (url.includes("/pull/482")) return PR482;
+    return { ok: false, reason: "unrecognised-path" };
+  }
+
+  let sentLog: Array<Record<string, unknown>>;
+  let latest: unknown;
+  let holdResolve: Promise<void> | null;
+
+  function route(): void {
+    sentLog = [];
+    harness.sendMessage.mockImplementation(async (message: unknown) => {
+      const m = message as Record<string, unknown> & { kind?: string; pageUrl?: string };
+      sentLog.push(m);
+      if (m.kind === "resolve") {
+        if (holdResolve !== null) await holdResolve;
+        return {
+          kind: "resolve",
+          ok: true,
+          recognition: recognitionFor(m.pageUrl ?? ""),
+          outcome: { kind: "not-indexed", fetchable: false },
+        };
+      }
+      if (m.kind === "recognise") {
+        return { kind: "recognition", ok: true, recognition: recognitionFor(m.pageUrl ?? "") };
+      }
+      if (m.kind === "brief-panel-latest") return latest;
+      if (m.kind === "brief-state") {
+        return {
+          run: {
+            id: "b1",
+            question: "q",
+            declared: [{ url: m.pageUrl, title: "T" }],
+            phase: { kind: "running" },
+            expiresAtMs: Date.now() + 60_000,
+          },
+        };
+      }
+      return { kind: "related", ok: true, items: [] };
+    });
+  }
+
+  function askHost(root: ShadowRoot): HTMLElement {
+    const host = root.querySelector<HTMLElement>(".nimbus-related__body")?.children[2];
+    if (!(host instanceof HTMLElement)) throw new Error("ask host not found");
+    return host;
+  }
+
+  function sentKinds(kind: string): Array<Record<string, unknown>> {
+    return sentLog.filter((m) => m["kind"] === kind);
+  }
+
+  async function mountOn(path: string): Promise<ShadowRoot> {
+    route();
+    window.history.pushState({}, "", path);
+    await loadPanel();
+    await vi.waitFor(() => expect(headerText()).not.toContain("Checking Nimbus"));
+    const root = shadow();
+    if (root === null) throw new Error("panel shadow root not found");
+    return root;
+  }
+
+  beforeEach(() => {
+    latest = { run: null };
+    holdResolve = null;
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("appears only once the header has landed, and asks for this page's latest run", async () => {
+    let release: () => void = () => undefined;
+    holdResolve = new Promise((r) => {
+      release = r;
+    });
+    route();
+    window.history.pushState({}, "", "/acme/web/pull/482");
+    await loadPanel();
+    await advanceTimers(0);
+    const root = shadow();
+    if (root === null) throw new Error("panel shadow root not found");
+    expect(askHost(root).childNodes).toHaveLength(0);
+    release();
+    await vi.waitFor(() => expect(askHost(root).querySelector("details")).not.toBeNull());
+    expect(sentKinds("brief-panel-latest")).toEqual([
+      { kind: "brief-panel-latest", pageUrl: window.location.href },
+    ]);
+  });
+
+  it("a header that lands after the panel closed never mounts the section", async () => {
+    let release: () => void = () => undefined;
+    holdResolve = new Promise((r) => {
+      release = r;
+    });
+    route();
+    window.history.pushState({}, "", "/acme/web/pull/482");
+    await loadPanel();
+    await advanceTimers(0);
+    const root = shadow();
+    if (root === null) throw new Error("panel shadow root not found");
+    const host = askHost(root);
+    root.querySelector<HTMLButtonElement>(".nimbus-related__close")?.click();
+    release();
+    await advanceTimers(0);
+    await advanceTimers(0);
+    expect(host.childNodes).toHaveLength(0);
+    expect(sentKinds("brief-panel-latest")).toEqual([]);
+  });
+
+  it("offers the questions the pinned page earns", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    await vi.waitFor(() => expect(askHost(root).querySelector("details")).not.toBeNull());
+    const suggestions = [...askHost(root).querySelectorAll('[data-ask="suggest"]')];
+    expect(suggestions.map((s) => s.textContent)).toEqual([
+      "What does this change do?",
+      "What could this change break?",
+    ]);
+  });
+
+  it("a lane repaint keeps the textarea, its value, its focus and the open section", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    await vi.waitFor(() => expect(askHost(root).querySelector("textarea")).not.toBeNull());
+    const details = askHost(root).querySelector("details") as HTMLDetailsElement;
+    details.open = true;
+    const box = askHost(root).querySelector("textarea") as HTMLTextAreaElement;
+    box.value = "half a question";
+    box.focus();
+
+    window.history.pushState({}, "", "/acme/web/pull/517");
+    await advanceTimers(600); // a navAway repaint
+    expect(root.querySelector(".nimbus-related__navaway")).not.toBeNull();
+    expect(askHost(root).querySelector("textarea")).toBe(box);
+    expect(box.value).toBe("half a question");
+    expect(root.activeElement).toBe(box);
+    expect(details.open).toBe(true);
+  });
+
+  it("a re-read resets the section for the new page", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    await vi.waitFor(() => expect(askHost(root).querySelector("textarea")).not.toBeNull());
+    (askHost(root).querySelector("textarea") as HTMLTextAreaElement).value = "old question";
+
+    document.title = "The other PR";
+    window.history.pushState({}, "", "/acme/web/pull/517");
+    await advanceTimers(600);
+    root.querySelector<HTMLButtonElement>(".nimbus-related__navaway button")?.click();
+    await advanceTimers(0);
+    await vi.waitFor(() => expect(sentKinds("brief-panel-latest")).toHaveLength(2));
+    expect(sentKinds("brief-panel-latest")[1]?.["pageUrl"]).toContain("/pull/517");
+    const box = askHost(root).querySelector("textarea") as HTMLTextAreaElement;
+    expect(box.value).toBe("");
+    expect(askHost(root).querySelector('[data-ask="preview"]')?.textContent).toContain(
+      "The other PR",
+    );
+  });
+
+  it("closing the panel stops the ask poll", async () => {
+    latest = {
+      run: {
+        id: "b1",
+        question: "q",
+        declared: [{ url: "x", title: "T" }],
+        phase: { kind: "running" },
+        expiresAtMs: Date.now() + 60_000,
+      },
+    };
+    const root = await mountOn("/acme/web/pull/482");
+    await vi.waitFor(() => expect(askHost(root).textContent).toContain("writing the answer"));
+    await advanceTimers(1_000);
+    expect(sentKinds("brief-state").length).toBeGreaterThan(0);
+    root.querySelector<HTMLButtonElement>(".nimbus-related__close")?.click();
+    const polls = sentKinds("brief-state").length;
+    await advanceTimers(5_000);
+    expect(sentKinds("brief-state")).toHaveLength(polls);
+  });
+
+  it("a key typed into the question never reaches the page", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    await vi.waitFor(() => expect(askHost(root).querySelector("textarea")).not.toBeNull());
+    const seen: string[] = [];
+    const onKey = (e: KeyboardEvent) => seen.push(e.key);
+    document.addEventListener("keydown", onKey);
+    askHost(root)
+      .querySelector("textarea")
+      ?.dispatchEvent(new KeyboardEvent("keydown", { key: "j", bubbles: true, composed: true }));
+    document.removeEventListener("keydown", onKey);
+    expect(seen).toEqual([]);
   });
 });

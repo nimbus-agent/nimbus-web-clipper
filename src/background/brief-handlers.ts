@@ -67,6 +67,11 @@ export type BriefState =
       readonly id?: string;
       readonly reason: string;
       readonly hint?: string;
+      /**
+       * On `no_sources_captured`: each source that could not be read, and why —
+       * so the user is told which page failed rather than only that all did.
+       */
+      readonly skipped?: readonly SkippedSource[];
     }
   /**
    * Save failed. Carries no report, because the handler may no longer hold one —
@@ -100,6 +105,13 @@ export interface BriefDeps {
     readonly update: (runId: string, patch: Partial<BriefLogEntry>) => Promise<void>;
   };
   readonly onState: (state: BriefState) => void;
+  /**
+   * The worker's pairing generation, bumped by every pair and unpair. A start
+   * captures it before its first request and re-checks it after each await that
+   * talks to the gateway: once it has moved, the run belongs to a pairing the
+   * browser has left, so nothing more is sent, stored or emitted for it.
+   */
+  readonly pairingGeneration: () => number;
 }
 
 export interface BriefTabsResult {
@@ -170,7 +182,12 @@ function resolvePick(
 ): PickedSource | null {
   if (pick.kind === "tab") {
     const tab = named.find((t) => t.id === pick.id);
-    return tab === undefined ? null : { kind: "tab", tab };
+    // A pick that names its url (the panel's) is dropped once the tab has moved
+    // on: reading it would answer about a page the user did not ask about.
+    if (tab === undefined || (pick.url !== undefined && tab.url !== pick.url)) {
+      return null;
+    }
+    return { kind: "tab", tab };
   }
   const group = groups.find((g) => g.url === groupKey(pick.url));
   return group === undefined ? null : { kind: "passages", group };
@@ -191,6 +208,30 @@ async function putPhase(deps: BriefDeps, id: string, phase: StoredBrief["phase"]
     return;
   }
   await deps.store.put({ ...existing, phase }, nowMs);
+}
+
+/**
+ * The `running` write, carrying what was shortened to fit — ONE write, so the
+ * worker's later poll (which has no `fed` of its own) can still report it.
+ */
+async function putRunning(
+  deps: BriefDeps,
+  id: string,
+  truncated: readonly string[],
+): Promise<void> {
+  const nowMs = deps.now();
+  const existing = await deps.store.get(id, nowMs);
+  if (existing === null) {
+    return;
+  }
+  await deps.store.put(
+    {
+      ...existing,
+      phase: { kind: "running" },
+      ...(truncated.length === 0 ? {} : { truncated }),
+    },
+    nowMs,
+  );
 }
 
 /** The text of one source, or the reason there is none. */
@@ -303,12 +344,16 @@ async function feedAll(
   id: string,
   picked: readonly PickedSource[],
   expected: number,
+  unpaired: () => boolean,
 ): Promise<FeedResult> {
   const skipped: SkippedSource[] = [];
   const truncated: string[] = [];
   const fedPassages: FedPassages[] = [];
   let accepted = 0;
   for (const source of picked) {
+    if (unpaired()) {
+      break;
+    }
     const step = await feedOne(deps, conn, id, source);
     if (step.kind === "skipped") {
       skipped.push(step.entry);
@@ -458,6 +503,11 @@ export async function handleBriefStart(
   deps: BriefDeps,
   req: BriefStartRequest,
 ): Promise<BriefState> {
+  const generation = deps.pairingGeneration();
+  const unpaired = (): boolean => deps.pairingGeneration() !== generation;
+  // Returned, never emitted: the caller's own reply carries it, and a broadcast
+  // would describe a pairing the browser has already left.
+  const leftPairing: BriefState = { kind: "failed", reason: "not_paired" };
   const conn = await deps.connection();
   if (conn === null) {
     return emit(deps, { kind: "failed", reason: "not_paired" });
@@ -475,6 +525,9 @@ export async function handleBriefStart(
     conn.token,
     buildCreateBody(req.question, sources.map(declare), req.useIndex),
   );
+  if (unpaired()) {
+    return leftPairing;
+  }
   if (!created.ok) {
     return emit(deps, {
       kind: "failed",
@@ -497,10 +550,18 @@ export async function handleBriefStart(
   );
   emit(deps, { kind: "feeding", id, received: 0, expected: created.expected });
 
-  const fed = await feedAll(deps, conn, id, sources, created.expected);
+  const fed = await feedAll(deps, conn, id, sources, created.expected, unpaired);
+  if (unpaired()) {
+    return leftPairing;
+  }
   if (fed.accepted === 0) {
     await putPhase(deps, id, { kind: "failed", reason: "no_sources_captured" });
-    return emit(deps, { kind: "failed", id, reason: "no_sources_captured" });
+    return emit(deps, {
+      kind: "failed",
+      id,
+      reason: "no_sources_captured",
+      ...(fed.skipped.length === 0 ? {} : { skipped: fed.skipped }),
+    });
   }
 
   const started = await deps.client.runBrief(conn.origin, conn.token, id);
@@ -524,7 +585,12 @@ export async function handleBriefStart(
   // them would mean the next brief silently re-sends text already sent. A run
   // that failed before this line keeps everything, because nothing left.
   await forgetFed(deps, fed);
-  await putPhase(deps, id, { kind: "running" });
+  // After the log and the forget — the text left either way — but before the
+  // run is stored or polled: that would be a run of a pairing already left.
+  if (unpaired()) {
+    return leftPairing;
+  }
+  await putRunning(deps, id, fed.truncated);
   emit(deps, { kind: "running", id });
 
   return settleRun(deps, conn, id, fed);
@@ -537,12 +603,12 @@ export async function handleBriefStart(
  * the page. Reached both by the live `setTimeout` loop and by the eviction-net
  * alarm after a worker death.
  *
- * The shortfall (`skipped` / `truncated`) is empty here, and deliberately so: it
- * is per-attempt knowledge held by `handleBriefStart`'s call frame, which a
- * resumed poll does not have. The gateway's own `gaps` still carries the
- * authoritative "2 of 3 sources" account, so a resumed run reports the shortfall
- * from the report rather than losing it — it just cannot re-name which local tab
- * failed and why.
+ * `truncated` is recovered from the store, where `handleBriefStart` wrote it
+ * with the `running` phase. `skipped` still is not: it is per-attempt
+ * knowledge held by `handleBriefStart`'s call frame, which a resumed poll does
+ * not have. The gateway's own `gaps` still carries the authoritative "2 of 3
+ * sources" account, so a resumed run reports that shortfall from the report
+ * rather than losing it — it just cannot re-name which local tab failed and why.
  */
 export async function handleBriefPoll(deps: BriefDeps, id: string): Promise<BriefState> {
   const conn = await deps.connection();
@@ -556,7 +622,12 @@ export async function handleBriefPoll(deps: BriefDeps, id: string): Promise<Brie
     // legitimately showing.
     return { kind: "idle" };
   }
-  return settleRun(deps, conn, id, { accepted: 0, skipped: [], truncated: [], fedPassages: [] });
+  return settleRun(deps, conn, id, {
+    accepted: 0,
+    skipped: [],
+    truncated: stored.truncated ?? [],
+    fedPassages: [],
+  });
 }
 
 /**
@@ -590,7 +661,7 @@ export async function handleBriefSave(deps: BriefDeps, id: string): Promise<Brie
     id,
     report: phase.report,
     skipped: [],
-    truncated: [],
+    truncated: stored.truncated ?? [],
     savedItemId: saved.itemId,
   });
 }

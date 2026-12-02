@@ -7,6 +7,8 @@ import {
   isAgentStateRequest,
   isAgentStateResponse,
   isAskPageRequest,
+  isBriefPanelLatestRequest,
+  isBriefPanelStartRequest,
   isBriefStartRequest,
   isCaptureRequest,
   isCaptureResponse,
@@ -2266,5 +2268,64 @@ describe("isAskPageRequest", () => {
     expect(isAskPageRequest({ kind: "palette-intent" })).toBe(false);
     expect(isAskPageRequest(null)).toBe(false);
     expect(isAskPageRequest("ask-page")).toBe(false);
+  });
+});
+
+describe("isBriefStartRequest — a tab pick's url", () => {
+  const start = (pick: unknown) =>
+    isBriefStartRequest({ kind: "brief-start", question: "q", picks: [pick], useIndex: false });
+
+  it("accepts a tab pick with and without a url", () => {
+    expect(start({ kind: "tab", id: 1 })).toBe(true);
+    expect(start({ kind: "tab", id: 1, url: "https://a.test/x" })).toBe(true);
+  });
+
+  it("rejects a tab pick whose url is unsafe or not a string", () => {
+    expect(start({ kind: "tab", id: 1, url: "data:x" })).toBe(false);
+    expect(start({ kind: "tab", id: 1, url: 7 })).toBe(false);
+  });
+});
+
+describe("isBriefPanelStartRequest", () => {
+  const ok = {
+    kind: "brief-panel-start",
+    question: "q",
+    useIndex: false,
+    pageUrl: "https://a.test/x",
+  };
+
+  it("accepts a well-formed request", () => {
+    expect(isBriefPanelStartRequest(ok)).toBe(true);
+  });
+
+  it("rejects a blank or over-long question", () => {
+    expect(isBriefPanelStartRequest({ ...ok, question: "  " })).toBe(false);
+    expect(
+      isBriefPanelStartRequest({ ...ok, question: "x".repeat(BRIEF_CAPS.maxQuestionChars + 1) }),
+    ).toBe(false);
+  });
+
+  it("requires useIndex as a real boolean", () => {
+    const { useIndex: _drop, ...noIndex } = ok;
+    expect(isBriefPanelStartRequest(noIndex)).toBe(false);
+    expect(isBriefPanelStartRequest({ ...ok, useIndex: "false" })).toBe(false);
+  });
+
+  it("requires a safe http pageUrl", () => {
+    const { pageUrl: _drop, ...noUrl } = ok;
+    expect(isBriefPanelStartRequest(noUrl)).toBe(false);
+    expect(isBriefPanelStartRequest({ ...ok, pageUrl: "javascript:alert(1)" })).toBe(false);
+  });
+});
+
+describe("isBriefPanelLatestRequest", () => {
+  it("accepts a safe pageUrl and rejects a bad one", () => {
+    expect(
+      isBriefPanelLatestRequest({ kind: "brief-panel-latest", pageUrl: "https://a.test/x" }),
+    ).toBe(true);
+    expect(isBriefPanelLatestRequest({ kind: "brief-panel-latest", pageUrl: "data:x" })).toBe(
+      false,
+    );
+    expect(isBriefPanelLatestRequest({ kind: "brief-panel-latest" })).toBe(false);
   });
 });

@@ -146,7 +146,8 @@ monorepo's git history.)
   → `panel.js`, pure `panel-view.ts`), the pure `header-state.ts` (resolve response →
   header) and `lane-input.ts` (`visibleLanes` — the one lane list the panel and the
   palette share), its per-lane typed-answer renderers in `findings/` (C8) and the
-  deploy-readiness section in `deploy/` (C10), plus the ambient cue
+  deploy-readiness section in `deploy/` (C10) and the "Ask about this page" section
+  in `ask/` (1.1), plus the ambient cue
   (`cue-in-page.ts` → `cue.js`, pure `cue-view.ts`) and `related-groups.ts`
 - `src/palette/` — the command palette (3.1): `palette-in-page.ts` → `palette.js`,
   pure `palette-view.ts` (rows + key reducer), `palette-css.ts`

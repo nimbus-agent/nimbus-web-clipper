@@ -91,6 +91,32 @@ export function suggestQuestions(recognitions: readonly Recognition[]): readonly
   return [...new Set(out)];
 }
 
+const PAGE_GENERAL = [
+  "What are the key points?",
+  "What should I know before acting on this?",
+] as const;
+
+/**
+ * The two questions the panel offers about the ONE page it is on, from what the
+ * page was recognised as. The panel's counterpart of `suggestQuestions` (which
+ * is about a SET of tabs): same rule — lead with what is already known, never
+ * an empty list — so an unrecognised page still gets the general pair.
+ */
+export function pageQuestions(recognition: Recognition | null): readonly [string, string] {
+  const kind = recognition?.ok === true ? recognition.kind : null;
+  switch (kind) {
+    case "pr":
+      return ["What does this change do?", "What could this change break?"];
+    case "issue":
+    case "incident":
+      return ["What is being asked here?", "What has already been tried?"];
+    case "build":
+      return ["What happened in this build?", "What changed since the last good run?"];
+    default:
+      return PAGE_GENERAL;
+  }
+}
+
 export type BriefSourceDecl = {
   readonly url: string;
   readonly title: string;

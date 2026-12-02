@@ -3,6 +3,7 @@ import {
   BRIEF_RUN_TTL_MS,
   clearBriefRuns,
   getBriefRun,
+  latestPanelRun,
   listBriefRuns,
   MAX_STORED_BRIEFS,
   putBriefRun,
@@ -158,5 +159,94 @@ describe("brief-run-store", () => {
     await putBriefRun(run(), NOW);
     await clearBriefRuns();
     expect(await listBriefRuns(NOW)).toEqual([]);
+  });
+
+  it("round-trips surface and truncated, and leaves them absent when unset", async () => {
+    await putBriefRun(run({ surface: "panel", truncated: ["T"] }), NOW);
+    const got = await getBriefRun("b1", NOW);
+    expect(got?.surface).toBe("panel");
+    expect(got?.truncated).toEqual(["T"]);
+    await putBriefRun(run({ id: "b2" }), NOW);
+    const plain = await getBriefRun("b2", NOW);
+    expect(plain !== null && "surface" in plain).toBe(false);
+    expect(plain !== null && "truncated" in plain).toBe(false);
+  });
+
+  it("discards an entry with a wrong surface or a non-string truncated", async () => {
+    const base = {
+      id: "b1",
+      question: "q",
+      declared: [],
+      phase: { kind: "running" },
+      expiresAtMs: NOW + 1000,
+      writtenAtMs: NOW,
+    };
+    harness.storage.set("briefRuns", {
+      b1: { ...base, surface: "page" },
+      b2: { ...base, id: "b2", truncated: [1] },
+    });
+    expect(await listBriefRuns(NOW)).toEqual([]);
+  });
+});
+
+describe("latestPanelRun", () => {
+  let harness: ChromeHarness;
+  const URL_X = "https://a.test/x";
+  const panel = (over: Partial<StoredBrief> = {}): StoredBrief =>
+    run({
+      surface: "panel",
+      declared: [{ url: URL_X, title: "X" }],
+      phase: { kind: "running" },
+      ...over,
+    });
+
+  beforeEach(() => {
+    harness = installChromeMock();
+  });
+
+  afterEach(() => {
+    harness.restore();
+  });
+
+  it("finds a running or done panel run for the page", async () => {
+    await putBriefRun(panel(), NOW);
+    expect((await latestPanelRun(URL_X, NOW))?.id).toBe("b1");
+    await putBriefRun(panel({ phase: { kind: "done", report } }), NOW);
+    expect((await latestPanelRun(URL_X, NOW))?.phase.kind).toBe("done");
+  });
+
+  const pageRun = (): StoredBrief => {
+    const { surface: _s, ...rest } = panel();
+    return rest;
+  };
+  it.each<[string, () => StoredBrief]>([
+    ["a failed panel run", () => panel({ phase: { kind: "failed", reason: "unreachable" } })],
+    ["a feeding panel run", () => panel({ phase: { kind: "feeding", received: 0, expected: 1 } })],
+    ["a page run", pageRun],
+    [
+      "a panel run for another url",
+      () => panel({ declared: [{ url: "https://a.test/y", title: "Y" }] }),
+    ],
+    ["an expired panel run", () => panel({ expiresAtMs: NOW - 1 })],
+    [
+      "a panel run declaring more than the page",
+      () =>
+        panel({
+          declared: [
+            { url: URL_X, title: "X" },
+            { url: "https://a.test/y", title: "Y" },
+          ],
+        }),
+    ],
+  ])("ignores %s", async (_name, make) => {
+    await putBriefRun(make(), NOW);
+    expect(await latestPanelRun(URL_X, NOW)).toBeNull();
+  });
+
+  it("returns the later-written of two matching runs", async () => {
+    await putBriefRun(panel({ id: "old" }), NOW);
+    await putBriefRun(panel({ id: "new" }), NOW + 5);
+    await putBriefRun(panel({ id: "old2" }), NOW + 1);
+    expect((await latestPanelRun(URL_X, NOW + 10))?.id).toBe("new");
   });
 });
