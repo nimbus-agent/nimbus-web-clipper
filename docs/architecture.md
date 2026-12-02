@@ -1657,7 +1657,11 @@ with `(+N more)` computed from the gateway's *pre-cap* `counts`, so a capped
 list never hides its total. `counts.priorIncidents` saturates — the gateway
 fetches one past its list cap of ten — so a count above the wire list's length
 renders "at least N" and "(+M or more)"; `counts.messages` is exact. Every URL goes through `findingLink`; durations reuse
-`formatAge` and `formatDuration`. Gaps and provenance belong to the panel shell,
+`formatAge` and `formatDuration`. The sync line ("PagerDuty synced N ago") is aged against the render clock from
+`lastSyncMs`, not read from the wire's `ageMs`, which is frozen at generation and
+would lie under a cache replay; it names PagerDuty only, because `syncFreshness`
+is PagerDuty's sync row (JSM shift staleness is `onCallNow.sources[].stale`).
+Gaps and provenance belong to the panel shell,
 as for every lane. It is read-only — no acknowledge or resolve.
 
 ### The file surface (Phase C7)
@@ -2825,6 +2829,31 @@ on trusted events; index search starts off every time and is never stored. Both
 surfaces share `renderBriefReport` (the panel passes `save: false`) and
 `briefFailureText`, so failure copy is the same words in both places.
 
+Four decisions are not visible from the code. **The box is about the panel's
+page, never context-free** (ROADMAP's non-goal): it leads with two questions that
+page's kind earns (`pageQuestions`), and it always sends, and the preview always
+names, that one page. It is a collapsed `<details>` shown on every header arm
+(pairedness and the `briefs` scope cannot be known before asking) and never
+auto-runs; on mount it only asks `brief-panel-latest` once. **Gestures are real
+or nothing happens**: the question and the index checkbox live in the section's
+closure, not the DOM, and an untrusted `change` is reverted, so a page script
+setting `.checked` or calling `.click()` cannot turn index search on and send the
+page's text to the index. Index search is off every time and unstored because a
+stored egress choice flipped from inside a page's panel is the wrong default (the
+panel cannot read extension storage, and it deliberately does not follow the
+brief page's stored choice). **A run is reattached only when `running` or `done`**:
+a `failed` one shows the composer instead, and a `feeding` one is still being
+started by the worker. The section also stops `keydown`/`keyup`/`keypress` at its
+shadow root, as the palette does, so typing a question fires none of the host
+page's single-key shortcuts.
+
+Rejected: embedding `brief.html` in an iframe (it must be web-accessible, which
+lets any site probe for the extension — the reason `open-dora` exists), and a
+single-page "ask" route (none exists upstream; `nimbus ask` over HTTP is an
+upstream ask, and faking one client-side would redesign the contract). The stated
+bound is an ungranted site whose `activeTab` has lapsed (Firefox revokes it on
+navigation): it cannot be asked about, and the failure copy says how to fix that.
+
 ### What the client cannot promise
 
 It cannot say synthesis stays on your machine. `createBriefLlm` resolves
@@ -2967,6 +2996,12 @@ against the panel's rendered lanes.
 - A term the panel refuses (`termStateFrom`, run while the palette builds its
   context) comes back as `canRun: false`, so the glossary row renders disabled
   with the panel's own reason and `Enter` cannot send it.
+
+**An agent run on Enter is acceptable; nothing earlier spends one.** It is the
+same gesture weight as the click-to-expand that asks today, after an explicit
+shortcut. Opening, moving the highlight and filtering send nothing to an agent
+(the one `resolve` is a local index read), and only `Enter` or a click on a row
+asks.
 
 The palette sends its own `resolve` rather than borrowing the panel's. Opening
 the palette and then picking a lane costs two loopback resolves; resolve is a

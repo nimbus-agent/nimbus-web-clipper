@@ -64,7 +64,7 @@ describe("isNormalisedResourceRef", () => {
 });
 
 describe("RESOURCE_REFUSALS", () => {
-  it("says what is wrong, in the spec's words", () => {
+  it("says what is wrong, in plain words", () => {
     expect(RESOURCE_REFUSALS.empty).toBe("Select a resource id — at least 4 characters.");
     expect(RESOURCE_REFUSALS.too_short).toBe(RESOURCE_REFUSALS.empty);
     expect(RESOURCE_REFUSALS.bad_chars).toBe(
