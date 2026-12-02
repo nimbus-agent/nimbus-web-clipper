@@ -12,7 +12,7 @@ import {
 const bound: CommandBinding = {
   name: "show_related",
   description: "Show related items in Nimbus",
-  shortcut: "Alt+Shift+R",
+  shortcut: "Alt+Shift+O",
 };
 const unbound: CommandBinding = {
   name: "clip-page",
@@ -23,7 +23,7 @@ const unbound: CommandBinding = {
 describe("shortcutRows", () => {
   test("a bound command reports its real shortcut", () => {
     expect(shortcutRows([bound])).toEqual([
-      { label: "Show related items in Nimbus", shortcut: "Alt+Shift+R", bound: true },
+      { label: "Show related items in Nimbus", shortcut: "Alt+Shift+O", bound: true },
     ]);
   });
 
@@ -62,7 +62,7 @@ describe("shortcutsHint", () => {
 
 describe("renderShortcuts", () => {
   const rows: ShortcutRow[] = [
-    { label: "Show related items in Nimbus", shortcut: "Alt+Shift+R", bound: true },
+    { label: "Show related items in Nimbus", shortcut: "Alt+Shift+O", bound: true },
     { label: "Clip the current page to Nimbus", shortcut: "Not set", bound: false },
   ];
 

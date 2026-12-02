@@ -45,7 +45,7 @@ no cloud calls.
 > and dev-loadable from source. Pairing, article/selection capture and clip ingest
 > (`POST /v1/clips`), the related-items panel (`POST /v1/clips/related`), the
 > offline retry queue, connection management (pairing status + unpair), quick-clip
-> entry points (right-click context menu + `Alt+Shift+C` / `Alt+Shift+S`, confirmed
+> entry points (right-click context menu + `Alt+Shift+D` / `Alt+Shift+S`, confirmed
 > by an in-page toast), the `Alt+Shift+K` command palette, and terminal-413 / rate-limited-429 handling are all
 > implemented — as are the later phases: page recognition and per-origin page
 > access (C1), the agent lanes (C2), targeted fetch and capture-as-last-resort

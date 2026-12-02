@@ -370,6 +370,16 @@ describe("ARIA and placement", () => {
     expect(dialog()?.classList.contains("nimbus-palette--beside-panel")).toBe(true);
   });
 
+  it("sits beside an open panel even behind a decoy planted first under its id", async () => {
+    respond(RESOLVED_PR);
+    plantPanel({ pinnedUrl: "https://elsewhere.test/", chosenId: null });
+    const decoy = document.createElement("div");
+    decoy.id = PANEL_HOST_ID;
+    document.documentElement.prepend(decoy);
+    (await load())({ recognition: PR });
+    expect(dialog()?.classList.contains("nimbus-palette--beside-panel")).toBe(true);
+  });
+
   it("sits top-centre with no panel", async () => {
     respond(RESOLVED_PR);
     (await load())({ recognition: PR });
@@ -881,6 +891,46 @@ describe("pointer and focus", () => {
     fire(d, "focusout", { relatedTarget: b });
     expect(hosts()).toHaveLength(0);
     expect(document.activeElement).toBe(b);
+  });
+
+  // A click on plain page text moves focus to nothing, so its focusout carries a
+  // null relatedTarget — the same as Esc. The press itself is what says the user
+  // chose somewhere on the page: it closes as `leave`, before the browser moves
+  // the caret, and the old selection is never restored over the click.
+  it("a real press on the page closes without restoring the old selection over it", async () => {
+    respond(RESOLVED_PR);
+    document.body.innerHTML = "<p id='one'>Local first</p><p id='two'>elsewhere</p>";
+    const one = document.getElementById("one")?.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(one, 0);
+    range.setEnd(one, 5);
+    window.getSelection()?.addRange(range);
+    (await load())({ recognition: PR });
+    window.getSelection()?.removeAllRanges(); // what focusing the input did
+    const two = document.getElementById("two") as HTMLElement;
+
+    const outside = fakeEvent({ type: "pointerdown", target: two, composedPath: () => [two] });
+    deliver(live(window, "pointerdown", true), outside);
+
+    expect(hosts()).toHaveLength(0);
+    expect(window.getSelection()?.toString()).toBe("");
+  });
+
+  it("a press inside the palette, or an untrusted one, leaves it open", async () => {
+    respond(RESOLVED_PR);
+    (await load())({ recognition: PR });
+    const host = hosts()[0] as HTMLElement;
+    const inside = fakeEvent({ type: "pointerdown", target: host, composedPath: () => [host] });
+    deliver(live(window, "pointerdown", true), inside);
+    expect(hosts()).toHaveLength(1);
+    const forged = fakeEvent({
+      type: "pointerdown",
+      target: document.body,
+      composedPath: () => [document.body],
+      isTrusted: false,
+    });
+    deliver(live(window, "pointerdown", true), forged);
+    expect(hosts()).toHaveLength(1);
   });
 
   it("Escape refocuses the element active at mount", async () => {

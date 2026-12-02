@@ -1043,12 +1043,11 @@ function createPanel(
    */
   async function checkNavigation(): Promise<void> {
     if (!body.isConnected) {
-      // The self-toggle fallback path at the file's own end (`existing.remove()`
-      // when `__nimbusClose` is absent) removes a stale host directly, without
-      // going through `stopAgentPolls` — so this interval would otherwise keep
-      // firing forever with nothing left to paint into. Unreachable today (a
-      // host left by a real Nimbus panel always carries `__nimbusClose`), but
-      // the check is cheap insurance against a timer that never self-terminates.
+      // The host went away without `stopAgentPolls`: a page script detached it,
+      // or the self-toggle at the file's own end removed it as a decoy — which a
+      // panel left by a reloaded extension is, because its `__nimbusClose` was
+      // set from the OLD isolated world and this one cannot see it. Either way
+      // this interval would keep firing forever with nothing to paint into.
       if (navCheckTimer !== undefined) {
         clearInterval(navCheckTimer);
         navCheckTimer = undefined;
@@ -2368,15 +2367,23 @@ function mount(): void {
     .catch(() => undefined);
 }
 
-// Self-toggle entry: an existing panel closes via its own teardown (aborting its
-// listeners); otherwise mount a fresh one.
-const existing = document.getElementById(HOST_ID) as NimbusHost | null;
-if (existing !== null) {
-  if (existing.__nimbusClose !== undefined) {
-    existing.__nimbusClose();
+// Self-toggle entry, as the palette's `togglePalette`: a host counts as ours only
+// if it carries the `__nimbusClose` expando, set from the isolated world where
+// page script cannot forge it. Ours closes via its own teardown (aborting its
+// listeners) and the press stops there. Anything else under the id is a decoy —
+// every match, not only the first — removed before a fresh mount, so a planted
+// `<div id="nimbus-related-host">` cannot swallow the press.
+let ownClose: (() => void) | null = null;
+for (const el of document.querySelectorAll(`#${HOST_ID}`)) {
+  const close = (el as NimbusHost).__nimbusClose;
+  if (ownClose === null && typeof close === "function") {
+    ownClose = close;
   } else {
-    existing.remove();
+    el.remove();
   }
-} else {
+}
+if (ownClose === null) {
   mount();
+} else {
+  ownClose();
 }

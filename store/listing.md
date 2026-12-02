@@ -47,7 +47,7 @@ Features:
 - Clip an article — extract the readable content of the current page, with the byline, date and publication kept so a clip is a record you can cite.
 - Clip a selection — highlight text and clip just that, with optional tags.
 - Never clip twice — open the popup on a page you already saved and it says when you clipped it, and offers to update that copy instead of adding a second one.
-- Quick clip — clip the page or a selection without opening the popup: right-click → "Clip page / Clip selection to Nimbus", or press Alt+Shift+C / Alt+Shift+S. A small in-page toast confirms the result.
+- Quick clip — clip the page or a selection without opening the popup: right-click → "Clip page / Clip selection to Nimbus", or press Alt+Shift+D / Alt+Shift+S. A small in-page toast confirms the result.
 - Command palette — press Alt+Shift+K on any page to see everything Nimbus can do there, filter by typing, and run it with Enter: ask one of your gateway's agents, check deploy readiness, see related items, define a selection, or clip. The answer opens in the Nimbus panel.
 - Knows where you are — on a pull request, a build, an issue, an incident, a wiki page or a single source file, the panel names the item your index already holds for that page. GitHub, GitLab, Bitbucket, Jenkins, Jira, Linear, CircleCI, Confluence and PagerDuty are recognised. Self-hosted instances are configurable, and page access is granted per site, off by default.
 - Ask your own agents — on a resolved pull request, issue, incident or source file, ask why a change exists, what breaks if it changes, or who to talk to, answered by the agents already running on your gateway. On a product's own dashboard, ask what happened while you were away.

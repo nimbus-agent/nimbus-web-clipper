@@ -568,16 +568,50 @@ describe("panel-in-page teardown / self-toggle", () => {
     expect(document.documentElement.querySelectorAll(`#${HOST_ID}`)).toHaveLength(0);
   });
 
-  test("a stray host lacking the teardown hook is simply removed (fallback branch)", async () => {
-    const stale = document.createElement("div");
-    stale.id = HOST_ID;
-    document.documentElement.append(stale);
+  // A page can plant an element under the panel's id. It carries no teardown
+  // hook — that expando is set from the extension's isolated world, which page
+  // script cannot reach — so it is a decoy: removed, and the panel mounts in the
+  // same press rather than the press being swallowed.
+  test("a host planted by the page is removed and the panel mounts on the same press", async () => {
+    harness.sendMessage.mockResolvedValue({ kind: "related", ok: true, items: [] });
+    const planted = document.createElement("div");
+    planted.id = HOST_ID;
+    const plantedRoot = planted.attachShadow({ mode: "open" });
+    document.documentElement.append(planted);
 
     await loadPanel();
 
-    expect(host()).toBeNull();
-    // The fallback path never mounts a fresh panel in the same pass.
-    expect(harness.sendMessage).not.toHaveBeenCalled();
+    expect(planted.isConnected).toBe(false);
+    expect(plantedRoot.childNodes).toHaveLength(0);
+    expect(host()).not.toBe(planted);
+    expect(shadow()?.querySelector(".nimbus-related")).toBeInstanceOf(HTMLElement);
+  });
+
+  test("every planted host is removed, not just the first, and only one panel exists", async () => {
+    harness.sendMessage.mockResolvedValue({ kind: "related", ok: true, items: [] });
+    for (let i = 0; i < 2; i++) {
+      const planted = document.createElement("div");
+      planted.id = HOST_ID;
+      document.documentElement.append(planted);
+    }
+
+    await loadPanel();
+
+    const hosts = document.documentElement.querySelectorAll(`#${HOST_ID}`);
+    expect(hosts).toHaveLength(1);
+    expect(hosts[0]?.shadowRoot?.querySelector(".nimbus-related")).toBeInstanceOf(HTMLElement);
+  });
+
+  test("a decoy planted beside an open panel never stops the press from closing it", async () => {
+    harness.sendMessage.mockResolvedValue({ kind: "related", ok: true, items: [] });
+    await loadPanel();
+    const planted = document.createElement("div");
+    planted.id = HOST_ID;
+    document.documentElement.prepend(planted);
+
+    await loadPanel();
+
+    expect(document.documentElement.querySelectorAll(`#${HOST_ID}`)).toHaveLength(0);
   });
 });
 
@@ -3345,17 +3379,17 @@ describe("following a client-side navigation", () => {
     expect(notice(root)?.textContent).toContain("acme/web #482");
   });
 
-  // A host removed by the self-toggle's fallback (no `__nimbusClose` to call)
-  // skips `stopAgentPolls`, so the 2 Hz interval must notice the detached body
-  // and stop ITSELF rather than ticking forever with nothing to paint into.
+  // A host removed by anything but its own teardown — a page script detaching
+  // it, say — skips `stopAgentPolls`, so the 2 Hz interval must notice the
+  // detached body and stop ITSELF rather than ticking forever with nothing to
+  // paint into.
   it("a host removed without its own teardown stops its navigation interval", async () => {
     await mountWatching({ "/pull/482": PR482 });
-    const el = host() as (HTMLElement & { __nimbusClose?: (() => void) | undefined }) | null;
+    const el = host();
     if (el === null) throw new Error("panel host not found");
-    el.__nimbusClose = undefined;
     harness.sendMessage.mockClear();
 
-    await loadPanel(); // re-injection: the fallback removes the stale host
+    el.remove();
     expect(host()).toBeNull();
     expect(vi.getTimerCount()).toBe(1); // the orphaned panel's interval, still armed
 

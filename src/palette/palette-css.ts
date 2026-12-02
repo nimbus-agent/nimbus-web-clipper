@@ -9,6 +9,13 @@
  *  to its left when the panel is open at mount, and never covers it. */
 const PANEL_WIDTH = "340px";
 
+/** The narrowest window that fits the palette beside the panel: a 16px margin,
+ *  the palette's 200px minimum, the 16px gap and the 340px panel. Below it the
+ *  left edge would leave the screen, so the palette centres over both instead —
+ *  it is on top (later in the document, same z-index) and closes on any move
+ *  into the panel, so covering it for that moment hides nothing. */
+export const BESIDE_PANEL_MIN_VIEWPORT = 16 + 200 + 16 + 340;
+
 export const PALETTE_CSS = `
 :host {
   all: initial;
@@ -51,6 +58,14 @@ export const PALETTE_CSS = `
   right: calc(${PANEL_WIDTH} + 16px);
   transform: none;
   width: max(200px, min(480px, calc(100vw - ${PANEL_WIDTH} - 32px)));
+}
+@media (max-width: ${BESIDE_PANEL_MIN_VIEWPORT - 1}px) {
+  .nimbus-palette--beside-panel {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: min(480px, calc(100vw - 32px));
+  }
 }
 .nimbus-palette__input {
   all: unset;

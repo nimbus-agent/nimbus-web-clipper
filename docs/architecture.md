@@ -293,7 +293,7 @@ silent failure this ordering exists to end.
 ## The clip pipeline
 
 One pipeline serves **both** entry points — the popup's `clip` message and the
-quick-clip route (context menu / `Alt+Shift+C` hotkey). Both build the same
+quick-clip route (context menu / `Alt+Shift+D` hotkey). Both build the same
 `clipDeps`, call the same `handleClip` and reconcile through the same
 `reconcileAfterClip`, so their behavior can never drift.
 
@@ -386,7 +386,7 @@ FetchTarget  ──► buildFetchPreview ──┘
   precisely what this surface exists to prevent. The fetch confirm has no switch
   at all; it is an I13 write under the user's stored provider credential.
 - **Quick-clip has no preview, deliberately.** The context menu and
-  `Alt+Shift+C` are *one-gesture* paths — there is no popup DOM to render into,
+  `Alt+Shift+D` are *one-gesture* paths — there is no popup DOM to render into,
   and interposing a confirm step would defeat the gesture. They report in the
   toast afterwards, and the trust panel says so in those words rather than
   implying every clip is confirmed.
@@ -398,7 +398,7 @@ Capture pushes a page *into* the index. Recognition asks the opposite question �
 the roadmap's Phase C2 agent lanes hang off.
 
 ```
-Alt+Shift+R / popup button
+Alt+Shift+O / popup button
       │
       ▼
 panel-in-page.ts  ──{ kind:"resolve", pageUrl: location.href }──►  service worker
@@ -521,7 +521,7 @@ can *send* anything — that remains loopback-only (**I6**). Grants are host-sco
 (`https://corp.example/*`) even when the configured origin carries a path prefix,
 because the browser's permission warning is per-host either way.
 
-Today the panel works without any grant at all: `Alt+Shift+R` and the popup
+Today the panel works without any grant at all: `Alt+Shift+O` and the popup
 button are user gestures, which give `activeTab`. The grant buys gesture-free
 recognition, which Phase C2 is the first to need.
 
@@ -876,6 +876,13 @@ manifest's `suggested_key`. This is the only surface that can say so: an
 unbound command reports nothing anywhere else — no error, no empty state,
 nothing hinting a shortcut was ever supposed to exist. `Alt+Shift+R` silently
 failing to bind in Chrome is the defect the whole slice traces back to.
+The other extension was never needed, it turned out: a manual pass on
+2026-12-02 found Chromium 159, on a clean profile with nothing else installed,
+refusing `Alt+Shift+` A B C N P R T W X Z as a `suggested_key` — so a fresh
+install bound neither the panel's `Alt+Shift+R` nor clip-page's `Alt+Shift+C`.
+They moved to `Alt+Shift+O` and `Alt+Shift+D`, and `manifest.test.ts` refuses any
+suggested key on that list. A user who rebinds by hand is unaffected; this list
+is what the browser will not *suggest*.
 `shortcutRows` (`src/options/shortcuts-view.ts`) renders an unbound shortcut
 as the words **"Not set"**, never a blank cell — a blank cell reads as a
 rendering bug, and "Not set" reads as the true state of the world.
@@ -3196,9 +3203,8 @@ lives in `mount`'s closure and every listener hangs off one `AbortController`.
   that plants `<div id="nimbus-palette-host">` cannot forge one. Its own host
   means toggle: close and stop. Anything else under the id is removed
   (`querySelectorAll`, every match, as `cue-in-page.ts` does) and the palette
-  mounts fresh, so a decoy cannot swallow the first press. (The panel's own
-  self-toggle has the same gap with a planted `#nimbus-related-host`; that is a
-  pre-existing defect, left for its own small fix.)
+  mounts fresh, so a decoy cannot swallow the first press. The panel's own
+  self-toggle applies the same rule to a planted `#nimbus-related-host`.
 - **Escape precedence.** The panel's Escape is a document-level capture listener.
   The palette's is a **window-level capture** listener, so it fires first and calls
   `stopImmediatePropagation()` and `preventDefault()`. One Esc closes the palette
@@ -3208,7 +3214,10 @@ lives in `mount`'s closure and every listener hangs off one `AbortController`.
   `focusout` closing only when `relatedTarget` is outside the shadow root, not a
   bare `blur`. `Tab` is not trapped: it closes.
 - **Placement.** Top centre, about 480px wide, 16px from the edge on narrow
-  viewports; to the panel's left when the panel is open at mount. Checking once at
+  viewports; to the panel's left when the panel is open at mount, unless the
+  window is narrower than `BESIDE_PANEL_MIN_VIEWPORT` (572px: margin, the
+  palette's 200px minimum, gap, panel), where it centres over both rather than
+  run off the left edge. Checking once at
   mount is enough: anything that opens or closes the panel afterwards moves focus
   out of the palette, which closes it.
 - **The selection survives the palette.** Focusing the input collapses the page

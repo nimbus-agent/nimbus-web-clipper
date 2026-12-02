@@ -41,6 +41,14 @@ bun run build          # → dist/chrome and dist/firefox
 
 Reload the extension from the browser's extensions page after each `bun run build`.
 
+**Shortcuts.** The checklists name the manifest's *suggested* keys: `Alt+Shift+O`
+(panel), `Alt+Shift+D` (clip page), `Alt+Shift+S` (clip selection) and
+`Alt+Shift+K` (palette). A browser keeps whatever a profile already bound, so a
+profile that loaded a build from before 0.13.0 may still hold the old
+`Alt+Shift+R` / `Alt+Shift+C`, or nothing. Before a pass, open Options →
+Shortcuts: it lists what the browser actually bound. Bind the suggested keys
+there (or at the browser's shortcuts page it names), or press what it shows.
+
 ## Manual verification — Slice 1 (pair and clip)
 
 Prereq: a Nimbus gateway running with `NIMBUS_HTTP_PORT` set; run `nimbus clip pair`
@@ -80,7 +88,7 @@ Prereq: paired (Slice 1) and the gateway has some indexed items.
 
 1. **Open from popup:** on an article, popup → **Show related** → the right-edge
    panel mounts and lists related items (title · service badge · snippet).
-2. **Open from hotkey:** press `Alt+Shift+R` → the same panel opens. Re-press →
+2. **Open from hotkey:** press `Alt+Shift+O` → the same panel opens. Re-press →
    it closes (toggle). Press again → opens; **Esc** closes it; the X button closes it.
 3. **Esc isolation:** on an app that uses Esc (e.g. GitHub command palette), opening
    the panel and pressing Esc closes only the panel.
@@ -143,7 +151,7 @@ the context menus are re-registered.
 
 1. **activeTab grant (do this first).** On a normal `https://` article, clip via the
    **context menu** (right-click → "Clip page to Nimbus") and then via the
-   **hotkey** (`Alt+Shift+C`). Both must show the "Saved to Nimbus." toast. If
+   **hotkey** (`Alt+Shift+D`). Both must show the "Saved to Nimbus." toast. If
    either shows *"Nimbus can't clip browser system or store pages."* on an ordinary
    page, the `activeTab` grant did not apply for that entry point and `tab.url` came
    back empty — the manifest declares `activeTab` but deliberately not `tabs`, so
@@ -153,7 +161,7 @@ the context menus are re-registered.
    in Nimbus.". Confirm it also lands in Nimbus (`nimbus search`).
 3. **Context menu — selection:** select text → right-click → "Clip selection to
    Nimbus" → toast; the clipped body is the selection, not the whole article.
-4. **Hotkeys:** `Alt+Shift+C` clips the page; with text selected, `Alt+Shift+S`
+4. **Hotkeys:** `Alt+Shift+D` clips the page; with text selected, `Alt+Shift+S`
    clips the selection. Both show the same toasts.
 5. **Nothing selected:** press `Alt+Shift+S` with no selection → "Select some text
    first." — nothing is sent to the gateway.
@@ -162,7 +170,7 @@ the context menus are re-registered.
    gateway drains it (Slice 3 behaviour is unchanged).
 7. **Unpaired:** unpair in Options → quick-clip → "Pair a browser first (Options)."
 8. **Restricted page:** on `chrome://extensions` (no page script possible) →
-   `Alt+Shift+C` → no toast; the toolbar badge flashes `!` for ~1.5s and then
+   `Alt+Shift+D` → no toast; the toolbar badge flashes `!` for ~1.5s and then
    **returns to the queue count** (queue something offline first to see it restore
    to a number rather than blank).
 9. **Toast lifecycle:** clip twice quickly → a single toast (not two stacked), its
@@ -208,7 +216,7 @@ resolved path reproducibly, run `bun run mock-gateway` and pair against
 `http://127.0.0.1:8765` — its mock resolve route always returns a `found` item.
 
 1. **Recognised, resolved:** open any GitHub PR (e.g.
-   `https://github.com/acme/web/pull/482`) and press `Alt+Shift+R`.
+   `https://github.com/acme/web/pull/482`) and press `Alt+Shift+O`.
    → The header reads `GitHub PR · acme/web #482` and names the resolved item.
    The Related lane is below it, collapsed/expandable.
 2. **Sub-tabs still resolve:** navigate to the PR's *Files changed* tab and reopen
@@ -216,7 +224,7 @@ resolved path reproducibly, run `bun run mock-gateway` and pair against
    as-is (it does no canonicalisation of its own) and the gateway's match ladder
    trims the sub-tab segment to find the PR, so the result may show as a
    closest, not exact, match.
-3. **Unrecognised:** open any news article and press `Alt+Shift+R`.
+3. **Unrecognised:** open any news article and press `Alt+Shift+O`.
    → *"Not a recognised Nimbus surface"*, and **the Related lane still renders**.
 4. **Gateway down:** stop the gateway and repeat step 1. → The surface line still
    shows (recognition is local); the header reports it can't reach Nimbus.
@@ -236,7 +244,7 @@ resolved path reproducibly, run `bun run mock-gateway` and pair against
    `/jira` are **not** recognised. This is deliberate: the prefix is carried
    verbatim into the resolve key.
 8. **Recognition works before any grant:** with no origin granted, steps 1–5 all
-   still work — the `Alt+Shift+R` gesture supplies `activeTab`.
+   still work — the `Alt+Shift+O` gesture supplies `activeTab`.
 9. **Grant / revoke, in BOTH Chrome and Firefox:** click **Grant page access** on
    a row. → The browser's permission prompt appears; accepting flips the row to
    **Revoke page access**; declining leaves it on **Grant** with the status
@@ -263,7 +271,7 @@ needed: `nimbus clip scopes <label> --set clip,briefs,resolve,fetch`, replacing
 the gateway.
 
 1. **Recognised, unindexed, fetchable:** open a GitHub PR the gateway's index
-   has never seen and press `Alt+Shift+R`. → The header reads "Not indexed."
+   has never seen and press `Alt+Shift+O`. → The header reads "Not indexed."
    with a **"Fetch this from GitHub"** button. Click it. → The header shows
    "Fetching from GitHub…", then settles into the `resolved` state naming the
    item once the gateway answers `indexed` and the panel re-resolves. Reopen the
@@ -307,7 +315,7 @@ in "Working…" long enough to make a manual pass flaky.
 
 1. **Expand a lane on a resolved PR:** open a GitHub PR the gateway resolves
    (e.g. via the mock gateway's `/sample`, or a real recognised, indexed PR)
-   and press `Alt+Shift+R`. → Below Related, three collapsed lanes read *"What
+   and press `Alt+Shift+O`. → Below Related, three collapsed lanes read *"What
    breaks if it lands"*, *"Who should review it"* and *"Why does this change
    exist"*. Expand *What breaks if it lands* or *Who should review it*. → It
    shows "Working…" briefly, then the brief as plain text (no bold, no links,
@@ -336,7 +344,7 @@ in "Working…" long enough to make a manual pass flaky.
 3. **Close and reopen the panel mid-run:** against a gateway slow enough to
    stay `running` for a few seconds (a real gateway with an LLM configured;
    the mock gateway is too fast for this step), expand a lane, then close the
-   panel (`Alt+Shift+R` or Esc) before it settles, and wait past however long
+   panel (`Alt+Shift+O` or Esc) before it settles, and wait past however long
    the run takes. Reopen the panel and expand the same lane again. → The
    finished brief appears immediately, because the run kept polling in the
    worker after the panel closed and the result was cached in
@@ -442,7 +450,7 @@ building so the context menu is re-registered.
 3. On `chrome://extensions` → the entry either does not appear or does
    nothing; no error surfaces.
 4. Options stage 2 lists every command (four, with the palette) with their real bindings.
-5. Deliberately rebind `Alt+Shift+R` to something else in the browser's
+5. Deliberately rebind `Alt+Shift+O` to something else in the browser's
    shortcut settings → Options reflects the change on reload.
 6. Unbind it entirely → Options shows **Not set**, and the context-menu route
    still opens the panel.

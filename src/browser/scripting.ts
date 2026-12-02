@@ -67,15 +67,17 @@ async function callIntentHook(tabId: number, intent: PanelIntent): Promise<boole
   const results = await chrome.scripting.executeScript({
     target: { tabId },
     func: (hostId: string, hookName: string, it: PanelIntent) => {
-      const host = document.getElementById(hostId) as
-        | (HTMLElement & Record<string, unknown>)
-        | null;
-      const hook = host?.[hookName];
-      if (typeof hook !== "function") {
-        return false;
+      // Every match, not getElementById's first: a page can plant a decoy under
+      // the id ahead of the real host, and missing the hook here would re-inject
+      // the self-toggling panel.js — closing the very panel being handed this.
+      for (const host of document.querySelectorAll(`#${hostId}`)) {
+        const hook = (host as HTMLElement & Record<string, unknown>)[hookName];
+        if (typeof hook === "function") {
+          (hook as (i: PanelIntent) => void)(it);
+          return true;
+        }
       }
-      (hook as (i: PanelIntent) => void)(it);
-      return true;
+      return false;
     },
     args: [PANEL_HOST_ID, PANEL_INTENT_HOOK, intent],
   });

@@ -65,16 +65,35 @@ describe("composeManifest", () => {
 
   test("declares clip-page and clip-selection commands with default keys", () => {
     const m = composeManifest("chrome", "1.2.3");
-    expect(m.commands["clip-page"]?.suggested_key?.default).toBe("Alt+Shift+C");
+    expect(m.commands["clip-page"]?.suggested_key?.default).toBe("Alt+Shift+D");
     expect(m.commands["clip-selection"]?.suggested_key?.default).toBe("Alt+Shift+S");
   });
+});
+
+// Chromium 159 on a clean profile, no other extension installed, refuses these
+// Alt+Shift letters for a `suggested_key` and leaves the command unbound
+// (probed 2026-12-02 with `chrome.commands.getAll()`); it binds the rest.
+const REFUSED_ALT_SHIFT = ["A", "B", "C", "N", "P", "R", "T", "W", "X", "Z"];
+
+describe("composeManifest — suggested keys a fresh Chrome will bind", () => {
+  for (const target of ["chrome", "firefox"] as const) {
+    test(`${target}: no command suggests a key Chromium refuses`, () => {
+      const m = composeManifest(target, "1.2.3");
+      for (const [name, cmd] of Object.entries(m.commands)) {
+        const key = cmd.suggested_key?.default;
+        if (key === undefined) continue;
+        const letter = key.replace(/^Alt\+Shift\+/, "");
+        expect(REFUSED_ALT_SHIFT, `${name} suggests ${key}`).not.toContain(letter);
+      }
+    });
+  }
 });
 
 describe("composeManifest — commands", () => {
   for (const target of ["chrome", "firefox"] as const) {
     test(`${target} declares the show_related command with a suggested key`, () => {
       const m = composeManifest(target, "1.2.3");
-      expect(m.commands.show_related.suggested_key?.default).toBe("Alt+Shift+R");
+      expect(m.commands.show_related.suggested_key?.default).toBe("Alt+Shift+O");
       expect(m.commands.show_related.description.length).toBeGreaterThan(0);
     });
   }
