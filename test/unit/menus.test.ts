@@ -14,7 +14,7 @@ import {
 } from "../../src/background/menus.ts";
 
 describe("the still-used entry", () => {
-  test("asks about a selection, by the spec's title", () => {
+  test("asks about a selection, by its title", () => {
     const item = MENU_ITEMS.find((i) => i.id === MENU_STILL_USED);
     expect(item).toEqual({
       id: "still-used-selection",

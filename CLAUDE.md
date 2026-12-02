@@ -191,9 +191,8 @@ monorepo's git history.)
   workspace for work in flight — specs, plans and review notes are all **pruned
   once the feature ships** and live on in git history, so anything still true
   after delivery must be written into `architecture.md` (or this file) BEFORE
-  its spec is deleted, never left only in the spec (today it holds the spec of
-  the feature in flight — currently C11.2's on-call brief — plus the 3.1 command
-  palette's design and review, which still await their prune);
+  its spec is deleted, never left only in the spec (between features the
+  directory is empty);
   `development.md` is the dev-load guide plus the per-feature
   manual-verification checklists, whose steps are labelled — as each is
   triaged — covered by an e2e suite, human-only, or not yet automated;

@@ -331,7 +331,7 @@ interface NimbusHost extends HTMLElement {
   [PANEL_STATE_HOOK]?: () => PanelHostState;
 }
 
-/** What the panel says when "still used?" cannot be asked here (spec §3). */
+/** What the panel says when "still used?" cannot be asked here (architecture.md, "Resource lanes"). */
 const CANT_ANSWER_STILL_USED =
   "Nimbus can't answer “still used?” here — pair this browser with your gateway, or check that your gateway offers it.";
 

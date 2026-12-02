@@ -46,7 +46,7 @@ interface PaletteHost extends HTMLElement {
 }
 
 /**
- * How the palette closed, which decides what it gives back to the page (§4.3):
+ * How the palette closed, which decides what it gives back to the page (`docs/architecture.md` § The command palette, "The overlay"):
  *
  * - `dismiss` — Esc, Tab, the toggle, a URL change, focus going nowhere: restore
  *   the selection and refocus the element that had focus at mount.
@@ -79,7 +79,7 @@ interface SavedSelection {
 }
 
 /** Taken before the input is focused, because focusing it collapses the page
- *  selection that Clip selection and a freshly mounted panel both read (§4.5). */
+ *  selection that Clip selection and a freshly mounted panel both read (architecture.md, "The overlay"). */
 function saveSelection(): SavedSelection {
   const sel = window.getSelection();
   if (sel === null) {
@@ -117,13 +117,13 @@ function refocus(el: Element | null): void {
 interface OpenPanel {
   /** A panel is mounted (ours: only our own host carries the state hook). */
   readonly present: boolean;
-  /** Its pick, only when it is pinned to THIS item (§5.2). */
+  /** Its pick, only when it is pinned to THIS item (architecture.md, "Reading an open panel"). */
   readonly chosenId: string | null;
 }
 
 /**
  * Is the open panel about the item this palette opened on? The panel's own
- * stale-pin rule (§6.2, `applyIntent` in panel-in-page.ts), so the palette's
+ * stale-pin rule (`applyIntent` in panel-in-page.ts; architecture.md, "The intent hook"), so the palette's
  * lanes match what the panel would run: the same URL with the fragment
  * dropped, or failing that the same recognised item — a PR's Files changed tab
  * is a different URL and the same PR. A panel whose resolve has not landed
