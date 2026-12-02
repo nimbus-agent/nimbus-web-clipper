@@ -2841,9 +2841,9 @@ setting `.checked` or calling `.click()` cannot turn index search on and send th
 page's text to the index. Index search is off every time and unstored because a
 stored egress choice flipped from inside a page's panel is the wrong default (the
 panel cannot read extension storage, and it deliberately does not follow the
-brief page's stored choice). **A run is reattached only when `running` or `done`**:
-a `failed` one shows the composer instead, and a `feeding` one is still being
-started by the worker. The section also stops `keydown`/`keyup`/`keypress` at its
+brief page's stored choice). **A run is reattached only while it is under way or
+`done`** (`feeding` shows as running, like `running`): a `failed` one shows the
+composer instead, so a stale failure never greets a fresh visit. The section also stops `keydown`/`keyup`/`keypress` at its
 shadow root, as the palette does, so typing a question fires none of the host
 page's single-key shortcuts.
 
