@@ -41,6 +41,14 @@ bun run build          # → dist/chrome and dist/firefox
 
 Reload the extension from the browser's extensions page after each `bun run build`.
 
+**Shortcuts.** The checklists name the manifest's *suggested* keys: `Alt+Shift+O`
+(panel), `Alt+Shift+D` (clip page), `Alt+Shift+S` (clip selection) and
+`Alt+Shift+K` (palette). A browser keeps whatever a profile already bound, so a
+profile that loaded a build from before 0.13.0 may still hold the old
+`Alt+Shift+R` / `Alt+Shift+C`, or nothing. Before a pass, open Options →
+Shortcuts: it lists what the browser actually bound. Bind the suggested keys
+there (or at the browser's shortcuts page it names), or press what it shows.
+
 ## Manual verification — Slice 1 (pair and clip)
 
 Prereq: a Nimbus gateway running with `NIMBUS_HTTP_PORT` set; run `nimbus clip pair`
