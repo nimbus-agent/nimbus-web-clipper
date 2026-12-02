@@ -48,10 +48,17 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Fixed
 
+- **The panel always opens on the first press.** A page could put an element
+  with the panel's id on itself; the shortcut then only removed that element
+  and opened nothing, and the right-click entries could close an open panel
+  instead of using it. Every one is now removed or looked past.
+- **The command palette stays on screen in a narrow window.** With the panel
+  open in a window under 572px wide, the palette ran off the left edge; it now
+  centres instead.
 - Unpairing while a research brief is starting now stops it there: no further
   page text is sent, and no run of the old pairing is kept or polled.
 - Research briefs explain a failure in plain words — "pair this browser in
-  Options", "three briefs are already running" — instead of a raw code, and say
+  Options", "your gateway is already writing three briefs" — instead of a raw code, and say
   why each unread page could not be read.
 - A brief's "shortened to fit" note no longer disappears when the answer
   arrives after you switched away from the brief page.
@@ -116,6 +123,11 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **"Define in Nimbus" opens the definition when the panel already shows one.**
   If you had collapsed the definition lane, defining a new term asked the
   question but left the lane closed. It now opens on the new answer.
+- **"Define in Nimbus" and "What's related to this?" follow you to the next
+  item.** After a single-page app moved you to a different pull request or
+  issue, both entries answered about the page the panel had first opened on.
+  They now re-read the page you are on. (Shipped in this release; this line was
+  added afterwards.)
 
 ## [0.11.0] - 2026-10-08
 

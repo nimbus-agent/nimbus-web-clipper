@@ -153,6 +153,22 @@ describe("deliverIntent", () => {
     expect(funcInjections()).toHaveLength(2);
   });
 
+  test("finds the open panel behind a decoy the page planted first under its id", async () => {
+    // getElementById returns only the FIRST match: a decoy ahead of the real
+    // host would hide its hook, and the re-injection that follows would CLOSE
+    // the open panel instead of handing it the intent.
+    const decoy = document.createElement("div");
+    decoy.id = PANEL_HOST_ID;
+    const { received } = mountPanelHost();
+    document.body.prepend(decoy);
+    driveExecuteScript();
+
+    await deliverIntent(7, selection);
+
+    expect(received).toEqual([selection]);
+    expect(injectedFiles()).toEqual([]);
+  });
+
   test("treats a host whose hook is not a function as no panel at all", async () => {
     // A page is free to own an element with that id. Calling a non-function
     // would throw in the page, so the body checks the TYPE before calling.

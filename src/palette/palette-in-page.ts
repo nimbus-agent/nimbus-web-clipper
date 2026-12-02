@@ -139,10 +139,11 @@ function panelOnThisItem(state: PanelHostState, recognition: Recognition): boole
 /** Read once at mount: it decides placement and the pick folded into the header.
  *  Anything that opens or closes the panel later moves focus, which closes us. */
 function readOpenPanel(recognition: Recognition): OpenPanel {
-  const host = document.getElementById(PANEL_HOST_ID) as
-    | (HTMLElement & { [PANEL_STATE_HOOK]?: unknown })
-    | null;
-  const hook = host?.[PANEL_STATE_HOOK];
+  // Every match, not getElementById's first: a decoy the page planted under the
+  // id ahead of the real panel must not hide it.
+  const hook = [...document.querySelectorAll(`#${PANEL_HOST_ID}`)]
+    .map((host) => (host as HTMLElement & { [PANEL_STATE_HOOK]?: unknown })[PANEL_STATE_HOOK])
+    .find((h) => typeof h === "function");
   if (typeof hook !== "function") {
     return { present: false, chosenId: null };
   }

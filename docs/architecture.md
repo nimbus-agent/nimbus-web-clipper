@@ -3196,9 +3196,8 @@ lives in `mount`'s closure and every listener hangs off one `AbortController`.
   that plants `<div id="nimbus-palette-host">` cannot forge one. Its own host
   means toggle: close and stop. Anything else under the id is removed
   (`querySelectorAll`, every match, as `cue-in-page.ts` does) and the palette
-  mounts fresh, so a decoy cannot swallow the first press. (The panel's own
-  self-toggle has the same gap with a planted `#nimbus-related-host`; that is a
-  pre-existing defect, left for its own small fix.)
+  mounts fresh, so a decoy cannot swallow the first press. The panel's own
+  self-toggle applies the same rule to a planted `#nimbus-related-host`.
 - **Escape precedence.** The panel's Escape is a document-level capture listener.
   The palette's is a **window-level capture** listener, so it fires first and calls
   `stopImmediatePropagation()` and `preventDefault()`. One Esc closes the palette
@@ -3208,7 +3207,10 @@ lives in `mount`'s closure and every listener hangs off one `AbortController`.
   `focusout` closing only when `relatedTarget` is outside the shadow root, not a
   bare `blur`. `Tab` is not trapped: it closes.
 - **Placement.** Top centre, about 480px wide, 16px from the edge on narrow
-  viewports; to the panel's left when the panel is open at mount. Checking once at
+  viewports; to the panel's left when the panel is open at mount, unless the
+  window is narrower than `BESIDE_PANEL_MIN_VIEWPORT` (572px: margin, the
+  palette's 200px minimum, gap, panel), where it centres over both rather than
+  run off the left edge. Checking once at
   mount is enough: anything that opens or closes the panel afterwards moves focus
   out of the palette, which closes it.
 - **The selection survives the palette.** Focusing the input collapses the page

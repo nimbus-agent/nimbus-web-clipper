@@ -370,6 +370,16 @@ describe("ARIA and placement", () => {
     expect(dialog()?.classList.contains("nimbus-palette--beside-panel")).toBe(true);
   });
 
+  it("sits beside an open panel even behind a decoy planted first under its id", async () => {
+    respond(RESOLVED_PR);
+    plantPanel({ pinnedUrl: "https://elsewhere.test/", chosenId: null });
+    const decoy = document.createElement("div");
+    decoy.id = PANEL_HOST_ID;
+    document.documentElement.prepend(decoy);
+    (await load())({ recognition: PR });
+    expect(dialog()?.classList.contains("nimbus-palette--beside-panel")).toBe(true);
+  });
+
   it("sits top-centre with no panel", async () => {
     respond(RESOLVED_PR);
     (await load())({ recognition: PR });
