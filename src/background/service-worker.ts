@@ -697,6 +697,7 @@ const briefDeps: BriefDeps = {
   onState: (state) => {
     broadcastBriefState(state);
   },
+  pairingGeneration: () => pairingGeneration,
 };
 
 /**

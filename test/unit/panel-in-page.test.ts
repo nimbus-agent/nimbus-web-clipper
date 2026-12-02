@@ -5946,6 +5946,26 @@ describe("Ask about this page, in the panel (Phase 1.1)", () => {
     ]);
   });
 
+  it("a header that lands after the panel closed never mounts the section", async () => {
+    let release: () => void = () => undefined;
+    holdResolve = new Promise((r) => {
+      release = r;
+    });
+    route();
+    window.history.pushState({}, "", "/acme/web/pull/482");
+    await loadPanel();
+    await advanceTimers(0);
+    const root = shadow();
+    if (root === null) throw new Error("panel shadow root not found");
+    const host = askHost(root);
+    root.querySelector<HTMLButtonElement>(".nimbus-related__close")?.click();
+    release();
+    await advanceTimers(0);
+    await advanceTimers(0);
+    expect(host.childNodes).toHaveLength(0);
+    expect(sentKinds("brief-panel-latest")).toEqual([]);
+  });
+
   it("offers the questions the pinned page earns", async () => {
     const root = await mountOn("/acme/web/pull/482");
     await vi.waitFor(() => expect(askHost(root).querySelector("details")).not.toBeNull());

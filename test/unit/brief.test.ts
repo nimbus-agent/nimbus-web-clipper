@@ -166,9 +166,9 @@ describe("pageQuestions", () => {
     expect(pageQuestions(as("incident"))).toEqual(q);
   });
 
-  it("asks why a build failed", () => {
+  it("asks what happened in a build, failed or not", () => {
     expect(pageQuestions(as("build"))).toEqual([
-      "Why did this fail?",
+      "What happened in this build?",
       "What changed since the last good run?",
     ]);
   });

@@ -142,7 +142,7 @@ asked for it (2026-12-01). Recorded here because the roadmap stated the conditio
   from a new pure `pageQuestions(recognition: Recognition | null)` in `shared/brief.ts`:
   - PR: "What does this change do?", "What could this change break?";
   - issue / incident: "What is being asked here?", "What has already been tried?";
-  - build: "Why did this fail?", "What changed since the last good run?";
+  - build: "What happened in this build?", "What changed since the last good run?";
   - anything else: "What are the key points?", "What should I know before acting on this?".
 
   Then a textarea (`maxlength` = `maxQuestionChars`), the checkbox **"Also search what Nimbus

@@ -91,6 +91,17 @@ function outcomeOf(run: unknown): RunOutcome | null {
   return null;
 }
 
+/** What the status region says for a view; empty while composing. */
+function announcement(view: AskView): string {
+  if (view.kind === "running") {
+    return view.started ? "Your gateway is writing the answer." : "Reading this page…";
+  }
+  if (view.kind === "done") {
+    return "The answer is ready.";
+  }
+  return view.kind === "failed" ? "The question couldn't be answered." : "";
+}
+
 function skippedOf(v: unknown): readonly { title: string; reason: string }[] {
   if (!Array.isArray(v)) {
     return [];
@@ -134,12 +145,24 @@ export function createAskSection(host: HTMLElement, deps: AskSectionDeps): AskSe
   let view: AskView = { kind: "compose", question: "", useIndex: false, inFlight: false };
   let seq = 0;
   let cancelPoll: (() => void) | null = null;
-  let pollInFlight = false;
+  /**
+   * The poll in flight, by identity — not a boolean: a superseded poll's late
+   * `finally` must not release a newer run's latch, and `stopPolling()` drops it
+   * so a poll that never settles cannot hold the next run's first tick.
+   */
+  let pollInFlight: object | null = null;
 
   const details = el("details", undefined, "nimbus-ask");
   const summary = el("summary", "Ask about this page", "nimbus-ask__summary");
   const content = el("div");
-  details.append(summary, content);
+  // Where keyboard focus lands when the control it was on is repainted away.
+  content.tabIndex = -1;
+  // Outside `content`, so a repaint never replaces it: a screen reader hears
+  // the run start and end without the whole answer being read out as it lands.
+  const live = el("p", undefined, "nimbus-ask__live");
+  live.setAttribute("role", "status");
+  live.setAttribute("aria-live", "polite");
+  details.append(summary, content, live);
 
   function compose(): AskView {
     return { kind: "compose", question, useIndex, inFlight: false };
@@ -150,13 +173,20 @@ export function createAskSection(host: HTMLElement, deps: AskSectionDeps): AskSe
   }
 
   function show(next: AskView): void {
+    const root = host.getRootNode() as Document | ShadowRoot;
+    const hadFocus = root.activeElement !== null && content.contains(root.activeElement);
     view = next;
     paint();
+    live.textContent = announcement(next);
+    if (hadFocus && !content.contains(root.activeElement)) {
+      content.focus();
+    }
   }
 
   function stopPolling(): void {
     cancelPoll?.();
     cancelPoll = null;
+    pollInFlight = null;
   }
 
   async function pollOnce(id: string, mine: number): Promise<void> {
@@ -195,13 +225,16 @@ export function createAskSection(host: HTMLElement, deps: AskSectionDeps): AskSe
     stopPolling();
     const mine = seq;
     cancelPoll = deps.setTimer(() => {
-      if (pollInFlight) {
+      if (pollInFlight !== null) {
         return;
       }
-      pollInFlight = true;
+      const token = {};
+      pollInFlight = token;
       // pollOnce catches its own send failure; nothing awaits a timer tick.
       void pollOnce(id, mine).finally(() => {
-        pollInFlight = false;
+        if (pollInFlight === token) {
+          pollInFlight = null;
+        }
       });
     }, ASK_POLL_MS);
   }
@@ -254,8 +287,9 @@ export function createAskSection(host: HTMLElement, deps: AskSectionDeps): AskSe
     const role = target.closest<HTMLElement>("[data-ask]");
     const kind = role?.dataset["ask"];
     if (kind === "suggest") {
-      const index = Number(role?.dataset["index"]);
-      question = deps.page().questions[index] ?? question;
+      // The words on the button, not an index into the page's list now: a
+      // header that lands later can change that list under a painted button.
+      question = role?.textContent ?? question;
       show(compose());
       content.querySelector<HTMLTextAreaElement>('[data-ask="question"]')?.focus();
     } else if (kind === "ask") {
@@ -263,6 +297,8 @@ export function createAskSection(host: HTMLElement, deps: AskSectionDeps): AskSe
     } else if (kind === "reread") {
       deps.reread();
     } else if (kind === "again") {
+      // Index search is opted into per question, never carried to the next.
+      useIndex = false;
       show(compose());
     }
   }

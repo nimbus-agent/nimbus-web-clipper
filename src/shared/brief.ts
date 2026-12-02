@@ -111,7 +111,7 @@ export function pageQuestions(recognition: Recognition | null): readonly [string
     case "incident":
       return ["What is being asked here?", "What has already been tried?"];
     case "build":
-      return ["Why did this fail?", "What changed since the last good run?"];
+      return ["What happened in this build?", "What changed since the last good run?"];
     default:
       return PAGE_GENERAL;
   }

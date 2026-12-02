@@ -58,7 +58,8 @@ test("asks about the panel's page and answers in the panel, leaving the brief pa
     expect(created[0]?.useIndex).toBe(false);
     expect(created[0]?.sources).toEqual([{ url, title }]);
     expect(fed).toHaveLength(1);
-    expect(JSON.stringify(fed[0]).length).toBeGreaterThan(50);
+    expect(fed[0]?.url).toBe(url);
+    expect(fed[0]?.body).toContain("Local-first software keeps your data on your own machine");
 
     // The brief page shows exactly what it showed before.
     await expect(briefPage.locator("#state")).toHaveText(briefState ?? "");

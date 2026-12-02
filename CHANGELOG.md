@@ -48,6 +48,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Fixed
 
+- Unpairing while a research brief is starting now stops it there: no further
+  page text is sent, and no run of the old pairing is kept or polled.
 - Research briefs explain a failure in plain words — "pair this browser in
   Options", "three briefs are already running" — instead of a raw code, and say
   why each unread page could not be read.

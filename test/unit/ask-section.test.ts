@@ -426,3 +426,91 @@ describe("review fixes", () => {
     expect(timers.filter((t) => !t.cancelled)).toEqual([]);
   });
 });
+
+describe("review fixes, round 2", () => {
+  it("a poll still pending from the old page never holds up the new page's poll", async () => {
+    replies.set("brief-state", () => new Promise(() => undefined));
+    const section = await mounted({ run: storedRun({ kind: "running" }) });
+    await tick();
+    expect(sent("brief-state")).toHaveLength(1);
+    section.reset();
+    replies.set("brief-panel-latest", () => ({
+      run: storedRun({ kind: "running" }, { id: "b2" }),
+    }));
+    section.mount();
+    await flush();
+    await tick();
+    expect(sent("brief-state").map((m) => m["id"])).toEqual(["b1", "b2"]);
+  });
+
+  it("a suggestion inserts the question its button shows, even after the page's list changed", async () => {
+    const page = { ...PAGE, questions: ["What are the key points?", "Anything else?"] };
+    replies.set("brief-panel-latest", () => ({ run: null }));
+    createAskSection(host, {
+      send: send as unknown as (msg: ExtensionRequest) => Promise<unknown>,
+      setTimer: () => () => undefined,
+      page: () => page,
+      reread: () => undefined,
+    }).mount();
+    await flush();
+    page.questions = ["What does this change do?", "What could this change break?"];
+    trusted("click", q('[data-ask="suggest"]'));
+    expect(q<HTMLTextAreaElement>('[data-ask="question"]').value).toBe("What are the key points?");
+  });
+
+  it("Ask another asks for the index opt-in again", async () => {
+    await mounted();
+    replies.set("brief-panel-start", () => ({
+      kind: "done",
+      id: "b1",
+      report: REPORT,
+      skipped: [],
+      truncated: [],
+    }));
+    const box = q<HTMLInputElement>('[data-ask="use-index"]');
+    box.checked = true;
+    trusted("change", box);
+    await typeQuestion("why?");
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    trusted("click", q('[data-ask="again"]'));
+    expect(q<HTMLInputElement>('[data-ask="use-index"]').checked).toBe(false);
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    expect(sent("brief-panel-start").map((m) => m["useIndex"])).toEqual([true, false]);
+  });
+
+  it("announces the run's progress and its end in a status region that survives repaints", async () => {
+    await mounted();
+    let answer: (v: unknown) => void = () => undefined;
+    replies.set(
+      "brief-panel-start",
+      () =>
+        new Promise((r) => {
+          answer = r;
+        }),
+    );
+    const status = q('[role="status"]');
+    await typeQuestion("why?");
+    trusted("click", q('[data-ask="ask"]'));
+    await flush();
+    expect(q('[role="status"]')).toBe(status);
+    expect(status.textContent).toBe("Reading this page…");
+    answer({ kind: "done", id: "b1", report: REPORT, skipped: [], truncated: [] });
+    await flush();
+    expect(status.textContent).toBe("The answer is ready.");
+  });
+
+  it("keeps keyboard focus in the section when the Ask button it was on goes away", async () => {
+    await mounted();
+    replies.set("brief-panel-start", () => new Promise(() => undefined));
+    await typeQuestion("why?");
+    const askButton = q<HTMLButtonElement>('[data-ask="ask"]');
+    askButton.focus();
+    trusted("click", askButton);
+    await flush();
+    expect(askButton.isConnected).toBe(false);
+    expect(document.activeElement).not.toBe(document.body);
+    expect(host.contains(document.activeElement)).toBe(true);
+  });
+});

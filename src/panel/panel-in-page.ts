@@ -582,9 +582,13 @@ function createPanel(
     },
   });
   let askMounted = false;
-  /** Mount the ask section the first time a header lands for this page. */
+  /**
+   * Mount the ask section the first time a header lands for this page — never
+   * once the panel has closed: a resolve that settles after teardown would
+   * otherwise start a poll on a detached panel (`closed`'s doc comment).
+   */
   function mountAskOnce(): void {
-    if (!askMounted) {
+    if (!askMounted && !closed) {
       askMounted = true;
       ask.mount();
     }

@@ -72,6 +72,7 @@ function deps(over: Partial<BriefDeps> = {}): BriefDeps {
     },
     log: { append: vi.fn(() => Promise.resolve()), update: vi.fn(() => Promise.resolve()) },
     onState: vi.fn(),
+    pairingGeneration: () => 0,
     ...over,
   } as unknown as BriefDeps;
 }
@@ -368,6 +369,60 @@ describe("handleBriefStart", () => {
     const put = d.store.put as ReturnType<typeof vi.fn>;
     const written = JSON.stringify(put.mock.calls.map((c) => c[0]));
     expect(written.toLowerCase()).not.toContain("body text");
+  });
+});
+
+describe("handleBriefStart across an unpair", () => {
+  it("an unpair during the create writes no run, feeds nothing and emits nothing", async () => {
+    let gen = 0;
+    const c = client({
+      createBrief: vi.fn(() => {
+        gen += 1;
+        return Promise.resolve({ ok: true, id: "b1", expected: 2 });
+      }) as never,
+    });
+    const d = deps({ client: c, pairingGeneration: () => gen });
+    const out = await handleBriefStart(d, start);
+    expect(out).toEqual({ kind: "failed", reason: "not_paired" });
+    expect(d.store.put).not.toHaveBeenCalled();
+    expect(c.feedBriefSource).not.toHaveBeenCalled();
+    expect(c.runBrief).not.toHaveBeenCalled();
+    expect(d.onState).not.toHaveBeenCalled();
+  });
+
+  it("an unpair during the feed sends no further source and never runs", async () => {
+    let gen = 0;
+    const c = client({
+      feedBriefSource: vi.fn(() => {
+        gen += 1;
+        return Promise.resolve({ ok: true, received: 1, expected: 2 });
+      }) as never,
+    });
+    const d = deps({ client: c, pairingGeneration: () => gen });
+    const out = await handleBriefStart(d, start);
+    expect(out).toEqual({ kind: "failed", reason: "not_paired" });
+    expect(c.feedBriefSource).toHaveBeenCalledTimes(1);
+    expect(c.runBrief).not.toHaveBeenCalled();
+  });
+
+  it("an unpair during /run still logs the egress but stores no running run", async () => {
+    let gen = 0;
+    const c = client({
+      runBrief: vi.fn(() => {
+        gen += 1;
+        return Promise.resolve({ ok: true });
+      }) as never,
+    });
+    const d = deps({ client: c, pairingGeneration: () => gen });
+    const out = await handleBriefStart(d, start);
+    expect(out).toEqual({ kind: "failed", reason: "not_paired" });
+    expect(d.log.append).toHaveBeenCalledTimes(1);
+    const phases = vi
+      .mocked(d.store.put)
+      .mock.calls.map(([run]) => (run as { phase: { kind: string } }).phase.kind);
+    expect(phases).not.toContain("running");
+    expect(c.getBrief).not.toHaveBeenCalled();
+    expect(d.onState).not.toHaveBeenCalledWith(expect.objectContaining({ kind: "running" }));
   });
 });
 

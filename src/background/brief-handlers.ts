@@ -105,6 +105,13 @@ export interface BriefDeps {
     readonly update: (runId: string, patch: Partial<BriefLogEntry>) => Promise<void>;
   };
   readonly onState: (state: BriefState) => void;
+  /**
+   * The worker's pairing generation, bumped by every pair and unpair. A start
+   * captures it before its first request and re-checks it after each await that
+   * talks to the gateway: once it has moved, the run belongs to a pairing the
+   * browser has left, so nothing more is sent, stored or emitted for it.
+   */
+  readonly pairingGeneration: () => number;
 }
 
 export interface BriefTabsResult {
@@ -337,12 +344,16 @@ async function feedAll(
   id: string,
   picked: readonly PickedSource[],
   expected: number,
+  unpaired: () => boolean,
 ): Promise<FeedResult> {
   const skipped: SkippedSource[] = [];
   const truncated: string[] = [];
   const fedPassages: FedPassages[] = [];
   let accepted = 0;
   for (const source of picked) {
+    if (unpaired()) {
+      break;
+    }
     const step = await feedOne(deps, conn, id, source);
     if (step.kind === "skipped") {
       skipped.push(step.entry);
@@ -492,6 +503,11 @@ export async function handleBriefStart(
   deps: BriefDeps,
   req: BriefStartRequest,
 ): Promise<BriefState> {
+  const generation = deps.pairingGeneration();
+  const unpaired = (): boolean => deps.pairingGeneration() !== generation;
+  // Returned, never emitted: the caller's own reply carries it, and a broadcast
+  // would describe a pairing the browser has already left.
+  const leftPairing: BriefState = { kind: "failed", reason: "not_paired" };
   const conn = await deps.connection();
   if (conn === null) {
     return emit(deps, { kind: "failed", reason: "not_paired" });
@@ -509,6 +525,9 @@ export async function handleBriefStart(
     conn.token,
     buildCreateBody(req.question, sources.map(declare), req.useIndex),
   );
+  if (unpaired()) {
+    return leftPairing;
+  }
   if (!created.ok) {
     return emit(deps, {
       kind: "failed",
@@ -531,7 +550,10 @@ export async function handleBriefStart(
   );
   emit(deps, { kind: "feeding", id, received: 0, expected: created.expected });
 
-  const fed = await feedAll(deps, conn, id, sources, created.expected);
+  const fed = await feedAll(deps, conn, id, sources, created.expected, unpaired);
+  if (unpaired()) {
+    return leftPairing;
+  }
   if (fed.accepted === 0) {
     await putPhase(deps, id, { kind: "failed", reason: "no_sources_captured" });
     return emit(deps, {
@@ -563,6 +585,11 @@ export async function handleBriefStart(
   // them would mean the next brief silently re-sends text already sent. A run
   // that failed before this line keeps everything, because nothing left.
   await forgetFed(deps, fed);
+  // After the log and the forget — the text left either way — but before the
+  // run is stored or polled: that would be a run of a pairing already left.
+  if (unpaired()) {
+    return leftPairing;
+  }
   await putRunning(deps, id, fed.truncated);
   emit(deps, { kind: "running", id });
 

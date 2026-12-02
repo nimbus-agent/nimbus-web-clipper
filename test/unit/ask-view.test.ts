@@ -5,6 +5,7 @@ import { briefFailureText, sourceReasonText } from "../../src/brief/brief-failur
 import { type AskView, renderAsk } from "../../src/panel/ask/ask-view.ts";
 import { BRIEF_CAPS } from "../../src/shared/brief.ts";
 import type { BriefReport } from "../../src/shared/brief-report.ts";
+import { INDEX_NOTICE } from "../../src/shared/preview.ts";
 
 const PAGE = {
   title: "Add retry budget",
@@ -75,8 +76,8 @@ describe("renderAsk — compose", () => {
     const on = renderAsk(document, compose({ question: "q", useIndex: true }), PAGE);
     const offText = q(off, '[data-ask="preview"]').textContent ?? "";
     const onText = q(on, '[data-ask="preview"]').textContent ?? "";
-    expect(onText.length).toBeGreaterThan(offText.length);
-    expect(onText.toLowerCase()).toContain("index");
+    expect(onText).toContain(INDEX_NOTICE);
+    expect(offText).not.toContain(INDEX_NOTICE);
   });
 });
 

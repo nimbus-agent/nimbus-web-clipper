@@ -17,6 +17,15 @@ export const ASK_CSS = `
     cursor: pointer;
   }
   .nimbus-ask__content { padding: 4px 16px 12px; overflow-wrap: anywhere; }
+  .nimbus-ask__live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
   .nimbus-ask h2 { margin: 12px 0 4px; font-size: 13px; font-weight: 600; }
   .nimbus-ask p { margin: 0 0 8px; line-height: 1.4; }
   .nimbus-ask ul { margin: 0 0 8px; padding-left: 18px; }
