@@ -199,7 +199,8 @@ export function createAskSection(host: HTMLElement, deps: AskSectionDeps): AskSe
         return;
       }
       pollInFlight = true;
-      pollOnce(id, mine).finally(() => {
+      // pollOnce catches its own send failure; nothing awaits a timer tick.
+      void pollOnce(id, mine).finally(() => {
         pollInFlight = false;
       });
     }, ASK_POLL_MS);
