@@ -396,6 +396,20 @@ function wire(p: Palette): void {
     },
     { signal },
   );
+  // A real press anywhere outside the palette is the user choosing a place on
+  // the page. Closed as `leave` HERE, before the browser moves the caret: a
+  // click on plain text focuses nothing, so its focusout carries a null
+  // relatedTarget and would read as `dismiss` — restoring the old selection
+  // over the click, or under the start of a new drag.
+  window.addEventListener(
+    "pointerdown",
+    (event) => {
+      if (event.isTrusted && !event.composedPath().includes(p.dom.host)) {
+        p.close("leave");
+      }
+    },
+    { signal, capture: true },
+  );
   p.dom.list.addEventListener("click", (event) => onRowClick(p, event), { signal });
   dialog.addEventListener("focusout", (event) => onFocusOut(p, event), { signal });
 }

@@ -284,7 +284,7 @@ describe("getAllCommands", () => {
           {
             name: "show_related",
             description: "Show related items in Nimbus",
-            shortcut: "Alt+Shift+R",
+            shortcut: "Alt+Shift+O",
           },
           { name: "clip-page", description: "Clip the current page to Nimbus", shortcut: "" },
         ]),
@@ -293,7 +293,7 @@ describe("getAllCommands", () => {
       {
         name: "show_related",
         description: "Show related items in Nimbus",
-        shortcut: "Alt+Shift+R",
+        shortcut: "Alt+Shift+O",
       },
       { name: "clip-page", description: "Clip the current page to Nimbus", shortcut: "" },
     ]);

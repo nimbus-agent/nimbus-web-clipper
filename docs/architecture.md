@@ -293,7 +293,7 @@ silent failure this ordering exists to end.
 ## The clip pipeline
 
 One pipeline serves **both** entry points — the popup's `clip` message and the
-quick-clip route (context menu / `Alt+Shift+C` hotkey). Both build the same
+quick-clip route (context menu / `Alt+Shift+D` hotkey). Both build the same
 `clipDeps`, call the same `handleClip` and reconcile through the same
 `reconcileAfterClip`, so their behavior can never drift.
 
@@ -386,7 +386,7 @@ FetchTarget  ──► buildFetchPreview ──┘
   precisely what this surface exists to prevent. The fetch confirm has no switch
   at all; it is an I13 write under the user's stored provider credential.
 - **Quick-clip has no preview, deliberately.** The context menu and
-  `Alt+Shift+C` are *one-gesture* paths — there is no popup DOM to render into,
+  `Alt+Shift+D` are *one-gesture* paths — there is no popup DOM to render into,
   and interposing a confirm step would defeat the gesture. They report in the
   toast afterwards, and the trust panel says so in those words rather than
   implying every clip is confirmed.
@@ -398,7 +398,7 @@ Capture pushes a page *into* the index. Recognition asks the opposite question �
 the roadmap's Phase C2 agent lanes hang off.
 
 ```
-Alt+Shift+R / popup button
+Alt+Shift+O / popup button
       │
       ▼
 panel-in-page.ts  ──{ kind:"resolve", pageUrl: location.href }──►  service worker
@@ -521,7 +521,7 @@ can *send* anything — that remains loopback-only (**I6**). Grants are host-sco
 (`https://corp.example/*`) even when the configured origin carries a path prefix,
 because the browser's permission warning is per-host either way.
 
-Today the panel works without any grant at all: `Alt+Shift+R` and the popup
+Today the panel works without any grant at all: `Alt+Shift+O` and the popup
 button are user gestures, which give `activeTab`. The grant buys gesture-free
 recognition, which Phase C2 is the first to need.
 
@@ -876,6 +876,13 @@ manifest's `suggested_key`. This is the only surface that can say so: an
 unbound command reports nothing anywhere else — no error, no empty state,
 nothing hinting a shortcut was ever supposed to exist. `Alt+Shift+R` silently
 failing to bind in Chrome is the defect the whole slice traces back to.
+The other extension was never needed, it turned out: a manual pass on
+2026-12-02 found Chromium 159, on a clean profile with nothing else installed,
+refusing `Alt+Shift+` A B C N P R T W X Z as a `suggested_key` — so a fresh
+install bound neither the panel's `Alt+Shift+R` nor clip-page's `Alt+Shift+C`.
+They moved to `Alt+Shift+O` and `Alt+Shift+D`, and `manifest.test.ts` refuses any
+suggested key on that list. A user who rebinds by hand is unaffected; this list
+is what the browser will not *suggest*.
 `shortcutRows` (`src/options/shortcuts-view.ts`) renders an unbound shortcut
 as the words **"Not set"**, never a blank cell — a blank cell reads as a
 rendering bug, and "Not set" reads as the true state of the world.

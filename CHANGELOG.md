@@ -46,8 +46,19 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   is the palette's first row, so `Alt+Shift+K` then Enter now asks rather than
   clips.
 
+### Changed
+
+- **New default shortcuts for the panel and for clipping a page: `Alt+Shift+O`
+  and `Alt+Shift+D`.** Current Chrome refuses `Alt+Shift+R` and `Alt+Shift+C`
+  for extensions, so on a new install neither shortcut did anything. A shortcut
+  you already set yourself is kept; Options → Shortcuts shows what your browser
+  bound.
+
 ### Fixed
 
+- **The palette no longer undoes your click.** Clicking into page text while
+  the palette was open closed it, then put your earlier selection back over
+  the click (or under the start of a new drag). The click now wins.
 - **The panel always opens on the first press.** A page could put an element
   with the panel's id on itself; the shortcut then only removed that element
   and opened nothing, and the right-click entries could close an open panel

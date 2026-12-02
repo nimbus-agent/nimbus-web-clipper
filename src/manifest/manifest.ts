@@ -116,14 +116,17 @@ export function composeManifest(target: BrowserTarget, version: string): WebClip
     },
     // A separate trigger from the toolbar action (which opens the clip popup): this
     // hotkey injects the related-items panel. Users can rebind it at the browser's
-    // extension-shortcuts page. Alt+Shift+R is chosen to avoid Chrome/Firefox defaults.
+    // extension-shortcuts page. Every key here is one a fresh Chromium binds:
+    // Chromium 159 refuses Alt+Shift+A B C N P R T W X Z as a suggested key and
+    // leaves the command unbound, which is why the panel moved off Alt+Shift+R
+    // and clip-page off Alt+Shift+C (manifest.test.ts pins the list).
     commands: {
       show_related: {
-        suggested_key: { default: "Alt+Shift+R" },
+        suggested_key: { default: "Alt+Shift+O" },
         description: "Show related items in Nimbus",
       },
       "clip-page": {
-        suggested_key: { default: "Alt+Shift+C" },
+        suggested_key: { default: "Alt+Shift+D" },
         description: "Clip the current page to Nimbus",
       },
       "clip-selection": {
