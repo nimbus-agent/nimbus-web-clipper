@@ -1392,4 +1392,37 @@ describe("getConnectors", () => {
     const doFetch = async () => new Response(JSON.stringify({ nope: true }), { status: 200 });
     expect(await getConnectors("http://127.0.0.1:7777", doFetch)).toBeNull();
   });
+
+  // "every failure is the same failure" (see getConnectors' doc comment) must
+  // include a gateway that answers 200 and then hangs its body: that is a
+  // timeout like any other, not a promise the dashboard branch waits on forever.
+  it("reaches its null fallback when the body hangs past CONNECTORS_TIMEOUT_MS, not just on headers timing out", async () => {
+    vi.useFakeTimers();
+    try {
+      const doFetch = (_url: string, init?: RequestInit): Promise<Response> =>
+        Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode('{"data":'));
+                init?.signal?.addEventListener("abort", () => {
+                  controller.error(new DOMException("aborted", "AbortError"));
+                });
+              },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          ),
+        );
+      let outcome: unknown = "pending";
+      void getConnectors("http://127.0.0.1:7777", doFetch).then((v) => {
+        outcome = v;
+      });
+      // CONNECTORS_TIMEOUT_MS is 2_000; well past it, the body read must have
+      // been cut off and resolved to the documented null fallback.
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(outcome).toEqual(null);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

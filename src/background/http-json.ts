@@ -30,12 +30,14 @@ type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
  * Run `exchange` under an abort timer that stays armed until `exchange` settles,
  * and is cleared then — on success, on failure, and after the abort itself.
  *
- * WHAT the timeout bounds is whatever the callback awaits, and the two shapes in
- * this folder differ on purpose. A callback that returns the bare `Response`
- * (`gateway-client.ts`'s request cores, `brief-client.ts`'s `send`) bounds the
- * wait for HEADERS only. One that also reads the body (`scopedGet`, the agent
- * roster read, the public deploy reads) bounds the whole exchange, so a gateway
- * that answers 200 and then hangs its body stream is still cut off.
+ * WHAT the timeout bounds is whatever the callback awaits. Every shape here
+ * bounds the whole exchange, headers and body alike, so a gateway that answers
+ * 200 and then hangs its body stream is still cut off — `scopedGet`, the agent
+ * roster read and the public deploy reads do it by reading the body inside the
+ * callback; `gateway-client.ts`'s request cores do it by buffering the body to
+ * text before returning the `Response` (see `bufferBody` there). The one
+ * holdout is `brief-client.ts`'s `send`, which still bounds HEADERS only — a
+ * narrower, separately-filed gap, not this one.
  */
 export async function withTimeout<T>(
   timeoutMs: number,
