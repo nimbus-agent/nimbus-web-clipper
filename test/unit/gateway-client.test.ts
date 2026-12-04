@@ -182,6 +182,16 @@ describe("postClip", () => {
       ).toEqual({ ok: false, reason: "server_error" });
     }
   });
+
+  // A null-body status (204/205/304) must still reach the status ladder as
+  // `server_error`, not get swallowed as `unreachable` by bufferBody throwing
+  // on `new Response(text, { status: 204 })` — the Response constructor
+  // refuses a body on these statuses even when that body is "".
+  test("204 → server_error, not unreachable (bufferBody must not throw)", async () => {
+    expect(
+      await postClip(ORIGIN, "t", payload, async () => new Response(null, { status: 204 })),
+    ).toEqual({ ok: false, reason: "server_error" });
+  });
 });
 
 describe("parseRetryAfterMs", () => {

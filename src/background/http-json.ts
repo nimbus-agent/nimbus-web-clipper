@@ -37,7 +37,7 @@ type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
  * callback; `gateway-client.ts`'s request cores do it by buffering the body to
  * text before returning the `Response` (see `bufferBody` there). The one
  * holdout is `brief-client.ts`'s `send`, which still bounds HEADERS only — a
- * narrower, separately-filed gap, not this one.
+ * narrower gap, left open deliberately: it is not covered by this change.
  */
 export async function withTimeout<T>(
   timeoutMs: number,

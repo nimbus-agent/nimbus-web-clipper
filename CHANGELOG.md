@@ -8,6 +8,14 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+### Fixed
+
+- **A gateway that answers and then stalls its body stream no longer hangs a
+  panel past the route's timeout.** `getJsonAt`/`postJsonAt` now bound the
+  whole exchange — headers and body alike — so every `readJson` caller falls
+  back the same way it already does on a dead connection, with no call-site
+  changes.
+
 ## [0.13.0] - 2026-12-02
 
 ### Added

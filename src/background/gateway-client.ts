@@ -54,6 +54,11 @@ export function parseRetryAfterMs(header: string | null): number {
   return Math.min(Number(header.trim()) * 1000, MAX_RETRY_AFTER_MS);
 }
 
+/** Statuses the `Response` constructor refuses a body for — none of today's
+ *  routes send them, but rebuilding with `text` anyway would throw instead
+ *  of reaching the caller's status branches. */
+const NULL_BODY_STATUSES = new Set([204, 205, 304]);
+
 /**
  * Read `res`'s body to text and rebuild a `Response` from it, status and
  * headers intact. Called from inside `postJsonAt`/`getJsonAt`'s `withTimeout`
@@ -63,7 +68,11 @@ export function parseRetryAfterMs(header: string | null): number {
  */
 async function bufferBody(res: Response): Promise<Response> {
   const text = await res.text();
-  return new Response(text, { status: res.status, headers: res.headers });
+  return new Response(NULL_BODY_STATUSES.has(res.status) ? null : text, {
+    status: res.status,
+    statusText: res.statusText,
+    headers: res.headers,
+  });
 }
 
 /**
