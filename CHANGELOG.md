@@ -8,6 +8,11 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-07
+
+Firefox users get the 0.13.0 features with this release: Mozilla's add-on
+store refused the 0.13.0 upload, so 0.13.0 reached the Chrome Web Store only.
+
 ### Fixed
 
 - **A gateway that answers and then stalls its body stream no longer hangs a
@@ -892,7 +897,8 @@ silently or showing an empty result.
   extension storage; never logged, never placed in the page or popup/options
   DOM, and never returned to the UI. The pairing code is likewise never logged.
 
-[Unreleased]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.13.1...HEAD
+[0.13.1]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.10.0...v0.11.0

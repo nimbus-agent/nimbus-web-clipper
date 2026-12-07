@@ -138,7 +138,10 @@ jobs:
           path: |
             dist/**
             dist-zip/**
-          retention-days: 1
+          # Long enough to re-run a failed store job alone (a store-side refusal, such as
+          # an agreement to accept, is fixed outside CI and then re-run); a one-day
+          # artifact forced 0.13.0's Firefox submission into a new release.
+          retention-days: 14
           if-no-files-found: error
 
   store-chrome:
