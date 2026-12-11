@@ -5,8 +5,8 @@
 > is in [`docs/architecture.md`](./docs/architecture.md); why the extension exists
 > is in the [README](./README.md#vision).
 >
-> **Checked against** the Nimbus gateway's `main` at commit `b8933dfbc`
-> (2026-11-30): its HTTP routes (`packages/gateway/src/ipc/http-route-auth.ts`),
+> **Checked against** the Nimbus gateway's `main` at commit `4c229048a`
+> (2026-12-11, release v12.6.0): its HTTP routes (`packages/gateway/src/ipc/http-route-auth.ts`),
 > the agents it serves over HTTP (`EXTERNAL_EXCLUDED_AGENT_METHODS` in
 > `ipc/agents-rpc.ts`) and its phase order (`docs/roadmap.md` § Build order).
 > Re-check those three before trusting a cell below.
@@ -51,7 +51,7 @@ Every item carries one tag:
 | Tag | Meaning |
 | --- | --- |
 | **reachable** | The route exists and a token scope this client already requests covers it. Client work only. |
-| **needs a scope** | The route exists, but behind a scope this client does not request. Today that is only `data`, and the decision (2026-11-30) is to keep declining it: these become asks for narrower routes. |
+| **needs a scope** | The route exists, but behind a scope this client does not request. Today that is `data` (the decision of 2026-11-30 is to keep declining it: these become asks for narrower routes) and `prereview` (a narrow scope the owner can grant with `nimbus clip scopes`; not requested yet). |
 | **needs a route** | The gateway does not serve it over HTTP. Names the Nimbus phase or row it waits on. |
 | **client only** | No gateway involvement. |
 
@@ -84,8 +84,8 @@ browser user would otherwise switch to, where one exists.
 | Search the index | `nimbus search` | none (`GET /v1/items` is browse-only and `data`-scoped) | [needs a route](#upstream-asks) |
 | What teammates have been doing | `nimbus huddle` | `POST /v1/agents/huddle` (`agents`) | ✅ palette |
 | Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
-| Pre-review brief on a pull request | `nimbus pre-review` | none | [N8](#phase-n8--engineering-excellence) |
-| Incident record on an alert page | `nimbus incident …` | none | [N8](#phase-n8--engineering-excellence) |
+| Pre-review brief on a pull request | `nimbus pre-review` | `POST /v1/prereview` (`prereview`) | needs a scope → [N8.1](#n81-pre-review-brief-on-pull-request-pages--needs-a-scope) |
+| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`data`) | needs a scope → [N8.2](#n82-incident-records-on-alert-pages--needs-a-scope) |
 
 ### Save
 
@@ -167,7 +167,7 @@ Nimbus phases with nothing for the browser, and why:
 
 | Nimbus phase | Why nothing here |
 | --- | --- |
-| 9 · Desktop Distribution | Signed installers; no new gateway capability. |
+| 9 · Desktop Distribution | The desktop app and its installers (in progress; unsigned, experimental since v12.5.0); no new gateway capability. |
 | 11 · Compliance Receipts | `nimbus compliance bundle` and `nimbus dsr` produce terminal-side artefacts. |
 | 14 · Agent Evolution / AI v2 | Multimodal, sandbox, computer use and fine-tuning run locally. |
 | 16 · Sovereign Mesh | Device sync, hardware keys and identity. |
@@ -190,28 +190,42 @@ Nimbus phases with nothing for the browser, and why:
 
 ## Phase N8 — Engineering Excellence
 
-*Nimbus Phase 8 is the one gateway phase with rows written for this extension:
-Wave 7, "Contextual Surfaces (HTTP reads for the browser extension)".*
+*Nimbus Phase 8 (closed 2026-12-02) is the one gateway phase with rows written
+for this extension: Wave 7, "Contextual Surfaces (HTTP reads for the browser
+extension)". Its two routes shipped (N8.1, N8.2); N8.3 to N8.5 wait on routes
+that Wave 7 never named. Nimbus Phase 8.5 (Contextual Surfaces, closed
+2026-12-06) did not target the browser: its lookup and fetch already run here
+over HTTP.*
 
-### N8.1 Pre-review brief on pull-request pages · needs a route
+### N8.1 Pre-review brief on pull-request pages · needs a scope
 > **What** On a pull request, a pre-review brief: files that usually change
 > together with this one, and the owner's own past review notes on this
 > repository.
 > **Why** The review starts on the PR page; today the brief lives only in
 > `nimbus pre-review`.
-> **Approach** Once the route exists it is an agent lane like `oncall`. Nothing
-> is posted to the pull request.
-> **Depends** Nimbus Phase 8 Wave 7, *Pre-review over HTTP*:
-> `POST /v1/agents/prereview` under the `agents` scope. The brief exists upstream
-> as the local-socket `prreview.*` calls, not yet as an `agents.*` method.
+> **Approach** Nothing is posted to the pull request. The answer is
+> deterministic (no model, no egress row) and arrives synchronously as
+> `{ markdown, brief }`; a miss answers 404 / 409 / 422 / 400 with a `reason`.
+> **Depends** Shipped upstream (Nimbus Phase 8 Wave 7, *Pre-review over HTTP*,
+> 2026-11-30): `POST /v1/prereview { url }` under its own `prereview` scope, not
+> `/v1/agents/prereview` under `agents` — a read over POST like
+> `/v1/clips/related`, absent from the legacy scope set. What is left is client
+> work: request and report that scope (an existing token gets the 403 and the
+> pasteable `nimbus clip scopes … --set …,prereview` line), then render the
+> brief.
 
-### N8.2 Incident records on alert pages · needs a route
+### N8.2 Incident records on alert pages · needs a scope
 > **What** On an alert or incident page, the gateway's assembled incident record:
 > the timeline, the change and chat lanes, and the ranked cascade.
 > **Approach** Read-only: viewing a record is the most this client does with
 > one. Remediation stays at the terminal.
-> **Depends** Nimbus Phase 8 Wave 7, *Incident records over HTTP* — design-first,
-> scope to be decided. Do not build against a guessed route.
+> **Depends** Shipped upstream (Nimbus Phase 8 Wave 7, *Incident records over
+> HTTP*, 2026-11-30): `GET /v1/incidents?url=<alert page URL>` under the `data`
+> scope, resolved through the same URL ladder as `/v1/items/resolve` (an ambiguous
+> URL answers 409 with candidates). This client declines `data` (decision
+> 2026-11-30), so it stays blocked on that scope or a narrower one. Read the
+> gateway's `ipc/http-server/incident-read.ts` for the response shape; do not
+> build against a guess.
 
 ### N8.3 Feature-flag pages · needs a route
 > **What** Recognise a flag page in LaunchDarkly, Split.io, Unleash, Statsig or
@@ -298,8 +312,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 
 | Ask | What the browser would do | Nimbus phase | Nimbus row? |
 | --- | --- | --- | --- |
-| `POST /v1/agents/prereview` | N8.1 | 8, Wave 7 | yes |
-| An incident-record read | N8.2 | 8, Wave 7 | yes (design-first) |
+| A narrower scope than `data` for the incident-record read (`GET /v1/incidents` shipped under `data`) | N8.2 | 8, Wave 7 | the route shipped (2026-11-30); the scope is this client's ask |
 | `nimbus ask` over HTTP | A free-form question, scoped to the page by default | 8, Wave 7 (proposed) | **no** |
 | A text search over the index | Search from the toolbar; "continue reading" resurfacing | 8, Wave 7 (proposed) | **no** |
 | A read of pending suggestions and approvals | Show what is waiting, approved at the terminal | 8, Wave 7 (proposed) | **no** |
@@ -308,7 +321,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | Cancelling an agent run | A real Stop control on a running lane; a UI-only stop would lie | 8, Wave 7 (proposed) | **no** |
 | Deleting a just-made clip | One-press undo from the clip toast | 8, Wave 7 (proposed) | **no** |
 | `huddle` over HTTP discovers its namespaces from grants, and its gaps name no peer id or raw error | Team catch-up answers for a freshly paired owner, and an offline teammate is named, not identified (see architecture.md, "Summoned lanes") | 8, Wave 7 (proposed) | **no** |
-| `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see architecture.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** — the failed-peer half is Nimbus#2278 (open) |
+| `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see architecture.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** — the failed-peer half shipped in Nimbus#2278 (merged 2026-12-03) |
 | A local-index mode for `ghost` and `conflicts` on a forge file | Who else is touching this file, without federation fan-out | 8, Wave 7 (proposed) | **no** |
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |
