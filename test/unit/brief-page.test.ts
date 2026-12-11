@@ -970,6 +970,35 @@ describe("re-enumeration", () => {
     await vi.waitFor(() => expect(harness.sendMessage.mock.calls.length).toBeGreaterThan(calls));
   });
 
+  test("a ticked tab that closed is dropped from the selection and the count", async () => {
+    await loadPage();
+    await compose();
+    expect($("composer").querySelector(".brief__count")?.textContent).toBe("2 of 20 sources");
+
+    // Tab 2 has closed; its tick must not outlive its row.
+    harness.sendMessage.mockResolvedValue({ ...TABS, named: [TABS.named[0]] });
+    window.dispatchEvent(new Event("focus"));
+
+    await vi.waitFor(() =>
+      expect($("composer").querySelector(".brief__count")?.textContent).toBe("1 of 20 sources"),
+    );
+    expect($("preview-body").textContent).not.toContain("B");
+  });
+
+  test("a toggle on a details element that is not the question box leaves it as it was", async () => {
+    await loadPage();
+    const oldBox = checkbox(1);
+    const other = document.createElement("details");
+    $("composer").append(other);
+    other.open = true;
+    other.dispatchEvent(new Event("toggle"));
+
+    // A reload repaints the composer; the question box must still be closed.
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(checkbox(1)).not.toBe(oldBox));
+    expect(document.querySelector<HTMLDetailsElement>(".brief__custom")?.open).toBe(false);
+  });
+
   test("a re-enumeration that rejects is swallowed, not thrown at the page", async () => {
     await loadPage();
     harness.sendMessage.mockRejectedValueOnce(new Error("worker gone"));
