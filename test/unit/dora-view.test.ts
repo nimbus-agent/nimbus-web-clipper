@@ -163,6 +163,45 @@ describe("a delivery row", () => {
     expect(row.querySelectorAll(".dora-row__gap")).toHaveLength(1);
   });
 
+  test("a trend with no buckets at all says there is no data, with no gap line", () => {
+    const row = renderDeliveryRow(
+      document,
+      "mttr",
+      { kind: "loading" },
+      { kind: "loaded", series: series("mttr", []) },
+      R,
+    );
+    expect(row.querySelector("svg")).toBeNull();
+    expect(row.querySelector(".dora-row__notrend")?.textContent).toBe("No trend: no data.");
+    expect(row.querySelectorAll(".dora-row__gap")).toHaveLength(0);
+  });
+
+  test("a drawn trend does not repeat a gap the headline already gives for every bucket", () => {
+    const pts = [pt(1, "low_sample", "ratio"), pt(2, "low_sample", "ratio")];
+    const lowSample = {
+      kind: "loaded",
+      value: { value: 0.5, unit: "ratio", sample: 2, gap: "low_sample" },
+    } as const;
+    const same = renderDeliveryRow(
+      document,
+      "change_failure_rate",
+      lowSample,
+      { kind: "loaded", series: series("change-failure-rate", pts) },
+      R,
+    );
+    expect(same.querySelector("svg")).not.toBeNull();
+    expect(same.querySelectorAll(".dora-row__gap")).toHaveLength(0);
+    // The same trend under a headline with no gap does list it.
+    const other = renderDeliveryRow(
+      document,
+      "change_failure_rate",
+      { kind: "loading" },
+      { kind: "loaded", series: series("change-failure-rate", pts) },
+      R,
+    );
+    expect(other.querySelectorAll(".dora-row__gap")).toHaveLength(1);
+  });
+
   test("a failed trend says so on this row only", () => {
     const row = renderDeliveryRow(document, "mttr", { kind: "loading" }, { kind: "failed" }, R);
     expect(row.textContent).toContain(TREND_FAILED);

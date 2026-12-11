@@ -440,6 +440,42 @@ describe("service worker brief poll loop", () => {
     expect(harness.alarmsClear).not.toHaveBeenCalledWith(BRIEF_POLL_ALARM);
   });
 
+  // The pairing changes while the tick is still reading the stored run — before
+  // it has any answer at all. It must stop there: no poll of the gateway, no
+  // broadcast, and the run's slot freed.
+  it("a pairing change while the tick reads the stored run polls nothing", async () => {
+    let release: (() => void) | undefined;
+    const until = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const gets = stubGateway([{ status: "running" }]);
+    await bootPaired();
+    await harness.emitMessage(START);
+    expect(gets).toHaveLength(1);
+
+    // The tick's first storage read is the stored run; park it.
+    harness.storageGet.mockImplementationOnce(async (key: string) => {
+      await until;
+      return { [key]: { b1: storedRun("b1", "running", Date.now()) } };
+    });
+    await vi.advanceTimersByTimeAsync(500);
+    await harness.emitMessage({ kind: "unpair" });
+    // Paired again, to a gateway that would answer: the old tick must not poll it.
+    harness.storage.set("connection", {
+      origin: ORIGIN,
+      token: "tok2",
+      label: "chrome",
+      pairedAt: 2,
+    });
+    harness.storage.set("briefRuns", { b1: storedRun("b1", "running", Date.now()) });
+    harness.sendMessage.mockClear();
+    release?.();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(gets).toHaveLength(1);
+    expect(broadcasts()).toEqual([]);
+  });
+
   // A tick that REJECTS must give up its slot, or the eviction net's resume
   // would skip the run forever as "already being polled".
   it("a scheduled tick that rejects frees the run for the alarm to resume", async () => {

@@ -163,6 +163,18 @@ describe("parseDoraMetrics", () => {
     ).toBeNull();
   });
 
+  test("rejects a metric whose unit is not a string or whose sample is not a count", () => {
+    const e = envelope();
+    const withMttr = (mttr: unknown) => ({ ...e, metrics: { ...e.metrics, mttr } });
+    expect(parseDoraMetrics(withMttr(value({ unit: 7 })), "web")).toBeNull();
+    expect(parseDoraMetrics(withMttr(value({ sample: -1 })), "web")).toBeNull();
+    expect(parseDoraMetrics(withMttr(value({ sample: "5" })), "web")).toBeNull();
+    expect(parseDoraMetrics(withMttr(value({ sample: Number.NaN })), "web")).toBeNull();
+    expect(parseDoraMetrics(withMttr("not an object"), "web")).toBeNull();
+    // Sample 0 is a real count: the same metric parses.
+    expect(parseDoraMetrics(withMttr(value({ sample: 0 })), "web")?.metrics.mttr.sample).toBe(0);
+  });
+
   test("an unknown gap string degrades only that metric", () => {
     const e = envelope();
     const r = parseDoraMetrics(
@@ -211,6 +223,36 @@ describe("parseStatsSeries", () => {
         "deployment-frequency",
       ),
     ).toBeNull();
+  });
+
+  test("rejects a window that is missing or not finite", () => {
+    const parse = (over: Record<string, unknown>) =>
+      parseStatsSeries(series(over), "web", "deployment-frequency");
+    expect(parse({ window: null })).toBeNull();
+    expect(parse({ window: { since_ms: "0", until_ms: 1 } })).toBeNull();
+    expect(parse({ window: { since_ms: 0, until_ms: Number.POSITIVE_INFINITY } })).toBeNull();
+  });
+
+  test("rejects a bucket width that is not a positive number", () => {
+    const parse = (over: Record<string, unknown>) =>
+      parseStatsSeries(series(over), "web", "deployment-frequency");
+    expect(parse({ bucket_ms: 0 })).toBeNull();
+    expect(parse({ bucket_ms: -1 })).toBeNull();
+    expect(parse({ bucket_ms: "604800000" })).toBeNull();
+  });
+
+  test("rejects points that are not an array or contain a non-object", () => {
+    const parse = (over: Record<string, unknown>) =>
+      parseStatsSeries(series(over), "web", "deployment-frequency");
+    expect(parse({ points: "none" })).toBeNull();
+    expect(parse({ points: [point(0), "bad"] })).toBeNull();
+  });
+
+  test("rejects a point whose unit or sample is malformed", () => {
+    const parse = (over: Record<string, unknown>) =>
+      parseStatsSeries(series({ points: [point(0, over)] }), "web", "deployment-frequency");
+    expect(parse({ unit: null })).toBeNull();
+    expect(parse({ sample: -3 })).toBeNull();
   });
 
   test("does not pass points through", () => {
