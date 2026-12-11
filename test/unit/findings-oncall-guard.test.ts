@@ -233,6 +233,27 @@ describe("oncallFindingsFrom", () => {
     expect(oncallFindingsFrom(mutate(fn))).toBeUndefined();
   });
 
+  // [name, holder of the member, member, bad value]; the holder is looked up from the brief.
+  it.each<[string, "root" | "onCallNow" | "change" | "ciRun", string, unknown]>([
+    ["shifts is not an array", "onCallNow", "shifts", "x"],
+    ["a shift is malformed", "onCallNow", "shifts", [{}]],
+    ["sources is not an array", "onCallNow", "sources", {}],
+    ["messages is not an array", "root", "messages", {}],
+    ["a message is malformed", "root", "messages", [{ id: 1 }]],
+    ["priorIncidents is not an array", "root", "priorIncidents", "x"],
+    ["a prior incident is malformed", "root", "priorIncidents", [{}]],
+    ["change is not an object", "root", "change", 5],
+    ["change counts are not numbers", "change", "additions", "3"],
+    ["ciRun is not an object", "root", "ciRun", "x"],
+    ["ciRun conclusion is not a string", "ciRun", "conclusion", 1],
+  ])("rejects a malformed lane member: %s", (_name, holder, member, bad) => {
+    const brief = mutate((b) => {
+      const target = holder === "root" ? b : o(b[holder]);
+      target[member] = bad;
+    });
+    expect(oncallFindingsFrom(brief)).toBeUndefined();
+  });
+
   it.each([
     ["full", validBrief],
     ["all-null", allNullBrief],
