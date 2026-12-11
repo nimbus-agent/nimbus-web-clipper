@@ -281,7 +281,8 @@ function renderPrior(doc: Document, f: OncallFindings, nowMs: number): HTMLEleme
   const total = f.counts.priorIncidents;
   // Saturated against the WIRE list, never the three shown: see this file's header.
   const saturated = total > f.priorIncidents.length;
-  const box = group(doc, `${title} · ${saturated ? `at least ${total}` : total}`);
+  const shownTotal = saturated ? `at least ${total}` : String(total);
+  const box = group(doc, `${title} · ${shownTotal}`);
   if (total === 0) {
     box.append(renderEmptyLine(doc, "No earlier incidents on this service."));
   } else {

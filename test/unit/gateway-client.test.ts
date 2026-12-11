@@ -1430,7 +1430,7 @@ describe("getConnectors", () => {
       // CONNECTORS_TIMEOUT_MS is 2_000; well past it, the body read must have
       // been cut off and resolved to the documented null fallback.
       await vi.advanceTimersByTimeAsync(2_000);
-      expect(outcome).toEqual(null);
+      expect(outcome).toBeNull();
     } finally {
       vi.useRealTimers();
     }
