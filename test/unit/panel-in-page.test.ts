@@ -5731,7 +5731,7 @@ describe("panel intents", () => {
   });
 });
 
-describe("the panel body's three permanent hosts (Phase 1.1)", () => {
+describe("the panel body's four permanent hosts (Phase 1.1, N8.1)", () => {
   const PR482 = {
     ok: true,
     product: "github",
@@ -5758,9 +5758,11 @@ describe("the panel body's three permanent hosts (Phase 1.1)", () => {
   }
 
   let preflights = 0;
+  let prereviews = 0;
 
   async function mountOn(path: string): Promise<ShadowRoot> {
     preflights = 0;
+    prereviews = 0;
     harness.sendMessage.mockImplementation(async (message: unknown) => {
       const m = message as { kind?: string; pageUrl?: string };
       if (m.kind === "resolve") {
@@ -5777,6 +5779,10 @@ describe("the panel body's three permanent hosts (Phase 1.1)", () => {
       if (m.kind === "deploy-preflight") {
         preflights += 1;
         return { kind: "deploy-preflight", ok: false, reason: "unreachable" };
+      }
+      if (m.kind === "prereview") {
+        prereviews += 1;
+        return { kind: "prereview", ok: false, reason: "server_error" };
       }
       return { kind: "related", ok: true, items: [] };
     });
@@ -5811,11 +5817,11 @@ describe("the panel body's three permanent hosts (Phase 1.1)", () => {
     vi.useRealTimers();
   });
 
-  it("keeps the same three hosts through repaints and a re-read", async () => {
+  it("keeps the same four hosts through repaints and a re-read", async () => {
     const root = await mountOn("/acme/web/pull/482");
     const body = bodyOf(root);
     const hosts = [...body.children];
-    expect(hosts).toHaveLength(3);
+    expect(hosts).toHaveLength(4);
     expect(hosts[0]?.classList.contains("nimbus-related__shell")).toBe(true);
 
     window.history.pushState({}, "", "/acme/web/issues/9");
@@ -5846,9 +5852,26 @@ describe("the panel body's three permanent hosts (Phase 1.1)", () => {
     await vi.waitFor(() => expect(deployHost.textContent).not.toBe(""));
   });
 
+  it("mounts the pre-review host on a PR, clears it elsewhere, and re-asks on the way back", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    const body = bodyOf(root);
+    const prereviewHost = body.children[2] as HTMLElement;
+    await vi.waitFor(() => expect(prereviewHost.textContent).toContain("Pre-review"));
+    expect(prereviews).toBe(1);
+
+    await rereadTo(root, "/acme/web/issues/9");
+    expect(body.children[2]).toBe(prereviewHost);
+    expect(prereviewHost.childNodes).toHaveLength(0);
+    expect(prereviews).toBe(1);
+
+    await rereadTo(root, "/acme/web/pull/482");
+    await vi.waitFor(() => expect(prereviews).toBe(2));
+    expect(body.children[2]).toBe(prereviewHost);
+  });
+
   it("a control in the ask host keeps its focus and value through a repaint", async () => {
     const root = await mountOn("/acme/web/pull/482");
-    const askHost = bodyOf(root).children[2] as HTMLElement;
+    const askHost = bodyOf(root).children[3] as HTMLElement;
     const input = document.createElement("input");
     askHost.append(input);
     input.value = "half a question";
@@ -5933,7 +5956,7 @@ describe("Ask about this page, in the panel (Phase 1.1)", () => {
   }
 
   function askHost(root: ShadowRoot): HTMLElement {
-    const host = root.querySelector<HTMLElement>(".nimbus-related__body")?.children[2];
+    const host = root.querySelector<HTMLElement>(".nimbus-related__body")?.children[3];
     if (!(host instanceof HTMLElement)) throw new Error("ask host not found");
     return host;
   }

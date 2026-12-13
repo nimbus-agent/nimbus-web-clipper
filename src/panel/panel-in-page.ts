@@ -70,6 +70,8 @@ import {
   renderLaneBody,
   renderShell,
 } from "./panel-view.ts";
+import { PREREVIEW_CSS } from "./prereview/prereview-css.ts";
+import { mountPrereviewSection, unmountPrereviewSection } from "./prereview/prereview-section.ts";
 
 const HOST_ID = PANEL_HOST_ID;
 
@@ -311,6 +313,7 @@ const STYLES = `
 .nimbus-related__fetch-cancel { background: var(--nimbus-border); color: var(--nimbus-fg); }
 ${FINDINGS_CSS}
 ${DEPLOY_CSS}
+${PREREVIEW_CSS}
 ${ASK_CSS}
 `;
 
@@ -506,9 +509,9 @@ function createPanel(
 } {
   let header: HeaderState = { kind: "loading" };
   /**
-   * The body is THREE permanent hosts, appended once here and never moved:
+   * The body is FOUR permanent hosts, appended once here and never moved:
    * `shellHost` (the header and lanes — the only one `paint()` rebuilds),
-   * `deployHost` and `askHost` (Phase 1.1). A repaint replaces the shell's
+   * `deployHost`, `prereviewHost` (N8.1) and `askHost` (Phase 1.1). A repaint replaces the shell's
    * children and nothing else, so the deploy section and the ask section stay
    * connected — a half-typed question keeps its value, focus and IME
    * composition through every lane poll.
@@ -518,13 +521,15 @@ function createPanel(
    * would re-ask on every tick. Bare here on purpose: the section classes and
    * fills it (`.nimbus-deploy-section`, deploy-section.ts), so its title and
    * insets live beside its own CSS rather than here. Off a deploy surface it is
-   * emptied with `unmountDeploySection`, never removed.
+   * emptied with `unmountDeploySection`, never removed. `prereviewHost` is
+   * the same arrangement for prereview-section.ts, on pull-request pages only.
    */
   const shellHost = document.createElement("div");
   shellHost.className = "nimbus-related__shell";
   const deployHost = document.createElement("div");
+  const prereviewHost = document.createElement("div");
   const askHost = document.createElement("div");
-  body.append(shellHost, deployHost, askHost);
+  body.append(shellHost, deployHost, prereviewHost, askHost);
   /**
    * The page this panel describes, captured ONCE at mount.
    *
@@ -1398,6 +1403,33 @@ function createPanel(
     unmountDeploySection(deployHost);
   }
 
+  /** `paint`'s pre-review step, beside `syncDeploySection` and extracted for the
+   *  same reason: mounted on a pull-request page, unmounted anywhere else. The
+   *  section keys itself by origin/product/ref, so a PR's own tabs do not
+   *  re-ask; `pinnedUrl` is only what the request carries. */
+  function syncPrereviewSection(shown: HeaderState): void {
+    if (
+      pinnedRecognition?.ok === true &&
+      pinnedRecognition.origin !== undefined &&
+      pinnedRecognition.kind === "pr"
+    ) {
+      const itemId = shownItemId(shown);
+      mountPrereviewSection(
+        prereviewHost,
+        {
+          origin: pinnedRecognition.origin,
+          product: pinnedRecognition.product,
+          ref: pinnedRecognition.ref,
+          pageUrl: pinnedUrl,
+          ...(itemId === undefined ? {} : { itemId }),
+        },
+        sendToWorker,
+      );
+      return;
+    }
+    unmountPrereviewSection(prereviewHost);
+  }
+
   function paint(): void {
     readOpenState();
     // One timestamp for this whole repaint, not a different one per lane —
@@ -1488,6 +1520,7 @@ function createPanel(
     );
     attachLaneToggles();
     syncDeploySection(shown);
+    syncPrereviewSection(shown);
     restoreFocus();
   }
 

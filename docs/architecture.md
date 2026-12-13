@@ -3137,14 +3137,20 @@ is released). Until then the mount-time focus on the close button stands.
 | `deploy` | the deploy heading, `tabIndex = -1`: it has no control while it reads "Checking deploy readiness..." |
 | any fallback above | the header (`.nimbus-related__heading`, also `tabIndex = -1`) |
 
-**The panel body is three permanent hosts.** `createPanel` appends `shellHost`
-(header and lanes), `deployHost` and `askHost` to the body once, and nothing moves
-them again. `paint()` rebuilds only `shellHost`; `syncDeploySection` mounts the
+**The panel body is four permanent hosts.** `createPanel` appends `shellHost`
+(header and lanes), `deployHost`, `prereviewHost` and `askHost` to the body once,
+and nothing moves them again. `paint()` rebuilds only `shellHost`; `syncDeploySection` mounts the
 deploy section into `deployHost` on a deploy surface and `unmountDeploySection`
 empties it anywhere else (deleting the section's idempotency key and mount token, so
 a same-ctx return re-asks and a late bind from the old mount renders nothing). The
 ask section (Phase 1.1) lives in `askHost`, so a lane poll never disconnects a
 half-typed question: its value, focus and IME composition survive every repaint.
+`syncPrereviewSection` does the same for the Pre-review section (N8.1) in
+`prereviewHost`, on pull-request pages only. Its key is origin/product/ref — not
+the page URL, so a PR's `/files` tab does not re-ask — and a silent outcome (an
+old gateway, a dismissed scope hint) empties the host but keeps the key, so the
+next repaint does not ask again. It re-asks once, when a `not_indexed` answer to
+an ask sent without an item id is followed by a header that now names one.
 
 **The focus keeper in `paint()`.** `paint()` rebuilds the shell, which drops focus
 from whatever held it, and an answer repainting a moment after an intent would
