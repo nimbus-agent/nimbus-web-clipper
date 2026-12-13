@@ -1618,13 +1618,9 @@ function routePrereview(message: unknown, respond: Respond): Routed {
     return true;
   }
   if (isPrereviewDismissRequest(message)) {
-    // The handler folds a failed write into `ok: false` itself; this `.catch`
-    // is the same answer for anything else that rejects.
-    handlePrereviewDismiss(prereviewDeps)
-      .then(respond)
-      .catch(() => {
-        respond({ kind: "prereview-dismiss", ok: false });
-      });
+    // No `.catch`: `handlePrereviewDismiss` never rejects — it folds a failed
+    // write into `ok: false` itself, so a catch arm here could never run.
+    void handlePrereviewDismiss(prereviewDeps).then(respond);
     return true;
   }
   return null;

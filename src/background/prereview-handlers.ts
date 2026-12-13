@@ -61,7 +61,8 @@ export async function handlePrereview(
       kind: "prereview",
       ok: false,
       reason: "insufficient_scope",
-      dismissed: await deps.isHintDismissed(),
+      // An unreadable pref shows the hint — the fail-safe — never server_error.
+      dismissed: await deps.isHintDismissed().catch(() => false),
       // `exactOptionalPropertyTypes`: absent, never an explicit `undefined`.
       ...(gap === undefined ? {} : { scopeGap: gap }),
     };

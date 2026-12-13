@@ -251,21 +251,35 @@ const COUNT_KEYS = [
   "areasThinHistory",
   "findingsCut",
   "reviewsMatched",
-] as const;
+] as const satisfies readonly (keyof PrereviewCounts)[];
 
+type CountKey = (typeof COUNT_KEYS)[number];
+
+function hasCounts(
+  v: Record<string, unknown>,
+): v is Record<string, unknown> & Record<CountKey, number> {
+  return COUNT_KEYS.every((key) => num(v[key]));
+}
+
+/**
+ * Rebuilt as an explicit literal — never the caller's object — so the compiler
+ * holds both directions: the literal must name every `PrereviewCounts` key, and
+ * a key read here is a `number` only if `COUNT_KEYS` lists (and so checks) it.
+ */
 function parseCounts(v: unknown): PrereviewCounts | null {
-  if (!isObject(v)) {
+  if (!isObject(v) || !hasCounts(v)) {
     return null;
   }
-  const out: Record<string, number> = {};
-  for (const key of COUNT_KEYS) {
-    const n = v[key];
-    if (!num(n)) {
-      return null;
-    }
-    out[key] = n;
-  }
-  return out as PrereviewCounts;
+  return {
+    historyUsed: v.historyUsed,
+    historyNoCoverage: v.historyNoCoverage,
+    historyTruncated: v.historyTruncated,
+    areasTotal: v.areasTotal,
+    areasCut: v.areasCut,
+    areasThinHistory: v.areasThinHistory,
+    findingsCut: v.findingsCut,
+    reviewsMatched: v.reviewsMatched,
+  };
 }
 
 /** Validate and rebuild a `pr_prereview` brief; null when anything is off. */

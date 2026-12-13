@@ -143,6 +143,24 @@ describe("handlePrereview", () => {
     expect(Object.hasOwn(res, "scopeGap")).toBe(false);
   });
 
+  test("an unreadable dismissal pref shows the hint, never server_error", async () => {
+    const d = deps({
+      isHintDismissed: async () => {
+        throw new Error("storage");
+      },
+      post: vi.fn(
+        async (): Promise<PrereviewClientResult> => ({ ok: false, reason: "insufficient_scope" }),
+      ),
+    });
+    const res = await handlePrereview({ kind: "prereview", pageUrl: PR_URL }, d);
+    expect(res).toEqual({
+      kind: "prereview",
+      ok: false,
+      reason: "insufficient_scope",
+      dismissed: false,
+    });
+  });
+
   test("a rejecting post → server_error", async () => {
     const d = deps({
       post: vi.fn(async (): Promise<PrereviewClientResult> => {

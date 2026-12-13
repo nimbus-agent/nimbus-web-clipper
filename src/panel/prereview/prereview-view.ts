@@ -67,7 +67,9 @@ function coChangeRow(doc: Document, c: PrereviewCoChange): HTMLElement {
   li.className = "nimbus-prereview__cochange";
   const companion = c.companionKind === "directory" ? `${c.companion}/` : c.companion;
   li.append(
-    `In ${c.count} of ${c.cohort} merged PRs that changed ${areaLabel(c.area)}, ${companion} also changed.`,
+    // Every co-change the gateway sends is a MISSING companion: the gateway drops
+    // the pairs this PR already completes.
+    `In ${c.count} of ${c.cohort} merged PRs that changed ${areaLabel(c.area)}, ${companion} also changed. This pull request does not change it.`,
   );
   if (c.examples.length > 0) {
     li.append(" Examples: ");
@@ -105,10 +107,11 @@ function renderCoChanges(doc: Document, brief: PrereviewBrief): HTMLElement {
       ),
     );
   } else if (brief.coChanges.length === 0 && brief.counts.areasThinHistory > 0) {
+    const { areasThinHistory, areasTotal } = brief.counts;
     box.append(
       renderEmptyLine(
         doc,
-        "There was too little history in the areas this PR touches to find a co-change pattern.",
+        `No co-change pattern met the threshold; ${areasThinHistory} of ${areasTotal} areas had too little history to judge.`,
       ),
     );
   } else if (brief.coChanges.length === 0) {
@@ -138,8 +141,10 @@ function capBody(body: string): string {
   return `${cut}…`;
 }
 
-function utcDate(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
+/** The UTC day, or null for a time `Date` cannot represent (|ms| > 8.64e15). */
+function utcDate(ms: number): string | null {
+  const d = new Date(ms);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString().slice(0, 10);
 }
 
 function reviewNote(doc: Document, n: PrereviewReviewNote): HTMLElement {
@@ -148,7 +153,11 @@ function reviewNote(doc: Document, n: PrereviewReviewNote): HTMLElement {
   const head = doc.createElement("p");
   head.className = "nimbus-prereview__note-head";
   const state = n.state === "CHANGES_REQUESTED" ? "changes requested" : "commented";
-  head.append(findingLink(doc, n.pr.title, n.pr.url), ` — ${state} on ${utcDate(n.reviewedAtMs)}`);
+  const day = utcDate(n.reviewedAtMs);
+  head.append(
+    findingLink(doc, n.pr.title, n.pr.url),
+    day === null ? ` — ${state}` : ` — ${state} on ${day}`,
+  );
   li.append(head, para(doc, "nimbus-prereview__note-body", capBody(n.body)));
   return li;
 }

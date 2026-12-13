@@ -104,9 +104,26 @@ describe("renderPrereviewBrief — co-changes", () => {
       brief((b) => {
         b.coChanges = [];
         b.counts.areasThinHistory = 2;
+        b.counts.areasTotal = 5;
       }),
     );
-    expect(text(el)).toContain("too little history");
+    expect(text(el)).toContain(
+      "No co-change pattern met the threshold; 2 of 5 areas had too little history to judge.",
+    );
+  });
+
+  test("a truncated file list wins over thin history", () => {
+    const el = renderPrereviewBrief(
+      document,
+      brief((b) => {
+        b.target.filesCovered = true;
+        b.target.filesTruncated = true;
+        b.counts.areasThinHistory = 2;
+        b.coChanges = [];
+      }),
+    );
+    expect(text(el)).toContain("incomplete");
+    expect(text(el)).not.toContain("too little history");
   });
 
   test("empty otherwise: no pattern met the threshold", () => {
@@ -123,7 +140,7 @@ describe("renderPrereviewBrief — co-changes", () => {
     const el = renderPrereviewBrief(document, brief());
     const row = el.querySelector(".nimbus-prereview__cochange");
     expect(text(row as HTMLElement)).toContain(
-      "In 4 of 6 merged PRs that changed the repository root, docs/ also changed",
+      "In 4 of 6 merged PRs that changed the repository root, docs/ also changed. This pull request does not change it. Examples: ",
     );
   });
 
@@ -138,7 +155,9 @@ describe("renderPrereviewBrief — co-changes", () => {
         row.companionKind = "file";
       }),
     );
-    expect(text(el)).toContain("changed src/cache/, src/cache.test.ts also changed");
+    expect(text(el)).toContain(
+      "changed src/cache/, src/cache.test.ts also changed. This pull request does not change it.",
+    );
   });
 
   test("an example PR with an https url is a link", () => {
@@ -197,6 +216,21 @@ describe("renderPrereviewBrief — review notes", () => {
     expect(text(first)).toContain("Please rename this helper.");
     expect(text(notes[1] as HTMLElement)).toContain("commented");
     expect((notes[1] as HTMLElement).querySelector("a")).toBeNull();
+  });
+
+  test("a date that cannot be formatted does not throw; the note renders without it", () => {
+    const el = renderPrereviewBrief(
+      document,
+      brief((b) => {
+        const n = b.reviewNotes?.[0];
+        if (n === undefined) throw new Error("fixture");
+        n.reviewedAtMs = 1e20;
+      }),
+    );
+    const head = text(el.querySelector(".nimbus-prereview__note-head") as HTMLElement);
+    expect(head).toContain("changes requested");
+    expect(head).not.toContain(" on ");
+    expect(text(el)).toContain("Please rename this helper.");
   });
 
   test("a long body is collapsed and capped with an ellipsis", () => {
