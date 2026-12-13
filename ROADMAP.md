@@ -5,8 +5,8 @@
 > is in [`docs/architecture.md`](./docs/architecture.md); why the extension exists
 > is in the [README](./README.md#vision).
 >
-> **Checked against** the Nimbus gateway's `main` at commit `b8933dfbc`
-> (2026-11-30): its HTTP routes (`packages/gateway/src/ipc/http-route-auth.ts`),
+> **Checked against** the Nimbus gateway's `main` at commit `34e802369`
+> (2026-12-13): its HTTP routes (`packages/gateway/src/ipc/http-route-auth.ts`),
 > the agents it serves over HTTP (`EXTERNAL_EXCLUDED_AGENT_METHODS` in
 > `ipc/agents-rpc.ts`) and its phase order (`docs/roadmap.md` § Build order).
 > Re-check those three before trusting a cell below.
@@ -37,7 +37,8 @@ item here.
 1. **[The coverage map](#the-coverage-map)** lists the gateway's capabilities,
    grouped by what a person is trying to do, and whether the browser reaches each.
 2. **[Phase 1](#phase-1--todays-gateway-fully-reachable)** closes every gap the
-   gateway already serves over HTTP — empty today, because every one is closed.
+   gateway already serves over HTTP. Its one open item today, N8.5, stays filed
+   under its gateway phase so it keeps its number.
 3. **Phases N7, N8, …** follow the open phases of the Nimbus roadmap, in its
    build order, and carry **its** phase numbers (`N8` is the browser side of Nimbus
    Phase 8). When Nimbus renumbers, these follow.
@@ -84,8 +85,9 @@ browser user would otherwise switch to, where one exists.
 | Search the index | `nimbus search` | none (`GET /v1/items` is browse-only and `data`-scoped) | [needs a route](#upstream-asks) |
 | What teammates have been doing | `nimbus huddle` | `POST /v1/agents/huddle` (`agents`) | ✅ palette |
 | Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
-| Pre-review brief on a pull request | `nimbus pre-review` | none | [N8](#phase-n8--engineering-excellence) |
-| Incident record on an alert page | `nimbus incident …` | none | [N8](#phase-n8--engineering-excellence) |
+| Pre-review brief on a pull request | `nimbus pre-review` | `POST /v1/prereview` (`prereview`) | ✅ panel section |
+| How your services are doing, in one brief | `nimbus excellence` | `POST /v1/agents/excellence` (`agents`) | reachable → [N8.5](#n85-excellence-as-a-service-lane--reachable) |
+| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`data`) | needs a scope → [N8.2](#n82-incident-records-on-alert-pages--needs-a-scope) |
 
 ### Save
 
@@ -150,8 +152,11 @@ owner-scoped by construction). They are not gaps this roadmap can close.
 *Every item here is `reachable`: the route is served today under a scope the
 client already holds.*
 
-Nothing is left here: every capability the gateway serves today under a scope
-the client holds is reached from the browser (the coverage map above).
+One item is open, filed under its gateway phase so it keeps its number:
+[N8.5 `excellence` as a service lane](#n85-excellence-as-a-service-lane--reachable),
+served since Nimbus#2274 under the `agents` scope this client already holds. Every
+other capability the gateway serves today under a scope the client holds is
+reached from the browser (the coverage map above).
 
 ## Phases that follow the gateway
 
@@ -167,8 +172,8 @@ Nimbus phases with nothing for the browser, and why:
 
 | Nimbus phase | Why nothing here |
 | --- | --- |
-| 9 · Desktop Distribution | Signed installers; no new gateway capability. |
-| 11 · Compliance Receipts | `nimbus compliance bundle` and `nimbus dsr` produce terminal-side artefacts. |
+| 9 · Desktop Distribution | Installers (closed upstream 2026-12-13, unsigned); no new gateway capability. |
+| 11 · Compliance Receipts | `nimbus compliance bundle` and `nimbus dsr` produce terminal-side artefacts. Deferred upstream (2026-12-13) until users ask for it. |
 | 14 · Agent Evolution / AI v2 | Multimodal, sandbox, computer use and fine-tuning run locally. |
 | 16 · Sovereign Mesh | Device sync, hardware keys and identity. |
 | 18 · Mobile Companion | Its own apps and pairing; unrelated to the extension. |
@@ -190,28 +195,21 @@ Nimbus phases with nothing for the browser, and why:
 
 ## Phase N8 — Engineering Excellence
 
-*Nimbus Phase 8 is the one gateway phase with rows written for this extension:
-Wave 7, "Contextual Surfaces (HTTP reads for the browser extension)".*
+*Nimbus Phase 8 (complete upstream 2026-12-02) is the one gateway phase with rows
+written for this extension: Wave 7, "Contextual Surfaces (HTTP reads for the
+browser extension)". Its pre-review read shipped here as N8.1 (see the
+changelog).*
 
-### N8.1 Pre-review brief on pull-request pages · needs a route
-> **What** On a pull request, a pre-review brief: files that usually change
-> together with this one, and the owner's own past review notes on this
-> repository.
-> **Why** The review starts on the PR page; today the brief lives only in
-> `nimbus pre-review`.
-> **Approach** Once the route exists it is an agent lane like `oncall`. Nothing
-> is posted to the pull request.
-> **Depends** Nimbus Phase 8 Wave 7, *Pre-review over HTTP*:
-> `POST /v1/agents/prereview` under the `agents` scope. The brief exists upstream
-> as the local-socket `prreview.*` calls, not yet as an `agents.*` method.
-
-### N8.2 Incident records on alert pages · needs a route
+### N8.2 Incident records on alert pages · needs a scope
 > **What** On an alert or incident page, the gateway's assembled incident record:
 > the timeline, the change and chat lanes, and the ranked cascade.
 > **Approach** Read-only: viewing a record is the most this client does with
 > one. Remediation stays at the terminal.
-> **Depends** Nimbus Phase 8 Wave 7, *Incident records over HTTP* — design-first,
-> scope to be decided. Do not build against a guessed route.
+> **Depends** Shipped upstream in Nimbus#2260 (gateway v11.25.0) as
+> `GET /v1/incidents?url=` under the **`data`** scope, which this client declines
+> ([Non-goals](#non-goals)). Whether to revisit that decision for this one read,
+> or to ask for a narrower incident read instead ([Upstream asks](#upstream-asks)),
+> is the owner's call when N8.2 comes up.
 
 ### N8.3 Feature-flag pages · needs a route
 > **What** Recognise a flag page in LaunchDarkly, Split.io, Unleash, Statsig or
@@ -229,13 +227,13 @@ Wave 7, "Contextual Surfaces (HTTP reads for the browser extension)".*
 > **Depends** Nimbus Phase 8's *Backstage* row and a read route. The repo-to-service
 > half already exists (`GET /v1/services/resolve`).
 
-### N8.5 `excellence` as a service lane · needs a route (maybe)
+### N8.5 `excellence` as a service lane · reachable
 > **What** On a service page, `nimbus excellence`'s brief: the catalog entry, DORA,
 > flags and recent deploy and incident activity, in one answer.
-> **Depends** Nimbus Phase 8's *`nimbus excellence` built-in agent*. If it ships as
-> an `agents.*` method that the gateway does not exclude from HTTP, it is
-> `reachable` through `POST /v1/agents/{agent}` the day it lands — check
-> `GET /v1/agents`.
+> **Depends** Nothing upstream: `agents.excellence` shipped in Nimbus#2274 and is
+> not in `EXTERNAL_EXCLUDED_AGENT_METHODS`, so it is served through
+> `POST /v1/agents/excellence` under the `agents` scope this client already
+> requests. Offer it only when `GET /v1/agents` publishes it, like every lane.
 
 ## Phase N12 — Security Engineering
 
@@ -298,8 +296,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 
 | Ask | What the browser would do | Nimbus phase | Nimbus row? |
 | --- | --- | --- | --- |
-| `POST /v1/agents/prereview` | N8.1 | 8, Wave 7 | yes |
-| An incident-record read | N8.2 | 8, Wave 7 | yes (design-first) |
+| A narrower incident read instead of `data` | N8.2 — the record behind an alert page without the `data` scope `GET /v1/incidents` sits under today | 8, Wave 7 (proposed) | **no** — the route shipped in Nimbus#2260, under `data` |
 | `nimbus ask` over HTTP | A free-form question, scoped to the page by default | 8, Wave 7 (proposed) | **no** |
 | A text search over the index | Search from the toolbar; "continue reading" resurfacing | 8, Wave 7 (proposed) | **no** |
 | A read of pending suggestions and approvals | Show what is waiting, approved at the terminal | 8, Wave 7 (proposed) | **no** |
@@ -348,9 +345,10 @@ stitched clip. A single stitched clip was deliberately not built.*
   clip. Upgrades to the gateway's suggestions when the ingest ask above lands.
 
 ### Ecosystem
-- **Move the on-call answer type into the SDK** — `@nimbus-dev/sdk` has no
-  `OncallBrief`, so `findings-guards.ts` mirrors the gateway's type by hand. Move
-  it upstream, then replace the local projection with the SDK type.
+- **Move the on-call and pre-review answer types into the SDK** —
+  `@nimbus-dev/sdk` has no `OncallBrief` and no `PrereviewBrief`, so
+  `findings-guards.ts` and `src/shared/prereview.ts` mirror the gateway's types by
+  hand. Move them upstream, then replace the local copies with the SDK types.
 - **Adopt an SDK gateway client** — replace `gateway-client.ts`, `handlers.ts` and
   `connection-store.ts` with SDK calls, identical behaviour. Waits on a
   browser-capable HTTP client in the Nimbus SDK, which its roadmap does not carry

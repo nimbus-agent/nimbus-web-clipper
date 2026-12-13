@@ -108,6 +108,7 @@ in a node environment.
                     │  POST /v1/agents/{agent} · GET /v1/agents/runs/{id} · GET /v1/agents
                     │  /v1/briefs (5 routes) · /v1/egress (4 reads)
                     │  GET  /v1/services/resolve
+                    │  POST /v1/prereview  ← a read over POST, `prereview` scope
                     │  GET  /v1/health · /v1/connectors              ← public, no token
                     │  GET  /v1/preflight/deploy                     ← public, no token
                     │  GET  /v1/items/{id}          ← sent tokenless; `data` scope since v10.0.0
@@ -130,8 +131,9 @@ check that constant rather than this diagram when the two could disagree.
   `toast` (result feedback) view.
 - **`src/panel/`** — the other injected surfaces: the related-items + agent-lane
   panel (`panel-in-page.ts`, pure `panel-view.ts`) with its per-lane findings
-  renderers (`findings/`, Phase C8) and its deploy-readiness section (`deploy/`,
-  Phase C10), and the ambient cue (`cue-in-page.ts`, pure `cue-view.ts`).
+  renderers (`findings/`, Phase C8), its deploy-readiness section (`deploy/`,
+  Phase C10) and its Pre-review section (`prereview/`, N8.1), and the ambient
+  cue (`cue-in-page.ts`, pure `cue-view.ts`).
 - **`src/popup/`**, **`src/options/`** — the toolbar popup (clip / clip-selection
   + tags + status + queue view, plus the never-clip-twice line: on open it sends
   one `clip-lookup` that the worker answers — for a valid http(s) URL on a
@@ -1634,8 +1636,10 @@ nothing"); a global "some lane is existence-required" test would break that.
 `offeredLanes` itself never applies `LANE_RULES`, so on `issue` an unavailable
 roster still lists `oncall`; `lanesFor` drops it there.
 
-**The brief type is local, the one exception to the SDK seam.** Every other
-lane takes its answer type from `@nimbus-dev/sdk`; the SDK has no `OncallBrief`.
+**The brief type is local, the one lane that is an exception to the SDK seam.**
+Every other lane takes its answer type from `@nimbus-dev/sdk`; the SDK has no
+`OncallBrief`. (The Pre-review section's `PrereviewBrief` is the other
+hand-mirrored type, and not a lane — see [Pre-review (N8.1)](#pre-review-n81).)
 `OncallFindings` (`src/shared/findings.ts`) is therefore a *projection* of only
 what the renderer reads, validated by a guard in `findings-guards.ts` that
 checks closed unions (`status`, `reason`, `source`) against literal arrays and
@@ -2607,6 +2611,90 @@ complexity ceiling. A service id in `?service=` is honoured even when no
 binding names it: a binding is a convenience for the picker, not a permission,
 and the gateway answers an unknown service with `unknown_service`.
 
+## Pre-review (N8.1)
+
+On a recognised `pr` page the panel shows a **Pre-review** section: files that
+usually change together with this PR's files (each with its example PRs linked),
+the owner's own past review notes on the repository and the terms those reviews
+keep raising, how big this PR is in **lines** against comparable merged PRs, and
+the brief's gaps. It reads `POST /v1/prereview { url }` (Nimbus#2260, gateway
+v11.25.0), loads on its own when the panel mounts, like deploy readiness, and
+renders the **typed** `brief`, never the gateway's `markdown` field — a markdown
+→ HTML path in a page DOM is an XSS surface this client has never had, and it
+would lose the links. Nothing is posted to the pull request. Where it lives:
+`src/background/prereview-client.ts` / `prereview-handlers.ts` /
+`prereview-pref.ts`, `src/shared/prereview.ts`, and `src/panel/prereview/`
+(controller, pure view, CSS) mounted into the panel's `prereviewHost` (see
+"The panel body is four permanent hosts" in [The command palette (3.1)](#the-command-palette-31)).
+
+**A section, not a lane — for the same reasons deploy readiness is one.**
+Pre-review is not an `agents.*` method, is not in the `GET /v1/agents` roster,
+and answers synchronously with no run id. Making it a lane would need a roster
+exemption and a fabricated run, exactly the cost
+[Deploy readiness is a section, not a lane](#deploy-readiness-is-a-section-not-a-lane)
+already declined.
+
+**Its own scope, not `agents`.** The gateway puts the route under a `prereview`
+scope because the brief quotes the owner's own past review text — more personal
+than an agent's answer about a page. It is a read over POST like
+`/v1/clips/related`, not an I13 write. `prereview` is not in the gateway's
+`LEGACY_SCOPES`, so no browser holds it until the owner runs
+`nimbus clip scopes <label> --set …,prereview`. The client never asks for it at
+pairing time; it only explains the gap: a 403 goes through the shared
+`scopeRefusal` + `withLabel` steps, and the section shows one quiet line,
+"Pre-review needs a separate grant.", with the pasteable command behind a
+disclosure.
+
+**A 404 is two different answers, told apart by the body.** A current gateway
+answers a miss as JSON `{ error: "unresolved", reason, detail }` — `404
+not_indexed`, `409 ambiguous`, `422 not_a_pr`, `400 unresolvable_url` — and the
+section turns each into plain words (`not_indexed` names
+`nimbus connector sync <service>`). A gateway older than v11.25.0 answers the
+route with a plain 404 and no such body: `unsupported`, and the section renders
+**nothing** — no heading, no error. There is no version floor; the route's
+presence is the capability signal, as for `resolve-file` and `resolve-ids`. An
+`unresolved` body whose `reason` is outside the four is `malformed`, never a
+widened `string`. The client's route-specific arms (`unresolved`, 429) run before
+the shared `scopedRouteFailure`, which is called last, and a body that stalls
+past `PREREVIEW_TIMEOUT_MS` (10 s, like deploy readiness) is detected by
+`signal.aborted` after `readJson` and reads `timeout`, not `malformed`.
+
+**The worker re-recognises the page.** The panel's `prereview` message carries
+only `pageUrl`. `handlePrereview` re-runs `recognise(pageUrl, origins)` and only
+a `pr` recognition reaches the gateway — and what it sends is that recognition's
+`resolveUrl`, never the content script's raw URL; anything else answers
+`not_a_pr_page` with no request, and the section stays silent. This is the same
+gate `handleResolve`, `handleFetch` and the agent lanes apply.
+
+**The brief type is mirrored by hand.** `PrereviewBrief` is gateway-local
+upstream (`packages/gateway/src/agents/_lib/prreview-types.ts`); the SDK carries
+nothing for it. `src/shared/prereview.ts` copies it field for field and
+`parsePrereviewBrief` validates every field the view reads, rebuilds the object
+instead of passing the input through, and requires `kind: "pr_prereview"` and
+`agentVersion: 1` — an unknown version is `malformed`, not best effort. `GapNote`
+still comes type-only through `findings.ts`, validated with `gapNotesFrom`, so
+the SDK keeps one import site. It is the second hand-mirrored type after
+`oncall`'s; moving both into the SDK is a `ROADMAP.md` ecosystem item.
+
+**Untrusted text, linked only through the link rule.** Review-note bodies are
+set with `textContent`, whitespace-collapsed and capped at `PREREVIEW_NOTE_MAX`
+(280 characters, ending in `…`). PR URLs go through `findingLink`
+([What can be linked, and what cannot](#what-can-be-linked-and-what-cannot-46)):
+`null` or a non-http(s) URL is plain text. A thin answer says it is thin: a PR
+whose files are not indexed, or whose file list was truncated, never reads as
+"no co-changes".
+
+**Dismissal suppresses the rendering, never the request.** "Don't show this
+again" on the scope line sends `prereview-dismiss`; the worker owns the flag
+(`prereview-pref.ts`, default and fail-safe *not* dismissed, so an unreadable
+value shows the hint) and the `insufficient_scope` reply carries `dismissed`, so
+the panel never touches storage. The request is still sent on every mount, so a
+scope granted later shows the brief with no extra step. Only the scope refusal
+is suppressible — a granted pre-review that then misses, times out or comes back
+malformed still says so. Options' trust stage has
+`#prereview-hint-toggle` ("Explain when pre-review needs a separate grant") to
+bring the hint back.
+
 ## Research briefs
 
 One question across several tabs you have open, answered by the gateway reading
@@ -3148,7 +3236,8 @@ half-typed question: its value, focus and IME composition survive every repaint.
 `syncPrereviewSection` does the same for the Pre-review section (N8.1) in
 `prereviewHost`, on pull-request pages only. Its key is origin/product/ref — not
 the page URL, so a PR's `/files` tab does not re-ask — and a silent outcome (an
-old gateway, a dismissed scope hint) empties the host but keeps the key, so the
+old gateway, a dismissed scope hint, or `not_a_pr_page` — a page the worker's
+own recognition does not call a pull request) empties the host but keeps the key, so the
 next repaint does not ask again. It re-asks once, when a `not_indexed` answer to
 an ask sent without an item id is followed by a header that now names one.
 
@@ -3156,8 +3245,8 @@ an ask sent without an item id is followed by a header that now names one.
 from whatever held it, and an answer repainting a moment after an intent would
 throw focus back to the document. `focusKeeper()` captures the focused element
 before the rebuild and `refinder()` finds its equivalent in the new render: a
-lane `<summary>` by lane id, a candidate button by position. Focus in the deploy
-or ask host is left alone — those hosts are not rebuilt. It runs for any focus on those elements, not only
+lane `<summary>` by lane id, a candidate button by position. Focus in the deploy,
+pre-review or ask host is left alone — those hosts are not rebuilt. It runs for any focus on those elements, not only
 the one an intent placed, so it also holds focus across repaints after an
 ordinary user click. It restores with `preventScroll`, so an unrelated answer
 landing never yanks a reader back to the lane. Any other focused element is

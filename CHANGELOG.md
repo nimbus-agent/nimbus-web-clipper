@@ -8,6 +8,22 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+### Added
+
+- **Pre-review on pull requests.** On a GitHub, GitLab or Bitbucket pull request
+  your index holds, the panel has a *Pre-review* section that loads on its own:
+  the files that usually change together with the ones this pull request touches
+  (with example pull requests linked), your own past review notes on that
+  repository and the terms they keep raising, and how big this change is in lines
+  next to comparable merged pull requests. When the history is too thin to say,
+  the section says so instead of showing an empty list. Nothing is posted to the
+  pull request. It needs gateway 11.25.0 or later — an older gateway shows no
+  section at all — and a separate grant on the gateway:
+  `nimbus clip scopes <label> --set …,prereview`. Until you give it, the section
+  says so in one line with that command ready to copy; *Don't show this again*
+  hides the line, and *Explain when pre-review needs a separate grant* in Options
+  brings it back.
+
 ## [0.13.1] - 2026-12-07
 
 Firefox users get the 0.13.0 features with this release: Mozilla's add-on

@@ -1,7 +1,7 @@
 # N8.1 — Pre-review brief on pull-request pages · design
 
-**Date:** 2026-12-13 · **Roadmap item:** [N8.1](../../../ROADMAP.md#n81-pre-review-brief-on-pull-request-pages--needs-a-route)
-(flips to `reachable` with this work) · **Gateway:** `POST /v1/prereview`,
+**Date:** 2026-12-13 · **Roadmap item:** N8.1 (shipped with this work: removed from the
+[roadmap](../../../ROADMAP.md), recorded in the [changelog](../../../CHANGELOG.md)) · **Gateway:** `POST /v1/prereview`,
 Nimbus#2260, released in gateway **v11.25.0**.
 
 ## Intent
