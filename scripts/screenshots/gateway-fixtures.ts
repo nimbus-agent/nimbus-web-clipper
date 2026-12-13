@@ -1468,6 +1468,16 @@ export interface Scenario {
   readonly doraMetrics?: unknown;
   /** `GET /v1/items/{id}` (C10). Defaults to ITEM_WITH_BRANCH. */
   readonly item?: unknown;
+  /**
+   * `POST /v1/prereview` (N8.1) — the status AND the JSON body to answer with.
+   * Its own field rather than `status` because the 403 scope gap and the
+   * `unresolved` misses are statuses that carry a body, and the generic
+   * `status` override answers a null one. UNSET answers a plain 404 with no
+   * body, like a gateway older than the route — which the client reads as
+   * `unsupported` and the panel renders as nothing — so every existing suite is
+   * unaffected.
+   */
+  readonly prereview?: { readonly status: number; readonly body: unknown };
   /** Path → HTTP status, applied before the body is chosen. */
   readonly status?: Readonly<Record<string, number>>;
   /**

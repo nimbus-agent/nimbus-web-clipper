@@ -118,6 +118,29 @@ describe("mock gateway fixtures — locked contract shape", () => {
     const unset = await handleRequest(new Request("http://127.0.0.1:8765/v1/agents"));
     expect(unset.status).not.toBe(200);
   });
+
+  it("serves POST /v1/prereview with the scenario's status and body, and a bare 404 when unset", async () => {
+    const post = (scenario?: Scenario) =>
+      handleRequest(
+        new Request("http://127.0.0.1:8765/v1/prereview", {
+          method: "POST",
+          headers: { authorization: "Bearer test-token", "content-type": "application/json" },
+          body: JSON.stringify({ url: "https://github.com/acme/web/pull/482" }),
+        }),
+        scenario,
+      );
+
+    const gap = { required: "prereview", granted: ["clip", "briefs"] };
+    const refused = await post({ prereview: { status: 403, body: gap } });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual(gap);
+
+    // Unset: a plain 404 with no `unresolved` body — an older gateway, which
+    // the client reads as `unsupported` and the section renders as nothing.
+    const unset = await post();
+    expect(unset.status).toBe(404);
+    expect(await unset.text()).toBe("");
+  });
 });
 
 describe("the four egress-ledger reads", () => {

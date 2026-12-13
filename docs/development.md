@@ -741,6 +741,44 @@ keeps its guess until the owner grants it.
    scores elevated or higher with clean checks, confirm the verdict names risk.
    The mock serves the fixture it is handed and never computes a risk.
 
+## Manual verification — Pre-review on pull requests (N8.1)
+
+**Steps 1–3 run on every PR** (`test/e2e/prereview.e2e.ts`). What they cannot
+prove is a real `POST /v1/prereview` answer — the mock returns exactly the
+status and body a scenario hands it, never a brief computed over a real index.
+
+Prereq: paired, page access granted on a forge you have indexed. The route is a
+bearer write-shaped call under its own `prereview` scope — not `agents` — so a
+browser paired before that scope existed gets the grant hint in step 2 until
+the owner runs `nimbus clip scopes`. There is no version floor: the route's
+presence is the capability signal.
+
+1. <!-- e2e:prereview-brief --> On a pull request the index holds, open the
+   panel. Once the header has resolved, a section headed **Pre-review** appears
+   on `pr` pages only: a size line ("Changes N lines — larger than P% of …"),
+   the areas that usually change together, each with its example pull requests
+   as links, your past review notes on this code with the words that recur in
+   them, and any gaps the gateway reported.
+2. <!-- e2e:prereview-scope-hint --> [With a device label `scopeCommand`
+   vouches for; a label it refuses gets the generic guidance instead of a
+   command. The Options toggle that brings the hint back is not driven.] On a
+   browser without the `prereview` grant, the section reads
+   "Pre-review needs a separate grant.", with **How to grant it** disclosing the
+   pasteable `nimbus clip scopes … prereview` command and a **Don't show this
+   again** button. Pressing it hides the section, and closing and reopening the
+   panel keeps it hidden. Options can bring the hint back.
+3. <!-- e2e:prereview-old-gateway --> Against a gateway without the route (a
+   plain 404), the panel shows no Pre-review section at all — no heading, no
+   error line.
+4. **(human — needs a real gateway with a pull request indexed and the
+   `prereview` grant.)** Open a real pull request and confirm the brief renders
+   as in step 1 — the proof that the real agent's payload still passes the
+   client's guard, which the e2e only proves against the mock's fixture.
+5. **(human — needs a real gateway paired without the `prereview` grant.)**
+   Confirm the real 403 body produces the hint and command of step 2; run the
+   command, close and reopen the panel, and confirm the brief appears without
+   re-pairing.
+
 ## Manual verification — Delivery metrics (C10.2)
 
 Needs a gateway at v7.19.0 or later for steps 1–2, and an older one (or the

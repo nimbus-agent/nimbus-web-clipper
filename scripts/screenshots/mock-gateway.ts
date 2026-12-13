@@ -449,6 +449,16 @@ export async function handleRequest(
       return jsonResponse(scenario.related ?? RELATED);
     case GATEWAY_PATHS.itemsFetch:
       return jsonResponse(scenario.itemsFetch ?? FETCH_FIXTURE);
+    // `POST /v1/prereview` (N8.1). Only a scenario that opts in gets an
+    // answer: unset, it is the bare 404 below — an older gateway without the
+    // route, the capability signal the client reads as `unsupported`.
+    case GATEWAY_PATHS.prereview:
+      return scenario.prereview === undefined
+        ? new Response(null, { status: 404 })
+        : new Response(JSON.stringify(scenario.prereview.body), {
+            status: scenario.prereview.status,
+            headers: { "content-type": "application/json" },
+          });
     default:
       return new Response(null, { status: 404 });
   }
