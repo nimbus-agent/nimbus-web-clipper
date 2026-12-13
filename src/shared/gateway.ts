@@ -142,6 +142,13 @@ export const GATEWAY_PATHS = {
    * without the `unresolved` body is an old gateway); no version floor.
    */
   prereview: "/v1/prereview",
+  /**
+   * `GET /v1/incidents?url=<resolveUrl>` — the assembled incident record for a
+   * trigger page the index holds (N8.2). Its own `incidents` scope, NOT `data`:
+   * a 403 requiring `data` is a gateway older than the scope, never a prompt.
+   * Route presence is the capability signal; no version floor.
+   */
+  incidents: "/v1/incidents",
 } as const;
 
 export type GatewayEndpoint = keyof typeof GATEWAY_PATHS;
