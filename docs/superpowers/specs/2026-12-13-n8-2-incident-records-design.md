@@ -227,8 +227,8 @@ scope.
   `syncDeploySection` reads it as `shown.kind === "resolved" ? shown.item.branch :
   undefined` (spread-omit).
 - `DeployPreflightRequest.itemId` and `targetRefFor`'s `req.itemId` rung are
-  removed; `isDeployPreflightRequest` bounds `targetRef` to `MAX_BRANCH_LEN`, and an
-  over-long one falls back to the binding's default branch rather than reaching
+  removed; `isDeployPreflightRequest` checks only that `targetRef` is a string, and an
+  over-long one reaches the handler, which falls back to the binding's default branch rather than reaching
   `fetchPreflight` as `malformed`.
 - `fetchItemBranch` and its `GET /v1/items/{id}` call are **removed**, with
   `GATEWAY_PATHS.items`, the mock's `GET /v1/items/{id}` route, `ITEM_WITH_BRANCH`,

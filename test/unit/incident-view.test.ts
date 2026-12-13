@@ -195,6 +195,7 @@ describe("what changed before it", () => {
     expect(t).toContain("What changed before it");
     expect(t).toContain("Deploy checkout 1.4.2");
     expect(t).toContain("production, success, 15 min before it opened");
+    expect(t).toContain("Timing only, not a proven cause.");
     expect(t).toContain("Cache cart totals");
     expect(t).toMatch(/merged \d+ (min|hours?) ago/);
     expect(t).toContain("+120/−30");

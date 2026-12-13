@@ -27,7 +27,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **Incident records on PagerDuty incident pages.** On a PagerDuty incident your
   index holds, the panel has an *Incident record* section that loads on its own:
   the incident's status, severity and open time, the service it belongs to, the
-  last deployment before it opened with the pull request and CI run behind it,
+  last deployment before it opened (marked as timing only, not a proven cause)
+  with the pull request and CI run behind it,
   incidents open at the same time, earlier incidents on the same service, and
   what the record could not see — including sources too stale to trust. Every
   part the gateway skipped says why rather than showing an empty list. Nothing on

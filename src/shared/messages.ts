@@ -60,12 +60,7 @@ import type { QueuedClipView } from "./queue.ts";
 import { isRelatedHit } from "./related.ts";
 import { isNormalisedResourceRef } from "./resource-ref.ts";
 import { safeHttpUrl } from "./safe-url.ts";
-import {
-  isSendableBranch,
-  isServiceBinding,
-  MAX_BRANCH_LEN,
-  type ServiceBinding,
-} from "./services.ts";
+import { isSendableBranch, isServiceBinding, type ServiceBinding } from "./services.ts";
 import { isNormalisedTerm } from "./term.ts";
 import {
   AGENT_ERRORS,
@@ -1474,8 +1469,9 @@ export interface DeployPreflightRequest {
    * no way to resolve the page itself at this point, so a request without it
    * falls to the binding's `defaultBranch`.
    *
-   * Untrusted, like `scope` — it arrives from a content script — so the guard
-   * bounds it to `MAX_BRANCH_LEN`.
+   * Untrusted, like `scope` — it arrives from a content script. The guard checks
+   * only that it is a string; the handler sends it only when `isSendableBranch`
+   * (`1..MAX_BRANCH_LEN`) and otherwise falls back to the binding's default.
    */
   readonly targetRef?: string;
 }
@@ -1584,8 +1580,10 @@ export function isDeployPreflightRequest(v: unknown): v is DeployPreflightReques
     v["origin"] !== "" &&
     typeof v["scope"] === "string" &&
     v["scope"] !== "" &&
-    // Empty is tolerated (the handler reads it as no ref); over-long is not.
-    (ref === undefined || (typeof ref === "string" && ref.length <= MAX_BRANCH_LEN))
+    // Only the type is checked here: an empty or over-long ref is not a reason
+    // to refuse the request — the handler's `isSendableBranch` drops it and
+    // falls back to the binding's default branch.
+    (ref === undefined || typeof ref === "string")
   );
 }
 

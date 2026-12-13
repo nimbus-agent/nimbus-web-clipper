@@ -154,12 +154,16 @@ function renderHeader(doc: Document, v: IncidentView, nowMs: number): HTMLElemen
   return head;
 }
 
+/** The gateway picks "the last deployment before the alert" by the clock
+ *  alone, and says so in its own brief; the row says it too. */
 function deploymentRow(doc: Document, d: DeploymentView): HTMLElement {
-  return item(doc, d.title, d.url, [
+  const li = item(doc, d.title, d.url, [
     d.environment,
     d.conclusion,
     `${d.minutesBeforeOpen} min before it opened`,
   ]);
+  li.append(para(doc, "nimbus-incident__note", "Timing only, not a proven cause."));
+  return li;
 }
 
 function prFacts(pr: PrView, nowMs: number): string[] {

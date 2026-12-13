@@ -1298,7 +1298,7 @@ describe("C10 deploy messages", () => {
       }),
     ).toBe(false);
   });
-  test("a targetRef is bounded to MAX_BRANCH_LEN, like every branch this client sends", () => {
+  test("an over-long targetRef still passes — the handler, not the guard, falls it back", () => {
     const req = (targetRef: string) => ({
       kind: "deploy-preflight",
       product: "github",
@@ -1307,7 +1307,7 @@ describe("C10 deploy messages", () => {
       targetRef,
     });
     expect(isDeployPreflightRequest(req("b".repeat(MAX_BRANCH_LEN)))).toBe(true);
-    expect(isDeployPreflightRequest(req("b".repeat(MAX_BRANCH_LEN + 1)))).toBe(false);
+    expect(isDeployPreflightRequest(req("b".repeat(MAX_BRANCH_LEN + 1)))).toBe(true);
   });
   test("an optional targetRef is accepted, a non-string one is not", () => {
     expect(
