@@ -160,12 +160,14 @@ client already holds.*
 
 One item is open, filed under its gateway phase so it keeps its number:
 [N8.5 `excellence` as a service lane](#n85-excellence-as-a-service-lane--reachable),
-served since Nimbus#2274 under the `agents` scope this client already holds. The
-recogniser items [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable)
-are client work too, but their route reaches this client only once N8.2's
-`incidents` scope release ships. Every
+served since Nimbus#2274 under the `agents` scope this client already holds. Every
 other capability the gateway serves today under a scope the client holds is
 reached from the browser (the coverage map above).
+
+The recogniser items [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable),
+filed under N8, also become reachable in this phase's sense once N8.2's
+`incidents` scope release ships: they are client work (one recogniser each) on a
+route the gateway serves today, under a scope no browser holds yet.
 
 ## Phases that follow the gateway
 
