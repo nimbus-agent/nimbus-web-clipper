@@ -36,6 +36,12 @@ searchable alongside your Drive files, email, and bookmarks.
   how its size compares with merged PRs, the files that usually change alongside
   the ones it touches but are missing from it, and your own past review notes on
   that code.
+- **What changed before this alert?** — on a PagerDuty incident, an incident
+  record section shows the gateway's assembled record: the last deployment
+  before it opened with its PR and CI run, incidents open at the same time and
+  earlier ones on the same service. Needs a gateway that offers the narrow
+  `incidents` scope (proposed in the Nimbus companion PR
+  (`dev/asaf/incidents-scope`)).
 - **See what was done for you** — an Activity page reads the gateway's
   append-only egress ledger back, so nothing happens on your behalf unseen.
 
@@ -59,7 +65,8 @@ no cloud calls.
 > file-resolve route; on an older one the page simply renders without them),
 > structured lane answers (C8), evidence titles that link to the item they name
 > (C9), the deploy-readiness section (C10.1 and C10.3), the DORA metrics page
-> (C10.2), and the pre-review section (N8.1). Tagging `vX.Y.Z` builds, signs and submits to both stores
+> (C10.2), the pre-review section (N8.1), and the incident-record section (N8.2 —
+> built, waiting on the gateway release that offers its `incidents` scope). Tagging `vX.Y.Z` builds, signs and submits to both stores
 > ([store/publishing.md](./store/publishing.md)); each store's own review then
 > gates the public rollout. See the
 > [changelog](./CHANGELOG.md) for the per-slice breakdown.

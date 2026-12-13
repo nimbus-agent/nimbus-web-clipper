@@ -24,6 +24,32 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   hides the line, and *Explain when pre-review needs a separate grant* in Options
   brings it back.
 
+- **Incident records on PagerDuty incident pages.** On a PagerDuty incident your
+  index holds, the panel has an *Incident record* section that loads on its own:
+  the incident's status, severity and open time, the service it belongs to, the
+  last deployment before it opened with the pull request and CI run behind it,
+  incidents open at the same time, earlier incidents on the same service, and
+  what the record could not see — including sources too stale to trust. Every
+  part the gateway skipped says why rather than showing an empty list. Nothing on
+  the page acknowledges or resolves the incident. It needs a gateway that offers
+  the narrow `incidents` scope (proposed in the Nimbus companion PR
+  (`dev/asaf/incidents-scope`)) and a separate grant:
+  `nimbus clip scopes <label> --set …,incidents`. Until you give it, the section
+  says so in one line with that command ready to copy; *Don't show this again*
+  hides the line, and *Explain when the incident record needs a separate grant*
+  in Options brings it back. A gateway without that scope shows no section at
+  all — the extension never asks for the broader `data` scope.
+
+### Fixed
+
+- **The deploy-readiness verdict checks the page's own branch again.** Since
+  gateway 10.0.0 the verdict had been falling back to the service's default
+  branch (or saying CI was not checked) on almost every page, because the read it
+  took the branch from moved behind a scope the extension does not ask for. It
+  now takes the branch from the page lookup the panel already makes — gateway
+  10.13.0 or later — with no new request and no new grant. An older gateway falls
+  back as before.
+
 ## [0.13.1] - 2026-12-07
 
 Firefox users get the 0.13.0 features with this release: Mozilla's add-on

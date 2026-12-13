@@ -9,7 +9,9 @@
 > (2026-12-13): its HTTP routes (`packages/gateway/src/ipc/http-route-auth.ts`),
 > the agents it serves over HTTP (`EXTERNAL_EXCLUDED_AGENT_METHODS` in
 > `ipc/agents-rpc.ts`) and its phase order (`docs/roadmap.md` § Build order).
-> Re-check those three before trusting a cell below.
+> Re-check those three before trusting a cell below. One change is ahead of that
+> commit: the narrow `incidents` scope N8.2 reads under, proposed in the Nimbus
+> companion PR (`dev/asaf/incidents-scope`) and not yet in a gateway release.
 
 ## Vision
 
@@ -54,6 +56,7 @@ Every item carries one tag:
 | **reachable** | The route exists and a token scope this client already requests covers it. Client work only. |
 | **needs a scope** | The route exists, but behind a scope this client does not request. Today that is only `data`, and the decision (2026-11-30) is to keep declining it: these become asks for narrower routes. |
 | **needs a route** | The gateway does not serve it over HTTP. Names the Nimbus phase or row it waits on. |
+| **waiting on a release** | The gateway change it needs is proposed upstream but in no gateway release yet. Client work may already be built against the proposed shape; the item leaves this file when the release ships. |
 | **client only** | No gateway involvement. |
 
 Each brief has the same shape:
@@ -87,7 +90,7 @@ browser user would otherwise switch to, where one exists.
 | Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
 | Pre-review brief on a pull request | `nimbus pre-review` | `POST /v1/prereview` (`prereview`) | ✅ panel section |
 | How your services are doing, in one brief | `nimbus excellence` | `POST /v1/agents/excellence` (`agents`) | reachable → [N8.5](#n85-excellence-as-a-service-lane--reachable) |
-| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`data`) | needs a scope → [N8.2](#n82-incident-records-on-alert-pages--needs-a-scope) |
+| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`data` today; `incidents` once the companion release ships) | ✅ panel section, PagerDuty only — waiting on a release → [N8.2](#n82-incident-records-on-alert-pages--waiting-on-a-release); other alert pages → [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--waiting-on-a-release) |
 
 ### Save
 
@@ -129,7 +132,8 @@ browser user would otherwise switch to, where one exists.
 | Capability | CLI | HTTP route | Browser |
 | --- | --- | --- | --- |
 | Map a page, file or id to the indexed item | — | `GET /v1/items/resolve`, `/resolve-file`, `/resolve-ids` (`resolve`) | ✅ |
-| Read one item in full (a verdict's branch) | — | `GET /v1/items/{id}` (`data`) | needs a scope → [Upstream asks](#upstream-asks) |
+| A page's branch (the deploy verdict's target) | — | `item.branch` on `GET /v1/items/resolve` (`resolve`, v10.13.0+) | ✅ deploy section |
+| Read one item in full | — | `GET /v1/items/{id}` (`data`) | needs a scope; nothing in the browser needs the full row today |
 | Browse items by service, type or date | — | `GET /v1/items` (`data`) | needs a scope → [Upstream asks](#upstream-asks) |
 | People and a person's profile | `nimbus people` | `GET /v1/people`, `/v1/people/{id}` (`data`) | needs a scope → [Upstream asks](#upstream-asks) |
 
@@ -198,18 +202,22 @@ Nimbus phases with nothing for the browser, and why:
 *Nimbus Phase 8 (complete upstream 2026-12-02) is the one gateway phase with rows
 written for this extension: Wave 7, "Contextual Surfaces (HTTP reads for the
 browser extension)". Its pre-review read shipped here as N8.1 (see the
-changelog).*
+changelog). Its incident-record read is built here as N8.2 and waits on the
+gateway release of the `incidents` scope.*
 
-### N8.2 Incident records on alert pages · needs a scope
-> **What** On an alert or incident page, the gateway's assembled incident record:
-> the timeline, the change and chat lanes, and the ranked cascade.
-> **Approach** Read-only: viewing a record is the most this client does with
-> one. Remediation stays at the terminal.
-> **Depends** Shipped upstream in Nimbus#2260 (gateway v11.25.0) as
-> `GET /v1/incidents?url=` under the **`data`** scope, which this client declines
-> ([Non-goals](#non-goals)). Whether to revisit that decision for this one read,
-> or to ask for a narrower incident read instead ([Upstream asks](#upstream-asks)),
-> is the owner's call when N8.2 comes up.
+### N8.2 Incident records on alert pages · waiting on a release
+> **What** On a PagerDuty incident page, the panel's Incident record section:
+> the gateway's assembled record — the last deployment before the alert with its
+> PR and CI run, incidents open at the same time, earlier incidents on the same
+> service, gaps and stale sources. Read-only; remediation stays at the terminal.
+> **Status** Built on the client (see `docs/architecture.md` § Incident records
+> (N8.2)); it stays listed here because no released gateway serves it under a
+> scope this client asks for. The route shipped in Nimbus#2260 (gateway
+> v11.25.0) under `data`, which this client declines ([Non-goals](#non-goals));
+> until the release, such a gateway's `data` 403 leaves the section silent.
+> **Depends** The narrow `incidents` scope, proposed in the Nimbus companion PR
+> (`dev/asaf/incidents-scope`). When a gateway release carries it, this item
+> leaves the roadmap and the store listing's version floor names that release.
 
 ### N8.3 Feature-flag pages · needs a route
 > **What** Recognise a flag page in LaunchDarkly, Split.io, Unleash, Statsig or
@@ -235,6 +243,31 @@ changelog).*
 > `POST /v1/agents/excellence` under the `agents` scope this client already
 > requests. Offer it only when `GET /v1/agents` publishes it, like every lane.
 
+The gateway assembles incident records for five trigger types; N8.2 recognises
+the first. The other four are each a recogniser plus N8.2's section on one more
+surface, and wait on the same release:
+
+### N8.6 Incident records on Jira Service Management alert pages · waiting on a release
+> **What** Recognise a JSM alert page and show its incident record, as N8.2 does
+> on PagerDuty.
+> **Depends** N8.2's `incidents` scope release. The gateway builds records for
+> `jira` alerts already (`packages/gateway/src/incident/trigger-sources.ts`).
+
+### N8.7 Incident records on Sentry issue pages · waiting on a release
+> **What** Recognise a Sentry issue page and show its incident record.
+> **Depends** N8.2's `incidents` scope release; the gateway's `sentry`
+> `error_issue` trigger already exists.
+
+### N8.8 Incident records on Monte Carlo incident pages · waiting on a release
+> **What** Recognise a Monte Carlo incident page and show its incident record.
+> **Depends** N8.2's `incidents` scope release; the gateway's `montecarlo`
+> `data_quality_test` trigger already exists.
+
+### N8.9 Incident records on Bigeye issue pages · waiting on a release
+> **What** Recognise a Bigeye issue page and show its incident record.
+> **Depends** N8.2's `incidents` scope release; the gateway's `bigeye`
+> `data_quality_test` trigger already exists.
+
 ## Phase N12 — Security Engineering
 
 ### N12.1 Dependency-update risk on Dependabot and Renovate PRs · needs a route
@@ -253,10 +286,11 @@ changelog).*
 > read routes.
 
 ### N12.3 FireHydrant and Rootly incident pages · needs a route
-> **What** The on-call lane, and later the incident record (N8.2), on FireHydrant
-> and Rootly incident pages as well as PagerDuty.
-> **Depends** Nimbus Phase 12's FireHydrant and Rootly connectors; the lane itself
-> is already served.
+> **What** The on-call lane, and the incident record N8.2 shows on PagerDuty, on
+> FireHydrant and Rootly incident pages as well.
+> **Depends** Nimbus Phase 12's FireHydrant and Rootly connectors, and for the
+> record their incidents becoming trigger types the gateway assembles; the lane
+> itself is already served.
 
 ## Phase N13 — AI Engineering Loop
 
@@ -296,11 +330,11 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 
 | Ask | What the browser would do | Nimbus phase | Nimbus row? |
 | --- | --- | --- | --- |
-| A narrower incident read instead of `data` | N8.2 — the record behind an alert page without the `data` scope `GET /v1/incidents` sits under today | 8, Wave 7 (proposed) | **no** — the route shipped in Nimbus#2260, under `data` |
+| A narrower incident read instead of `data` | N8.2 — the record behind an alert page without the `data` scope `GET /v1/incidents` sits under today | 8, Wave 7 | proposed in the Nimbus companion PR (`dev/asaf/incidents-scope`) — a narrow `incidents` scope; the route shipped in Nimbus#2260 under `data` |
 | `nimbus ask` over HTTP | A free-form question, scoped to the page by default | 8, Wave 7 (proposed) | **no** |
 | A text search over the index | Search from the toolbar; "continue reading" resurfacing | 8, Wave 7 (proposed) | **no** |
 | A read of pending suggestions and approvals | Show what is waiting, approved at the terminal | 8, Wave 7 (proposed) | **no** |
-| Narrower reads instead of the `data` scope: people, the audit trail, a branch field on `resolve`, a browse filter | The person behind a finding; the audit trail beside the ledger; restore the deploy verdict's branch read lost in gateway v10.0.0 | 8, Wave 7 (proposed) | **no** |
+| Narrower reads instead of the `data` scope: people, the audit trail, a browse filter | The person behind a finding; the audit trail beside the ledger | 8, Wave 7 (proposed) | **no** |
 | An `itemId` arm on the item agents (`why`, `impact`, `expert`, `ownership`) | Lanes that answer about the candidate picked on an ambiguous page, not the page URL again (see architecture.md, "Lanes that take an input") | 8, Wave 7 (proposed) | **no** |
 | Cancelling an agent run | A real Stop control on a running lane; a UI-only stop would lie | 8, Wave 7 (proposed) | **no** |
 | Deleting a just-made clip | One-press undo from the clip toast | 8, Wave 7 (proposed) | **no** |
@@ -345,10 +379,12 @@ stitched clip. A single stitched clip was deliberately not built.*
   clip. Upgrades to the gateway's suggestions when the ingest ask above lands.
 
 ### Ecosystem
-- **Move the on-call and pre-review answer types into the SDK** —
-  `@nimbus-dev/sdk` has no `OncallBrief` and no `PrereviewBrief`, so
-  `findings-guards.ts` and `src/shared/prereview.ts` mirror the gateway's types by
-  hand. Move them upstream, then replace the local copies with the SDK types.
+- **Move the on-call, pre-review and incident-record answer types into the SDK** —
+  `@nimbus-dev/sdk` has no `OncallBrief`, no `PrereviewBrief` and no incident
+  record, so `findings-guards.ts`, `src/shared/prereview.ts` and
+  `src/shared/incident.ts` (`IncidentView`, the rendered parts of
+  `IncidentRecordV1` — the third mirror) copy the gateway's types by hand. Move
+  them upstream, then replace the local copies with the SDK types.
 - **Adopt an SDK gateway client** — replace `gateway-client.ts`, `handlers.ts` and
   `connection-store.ts` with SDK calls, identical behaviour. Waits on a
   browser-capable HTTP client in the Nimbus SDK, which its roadmap does not carry

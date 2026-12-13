@@ -683,8 +683,9 @@ preflight computation over a real index.
 Prereq: paired, gateway running, page access granted on a repo you have bound
 or want to bind. The verdict's route (`preflight/deploy`) is on the gateway's
 public read-only table — no scope, no re-pairing, no `nimbus clip scopes`.
-`items/{id}` was too until gateway v10.0.0; on a newer gateway its 401 means the
-section names the branch it fell back to, or says CI was not checked. Step 3's
+The page's branch rides on the resolve answer the panel already has
+(`item.branch`, gateway v10.13.0+, under `resolve`); without it the section names
+the branch it fell back to, or says CI was not checked. Step 3's
 seeding is the exception: `services/resolve` is
 a bearer read under the `resolve` scope, so a browser paired before scopes
 existed gets the pasteable `nimbus clip scopes` line there, and the bind form
@@ -718,12 +719,13 @@ keeps its guess until the owner grants it.
    gateway too old to have it, falls back to the guess exactly as before — this
    route's absence changes nothing visible.
 4. **(human — needs a real gateway with a real repo indexed.)** Confirm the
-   `target_ref` ladder against a live checkout: open a PR on a gateway at
-   v10.0.0 or later and confirm the section does not claim to have checked it —
-   it names the binding's `defaultBranch`, or says CI was not checked. Forge PR
-   items carry no `metadata.branch` today, and that route now refuses this
-   client's tokenless read. The mock's `GET /v1/items/{id}` fixture answers both
-   as if neither were true, so only a real gateway can show this.
+   `target_ref` ladder against a live checkout: on a gateway at v10.13.0 or
+   later, open a PR or build page whose indexed item carries a branch and
+   confirm the verdict checked that branch (no "doesn't know this page's branch"
+   caveat); then one whose item has none (or a gateway older than v10.13.0) and
+   confirm the section names the binding's `defaultBranch`, or says CI was not
+   checked. The mock's resolve fixture carries `item.branch` whether or not a real
+   index would, so only a real gateway can show which items have one.
 5. <!-- e2e:deploy-risk --> <!-- e2e:deploy-risk-escalated --> (C11.1) On a
    gateway whose preflight answer carries the advisory `risk` block — there is
    no version floor; the block's presence is the signal, and an answer without

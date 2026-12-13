@@ -20,7 +20,8 @@ where they carry one — asks research briefs across your open tabs, reads the
 gateway's egress ledger back as an activity page, and on a PR or build page asks
 the gateway whether the change is safe to deploy, and shows that service's DORA
 metrics with their trends; on a PR page it also shows the gateway's pre-review
-brief (N8.1). It is a **thin client**: it
+brief (N8.1), and on a PagerDuty incident page the gateway's incident record
+(N8.2). It is a **thin client**: it
 talks only to a Nimbus gateway on `127.0.0.1` over a locked HTTP contract. No
 cloud calls, no telemetry.
 
@@ -48,7 +49,9 @@ shape here.
   current page. Body `{ title?, canonicalUrl?, selection?, limit? }`.
 
 Those three are the original surface. Phases C1–C10 added more. Most sit behind
-their own token scope: `GET /v1/items/resolve` (`resolve`),
+their own token scope: `GET /v1/items/resolve` (`resolve`; its `item.branch`,
+gateway v10.13.0+, is the page branch the deploy verdict checks — absent on an
+older gateway, which falls back to the binding's default branch),
 `GET /v1/items/resolve-file` (`resolve` too — it maps a forge file coordinate
 `{service, repo, refAndPath}` to a path in the reader's own checkout. Landed
 upstream in Nimbus#1447, ships after gateway 7.9.0, and its **presence is the
@@ -64,22 +67,24 @@ N8.1's `POST /v1/prereview` (`prereview` — its own scope, **not** `agents`,
 because the brief quotes the owner's own past review text; a read over POST like
 `/v1/clips/related`, not an I13 write; released in gateway v11.25.0, and its
 **presence is the capability signal** — a plain 404 without the `unresolved`
-body means an older gateway, never a version floor).
+body means an older gateway, never a version floor), and N8.2's
+`GET /v1/incidents?url=` (`incidents` — a narrow scope of its own, **not**
+`data`: the route shipped under `data` in v11.25.0 and moves to `incidents` in
+the Nimbus companion PR (`dev/asaf/incidents-scope`); a 403 whose gap names
+`data` is a gateway in between and reads as unsupported, never a `data` prompt,
+and a plain 404 means an older gateway — presence is the capability signal).
 Tokenless, on the gateway's public read-only table: `GET /v1/health`,
 `GET /v1/connectors` (per-connector health), and C10's `GET /v1/preflight/deploy`.
 `GET /v1/metrics/dora` and `GET /v1/metrics/stats` (C10.2's DORA page — the
-headline and the trend) sit on that table too. `GET /v1/items/{id}` (the full row,
-body included — read only in the worker, and only its branch crosses into a page)
-left it in gateway **v10.0.0** for a `data` scope this client deliberately does not
-ask for, so it is still sent tokenless and answers only on an older gateway — see
-`docs/architecture.md` § What a verdict's branch is based on.
+headline and the trend) sit on that table too. This client asks for no `data`
+scope and calls no `data`-scoped route.
 **`src/shared/gateway.ts`'s `GATEWAY_PATHS` is the
 single list — read it rather than an enumeration in a doc.** Upstream,
 `clips/api-scopes.ts` sets `LEGACY_SCOPES = ["clip", "briefs"]`, so a browser
 paired before scopes existed lacks `resolve` / `fetch` / `agents` / `egress` and
 gets a 403 the owner clears with `nimbus clip scopes`, without re-pairing.
-`prereview` is not in `LEGACY_SCOPES` either, so every browser lacks it until
-the owner adds it.
+`prereview` and `incidents` are not in `LEGACY_SCOPES` either, so every browser
+lacks them until the owner adds them.
 
 Pairing: the owner runs `nimbus clip pair` on the gateway to open a short
 in-memory window (TTL ~120s, attempt-capped, single-use); the extension POSTs the
@@ -134,14 +139,17 @@ monorepo's git history.)
   `egress-client.ts`/`egress-handlers.ts`, `deploy-client.ts`/`deploy-handlers.ts`/`dora-handlers.ts`
   (C10), `prereview-client.ts`/`prereview-handlers.ts` (N8.1 — the handler
   re-recognises the page and sends only a `pr` page's `resolveUrl`),
+  `incident-client.ts`/`incident-handlers.ts` (N8.2 — the same gate, for a
+  recognised `incident` page),
   `agents-capability.ts` (the C6 roster gate), `item-urls.ts` (C9's item
   id → URL resolution), the `*-store.ts` persistence set (`agent-run`,
   `brief-run`, `brief-log`, `passage`, `origin`, `connector-health`,
   `service-binding`; `keyed-store.ts` holds the shared read guard and write chain
   — the two run stores use both, `service-binding-store.ts` only the chain, and
-  that file's header says why the array-backed stores keep their own), the four
+  that file's header says why the array-backed stores keep their own), the five
   `*-pref(s).ts` toggles (`preview-pref.ts`, `index-pref.ts`, `ambient-prefs.ts`,
-  and N8.1's `prereview-pref.ts` — the pre-review scope hint's dismissal),
+  N8.1's `prereview-pref.ts` — the pre-review scope hint's dismissal — and N8.2's
+  `incidents-hint-pref.ts`, the incident record's),
   `http-json.ts` (what the gateway clients share: the request timeout, the body
   read, the scope-gap parse and the scoped-route status ladder, plus the
   `withLabel` step the handlers apply to that gap),
@@ -159,8 +167,9 @@ monorepo's git history.)
   header) and `lane-input.ts` (`visibleLanes` — the one lane list the panel and the
   palette share), its per-lane typed-answer renderers in `findings/` (C8) and the
   deploy-readiness section in `deploy/` (C10), the Pre-review section in
-  `prereview/` (N8.1) and the "Ask about this page" section
-  in `ask/` (1.1), plus the ambient cue
+  `prereview/` (N8.1), the Incident record section in `incident/` (N8.2), the
+  scope hint both of those share in `scope-hint.ts`, and the "Ask about this
+  page" section in `ask/` (1.1), plus the ambient cue
   (`cue-in-page.ts` → `cue.js`, pure `cue-view.ts`) and `related-groups.ts`
 - `src/palette/` — the command palette (3.1): `palette-in-page.ts` → `palette.js`,
   pure `palette-view.ts` (rows + key reducer), `palette-css.ts`
@@ -181,7 +190,7 @@ monorepo's git history.)
 - `src/shared/` — pure modules shared across entries (`types.ts` cross-module
   types, `clip.ts` tag parsing + payload builder, `gateway.ts` endpoints +
   loopback origin validation, `messages.ts` typed message envelope + guards,
-  `queue.ts`, `related.ts`, `origins.ts` + `recognise/` (page recognition —
+  `queue.ts`, `related.ts`, `incident.ts`, `origins.ts` + `recognise/` (page recognition —
   one module per product behind a registry table), `canonical.ts`,
   `preview.ts`, `brief.ts`, `passage.ts`, `egress.ts`, `panel-host.ts` (the panel/palette
   hand-off: `PanelIntent`, `PaletteInit`, `samePage`), …) —
@@ -226,10 +235,12 @@ handling in `src/background/` are currently hand-rolled here — and duplicated 
 one spec-driven, multi-language package that every surface consumes via small
 per-runtime adapters. It is still only a proposal: `@nimbus-dev/sdk` itself
 ships today — it is the connector/extension authoring contract, and this repo
-takes the agents' answer types from it, type-only. Two local exceptions mirror
+takes the agents' answer types from it, type-only. Three local exceptions mirror
 a gateway type by hand because the SDK does not carry it yet: `oncall`'s
-`OncallBrief` (in `findings-guards.ts`) and N8.1's `PrereviewBrief` (in
-`src/shared/prereview.ts`, gateway-local upstream) — but the SDK repo's own
+`OncallBrief` (in `findings-guards.ts`), N8.1's `PrereviewBrief` (in
+`src/shared/prereview.ts`) and N8.2's `IncidentView` (in
+`src/shared/incident.ts` — only the parts of the gateway's `IncidentRecordV1`
+the panel renders); the last two are gateway-local upstream — but the SDK repo's own
 roadmap carries no gateway client yet. This repo would be its first consumer
 and proof surface:
 once such a client lands, `gateway-client.ts` / `handlers.ts` / `connection-store.ts`

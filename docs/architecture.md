@@ -109,9 +109,9 @@ in a node environment.
                     │  /v1/briefs (5 routes) · /v1/egress (4 reads)
                     │  GET  /v1/services/resolve
                     │  POST /v1/prereview  ← a read over POST, `prereview` scope
+                    │  GET  /v1/incidents?url=  ← `incidents` scope (never `data`)
                     │  GET  /v1/health · /v1/connectors              ← public, no token
                     │  GET  /v1/preflight/deploy                     ← public, no token
-                    │  GET  /v1/items/{id}          ← sent tokenless; `data` scope since v10.0.0
                     └───────────────────────┘
 ```
 
@@ -132,8 +132,9 @@ check that constant rather than this diagram when the two could disagree.
 - **`src/panel/`** — the other injected surfaces: the related-items + agent-lane
   panel (`panel-in-page.ts`, pure `panel-view.ts`) with its per-lane findings
   renderers (`findings/`, Phase C8), its deploy-readiness section (`deploy/`,
-  Phase C10) and its Pre-review section (`prereview/`, N8.1), and the ambient
-  cue (`cue-in-page.ts`, pure `cue-view.ts`).
+  Phase C10), its Pre-review section (`prereview/`, N8.1) and Incident record
+  section (`incident/`, N8.2) with the scope hint they share (`scope-hint.ts`),
+  and the ambient cue (`cue-in-page.ts`, pure `cue-view.ts`).
 - **`src/popup/`**, **`src/options/`** — the toolbar popup (clip / clip-selection
   + tags + status + queue view, plus the never-clip-twice line: on open it sends
   one `clip-lookup` that the worker answers — for a valid http(s) URL on a
@@ -225,8 +226,7 @@ user," and the manual URL field never goes away.
 the only call without a bearer: pairing's own `POST /v1/clips/pair/confirm`
 cannot carry one, and `GET /v1/connectors` and C10's `GET /v1/preflight/deploy`
 carry none either, because upstream serves them on its public read-only table.
-`GET /v1/items/{id}` also carries none, though it left that table in gateway
-v10.0.0 — see "What a verdict's branch is based on". But the pairing request goes
+But the pairing request goes
 to an origin `handlePair` has just checked with `isLoopbackOrigin`, and the others
 go to the paired connection's origin, which passed that same check before it was
 ever stored.
@@ -1639,7 +1639,9 @@ roster still lists `oncall`; `lanesFor` drops it there.
 **The brief type is local, the one lane that is an exception to the SDK seam.**
 Every other lane takes its answer type from `@nimbus-dev/sdk`; the SDK has no
 `OncallBrief`. (The Pre-review section's `PrereviewBrief` is the other
-hand-mirrored type, and not a lane — see [Pre-review (N8.1)](#pre-review-n81).)
+hand-mirrored type, and the Incident record's `IncidentView` the third; neither is
+a lane — see [Pre-review (N8.1)](#pre-review-n81) and
+[Incident records (N8.2)](#incident-records-n82).)
 `OncallFindings` (`src/shared/findings.ts`) is therefore a *projection* of only
 what the renderer reads, validated by a guard in `findings-guards.ts` that
 checks closed unions (`status`, `reason`, `source`) against literal arrays and
@@ -2128,14 +2130,25 @@ verdict: `page`, `default_branch` or `none`. The third is the literal `HEAD`, wh
 matches no branch, so the view drops the count, refuses to say "clear" and repaints
 an `ok` as `warn`. `default_branch` keeps its count and names the branch it checked.
 
-Today almost every PR page lands on `none`. Forge PR items carry no
-`metadata.branch` (only `ci_run` items do), the panel's bind form never sets
-`defaultBranch`, and since gateway v10.0.0 (Nimbus#1702) `GET /v1/items/{id}` needs a
-`data`-scoped token this client does not send, which costs build pages their branch
-too. Sending the token was rejected: `data` also opens every item's full body,
-`/v1/people` and `/v1/audit`, to learn one string, and it would still not fix a PR
-page. The fix belongs upstream — forge sync storing the source branch, and
-`/v1/items/resolve` returning it under the `resolve` scope the panel already holds.
+The page's branch comes from the resolve answer the panel already has: since
+gateway v10.13.0 (Nimbus#1836) `GET /v1/items/resolve` returns `item.branch`
+under the `resolve` scope, precisely so a client need not hold `data` to learn
+one string. `parseItem` (`gateway-client.ts`) and `isResolvedItem`
+(`messages.ts`) keep it only when it is a non-empty string within
+`MAX_BRANCH_LEN` — otherwise it is omitted, never a reason to reject the item.
+The panel's `DeployCtx` carries it as `targetRef` (part of the section's key, so
+a resolve that lands after the first mount re-asks with the page branch), and
+`deploy-preflight` sends it; an over-long one falls back to the binding's
+default branch rather than reaching `fetchPreflight` as `malformed`. No new
+request and no new scope. A gateway older than v10.13.0, or an item the index
+holds no branch for, sends no `targetRef`, and the verdict falls back to the
+binding's `defaultBranch` (`default_branch`) or `HEAD` (`none`).
+
+Before this, the branch came from a tokenless `GET /v1/items/{id}` that left the
+public table in gateway v10.0.0 (Nimbus#1702) for the `data` scope; the client
+never sent `data`, so from v10.0.0 on almost every page landed on `none`. That
+read and its `GATEWAY_PATHS` entry are gone. Holding `data` was rejected then and
+still is: it opens every item's full body, `/v1/people` and `/v1/audit`.
 
 Validation needs no new route either: the client cannot list services, and it
 does not have to. An unknown service id does not error — `unconfiguredEnvelope`
@@ -2643,7 +2656,8 @@ than an agent's answer about a page. It is a read over POST like
 pairing time; it only explains the gap: a 403 goes through the shared
 `scopeRefusal` + `withLabel` steps, and the section shows one quiet line,
 "Pre-review needs a separate grant.", with the pasteable command behind a
-disclosure.
+disclosure. That hint is rendered by `src/panel/scope-hint.ts`, which the
+Incident record section shares with its own lead line and dismiss message.
 
 **A 404 is two different answers, told apart by the body.** A current gateway
 answers a miss as JSON `{ error: "unresolved", reason, detail }` — `404
@@ -2674,7 +2688,8 @@ instead of passing the input through, and requires `kind: "pr_prereview"` and
 `agentVersion: 1` — an unknown version is `malformed`, not best effort. `GapNote`
 still comes type-only through `findings.ts`, validated with `gapNotesFrom`, so
 the SDK keeps one import site. It is the second hand-mirrored type after
-`oncall`'s; moving both into the SDK is a `ROADMAP.md` ecosystem item.
+`oncall`'s (N8.2's `IncidentView` is the third); moving them into the SDK is a
+`ROADMAP.md` ecosystem item.
 
 **Untrusted text, linked only through the link rule.** Review-note bodies are
 set with `textContent`, whitespace-collapsed and capped at `PREREVIEW_NOTE_MAX`
@@ -2694,6 +2709,91 @@ is suppressible — a granted pre-review that then misses, times out or comes ba
 malformed still says so. Options' trust stage has
 `#prereview-hint-toggle` ("Explain when pre-review needs a separate grant") to
 bring the hint back.
+## Incident records (N8.2)
+
+On a recognised PagerDuty `incident` page the panel shows an **Incident record**
+section: the gateway's assembled record for that alert — its status, severity
+and open time, the service it is bound to (or why it is unbound), the last
+deployment before it opened with the PR and CI run behind it, incidents open at
+the same time, earlier incidents on the same service, the record's gaps, and any
+source too stale to trust. It reads `GET /v1/incidents?url=<resolveUrl>`
+(Nimbus#2260, gateway v11.25.0) and loads on its own when the panel mounts, like
+pre-review. Where it lives: `src/background/incident-client.ts` /
+`incident-handlers.ts` / `incidents-hint-pref.ts`, `src/shared/incident.ts`, and
+`src/panel/incident/` (controller, pure view, CSS) mounted into the panel's
+`incidentHost`. The gateway assembles records for five trigger types (PagerDuty
+incidents, JSM alerts, Sentry issues, Monte Carlo and Bigeye tests); this client
+recognises PagerDuty incidents only, and the other four are `ROADMAP.md` items.
+
+**A section, not a lane** — for the reasons pre-review is one: not an `agents.*`
+method, not in the roster, answered synchronously with no run id. It renders the
+**typed** record, never the gateway's `markdown`, and it does not render the
+record's on-call lane (the `oncall` lane already serves that page), its chat,
+data and history lanes, or the binding's `via`. Read-only: nothing on the page
+acknowledges, resolves or remediates.
+
+**Its own `incidents` scope, and why not `data`.** The route shipped under
+`data`, which also opens every item's full body, `/v1/people` and `/v1/audit`;
+the 2026-11-30 decision to decline `data` stands. The owner chose (2026-12-13) a
+narrow `incidents` scope instead, proposed in the Nimbus companion PR
+(`dev/asaf/incidents-scope`): it adds `incidents` to `API_SCOPES` (not to
+`LEGACY_SCOPES`) and moves the route to it. Like `prereview`, no browser holds it
+until the owner runs `nimbus clip scopes <label> --set …,incidents`; the client
+never asks at pairing time, only explains a gap.
+
+**A 403 that names `data` is not a gap to explain.** A gateway between v11.25.0
+and the release of the `incidents` scope still guards the route with `data`. The
+client reads that 403's gap after its route-specific arms, and when `required` is
+`data` the answer is `unsupported` — the section stays silent, exactly as on a
+gateway with no route at all — so the browser never prompts anyone to grant
+`data`. Any other 403 goes through the shared `scopeRefusal` + `withLabel` steps
+and becomes the scope hint.
+
+**The other answers.** 200 → the record; `409 ambiguous` → "matches more than one
+item" (no candidate picker); a `404 { error: "not_found", reason }` is a miss
+told in words per reason (`not_indexed` names the sync command and, as on
+pre-review, re-asks once when a later header names the item; `not_a_trigger`,
+`not_assembled` — neutral, records are built only for qualifying severities —
+and `unresolvable_url`); a reason outside those four is `malformed`. A 404 that
+is `data_disabled` or carries no recognisable body is `unsupported`: silent, no
+version floor, presence is the capability signal. 400 / 405 / 500 are
+`server_error`, 429 `rate_limited`, and a body that stalls past
+`INCIDENT_TIMEOUT_MS` (10 s) reads `timeout`, checked by `signal.aborted` after
+every body read.
+
+**The worker re-recognises the page.** The panel's `incident` message carries
+only `pageUrl`; `handleIncident` re-runs `recognise` and only an `incident`
+recognition reaches the gateway, sending its `resolveUrl`. Anything else answers
+`not_an_incident_page` with no request. The kinds route through their own
+`routeIncident` slice, beside `routePrereview`.
+
+**The third hand-mirrored type, behind two parsers.** `IncidentRecordV1` is
+gateway-local upstream (`packages/gateway/src/incident/incident-record-types.ts`).
+`src/shared/incident.ts` mirrors **only the parts rendered** as `IncidentView`,
+under the gateway's own field names; the rest is ignored when present, never
+checked. `parseIncidentResponseBody` reads the HTTP envelope and requires
+`record.schema === 1` (anything else is "couldn't read this record", never a
+half-rendered one); `parseIncidentView` guards the message boundary
+(`isIncidentResponse`) just as strictly. Both run the same field validators and
+rebuild the view rather than return their input. Closed unions are enforced
+only where they change rendered text (trigger status, time basis,
+`unboundReason`, each lane's `skipped` reason); `GapNote` still comes type-only
+through `findings.ts`. Moving it into the SDK is the same `ROADMAP.md` ecosystem
+item as `OncallBrief` and `PrereviewBrief`.
+
+**Honest about what it did not see.** A lane the gateway skipped says why
+(`unbound` → needs a bound service; `no_open_time` → the open time is unknown),
+never "nothing found". An open time first seen by sync says so, an unknown one
+says so, and freshness lists only sources not connected, never synced, or last
+synced over 24 hours ago (`INCIDENT_STALE_MS`). Record text is set with
+`textContent`; a URL becomes a link only through `findingLink`.
+
+**Dismissal suppresses the rendering, never the request** — pre-review's rule,
+with its own flag: "Don't show this again" sends `incidents-hint-dismiss`, the
+worker owns `incidents-hint-dismissed` (`incidents-hint-pref.ts`, unreadable →
+shown), and the `insufficient_scope` reply carries `dismissed`. Options' trust
+stage has `#incidents-hint-toggle` ("Explain when the incident record needs a
+separate grant") to bring it back, separate from `#prereview-hint-toggle`.
 
 ## Research briefs
 
@@ -3250,7 +3350,7 @@ from whatever held it, and an answer repainting a moment after an intent would
 throw focus back to the document. `focusKeeper()` captures the focused element
 before the rebuild and `refinder()` finds its equivalent in the new render: a
 lane `<summary>` by lane id, a candidate button by position. Focus in the deploy,
-pre-review or ask host is left alone — those hosts are not rebuilt. It runs for any focus on those elements, not only
+pre-review, incident or ask host is left alone — those hosts are not rebuilt. It runs for any focus on those elements, not only
 the one an intent placed, so it also holds focus across repaints after an
 ordinary user click. It restores with `preventScroll`, so an unrelated answer
 landing never yanks a reader back to the lane. Any other focused element is
