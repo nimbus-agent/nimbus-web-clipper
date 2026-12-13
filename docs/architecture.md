@@ -3343,7 +3343,12 @@ an ask sent without an item id is followed by a header that now names one.
 `syncIncidentSection` is its twin for the Incident record section (N8.2) in
 `incidentHost`, on PagerDuty incident pages only, with the same key, silent-keeps-key
 and one-shot re-ask rules — including the re-ask evaluated when a `not_indexed`
-answer lands after the header already named an item id.
+answer lands after the header already named an item id. The rules are written
+once: `src/panel/scoped-section.ts` is the controller both sections run, and
+each section file is a thin wrapper handing it a spec (message kinds, guards,
+renderers, its own `isNotIndexed`). The worker side shares the same way —
+`src/background/scope-hint-handlers.ts` builds both `insufficient_scope`
+refusals (with the hint's dismissal) and both dismiss answers.
 
 **The focus keeper in `paint()`.** `paint()` rebuilds the shell, which drops focus
 from whatever held it, and an answer repainting a moment after an intent would

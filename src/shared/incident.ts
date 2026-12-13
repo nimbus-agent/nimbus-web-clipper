@@ -25,6 +25,7 @@
 // a view already built.
 import type { GapNote } from "./findings.ts";
 import { gapNotesFrom } from "./findings-guards.ts";
+import { bool, mapAll, nullable, num, str } from "./guard-primitives.ts";
 import { isObject } from "./is-object.ts";
 
 export type TriggerStatus = "open" | "closed" | "unknown";
@@ -177,22 +178,6 @@ const TIME_BASES = ["provider", "observed", "none"] as const satisfies readonly 
 const UNBOUND_REASONS = ["excluded", "unknown", "metadata_unreadable"] as const;
 const LANE_SKIPS = ["unbound", "no_open_time"] as const;
 
-function str(v: unknown): v is string {
-  return typeof v === "string";
-}
-
-function num(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
-}
-
-function bool(v: unknown): v is boolean {
-  return typeof v === "boolean";
-}
-
-function nullable<T>(v: unknown, ok: (x: unknown) => x is T): v is T | null {
-  return v === null || ok(v);
-}
-
 /** A closed-union check: the runtime list IS the type. */
 function oneOf<const T extends string>(values: readonly T[]): (v: unknown) => v is T {
   return (v: unknown): v is T => typeof v === "string" && (values as readonly string[]).includes(v);
@@ -202,22 +187,6 @@ const isTriggerStatus = oneOf(TRIGGER_STATUSES);
 const isTimeBasis = oneOf(TIME_BASES);
 const isUnboundReason = oneOf(UNBOUND_REASONS);
 const isLaneSkip = oneOf(LANE_SKIPS);
-
-/** All-or-nothing: one bad element rejects the array (undefined). */
-function mapAll<T>(raw: unknown, one: (x: unknown) => T | null): T[] | undefined {
-  if (!Array.isArray(raw)) {
-    return undefined;
-  }
-  const out: T[] = [];
-  for (const el of raw) {
-    const v = one(el);
-    if (v === null) {
-      return undefined;
-    }
-    out.push(v);
-  }
-  return out;
-}
 
 /** A nullable sub-object: null passes as null, anything else must parse. */
 function parseNullable<T>(raw: unknown, parse: (x: unknown) => T | null): T | null | undefined {

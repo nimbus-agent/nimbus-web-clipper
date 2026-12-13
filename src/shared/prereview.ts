@@ -11,6 +11,7 @@
 // exactly the declared shape and nothing the caller smuggled in.
 import type { GapNote } from "./findings.ts";
 import { gapNotesFrom } from "./findings-guards.ts";
+import { bool, mapAll, nullable, num, str } from "./guard-primitives.ts";
 import { isObject } from "./is-object.ts";
 
 export type PrereviewPrRef = {
@@ -99,38 +100,6 @@ export type PrereviewMissReason = (typeof PREREVIEW_MISS_REASONS)[number];
 
 export function isPrereviewMissReason(v: unknown): v is PrereviewMissReason {
   return typeof v === "string" && (PREREVIEW_MISS_REASONS as readonly string[]).includes(v);
-}
-
-function str(v: unknown): v is string {
-  return typeof v === "string";
-}
-
-function num(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
-}
-
-function bool(v: unknown): v is boolean {
-  return typeof v === "boolean";
-}
-
-function nullable<T>(v: unknown, ok: (x: unknown) => x is T): v is T | null {
-  return v === null || ok(v);
-}
-
-/** All-or-nothing: one bad element rejects the array (undefined). */
-function mapAll<T>(raw: unknown, one: (x: unknown) => T | null): T[] | undefined {
-  if (!Array.isArray(raw)) {
-    return undefined;
-  }
-  const out: T[] = [];
-  for (const el of raw) {
-    const v = one(el);
-    if (v === null) {
-      return undefined;
-    }
-    out.push(v);
-  }
-  return out;
 }
 
 function parsePrRef(v: unknown): PrereviewPrRef | null {

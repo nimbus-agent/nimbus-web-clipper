@@ -8,8 +8,8 @@ import type {
 } from "../shared/messages.ts";
 import { recognise } from "../shared/recognise/index.ts";
 import type { ConfiguredOrigin, Connection } from "../shared/types.ts";
-import { withLabel } from "./http-json.ts";
 import type { getIncidentRecord, IncidentClientResult } from "./incident-client.ts";
+import { dismissScopeHint, scopeHintRefusal } from "./scope-hint-handlers.ts";
 
 export interface IncidentDeps {
   readonly getConnection: () => Promise<Connection | null>;
@@ -56,15 +56,10 @@ export async function handleIncident(
     return { kind: "incident", ok: false, reason: "miss", miss: res.miss };
   }
   if (res.reason === "insufficient_scope") {
-    const gap = withLabel(conn.label, res.scopeGap);
     return {
       kind: "incident",
       ok: false,
-      reason: "insufficient_scope",
-      // An unreadable pref shows the hint — the fail-safe — never server_error.
-      dismissed: await deps.isHintDismissed().catch(() => false),
-      // `exactOptionalPropertyTypes`: absent, never an explicit `undefined`.
-      ...(gap === undefined ? {} : { scopeGap: gap }),
+      ...(await scopeHintRefusal(conn.label, res.scopeGap, deps.isHintDismissed)),
     };
   }
   // A 401 lands here as `unauthorized`; the worker's `wrapRespond` notices it on
@@ -80,10 +75,5 @@ export async function handleIncident(
 export async function handleIncidentsHintDismiss(
   deps: IncidentDeps,
 ): Promise<IncidentsHintDismissResponse> {
-  try {
-    await deps.setHintDismissed(true);
-    return { kind: "incidents-hint-dismiss", ok: true };
-  } catch {
-    return { kind: "incidents-hint-dismiss", ok: false };
-  }
+  return dismissScopeHint("incidents-hint-dismiss", deps.setHintDismissed);
 }

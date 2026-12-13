@@ -8,8 +8,8 @@ import type {
 } from "../shared/messages.ts";
 import { recognise } from "../shared/recognise/index.ts";
 import type { ConfiguredOrigin, Connection } from "../shared/types.ts";
-import { withLabel } from "./http-json.ts";
 import type { PrereviewClientResult, postPrereview } from "./prereview-client.ts";
+import { dismissScopeHint, scopeHintRefusal } from "./scope-hint-handlers.ts";
 
 export interface PrereviewDeps {
   readonly getConnection: () => Promise<Connection | null>;
@@ -56,15 +56,10 @@ export async function handlePrereview(
     return { kind: "prereview", ok: false, reason: "unresolved", miss: res.miss };
   }
   if (res.reason === "insufficient_scope") {
-    const gap = withLabel(conn.label, res.scopeGap);
     return {
       kind: "prereview",
       ok: false,
-      reason: "insufficient_scope",
-      // An unreadable pref shows the hint — the fail-safe — never server_error.
-      dismissed: await deps.isHintDismissed().catch(() => false),
-      // `exactOptionalPropertyTypes`: absent, never an explicit `undefined`.
-      ...(gap === undefined ? {} : { scopeGap: gap }),
+      ...(await scopeHintRefusal(conn.label, res.scopeGap, deps.isHintDismissed)),
     };
   }
   return { kind: "prereview", ok: false, reason: res.reason };
@@ -78,10 +73,5 @@ export async function handlePrereview(
 export async function handlePrereviewDismiss(
   deps: PrereviewDeps,
 ): Promise<PrereviewDismissResponse> {
-  try {
-    await deps.setHintDismissed(true);
-    return { kind: "prereview-dismiss", ok: true };
-  } catch {
-    return { kind: "prereview-dismiss", ok: false };
-  }
+  return dismissScopeHint("prereview-dismiss", deps.setHintDismissed);
 }
