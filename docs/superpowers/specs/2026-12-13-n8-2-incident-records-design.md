@@ -206,8 +206,8 @@ scope.
      "N more" when `total` exceeds the list.
   5. **Gaps** — shared `renderGaps`.
   6. **Freshness** — one line per row with `connected === false` ("{service} not
-     connected") or `lastSyncMs` older than 24 h ("{service} last synced
-     {relative}").
+     connected"), `connected && lastSyncMs === null` ("{service} never synced"), or
+     `lastSyncMs` older than 24 h ("{service} last synced {relative}").
 - Miss copy: `not_indexed` → not in your index yet (sync hint, as N8.1);
   `not_a_trigger` → Nimbus doesn't build incident records for this page's item;
   `not_assembled` → "No incident record is assembled for this alert." (neutral —
@@ -217,17 +217,29 @@ scope.
 
 ### Deploy branch fix
 
-- The resolve parse gains `item.branch?: string` (optional, non-empty, bounded by
-  the existing `MAX_BRANCH_LEN`).
-- `syncDeploySection` passes it as `targetRef` when present; `targetRefFor` already
-  treats a request `targetRef` as `basis: "page"`.
-- `fetchItemBranch` and its `GET /v1/items/{id}` call are **removed** (and the
-  `items` path from `GATEWAY_PATHS` if nothing else uses it): tokenless, it only
-  ever answered pre-v10 gateways, and resolve now carries the branch on every
-  gateway from v10.13.0. Pre-v10.13 gateways fall back to the binding's default
-  branch, as they do today on v10+.
-- Docs: rewrite architecture.md § "What a verdict's branch is based on"; CLAUDE.md's
-  `GET /v1/items/{id}` sentence goes.
+- The resolve parse (`parseItem` in `gateway-client.ts`) gains `item.branch?:
+  string`: **omitted** — never a reason to reject the item — when absent, empty or
+  longer than `MAX_BRANCH_LEN`. `isResolvedItem` in `messages.ts` guards the same
+  optional field with the same rule.
+- `DeployCtx` replaces `itemId?` with `targetRef?: string`; `ctxKey` includes
+  `ctx.targetRef ?? ""` so a resolve that lands after the first mount re-asks with
+  the page branch; `ask()` sends `targetRef` on `deploy-preflight`.
+  `syncDeploySection` reads it as `shown.kind === "resolved" ? shown.item.branch :
+  undefined` (spread-omit).
+- `DeployPreflightRequest.itemId` and `targetRefFor`'s `req.itemId` rung are
+  removed; `isDeployPreflightRequest` bounds `targetRef` to `MAX_BRANCH_LEN`, and an
+  over-long one falls back to the binding's default branch rather than reaching
+  `fetchPreflight` as `malformed`.
+- `fetchItemBranch` and its `GET /v1/items/{id}` call are **removed**, with
+  `GATEWAY_PATHS.items`, the mock's `GET /v1/items/{id}` route, `ITEM_WITH_BRANCH`,
+  `Scenario.item` and their `mock-gateway.test.ts` assertion: tokenless, the call only
+  ever answered pre-v10 gateways, and resolve carries the branch on every gateway
+  from v10.13.0. Pre-v10.13 gateways fall back to the binding's default branch, as
+  they do today on v10+.
+- Docs: rewrite architecture.md § "What a verdict's branch is based on", and every
+  other `GET /v1/items/{id}` citation there (the layer diagram, the tokenless-routes
+  prose — add `GET /v1/incidents` to the diagram); CLAUDE.md's `GET /v1/items/{id}`
+  sentence goes.
 
 ### Options
 
@@ -252,11 +264,16 @@ refresh.
   `*-pref` count, mirrored types.
 - CHANGELOG `[Unreleased]`: Added (incident record) and Fixed (deploy verdict reads
   the page's branch again).
-- store/listing.md: feature bullet, the gateway version floor (the companion
-  release), no permission change.
+- store/listing.md: feature bullet; no permission change. The version floor names
+  the companion gateway release **if it is tagged** when the docs task runs;
+  otherwise the floor is left as is, the bullet says the record needs a gateway
+  that offers the `incidents` scope, and bumping the floor becomes a line in the PR
+  body's release checklist.
 - docs/development.md: manual checklist with e2e markers kept 1:1 with `COVERS`;
-  `mock-gateway.ts` `Scenario.incident?: { status; body }` (unset → plain 404) and
-  `item.branch` in a resolve fixture.
+  `mock-gateway.ts` `Scenario.incident?: { status; body }` matched as
+  `GET /v1/incidents` **before** the mock's non-POST 405 gate, answering a plain 404
+  when unset (so the existing PagerDuty suites, e.g. `oncall-lane.e2e.ts`, see an
+  old gateway, not a 405); `item.branch` in a resolve fixture.
 
 ### Tests
 
@@ -293,3 +310,10 @@ Antigravity (2026-12-13), each verified against source:
 | 7 | HTTP vs message-boundary parser | **Fixed** — two parsers |
 | 8 | Roadmap stale lines; `routeDeploy` S3776 | **Fixed** — named lines; own `routeIncident` |
 | 9 | 409 body check; `not_assembled` copy | **Fixed** |
+
+Antigravity round 2 (2026-12-13, both specs): deploy ctx/key/guard wiring and
+over-long branch handling (**fixed**); mock `GET /v1/items/{id}` removal and the GET
+incidents route ahead of the 405 gate (**fixed**); never-synced freshness row
+(**fixed**); missed architecture.md citations (**fixed**); listing version floor
+before the gateway tag exists (**fixed**, conditional rule). Gateway-side findings
+are dispositioned in the companion design.
