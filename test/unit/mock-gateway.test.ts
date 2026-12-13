@@ -2,7 +2,6 @@ import { describe, expect, it, test } from "vitest";
 import {
   CLIP_INGEST,
   DORA_METRICS_FIXTURE,
-  ITEM_WITH_BRANCH,
   PAIR_CONFIRM,
   PREFLIGHT_OK,
   PREFLIGHT_UNKNOWN_SERVICE,
@@ -338,18 +337,18 @@ describe("deploy readiness routes (C10)", () => {
     expect(await res.json()).toEqual(DORA_METRICS_FIXTURE);
   });
 
-  it("serves GET /v1/items/{id} with the default branch fixture, and a scenario can override it", async () => {
-    const res = await handleRequest(
-      new Request("http://127.0.0.1:8765/v1/items/github:acme/web%23482"),
-    );
-    expect(res.status).toBe(200);
-    expect(await res.json()).toEqual(ITEM_WITH_BRANCH);
+  // The deploy verdict's page branch comes from resolve's `item.branch`
+  // (gateway v10.13.0+). `deploy-bind` and `deploy-risk` depend on it reaching
+  // `main` from the default resolve answer, with no scenario of their own.
+  it("carries the page's branch on the default resolve answer", () => {
+    expect(RESOLVE_FIXTURE.item.branch).toBe("main");
+  });
 
-    const overridden = { data: { id: "x", metadata: { branch: "release" } } };
-    const res2 = await handleRequest(new Request("http://127.0.0.1:8765/v1/items/x"), {
-      item: overridden,
-    });
-    expect(await res2.json()).toEqual(overridden);
+  // The tokenless `GET /v1/items/{id}` branch read is gone from the client, so
+  // the mock no longer pretends the gateway answers it without a token.
+  it("does not serve GET /v1/items/{id}", async () => {
+    const res = await handleRequest(new Request("http://127.0.0.1:8765/v1/items/x"));
+    expect(res.status).not.toBe(200);
   });
 });
 

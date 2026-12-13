@@ -13,10 +13,15 @@ import type {
   ServiceResolutionOutcome,
   ServiceUnbindRequest,
 } from "../shared/messages.ts";
-import { findBinding, guessServiceId, repoUrn, type ServiceBinding } from "../shared/services.ts";
+import {
+  findBinding,
+  guessServiceId,
+  isSendableBranch,
+  repoUrn,
+  type ServiceBinding,
+} from "../shared/services.ts";
 import type { Connection, Product } from "../shared/types.ts";
 import {
-  fetchItemBranch,
   fetchPreflight,
   type fetchServiceResolution,
   type ServiceResolveResult,
@@ -95,8 +100,13 @@ async function resolutionFor(
 const NO_BRANCH_REF = "HEAD";
 
 /**
- * §4.3's ladder: the resolved item's branch, then the binding's defaultBranch,
- * then nothing.
+ * §4.3's ladder: the page's branch, then the binding's defaultBranch, then
+ * nothing.
+ *
+ * The page's branch arrives on the request as `targetRef`: the panel reads it
+ * off the resolve answer's `item.branch` (gateway v10.13.0+). The worker reads
+ * no item itself — on an older gateway the request simply carries none, and the
+ * ladder starts at the binding.
  *
  * "Nothing" is NOT a failure. Only `failing_ci_runs` is ref-scoped; incidents
  * and merge conflicts are service-wide and answer regardless, so an absent ref
@@ -105,25 +115,14 @@ const NO_BRANCH_REF = "HEAD";
  * therefore reports the CI check as finding nothing rather than erroring. That
  * zero is not a measurement, which is what `basis: "none"` tells the panel.
  */
-async function targetRefFor(
+function targetRefFor(
   req: DeployPreflightRequest,
   binding: ServiceBinding,
-  origin: string,
-  deps: DeployDeps,
-): Promise<{ readonly ref: string; readonly basis: RefBasis }> {
-  if (req.targetRef !== undefined && req.targetRef !== "") {
+): { readonly ref: string; readonly basis: RefBasis } {
+  // Rung 1. An empty or over-long ref is no ref: sending one would come back
+  // `malformed` and lose the whole verdict for want of one ref-scoped check.
+  if (isSendableBranch(req.targetRef)) {
     return { ref: req.targetRef, basis: "page" };
-  }
-  // Rung 1: the item the PANEL resolved. The worker cannot resolve the page
-  // here, so this arrives on the request or not at all.
-  if (req.itemId !== undefined && req.itemId !== "") {
-    const branch = await fetchItemBranch(origin, req.itemId, deps.doFetch);
-    // A failed item read is not a failed answer — fall through to the binding.
-    // Since gateway v10.0.0 this read needs a `data`-scoped token and sends none,
-    // so it fails there and only an older gateway answers it.
-    if (branch.ok && branch.value !== null && branch.value !== "") {
-      return { ref: branch.value, basis: "page" };
-    }
   }
   // `?? "HEAD"` alone would be wrong: `"" ?? "HEAD"` is `""`. The guard already
   // rejects an empty stored branch; this is the second lock on the same door.
@@ -151,7 +150,7 @@ export async function handleDeployPreflight(
       resolution: await resolutionFor(req, conn, deps),
     };
   }
-  const { ref, basis } = await targetRefFor(req, binding, conn.origin, deps);
+  const { ref, basis } = targetRefFor(req, binding);
   const res = await fetchPreflight(conn.origin, binding.serviceId, ref, deps.doFetch);
   if (!res.ok) {
     return { kind: "deploy-preflight", ok: false, reason: res.reason };
@@ -160,8 +159,8 @@ export async function handleDeployPreflight(
     kind: "deploy-preflight",
     ok: true,
     serviceId: binding.serviceId,
-    // Any rung can carry the literal: `service-bind` stores whatever defaultBranch
-    // it is sent, and a request or an item can name it too.
+    // Either rung can carry the literal: `service-bind` stores whatever
+    // defaultBranch it is sent, and a page's branch can be named it too.
     refBasis: ref === NO_BRANCH_REF ? "none" : basis,
     preflight: res.value,
   };

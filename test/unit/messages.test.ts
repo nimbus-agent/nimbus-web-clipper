@@ -60,7 +60,7 @@ import {
   isUnpairRequest,
   MAX_INTENT_TEXT,
 } from "../../src/shared/messages.ts";
-import { MAX_SERVICE_ID_LEN } from "../../src/shared/services.ts";
+import { MAX_BRANCH_LEN, MAX_SERVICE_ID_LEN } from "../../src/shared/services.ts";
 import { AGENT_LANES, LANE_RULES } from "../../src/shared/types.ts";
 
 describe("isPingMessage", () => {
@@ -493,6 +493,33 @@ describe("isResolveResponse", () => {
         }),
       ).toBe(false);
     }
+  });
+
+  describe("a found item's optional branch", () => {
+    const withItem = (extra: Record<string, unknown>) => ({
+      kind: "resolve",
+      ok: true,
+      recognition,
+      outcome: {
+        kind: "found",
+        matchKind: "exact",
+        item: { id: "i", service: "s", type: "t", title: "T", url: null, modifiedAt: 5, ...extra },
+      },
+    });
+
+    it("accepts an item with a valid branch, and one without", () => {
+      expect(isResolveResponse(withItem({ branch: "feat/x" }))).toBe(true);
+      expect(isResolveResponse(withItem({ branch: "b".repeat(MAX_BRANCH_LEN) }))).toBe(true);
+      expect(isResolveResponse(withItem({}))).toBe(true);
+    });
+
+    it.each([
+      ["a number", 5],
+      ["an empty string", ""],
+      ["an over-long string", "b".repeat(MAX_BRANCH_LEN + 1)],
+    ])("rejects %s", (_label, branch) => {
+      expect(isResolveResponse(withItem({ branch }))).toBe(false);
+    });
   });
 
   it("rejects an item missing modifiedAt, an unknown outcome kind, and a bad candidate", () => {
@@ -1266,25 +1293,16 @@ describe("C10 deploy messages", () => {
       }),
     ).toBe(false);
   });
-  test("an optional itemId is accepted, a non-string one is not", () => {
-    expect(
-      isDeployPreflightRequest({
-        kind: "deploy-preflight",
-        product: "github",
-        origin: ORIGIN,
-        scope: "acme/web",
-        itemId: "i1",
-      }),
-    ).toBe(true);
-    expect(
-      isDeployPreflightRequest({
-        kind: "deploy-preflight",
-        product: "github",
-        origin: ORIGIN,
-        scope: "acme/web",
-        itemId: 7,
-      }),
-    ).toBe(false);
+  test("a targetRef is bounded to MAX_BRANCH_LEN, like every branch this client sends", () => {
+    const req = (targetRef: string) => ({
+      kind: "deploy-preflight",
+      product: "github",
+      origin: ORIGIN,
+      scope: "acme/web",
+      targetRef,
+    });
+    expect(isDeployPreflightRequest(req("b".repeat(MAX_BRANCH_LEN)))).toBe(true);
+    expect(isDeployPreflightRequest(req("b".repeat(MAX_BRANCH_LEN + 1)))).toBe(false);
   });
   test("an optional targetRef is accepted, a non-string one is not", () => {
     expect(

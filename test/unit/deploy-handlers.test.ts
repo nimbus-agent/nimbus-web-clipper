@@ -8,7 +8,7 @@ import {
   handleServiceBindingsCheck,
   handleServiceUnbind,
 } from "../../src/background/deploy-handlers.ts";
-import type { ServiceBinding } from "../../src/shared/services.ts";
+import { MAX_BRANCH_LEN, type ServiceBinding } from "../../src/shared/services.ts";
 
 const envelope = (over: Record<string, unknown> = {}) => ({
   service: "web",
@@ -73,55 +73,8 @@ describe("handleDeployPreflight", () => {
     expect(r).toEqual({ kind: "deploy-preflight", ok: false, reason: "unreachable" });
   });
 
-  test("a bound scope sends the resolved item's branch as target_ref", async () => {
-    const doFetch = vi.fn(async (url: string) =>
-      url.includes("/v1/items/")
-        ? jsonRes({ data: { id: "i1", metadata: { branch: "feat/x" } } })
-        : jsonRes(envelope()),
-    );
-    const r = await handleDeployPreflight(
-      { ...req, itemId: "i1" },
-      deps({
-        getBindings: async () => [
-          { product: "github", origin: ORIGIN, scope: "acme/web", serviceId: "web" },
-        ],
-        doFetch: doFetch as unknown as typeof fetch,
-      }),
-    );
-    expect(r.ok).toBe(true);
-    const preflightCall = doFetch.mock.calls
-      .map((c) => c[0] as string)
-      .find((u) => u.includes("/v1/preflight/deploy"));
-    expect(preflightCall).toContain("target_ref=feat%2Fx");
-  });
-
-  test("falls back to defaultBranch when the item carries no branch", async () => {
-    const doFetch = vi.fn(async (url: string) =>
-      url.includes("/v1/items/")
-        ? jsonRes({ data: { id: "i1", metadata: {} } })
-        : jsonRes(envelope()),
-    );
-    await handleDeployPreflight(
-      { ...req, itemId: "i1" },
-      deps({
-        getBindings: async () => [
-          {
-            product: "github",
-            origin: ORIGIN,
-            scope: "acme/web",
-            serviceId: "web",
-            defaultBranch: "release",
-          },
-        ],
-        doFetch: doFetch as unknown as typeof fetch,
-      }),
-    );
-    const preflightCall = doFetch.mock.calls
-      .map((c) => c[0] as string)
-      .find((u) => u.includes("/v1/preflight/deploy"));
-    expect(preflightCall).toContain("target_ref=release");
-  });
-
+  // The page's branch arrives on the request as `targetRef` — the panel reads
+  // it off the resolve answer's `item.branch`. The worker reads no item itself.
   describe("refBasis — what the CI check was actually asked about", () => {
     const bound = (defaultBranch?: string): ServiceBinding => ({
       product: "github",
@@ -131,65 +84,67 @@ describe("handleDeployPreflight", () => {
       ...(defaultBranch === undefined ? {} : { defaultBranch }),
     });
 
-    const ask = async (itemRes: Response, binding: ServiceBinding, targetRef?: string) => {
-      const doFetch = vi.fn(async (url: string) =>
-        url.includes("/v1/items/") ? itemRes.clone() : jsonRes(envelope()),
-      );
+    const ask = async (binding: ServiceBinding, targetRef?: string) => {
+      const doFetch = vi.fn(async (_url: string) => jsonRes(envelope()));
       const r = await handleDeployPreflight(
-        { ...req, itemId: "i1", ...(targetRef === undefined ? {} : { targetRef }) },
+        { ...req, ...(targetRef === undefined ? {} : { targetRef }) },
         deps({
           getBindings: async () => [binding],
           doFetch: doFetch as unknown as typeof fetch,
         }),
       );
-      const sent = doFetch.mock.calls
-        .map((c) => c[0] as string)
-        .find((u) => u.includes("/v1/preflight/deploy"));
-      return { r, sent };
+      const urls = doFetch.mock.calls.map((c) => c[0]);
+      return { r, urls, sent: urls.find((u) => u.includes("/v1/preflight/deploy")) };
     };
 
-    test("the item's own branch is the page's", async () => {
-      const { r } = await ask(jsonRes({ data: { metadata: { branch: "feat/x" } } }), bound("main"));
+    test("the page's branch is sent as target_ref and is the page's", async () => {
+      const { r, sent, urls } = await ask(bound("main"), "feat/x");
+      expect(sent).toContain("target_ref=feat%2Fx");
       expect(r).toMatchObject({ ok: true, refBasis: "page" });
+      // One request: the preflight. No item read, tokenless or otherwise.
+      expect(urls).toHaveLength(1);
     });
 
-    test("an explicit ref on the request is the page's", async () => {
-      const { r, sent } = await ask(jsonRes({ data: {} }), bound("main"), "feat/y");
-      expect(sent).toContain("target_ref=feat%2Fy");
-      expect(r).toMatchObject({ ok: true, refBasis: "page" });
+    test("no targetRef falls to the binding's default, and says so", async () => {
+      const { r, sent, urls } = await ask(bound("release"));
+      expect(sent).toContain("target_ref=release");
+      expect(r).toMatchObject({ ok: true, refBasis: "default_branch" });
+      expect(urls.some((u) => u.includes("/v1/items/"))).toBe(false);
     });
 
-    test("an item with no branch falls to the binding's default, and says so", async () => {
-      const { r } = await ask(jsonRes({ data: { metadata: {} } }), bound("release"));
+    test("an EMPTY targetRef is no ref at all — the binding's default answers", async () => {
+      const { r, sent } = await ask(bound("release"), "");
+      expect(sent).toContain("target_ref=release");
       expect(r).toMatchObject({ ok: true, refBasis: "default_branch" });
     });
 
-    // What every gateway since v10.0.0 answers a tokenless GET /v1/items/{id}.
-    test("a refused item read falls to the binding's default, and says so", async () => {
-      const { r, sent } = await ask(jsonRes({ error: "unauthorized" }, 401), bound("release"));
+    // The guard bounds it too; this is the second lock. An over-long ref would
+    // reach `fetchPreflight` and come back `malformed`, losing the whole verdict
+    // for want of one ref-scoped check.
+    test("an over-long targetRef falls to the binding's default, never `malformed`", async () => {
+      const { r, sent } = await ask(bound("release"), "b".repeat(MAX_BRANCH_LEN + 1));
       expect(sent).toContain("target_ref=release");
       expect(r).toMatchObject({ ok: true, refBasis: "default_branch" });
     });
 
     // The literal HEAD matches no branch, so the gateway's zero means "not looked at".
     test("no branch from anywhere is `none`, not a checked ref", async () => {
-      const { r, sent } = await ask(jsonRes({ data: { metadata: {} } }), bound());
+      const { r, sent } = await ask(bound());
       expect(sent).toContain("target_ref=HEAD");
       expect(r).toMatchObject({ ok: true, refBasis: "none" });
     });
 
     test("a whitespace-only default branch is `none`", async () => {
-      const { r } = await ask(jsonRes({ data: {} }), bound("   "));
+      const { r } = await ask(bound("   "));
       expect(r).toMatchObject({ ok: true, refBasis: "none" });
     });
 
     // Whichever rung supplied the literal, it still matches no branch.
     test.each([
-      ["a stored default branch", jsonRes({ data: {} }), "HEAD", undefined],
-      ["an item's branch", jsonRes({ data: { metadata: { branch: "HEAD" } } }), "main", undefined],
-      ["the request", jsonRes({ data: {} }), "main", "HEAD"],
-    ])("a literal HEAD from %s is `none`", async (_label, itemRes, defaultBranch, targetRef) => {
-      const { r, sent } = await ask(itemRes, bound(defaultBranch), targetRef);
+      ["a stored default branch", "HEAD", undefined],
+      ["the request", "main", "HEAD"],
+    ])("a literal HEAD from %s is `none`", async (_label, defaultBranch, targetRef) => {
+      const { r, sent } = await ask(bound(defaultBranch), targetRef);
       expect(sent).toContain("target_ref=HEAD");
       expect(r).toMatchObject({ ok: true, refBasis: "none" });
     });
@@ -234,47 +189,6 @@ describe("handleDeployPreflight", () => {
     );
     expect(r.ok).toBe(true);
     expect(doFetch).toHaveBeenCalled();
-  });
-
-  test("the item read failing does not fail the whole answer", async () => {
-    const doFetch = vi.fn(async (url: string) =>
-      url.includes("/v1/items/") ? new Response("", { status: 500 }) : jsonRes(envelope()),
-    );
-    const r = await handleDeployPreflight(
-      { ...req, itemId: "i1" },
-      deps({
-        getBindings: async () => [
-          { product: "github", origin: ORIGIN, scope: "acme/web", serviceId: "web" },
-        ],
-        doFetch: doFetch as unknown as typeof fetch,
-      }),
-    );
-    expect(r.ok).toBe(true);
-  });
-
-  // The regression this case exists to prevent: with no itemId on the request,
-  // rung 1 is unreachable, and the ladder must not pretend it ran. No
-  // /v1/items read may be attempted at all.
-  test("no itemId means no item read — the ladder starts at defaultBranch", async () => {
-    const doFetch = vi.fn(async (_url: string) => jsonRes(envelope()));
-    await handleDeployPreflight(
-      req,
-      deps({
-        getBindings: async () => [
-          {
-            product: "github",
-            origin: ORIGIN,
-            scope: "acme/web",
-            serviceId: "web",
-            defaultBranch: "release",
-          },
-        ],
-        doFetch: doFetch as unknown as typeof fetch,
-      }),
-    );
-    const urls = doFetch.mock.calls.map((c) => c[0] as string);
-    expect(urls.some((u) => u.includes("/v1/items/"))).toBe(false);
-    expect(urls.find((u) => u.includes("/v1/preflight/deploy"))).toContain("target_ref=release");
   });
 
   test("an unbound repo with one claimant resolves to it", async () => {
@@ -422,43 +336,6 @@ describe("handleDeployPreflight", () => {
   const bound = [
     { product: "github", origin: ORIGIN, scope: "acme/web", serviceId: "web" },
   ] as const;
-
-  test("an explicit targetRef wins over the whole ladder — no item read at all", async () => {
-    const doFetch = vi.fn(async (url: string) =>
-      url.includes("/v1/items/")
-        ? jsonRes({ data: { id: "i1", metadata: { branch: "feat/x" } } })
-        : jsonRes(envelope()),
-    );
-    await handleDeployPreflight(
-      { ...req, itemId: "i1", targetRef: "hotfix/1" },
-      deps({
-        getBindings: async () => [...bound],
-        doFetch: doFetch as unknown as typeof fetch,
-      }),
-    );
-    const urls = doFetch.mock.calls.map((c) => c[0] as string);
-    expect(urls.some((u) => u.includes("/v1/items/"))).toBe(false);
-    expect(urls.find((u) => u.includes("/v1/preflight/deploy"))).toContain("target_ref=hotfix%2F1");
-  });
-
-  test("an EMPTY targetRef is no ref at all — the ladder still runs", async () => {
-    const doFetch = vi.fn(async (url: string) =>
-      url.includes("/v1/items/")
-        ? jsonRes({ data: { id: "i1", metadata: { branch: "feat/x" } } })
-        : jsonRes(envelope()),
-    );
-    await handleDeployPreflight(
-      { ...req, itemId: "i1", targetRef: "" },
-      deps({
-        getBindings: async () => [...bound],
-        doFetch: doFetch as unknown as typeof fetch,
-      }),
-    );
-    const preflight = doFetch.mock.calls
-      .map((c) => c[0] as string)
-      .find((u) => u.includes("/v1/preflight/deploy"));
-    expect(preflight).toContain("target_ref=feat%2Fx");
-  });
 
   test("a bound scope whose preflight read fails reports THAT reason", async () => {
     const doFetch = vi.fn(async () => jsonRes({ error: "boom" }, 500));

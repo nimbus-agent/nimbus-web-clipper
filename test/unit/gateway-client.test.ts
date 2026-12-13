@@ -16,6 +16,7 @@ import {
 } from "../../src/background/gateway-client.ts";
 import type { ClipPayload } from "../../src/shared/clip.ts";
 import type { RelatedQuery } from "../../src/shared/related.ts";
+import { MAX_BRANCH_LEN } from "../../src/shared/services.ts";
 
 const ORIGIN = "http://127.0.0.1:8765";
 function jsonRes(status: number, body: unknown): Response {
@@ -491,6 +492,47 @@ describe("resolveItem", () => {
           modifiedAt: 1_700_000_000_000,
         },
       },
+    });
+  });
+
+  // `item.branch` (gateway v10.13.0+) is the page's own branch — what the deploy
+  // verdict sends as `target_ref`. Optional on the wire, so a bad one is dropped,
+  // never a reason to refuse the whole resolve answer.
+  describe("item.branch", () => {
+    const resolveWith = async (branch: unknown) => {
+      const doFetch = async () =>
+        jsonRes(200, {
+          found: true,
+          matchKind: "exact",
+          item: { id: "i", service: "s", type: "t", title: "T", url: null, modified_at: 1, branch },
+        });
+      return await resolveItem("http://127.0.0.1:8765", "t", "https://x.test/", doFetch);
+    };
+
+    test("a branch is kept", async () => {
+      const r = await resolveWith("feat/x");
+      expect(r.ok && r.outcome.kind === "found" && r.outcome.item.branch).toBe("feat/x");
+    });
+
+    test("a branch of exactly MAX_BRANCH_LEN is kept", async () => {
+      const r = await resolveWith("b".repeat(MAX_BRANCH_LEN));
+      expect(r.ok && r.outcome.kind === "found" && r.outcome.item.branch).toBe(
+        "b".repeat(MAX_BRANCH_LEN),
+      );
+    });
+
+    test.each([
+      ["an empty string", ""],
+      ["an over-long string", "b".repeat(MAX_BRANCH_LEN + 1)],
+      ["a number", 5],
+      ["null", null],
+    ])("%s is dropped and the item still parses", async (_label, branch) => {
+      const r = await resolveWith(branch);
+      expect(r.ok && r.outcome.kind === "found").toBe(true);
+      if (r.ok && r.outcome.kind === "found") {
+        expect(r.outcome.item).not.toHaveProperty("branch");
+        expect(r.outcome.item.id).toBe("i");
+      }
     });
   });
 

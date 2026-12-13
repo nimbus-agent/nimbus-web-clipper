@@ -136,21 +136,6 @@ export const GATEWAY_PATHS = {
    */
   servicesResolve: "/v1/services/resolve",
   /**
-   * BASE, not a complete path: callers append `/${encodeURIComponent(id)}`.
-   * Same treatment as `agents` / `agentRuns` above — a static map cannot express
-   * a path parameter, and a second map is what the resolve slice existed to
-   * delete.
-   *
-   * Returns the FULL row including `body`. Only the caller in the background
-   * worker may read it, and only `metadata.branch` may cross into a page.
-   *
-   * Public until gateway v10.0.0, which put it behind the `data` scope. This
-   * client still sends no token, so only an older gateway answers it; a newer
-   * one's 401 lands on the `target_ref` ladder's next rung, and the verdict says
-   * so (`RefBasis`).
-   */
-  items: "/v1/items",
-  /**
    * `POST /v1/prereview` body `{ url }` — the pre-review brief for a PR the
    * index holds. Its own `prereview` scope, NOT `agents`: the brief quotes the
    * owner's own review text. Route presence is the capability signal (a 404

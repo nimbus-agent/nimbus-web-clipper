@@ -23,7 +23,7 @@ const ctx = {
   product: "github",
   origin: "https://github.com",
   scope: "acme/web",
-  itemId: "i1",
+  targetRef: "feat/x",
 } as const;
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
@@ -216,7 +216,7 @@ describe("mountDeploySection", () => {
     expect(host.textContent).toMatch(/could not reach/i);
   });
 
-  test("passes the panel's resolved item id through to the worker", async () => {
+  test("passes the page's branch through to the worker as targetRef", async () => {
     const host = document.createElement("div");
     const send = vi.fn(async () => ({
       kind: "deploy-preflight",
@@ -232,7 +232,7 @@ describe("mountDeploySection", () => {
       product: "github",
       origin: "https://github.com",
       scope: "acme/web",
-      itemId: "i1",
+      targetRef: "feat/x",
     });
   });
 
@@ -388,9 +388,10 @@ describe("mountDeploySection", () => {
     host.querySelector("form")?.dispatchEvent(new Event("submit", { cancelable: true }));
   }
 
-  // A page that is not indexed has no item id, and that is a distinct mount:
-  // the key changes when an id arrives, so the section re-asks for it.
-  test("a mount with no item id asks without one, and an id arriving re-asks", async () => {
+  // The first mount usually precedes resolve: the page's branch arrives with
+  // the resolve answer, so the key must change when it does and the section
+  // re-asks with it — otherwise the verdict stays on the default branch.
+  test("a mount with no targetRef asks without one, and a branch arriving re-asks with it", async () => {
     const host = document.createElement("div");
     const send = vi.fn(async () => ({
       kind: "deploy-preflight",
@@ -399,7 +400,7 @@ describe("mountDeploySection", () => {
       refBasis: "page",
       preflight: okEnvelope,
     }));
-    const { itemId: _dropped, ...noItem } = ctx;
+    const { targetRef: _dropped, ...noItem } = ctx;
     mountDeploySection(host, noItem, send);
     await flush();
     mountDeploySection(host, noItem, send);
@@ -415,6 +416,13 @@ describe("mountDeploySection", () => {
     mountDeploySection(host, ctx, send);
     await flush();
     expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenLastCalledWith({
+      kind: "deploy-preflight",
+      product: "github",
+      origin: "https://github.com",
+      scope: "acme/web",
+      targetRef: "feat/x",
+    });
   });
 
   test.each([

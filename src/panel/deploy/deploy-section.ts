@@ -40,7 +40,9 @@ export type DeployCtx = {
    *  which point the origin is always known. */
   readonly origin: string;
   readonly scope: string;
-  readonly itemId?: string;
+  /** The page's own branch, from the resolve answer's `item.branch`. Usually
+   *  absent on the first mount, which precedes resolve — see `ctxKey`. */
+  readonly targetRef?: string;
 };
 
 export type Send = (msg: unknown) => Promise<unknown>;
@@ -73,8 +75,11 @@ const MOUNT = Symbol.for("nimbus.deploy.mount");
 
 type MarkedHost = HTMLElement & { [KEY]?: string; [MOUNT]?: object };
 
+/** `targetRef` is part of the key so a resolve that lands after the first
+ *  mount re-asks with the page's branch, rather than leaving the verdict on the
+ *  binding's default branch. */
 function ctxKey(ctx: DeployCtx): string {
-  return `${ctx.origin}:${ctx.product}:${ctx.scope}:${ctx.itemId ?? ""}`;
+  return `${ctx.origin}:${ctx.product}:${ctx.scope}:${ctx.targetRef ?? ""}`;
 }
 
 function statusParagraph(doc: Document, className: string, text: string): HTMLElement {
@@ -186,7 +191,7 @@ export function mountDeploySection(host: HTMLElement, ctx: DeployCtx, send: Send
       product: ctx.product,
       origin: ctx.origin,
       scope: ctx.scope,
-      ...(ctx.itemId === undefined ? {} : { itemId: ctx.itemId }),
+      ...(ctx.targetRef === undefined ? {} : { targetRef: ctx.targetRef }),
     });
     if (!isCurrent()) {
       // A newer mount has already repainted this host — this answer is about

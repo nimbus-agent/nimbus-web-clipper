@@ -6,10 +6,6 @@
 // no bearer header and their error vocabulary (`DeployError`) has no 403, no
 // scope gap and no `nimbus clip scopes` remedy.
 //
-// `fetchItemBranch` is sent the same way, but its route left that table in gateway
-// v10.0.0 and now needs a `data`-scoped token. It answers on older gateways only;
-// on newer ones the 401 folds into `server_error` and its caller moves on.
-//
 // `fetchServiceResolution` is NOT one of them (C10.3). It is a bearer read under
 // the `resolve` scope with the full sibling vocabulary, and it carries its own
 // result type rather than widening `DeployError` — a 403 on a public route would
@@ -29,7 +25,6 @@ import {
   type StatsSeries,
 } from "../shared/dora.ts";
 import { endpointUrl } from "../shared/gateway.ts";
-import { isObject } from "../shared/is-object.ts";
 import { MAX_BRANCH_LEN, MAX_SERVICE_ID_LEN } from "../shared/services.ts";
 import { type RawScopeGap, readJson, scopedGet, withTimeout } from "./http-json.ts";
 
@@ -90,53 +85,6 @@ export async function fetchPreflight(
   }
   const parsed = parseDeployPreflight(res.value);
   return parsed === null ? { ok: false, reason: "malformed" } : { ok: true, value: parsed };
-}
-
-/**
- * The branch this item is on, or `null` when the index does not hold one.
- *
- * Returns ONLY the branch. `GET /v1/items/{id}` answers the full row including
- * `body`; nothing but this string may leave this function, because its caller
- * hands the result to a content script.
- *
- * An absent item, an item with no `metadata`, and an item whose metadata has no
- * branch are all `value: null` rather than failures: none of them is an error,
- * and all three end the same way — §4.3's ladder falls through to the binding's
- * `defaultBranch`.
- */
-export async function fetchItemBranch(
-  origin: string,
-  itemId: string,
-  doFetch: FetchLike,
-): Promise<DeployResult<string | null>> {
-  const url = `${endpointUrl(origin, "items")}/${encodeURIComponent(itemId)}`;
-  const res = await getJson(url, doFetch);
-  if (!res.ok) {
-    return res;
-  }
-  if (!isObject(res.value)) {
-    return { ok: false, reason: "malformed" };
-  }
-  const data = res.value["data"];
-  if (!isObject(data)) {
-    return { ok: true, value: null };
-  }
-  // `metadata` is a JSON TEXT column upstream. Some readers hand it back parsed
-  // and some as the raw string; accept both rather than betting on one.
-  const raw = data["metadata"];
-  let meta: unknown = raw;
-  if (typeof raw === "string") {
-    try {
-      meta = JSON.parse(raw);
-    } catch {
-      return { ok: true, value: null };
-    }
-  }
-  if (!isObject(meta)) {
-    return { ok: true, value: null };
-  }
-  const branch = meta["branch"];
-  return { ok: true, value: typeof branch === "string" && branch !== "" ? branch : null };
 }
 
 /**

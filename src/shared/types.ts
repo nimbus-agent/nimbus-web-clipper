@@ -293,6 +293,12 @@ export interface ResolveCandidate {
  */
 export interface ResolvedItem extends ResolveCandidate {
   readonly modifiedAt: number;
+  /**
+   * The row's `metadata.branch` (gateway v10.13.0+), when it has one and it is
+   * sendable (`isSendableBranch`). The deploy verdict's `target_ref`. Absent on
+   * an older gateway, and on an item with no branch.
+   */
+  readonly branch?: string;
 }
 
 /**

@@ -3117,14 +3117,14 @@ describe("the deploy-readiness section", () => {
     return root;
   }
 
-  it("mounts under a recognised PR and asks about the item the header names", async () => {
+  it("mounts under a recognised PR and asks with the resolved item's branch", async () => {
     const asked: Array<Record<string, unknown>> = [];
     const root = await mountWithDeploy(
       {
         kind: "resolve",
         ok: true,
         recognition: PR,
-        outcome: { kind: "found", matchKind: "exact", item: ITEM },
+        outcome: { kind: "found", matchKind: "exact", item: { ...ITEM, branch: "feat/x" } },
       },
       asked,
     );
@@ -3140,12 +3140,36 @@ describe("the deploy-readiness section", () => {
         product: "github",
         origin: "https://github.com",
         scope: "acme/web",
-        itemId: "github:acme/web#482",
+        targetRef: "feat/x",
       },
     ]);
   });
 
-  it("asks with no item id at all when the page is not indexed", async () => {
+  // A gateway older than v10.13.0 resolves the item but sends no branch: the
+  // worker then falls back to the binding's default branch.
+  it("asks with no targetRef when the resolved item carries no branch", async () => {
+    const asked: Array<Record<string, unknown>> = [];
+    await mountWithDeploy(
+      {
+        kind: "resolve",
+        ok: true,
+        recognition: PR,
+        outcome: { kind: "found", matchKind: "exact", item: ITEM },
+      },
+      asked,
+    );
+    await vi.waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    expect(asked[0]).toEqual({
+      kind: "deploy-preflight",
+      product: "github",
+      origin: "https://github.com",
+      scope: "acme/web",
+    });
+  });
+
+  it("asks with no targetRef at all when the page is not indexed", async () => {
     const asked: Array<Record<string, unknown>> = [];
     await mountWithDeploy(
       {

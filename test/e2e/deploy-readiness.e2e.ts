@@ -13,7 +13,9 @@
  * COVERS `deploy-verdict`: a repo that already has a binding renders the verdict
  * directly — no bind form — and a `failing_ci_runs` finding carrying a `url`
  * renders as a clickable link through the same `findingLink` path C8.1/C9
- * established (design spec §4.5), not as inert text.
+ * established (design spec §4.5), not as inert text. The preflight is asked
+ * about the page's own branch — `item.branch` on the resolve answer — so the
+ * verdict carries no "doesn't know this page's branch" caveat.
  *
  * COVERS `c10-3-bind-seeded`: a repo the mock gateway's `GET
  * /v1/services/resolve` (C10.3) names to exactly one service seeds the bind
@@ -122,8 +124,15 @@ test("an unbound repo shows a seeded bind form, and binding reveals the verdict 
 });
 
 test("a bound repo with a failing CI run shows that finding as a link", async () => {
+  // Every preflight's query string, so the test can say which branch was asked.
+  const preflightQueries: string[] = [];
   const scenario: Scenario = {
     preflight: { "web-ci": PREFLIGHT_WARN_CI },
+    onRequest: (pathname, search) => {
+      if (pathname === "/v1/preflight/deploy") {
+        preflightQueries.push(search);
+      }
+    },
   };
   const h = await launchExtension({ scenario });
   try {
@@ -148,6 +157,17 @@ test("a bound repo with a failing CI run shows that finding as a link", async ()
     // clickable link — its title, not the raw url, is the link text.
     const finding = page.locator(".nimbus-deploy__check a", { hasText: "build" });
     await expect(finding).toHaveAttribute("href", "https://github.com/acme/web/actions/runs/1");
+
+    // deploy-verdict: the binding names no default branch, so the only source
+    // of a ref is the page's own — `item.branch` on the mock's default resolve
+    // answer. It reached the preflight, and the verdict carries no "doesn't know
+    // this page's branch" caveat (`ciRefNote` is silent for `refBasis: "page"`).
+    expect(preflightQueries.some((q) => new URLSearchParams(q).get("target_ref") === "main")).toBe(
+      true,
+    );
+    await expect(page.locator(".nimbus-deploy-section")).not.toContainText(
+      "doesn't know this page's",
+    );
   } finally {
     await h.close();
   }

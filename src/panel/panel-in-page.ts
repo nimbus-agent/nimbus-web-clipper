@@ -1372,7 +1372,8 @@ function createPanel(
   /** `paint`'s last step: the deploy-readiness section, mounted into the
    *  panel's one permanent `deployHost` on a surface it belongs on, and
    *  unmounted from it anywhere else (see that element's doc comment). `shown`
-   *  is the header this repaint rendered, read for the item id it names.
+   *  is the header this repaint rendered, read for the page's branch: only a
+   *  `resolved` header carries one (`item.branch`) — a chosen candidate does not.
    *  Extracted to bring `paint` under the cognitive-complexity gate (Sonar
    *  `S3776`). */
   function syncDeploySection(shown: HeaderState): void {
@@ -1387,14 +1388,14 @@ function createPanel(
       pinnedRecognition.origin !== undefined &&
       deployBelongsOnSurface(pinnedRecognition.kind)
     ) {
-      const itemId = shownItemId(shown);
+      const targetRef = shown.kind === "resolved" ? shown.item.branch : undefined;
       mountDeploySection(
         deployHost,
         {
           product: pinnedRecognition.product,
           origin: pinnedRecognition.origin,
           scope: pinnedRecognition.scope,
-          ...(itemId === undefined ? {} : { itemId }),
+          ...(targetRef === undefined ? {} : { targetRef }),
         },
         sendToWorker,
       );

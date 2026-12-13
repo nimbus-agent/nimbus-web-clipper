@@ -66,6 +66,13 @@ export const RESOLVE_FIXTURE = {
     // make the asserted fixture drift by a day every day, which is the opposite
     // of what a pinned test fixture should do.
     modified_at: 1_700_000_000_000,
+    // The page's own branch (gateway v10.13.0+), which the deploy verdict sends
+    // as `target_ref`. Load-bearing for `deploy-bind`, `deploy-verdict` and
+    // `deploy-risk` (deploy-readiness.e2e.ts): their PR page resolves to this
+    // default answer, and their bindings name no default branch — without it
+    // the CI check would be unchecked (`refBasis: "none"`) and no verdict would
+    // read "Clear to deploy".
+    branch: "main",
   },
 } as const;
 
@@ -1395,21 +1402,6 @@ export function statsFixture(
   };
 }
 
-/**
- * `GET /v1/items/{id}` (C10) — the full row `fetchItemBranch`
- * (src/background/deploy-client.ts) reads `metadata.branch` off of, for §4.3's
- * ref ladder's first rung. Carries only what that reader needs; the real route
- * answers the whole row including `body`, which that function's own doc comment
- * forbids letting cross into a page — a fixture carrying a `body` field would
- * invite a future reader to reach for it.
- */
-export const ITEM_WITH_BRANCH = {
-  data: {
-    id: "github:acme/web#482",
-    metadata: { branch: "main" },
-  },
-} as const;
-
 export interface Scenario {
   /** Keyed by the exact `url` query param `GET /v1/items/resolve` receives. */
   readonly resolve?: Readonly<Record<string, unknown>>;
@@ -1466,8 +1458,6 @@ export interface Scenario {
   readonly stats?: Readonly<Record<string, unknown>>;
   /** `GET /v1/metrics/dora` (C10). Defaults to DORA_METRICS_FIXTURE. */
   readonly doraMetrics?: unknown;
-  /** `GET /v1/items/{id}` (C10). Defaults to ITEM_WITH_BRANCH. */
-  readonly item?: unknown;
   /**
    * `POST /v1/prereview` (N8.1) — the status AND the JSON body to answer with.
    * Its own field rather than `status` because the 403 scope gap and the
@@ -1507,8 +1497,12 @@ export interface Scenario {
    * owns is a value to assert on, same as a locator — never a mutable control
    * endpoint the server exposes to itself, which is what would make one test's
    * meaning depend on another's.
+   *
+   * `search` (the raw query string, `?` included, or `""`) is for the claims
+   * about WHAT was asked rather than whether — the deploy verdict's
+   * `target_ref`, say. A pathname-only caller simply ignores it.
    */
-  readonly onRequest?: (pathname: string) => void;
+  readonly onRequest?: (pathname: string, search: string) => void;
   /** Called with every `POST /v1/briefs/{id}/sources` body — the assertion no
    *  unit test can make: what a feed actually put on the wire. */
   readonly onBriefSource?: (source: FedBriefSource) => void;

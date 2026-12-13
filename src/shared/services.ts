@@ -20,6 +20,17 @@ import type { Product } from "./types.ts";
 export const MAX_SERVICE_ID_LEN = 64;
 /** The gateway's own bound on `target_ref` (preflight-rpc.ts: MAX_TARGET_REF_LEN). */
 export const MAX_BRANCH_LEN = 255;
+
+/**
+ * A branch this client can send as `target_ref`: a string within the route's
+ * bounds, `1..MAX_BRANCH_LEN`. Never the empty string — `"" ?? "HEAD"` is `""`,
+ * so an empty value would slip past every `??` fallback and fail the route's
+ * lower bound. The one rule for a stored `defaultBranch`, a resolved item's
+ * `branch` and a request's `targetRef` alike.
+ */
+export function isSendableBranch(v: unknown): v is string {
+  return typeof v === "string" && v.length >= 1 && v.length <= MAX_BRANCH_LEN;
+}
 /**
  * Our own bound on `scope` — the gateway has none, because `scope` never
  * crosses the wire (the C10 design's §3.1). It still has to be bounded HERE:
@@ -100,11 +111,8 @@ export function isServiceBinding(v: unknown): v is ServiceBinding {
     typeof serviceId === "string" &&
     serviceId.length >= 1 &&
     serviceId.length <= MAX_SERVICE_ID_LEN &&
-    // ABSENT or a sendable branch — never the empty string. `"" ?? "HEAD"` is
-    // `""`, so an empty value here would slip past the handler's fallback and
-    // fail the route's lower bound on every request.
-    (branch === undefined ||
-      (typeof branch === "string" && branch.length >= 1 && branch.length <= MAX_BRANCH_LEN))
+    // ABSENT or a sendable branch — never the empty string (see `isSendableBranch`).
+    (branch === undefined || isSendableBranch(branch))
   );
 }
 

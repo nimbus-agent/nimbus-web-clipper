@@ -3,6 +3,7 @@ import { type ConnectorHealth, parseConnectorHealth } from "../shared/connector-
 import { endpointUrl, type GatewayEndpoint, isLoopbackOrigin } from "../shared/gateway.ts";
 import { isObject } from "../shared/is-object.ts";
 import { parseRelatedHit, type RelatedQuery } from "../shared/related.ts";
+import { isSendableBranch } from "../shared/services.ts";
 import {
   type AgentError,
   type AgentLane,
@@ -345,14 +346,27 @@ function parseCandidate(v: unknown): ResolveCandidate | null {
   };
 }
 
-/** A candidate plus freshness. `modified_at` is the ONLY snake_case field on the
- *  wire, and this is the only place it is spelled that way. */
+/**
+ * A candidate plus freshness, and the page's branch when the gateway has one.
+ * `modified_at` is the ONLY snake_case field on the wire, and this is the only
+ * place it is spelled that way.
+ *
+ * `branch` (gateway v10.13.0+: the row's `metadata.branch`, a PR's source
+ * branch or a CI run's) is what the deploy verdict sends as `target_ref`. It is
+ * optional on the wire, so one this client could not send — empty, over
+ * `MAX_BRANCH_LEN`, not a string — is dropped, never a reason to refuse the item.
+ */
 function parseItem(v: unknown): ResolvedItem | null {
   const base = parseCandidate(v);
   if (base === null || !isObject(v) || typeof v["modified_at"] !== "number") {
     return null;
   }
-  return { ...base, modifiedAt: v["modified_at"] };
+  const branch = v["branch"];
+  return {
+    ...base,
+    modifiedAt: v["modified_at"],
+    ...(isSendableBranch(branch) ? { branch } : {}),
+  };
 }
 
 /**

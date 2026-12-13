@@ -54,7 +54,12 @@ import type { QueuedClipView } from "./queue.ts";
 import { isRelatedHit } from "./related.ts";
 import { isNormalisedResourceRef } from "./resource-ref.ts";
 import { safeHttpUrl } from "./safe-url.ts";
-import { isServiceBinding, type ServiceBinding } from "./services.ts";
+import {
+  isSendableBranch,
+  isServiceBinding,
+  MAX_BRANCH_LEN,
+  type ServiceBinding,
+} from "./services.ts";
 import { isNormalisedTerm } from "./term.ts";
 import {
   AGENT_ERRORS,
@@ -936,7 +941,16 @@ function isCandidate(v: unknown): v is ResolveCandidate {
 }
 
 export function isResolvedItem(v: unknown): v is ResolvedItem {
-  return isCandidate(v) && typeof (v as { modifiedAt?: unknown })["modifiedAt"] === "number";
+  if (!isCandidate(v)) {
+    return false;
+  }
+  const item = v as { modifiedAt?: unknown; branch?: unknown };
+  // `branch` is optional, but present means sendable: `parseItem` drops any
+  // other, so one arriving here was not written by this client.
+  return (
+    typeof item["modifiedAt"] === "number" &&
+    (item["branch"] === undefined || isSendableBranch(item["branch"]))
+  );
 }
 
 /**
@@ -1447,14 +1461,14 @@ export interface DeployPreflightRequest {
    *  script — so it is guarded here like every other page-supplied value. */
   readonly scope: string;
   /**
-   * The item the panel has ALREADY resolved this page to (`shownItemId`), when
-   * it has one. This is where §4.3's first rung gets its input: the worker has
-   * no way to resolve the page itself at this point, so a request without this
-   * silently skips straight to the binding's `defaultBranch`.
+   * The page's own branch — `item.branch` on the resolve answer the panel
+   * already has (gateway v10.13.0+). This is §4.3's first rung: the worker has
+   * no way to resolve the page itself at this point, so a request without it
+   * falls to the binding's `defaultBranch`.
    *
-   * Untrusted, like `scope` — it arrives from a content script.
+   * Untrusted, like `scope` — it arrives from a content script — so the guard
+   * bounds it to `MAX_BRANCH_LEN`.
    */
-  readonly itemId?: string;
   readonly targetRef?: string;
 }
 
@@ -1556,15 +1570,14 @@ export function isDeployPreflightRequest(v: unknown): v is DeployPreflightReques
     return false;
   }
   const ref = v["targetRef"];
-  const itemId = v["itemId"];
   return (
     isProduct(v["product"]) &&
     typeof v["origin"] === "string" &&
     v["origin"] !== "" &&
     typeof v["scope"] === "string" &&
     v["scope"] !== "" &&
-    (ref === undefined || typeof ref === "string") &&
-    (itemId === undefined || typeof itemId === "string")
+    // Empty is tolerated (the handler reads it as no ref); over-long is not.
+    (ref === undefined || (typeof ref === "string" && ref.length <= MAX_BRANCH_LEN))
   );
 }
 
