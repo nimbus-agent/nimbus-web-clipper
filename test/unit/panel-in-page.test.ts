@@ -5755,7 +5755,7 @@ describe("panel intents", () => {
   });
 });
 
-describe("the panel body's four permanent hosts (Phase 1.1, N8.1)", () => {
+describe("the panel body's five permanent hosts (Phase 1.1, N8.1, N8.2)", () => {
   const PR482 = {
     ok: true,
     product: "github",
@@ -5774,7 +5774,20 @@ describe("the panel body's four permanent hosts (Phase 1.1, N8.1)", () => {
     ref: "acme/web #9",
     resolveUrl: "https://github.com/acme/web/issues/9",
   };
-  const TABLE: Record<string, unknown> = { "/pull/482": PR482, "/issues/9": ISSUE };
+  const INCIDENT = {
+    ok: true,
+    product: "pagerduty",
+    kind: "incident",
+    label: "PagerDuty incident",
+    ref: "Q1ABC23",
+    resolveUrl: "https://acme.pagerduty.com/incidents/Q1ABC23",
+    origin: "https://acme.pagerduty.com",
+  };
+  const TABLE: Record<string, unknown> = {
+    "/pull/482": PR482,
+    "/issues/9": ISSUE,
+    "/incidents/Q1ABC23": INCIDENT,
+  };
 
   function recognitionFor(url: string): unknown {
     const hit = Object.entries(TABLE).find(([path]) => url.includes(path));
@@ -5783,10 +5796,12 @@ describe("the panel body's four permanent hosts (Phase 1.1, N8.1)", () => {
 
   let preflights = 0;
   let prereviews = 0;
+  let incidents = 0;
 
   async function mountOn(path: string): Promise<ShadowRoot> {
     preflights = 0;
     prereviews = 0;
+    incidents = 0;
     harness.sendMessage.mockImplementation(async (message: unknown) => {
       const m = message as { kind?: string; pageUrl?: string };
       if (m.kind === "resolve") {
@@ -5807,6 +5822,10 @@ describe("the panel body's four permanent hosts (Phase 1.1, N8.1)", () => {
       if (m.kind === "prereview") {
         prereviews += 1;
         return { kind: "prereview", ok: false, reason: "server_error" };
+      }
+      if (m.kind === "incident") {
+        incidents += 1;
+        return { kind: "incident", ok: false, reason: "server_error" };
       }
       return { kind: "related", ok: true, items: [] };
     });
@@ -5841,11 +5860,11 @@ describe("the panel body's four permanent hosts (Phase 1.1, N8.1)", () => {
     vi.useRealTimers();
   });
 
-  it("keeps the same four hosts through repaints and a re-read", async () => {
+  it("keeps the same five hosts through repaints and a re-read", async () => {
     const root = await mountOn("/acme/web/pull/482");
     const body = bodyOf(root);
     const hosts = [...body.children];
-    expect(hosts).toHaveLength(4);
+    expect(hosts).toHaveLength(5);
     expect(hosts[0]?.classList.contains("nimbus-related__shell")).toBe(true);
 
     window.history.pushState({}, "", "/acme/web/issues/9");
@@ -5893,9 +5912,36 @@ describe("the panel body's four permanent hosts (Phase 1.1, N8.1)", () => {
     expect(body.children[2]).toBe(prereviewHost);
   });
 
+  it("mounts the incident host on a PagerDuty incident and leaves it empty on a PR", async () => {
+    const root = await mountOn("/incidents/Q1ABC23");
+    const body = bodyOf(root);
+    const incidentHost = body.children[3] as HTMLElement;
+    await vi.waitFor(() => expect(incidentHost.textContent).toContain("Incident record"));
+    expect(incidents).toBe(1);
+    expect(prereviews).toBe(0);
+    expect((body.children[2] as HTMLElement).childNodes).toHaveLength(0);
+
+    await rereadTo(root, "/acme/web/pull/482");
+    expect(body.children[3]).toBe(incidentHost);
+    expect(incidentHost.childNodes).toHaveLength(0);
+    expect(incidents).toBe(1);
+
+    await rereadTo(root, "/incidents/Q1ABC23");
+    await vi.waitFor(() => expect(incidents).toBe(2));
+    expect(body.children[3]).toBe(incidentHost);
+  });
+
+  it("a PR page never asks for an incident record", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    const incidentHost = bodyOf(root).children[3] as HTMLElement;
+    await vi.waitFor(() => expect(prereviews).toBe(1));
+    expect(incidentHost.childNodes).toHaveLength(0);
+    expect(incidents).toBe(0);
+  });
+
   it("a control in the ask host keeps its focus and value through a repaint", async () => {
     const root = await mountOn("/acme/web/pull/482");
-    const askHost = bodyOf(root).children[3] as HTMLElement;
+    const askHost = bodyOf(root).children[4] as HTMLElement;
     const input = document.createElement("input");
     askHost.append(input);
     input.value = "half a question";
@@ -5980,7 +6026,7 @@ describe("Ask about this page, in the panel (Phase 1.1)", () => {
   }
 
   function askHost(root: ShadowRoot): HTMLElement {
-    const host = root.querySelector<HTMLElement>(".nimbus-related__body")?.children[3];
+    const host = root.querySelector<HTMLElement>(".nimbus-related__body")?.children[4];
     if (!(host instanceof HTMLElement)) throw new Error("ask host not found");
     return host;
   }

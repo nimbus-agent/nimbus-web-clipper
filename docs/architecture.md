@@ -2625,7 +2625,7 @@ would lose the links. Nothing is posted to the pull request. Where it lives:
 `src/background/prereview-client.ts` / `prereview-handlers.ts` /
 `prereview-pref.ts`, `src/shared/prereview.ts`, and `src/panel/prereview/`
 (controller, pure view, CSS) mounted into the panel's `prereviewHost` (see
-"The panel body is four permanent hosts" in [The command palette (3.1)](#the-command-palette-31)).
+"The panel body is five permanent hosts" in [The command palette (3.1)](#the-command-palette-31)).
 
 **A section, not a lane — for the same reasons deploy readiness is one.**
 Pre-review is not an `agents.*` method, is not in the `GET /v1/agents` roster,
@@ -3225,8 +3225,8 @@ is released). Until then the mount-time focus on the close button stands.
 | `deploy` | the deploy heading, `tabIndex = -1`: it has no control while it reads "Checking deploy readiness..." |
 | any fallback above | the header (`.nimbus-related__heading`, also `tabIndex = -1`) |
 
-**The panel body is four permanent hosts.** `createPanel` appends `shellHost`
-(header and lanes), `deployHost`, `prereviewHost` and `askHost` to the body once,
+**The panel body is five permanent hosts.** `createPanel` appends `shellHost`
+(header and lanes), `deployHost`, `prereviewHost`, `incidentHost` and `askHost` to the body once,
 and nothing moves them again. `paint()` rebuilds only `shellHost`; `syncDeploySection` mounts the
 deploy section into `deployHost` on a deploy surface and `unmountDeploySection`
 empties it anywhere else (deleting the section's idempotency key and mount token, so
@@ -3240,6 +3240,10 @@ old gateway, a dismissed scope hint, or `not_a_pr_page` — a page the worker's
 own recognition does not call a pull request) empties the host but keeps the key, so the
 next repaint does not ask again. It re-asks once, when a `not_indexed` answer to
 an ask sent without an item id is followed by a header that now names one.
+`syncIncidentSection` is its twin for the Incident record section (N8.2) in
+`incidentHost`, on PagerDuty incident pages only, with the same key, silent-keeps-key
+and one-shot re-ask rules — including the re-ask evaluated when a `not_indexed`
+answer lands after the header already named an item id.
 
 **The focus keeper in `paint()`.** `paint()` rebuilds the shell, which drops focus
 from whatever held it, and an answer repainting a moment after an intent would
