@@ -7,12 +7,16 @@
 // (the `GET /v1/incidents` 200 envelope `{ id, version, status, assembledAtMs,
 // record, markdown }`).
 //
-// Only what the panel renders is mirrored, under the gateway's own field names
-// and types: the `chat`, `data`, `onCall`, `history` and `counts` lanes,
-// `binding.via`, `freshness.onCallStale`, six trigger fields and the markdown
-// are dropped. One deliberate widening: the gateway types `trigger.service` as
-// its closed `TriggerService` union; here it is a `string`, so a gateway that
-// adds a trigger source does not turn every record unreadable. `GapNote` comes
+// Only what the panel needs is mirrored, under the gateway's own field names:
+// the `chat`, `data`, `onCall`, `history` and `counts` lanes, `binding.via`,
+// `freshness.onCallStale`, six trigger fields, every lane entry's `rule` label
+// and the markdown are dropped (ignored when present, never checked). Closed
+// unions are enforced only where they change rendered text — trigger status,
+// time basis, `unboundReason`, a lane's `skipped` reason. Anything else the
+// gateway types as a closed union and the panel shows verbatim stays a
+// `string` (`trigger.service`, upstream `TriggerService`), so a gateway that
+// adds a value does not turn every record unreadable — it bumps
+// `INCIDENT_ENGINE_VERSION`, not `schema`, when a lane changes. `GapNote` comes
 // type-only through `./findings.ts` (the single SDK import site).
 //
 // Both parsers REBUILD the view from validated fields and never hand their
@@ -63,7 +67,6 @@ export type DeploymentView = {
   readonly finishedAtMs: number | null;
   readonly conclusion: string;
   readonly minutesBeforeOpen: number;
-  readonly rule: "last_deployment_before_open";
 };
 
 export type PrView = {
@@ -75,7 +78,6 @@ export type PrView = {
   readonly additions: number | null;
   readonly deletions: number | null;
   readonly changedFiles: number | null;
-  readonly rule: "graph:deployed+merged_as" | "merge_commit_sha";
 };
 
 export type CiView = {
@@ -85,7 +87,6 @@ export type CiView = {
   readonly service: string;
   readonly conclusion: string | null;
   readonly atMs: number;
-  readonly rule: "graph:built_by" | "ci_run_external_id";
 };
 
 export type IncidentChangeLane = {
@@ -105,7 +106,6 @@ export type IncidentConcurrentView = {
   readonly severity: string | null;
   readonly service: string | null;
   readonly openedAtMs: number;
-  readonly rule: "concurrent_30m";
 };
 
 export type IncidentConcurrentLane = {
@@ -126,7 +126,6 @@ export type IncidentPriorView = {
   readonly closedBasis: TimeBasis;
   /** How many remediation proposals Nimbus executed for that incident. */
   readonly actions: number;
-  readonly rule: "same_service_prior";
 };
 
 export type IncidentPriorLane = {
@@ -177,8 +176,6 @@ const TRIGGER_STATUSES = ["open", "closed", "unknown"] as const satisfies readon
 const TIME_BASES = ["provider", "observed", "none"] as const satisfies readonly TimeBasis[];
 const UNBOUND_REASONS = ["excluded", "unknown", "metadata_unreadable"] as const;
 const LANE_SKIPS = ["unbound", "no_open_time"] as const;
-const PR_RULES = ["graph:deployed+merged_as", "merge_commit_sha"] as const;
-const CI_RULES = ["graph:built_by", "ci_run_external_id"] as const;
 
 function str(v: unknown): v is string {
   return typeof v === "string";
@@ -205,8 +202,6 @@ const isTriggerStatus = oneOf(TRIGGER_STATUSES);
 const isTimeBasis = oneOf(TIME_BASES);
 const isUnboundReason = oneOf(UNBOUND_REASONS);
 const isLaneSkip = oneOf(LANE_SKIPS);
-const isPrRule = oneOf(PR_RULES);
-const isCiRule = oneOf(CI_RULES);
 
 /** All-or-nothing: one bad element rejects the array (undefined). */
 function mapAll<T>(raw: unknown, one: (x: unknown) => T | null): T[] | undefined {
@@ -295,8 +290,7 @@ function parseDeployment(v: unknown): DeploymentView | null {
     !num(v["startedAtMs"]) ||
     !nullable(v["finishedAtMs"], num) ||
     !str(v["conclusion"]) ||
-    !num(v["minutesBeforeOpen"]) ||
-    v["rule"] !== "last_deployment_before_open"
+    !num(v["minutesBeforeOpen"])
   ) {
     return null;
   }
@@ -312,7 +306,6 @@ function parseDeployment(v: unknown): DeploymentView | null {
     finishedAtMs: v["finishedAtMs"],
     conclusion: v["conclusion"],
     minutesBeforeOpen: v["minutesBeforeOpen"],
-    rule: "last_deployment_before_open",
   };
 }
 
@@ -326,8 +319,7 @@ function parsePr(v: unknown): PrView | null {
     !nullable(v["mergedAtMs"], num) ||
     !nullable(v["additions"], num) ||
     !nullable(v["deletions"], num) ||
-    !nullable(v["changedFiles"], num) ||
-    !isPrRule(v["rule"])
+    !nullable(v["changedFiles"], num)
   ) {
     return null;
   }
@@ -340,7 +332,6 @@ function parsePr(v: unknown): PrView | null {
     additions: v["additions"],
     deletions: v["deletions"],
     changedFiles: v["changedFiles"],
-    rule: v["rule"],
   };
 }
 
@@ -352,8 +343,7 @@ function parseCi(v: unknown): CiView | null {
     !nullable(v["url"], str) ||
     !str(v["service"]) ||
     !nullable(v["conclusion"], str) ||
-    !num(v["atMs"]) ||
-    !isCiRule(v["rule"])
+    !num(v["atMs"])
   ) {
     return null;
   }
@@ -364,7 +354,6 @@ function parseCi(v: unknown): CiView | null {
     service: v["service"],
     conclusion: v["conclusion"],
     atMs: v["atMs"],
-    rule: v["rule"],
   };
 }
 
@@ -393,8 +382,7 @@ function parseConcurrentView(v: unknown): IncidentConcurrentView | null {
     !str(v["source"]) ||
     !nullable(v["severity"], str) ||
     !nullable(v["service"], str) ||
-    !num(v["openedAtMs"]) ||
-    v["rule"] !== "concurrent_30m"
+    !num(v["openedAtMs"])
   ) {
     return null;
   }
@@ -405,7 +393,6 @@ function parseConcurrentView(v: unknown): IncidentConcurrentView | null {
     severity: v["severity"],
     service: v["service"],
     openedAtMs: v["openedAtMs"],
-    rule: "concurrent_30m",
   };
 }
 
@@ -436,8 +423,7 @@ function parsePriorView(v: unknown): IncidentPriorView | null {
     !isTriggerStatus(v["status"]) ||
     !nullable(v["closedAtMs"], num) ||
     !isTimeBasis(v["closedBasis"]) ||
-    !num(v["actions"]) ||
-    v["rule"] !== "same_service_prior"
+    !num(v["actions"])
   ) {
     return null;
   }
@@ -452,7 +438,6 @@ function parsePriorView(v: unknown): IncidentPriorView | null {
     closedAtMs: v["closedAtMs"],
     closedBasis: v["closedBasis"],
     actions: v["actions"],
-    rule: "same_service_prior",
   };
 }
 

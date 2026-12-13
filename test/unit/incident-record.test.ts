@@ -26,6 +26,12 @@ function at(obj: Json, key: string): Json {
 
 const r = INCIDENT_RESPONSE.record;
 
+/** A lane entry as the view holds it: the gateway's `rule` label is dropped. */
+function withoutRule<T extends { readonly rule: string }>(entry: T): Omit<T, "rule"> {
+  const { rule: _rule, ...rest } = entry;
+  return rest;
+}
+
 const EXPECTED_VIEW = {
   status: "open",
   version: 3,
@@ -42,9 +48,23 @@ const EXPECTED_VIEW = {
     closed: r.trigger.closed,
   },
   binding: { bound: true, service: "checkout", unboundReason: null },
-  change: r.change,
-  concurrent: r.concurrent,
-  prior: r.prior,
+  change: {
+    skipped: r.change.skipped,
+    deployment: withoutRule(r.change.deployment),
+    graphCorrelated: r.change.graphCorrelated,
+    pr: withoutRule(r.change.pr),
+    ci: withoutRule(r.change.ci),
+  },
+  concurrent: {
+    skipped: r.concurrent.skipped,
+    total: r.concurrent.total,
+    records: r.concurrent.records.map(withoutRule),
+  },
+  prior: {
+    skipped: r.prior.skipped,
+    total: r.prior.total,
+    incidents: r.prior.incidents.map(withoutRule),
+  },
   gaps: r.gaps,
   freshness: { rows: r.freshness.rows, chatToMs: r.freshness.chatToMs },
 };
@@ -190,12 +210,66 @@ describe("parseIncidentResponseBody", () => {
     ).toBeNull();
   });
 
-  it("rejects a deployment with an unknown rule and a PR with a bad count", () => {
+  it("ignores rule labels it has never seen, and never puts a rule in the view", () => {
+    const view = parseIncidentResponseBody(
+      withRecord((rec) => {
+        const change = at(rec, "change");
+        at(change, "deployment")["rule"] = "nearest";
+        at(change, "pr")["rule"] = "new_pr_rule";
+        at(change, "ci")["rule"] = "new_ci_rule";
+        (at(at(rec, "concurrent"), "records") as unknown as Json[])[0] = {
+          ...r.concurrent.records[0],
+          rule: "concurrent_60m",
+        };
+        (at(at(rec, "prior"), "incidents") as unknown as Json[])[0] = {
+          ...r.prior.incidents[0],
+          rule: "same_repo_prior",
+        };
+      }),
+    );
+    expect(view).toEqual(EXPECTED_VIEW);
+    expect(view?.change.deployment).not.toHaveProperty("rule");
+    expect(view?.change.pr).not.toHaveProperty("rule");
+    expect(view?.change.ci).not.toHaveProperty("rule");
+    expect(view?.concurrent.records[0]).not.toHaveProperty("rule");
+    expect(view?.prior.incidents[0]).not.toHaveProperty("rule");
+  });
+
+  it("accepts a lane that ran but found no deployment", () => {
+    const view = parseIncidentResponseBody(
+      withRecord((rec) => {
+        rec["change"] = {
+          skipped: null,
+          deployment: null,
+          graphCorrelated: null,
+          pr: null,
+          ci: null,
+        };
+      }),
+    );
+    expect(view?.change).toEqual({
+      skipped: null,
+      deployment: null,
+      graphCorrelated: null,
+      pr: null,
+      ci: null,
+    });
+  });
+
+  it("rejects the record when one concurrent record is malformed", () => {
     expect(
       parseIncidentResponseBody(
-        withRecord((rec) => (at(at(rec, "change"), "deployment")["rule"] = "nearest")),
+        withRecord((rec) => {
+          (at(at(rec, "concurrent"), "records") as unknown as Json[]).push({
+            ...r.concurrent.records[0],
+            openedAtMs: "soon",
+          });
+        }),
       ),
     ).toBeNull();
+  });
+
+  it("rejects a PR with a bad count", () => {
     expect(
       parseIncidentResponseBody(
         withRecord((rec) => (at(at(rec, "change"), "pr")["additions"] = "120")),
@@ -225,6 +299,8 @@ describe("parseIncidentView", () => {
     const again = parseIncidentView(view);
     expect(again).toEqual(view);
     expect(again).not.toBe(view);
+    expect(again?.freshness).not.toBe(view?.freshness);
+    expect(again?.freshness.rows[0]).not.toBe(view?.freshness.rows[0]);
   });
 
   it("rejects the raw envelope", () => {
