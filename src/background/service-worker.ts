@@ -52,6 +52,8 @@ import {
   isEgressVerifyRequest,
   isEgressWindowRequest,
   isFetchRequest,
+  isIncidentRequest,
+  isIncidentsHintDismissRequest,
   isMetricsStatsRequest,
   isOpenDoraRequest,
   isPairRequest,
@@ -167,6 +169,13 @@ import {
   handleUnpair,
 } from "./handlers.ts";
 import { type RawScopeGap, withLabel } from "./http-json.ts";
+import { getIncidentRecord } from "./incident-client.ts";
+import {
+  handleIncident,
+  handleIncidentsHintDismiss,
+  type IncidentDeps,
+} from "./incident-handlers.ts";
+import { isIncidentsHintDismissed, setIncidentsHintDismissed } from "./incidents-hint-pref.ts";
 import { itemIdsOf, resolveItemUrls } from "./item-urls.ts";
 import { menuAction, registerMenus } from "./menus.ts";
 import { getOrigins } from "./origin-store.ts";
@@ -872,6 +881,17 @@ const prereviewDeps: PrereviewDeps = {
   doFetch: fetch,
 };
 
+// The incident-record read (N8.2): a bearer call under the `incidents` scope,
+// the same shape as `prereviewDeps` above.
+const incidentDeps: IncidentDeps = {
+  getConnection,
+  getOrigins,
+  isHintDismissed: isIncidentsHintDismissed,
+  setHintDismissed: setIncidentsHintDismissed,
+  get: getIncidentRecord,
+  doFetch: fetch,
+};
+
 /**
  * The three ledger kinds, narrowed off the raw message by prefix.
  *
@@ -938,9 +958,9 @@ function isBriefMessage(v: unknown): v is BriefMessage {
  * Fan-out for the six brief message kinds.
  *
  * A separate function, not six branches in the router: the router already carries
- * many branches, and has since been split into eight order-preserving slices
+ * many branches, and has since been split into nine order-preserving slices
  * (`routeCapturePair` / `routeIndexReads` / `routeQueueAndConnection` /
- * `routeDeploy` / `routePrereview` / `routeDora` / `routePalette` / `routeSubRouters`) to stay under Sonar's cognitive-complexity cap
+ * `routeDeploy` / `routePrereview` / `routeIncident` / `routeDora` / `routePalette` / `routeSubRouters`) to stay under Sonar's cognitive-complexity cap
  * (S3776, 15) — having earlier needed `openPanelForCue` extracted for the same reason.
  */
 async function routeBriefMessage(message: BriefMessage): Promise<unknown> {
@@ -1213,7 +1233,7 @@ addMenuClickListener((menuItemId, tabId, selectionText) => {
  * act on.
  *
  * Lives outside the message listener rather than inline: the listener is a flat
- * router (now eight order-preserving slices carrying many branches between
+ * router (now nine order-preserving slices carrying many branches between
  * them), and a nested `if` inside one of them costs more cognitive complexity
  * than the branch itself (SonarCloud S3776, which this pushed to 16 against a
  * threshold of 15). The router routes; this decides.
@@ -1627,6 +1647,28 @@ function routePrereview(message: unknown, respond: Respond): Routed {
 }
 
 /**
+ * The incident-record section's two kinds (N8.2). Its own slice, like
+ * `routePrereview`, rather than more arms on a slice near Sonar's
+ * cognitive-complexity ceiling (S3776, 15).
+ */
+function routeIncident(message: unknown, respond: Respond): Routed {
+  if (isIncidentRequest(message)) {
+    handleIncident(message, incidentDeps)
+      .then(respond)
+      .catch(() => {
+        respond({ kind: "incident", ok: false, reason: "server_error" });
+      });
+    return true;
+  }
+  if (isIncidentsHintDismissRequest(message)) {
+    // No `.catch`: `handleIncidentsHintDismiss` never rejects.
+    void handleIncidentsHintDismiss(incidentDeps).then(respond);
+    return true;
+  }
+  return null;
+}
+
+/**
  * The panel's two brief kinds (Phase 1.1). `null` for anything else.
  *
  * The tab is `sender.tabId` — never a payload field — so a content script can
@@ -1804,6 +1846,7 @@ addMessageListener((message, rawRespond, sender) => {
     routeQueueAndConnection(message, respond) ??
     routeDeploy(message, respond) ??
     routePrereview(message, respond) ??
+    routeIncident(message, respond) ??
     routeDora(message, respond) ??
     routePalette(message, sender) ??
     routeSubRouters(message, respond, sender) ??

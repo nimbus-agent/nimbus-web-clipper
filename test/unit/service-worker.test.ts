@@ -3144,6 +3144,80 @@ describe("N8.1 pre-review routing", () => {
   });
 });
 
+describe("N8.2 incident-record routing", () => {
+  const INCIDENT = "https://acmeco.pagerduty.com/incidents/PT4KHLK";
+
+  test("incident on a PagerDuty incident page asks the gateway with the resolveUrl", async () => {
+    // Before `load`: the worker's deps capture `fetch` at import.
+    globalThis.fetch = vi.fn(async () => jsonRes(429, {}));
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    const res = await harness.emitMessage({ kind: "incident", pageUrl: INCIDENT });
+    expect(res).toEqual({ kind: "incident", ok: false, reason: "rate_limited" });
+    const [url, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
+    const sent = new URL(url);
+    expect(`${sent.origin}${sent.pathname}`).toBe("http://127.0.0.1:8765/v1/incidents");
+    expect(sent.searchParams.get("url")).toBe(INCIDENT);
+    expect(new Headers(init.headers).get("Authorization")).toBe(`Bearer ${conn.token}`);
+  });
+
+  test("incident off an incident page answers not_an_incident_page without a request", async () => {
+    globalThis.fetch = vi.fn();
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    const res = await harness.emitMessage({
+      kind: "incident",
+      pageUrl: "https://github.com/acme/web/pull/482",
+    });
+    expect(res).toEqual({ kind: "incident", ok: false, reason: "not_an_incident_page" });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test("a 401 from the incident route marks the pairing stale", async () => {
+    globalThis.fetch = vi.fn(async () => jsonRes(401, { error: "unauthorized" }));
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    const res = await harness.emitMessage({ kind: "incident", pageUrl: INCIDENT });
+    expect(res).toEqual({ kind: "incident", ok: false, reason: "unauthorized" });
+    await settle();
+    expect((harness.storage.get(CONNECTION_KEY) as Connection).stale).toBe(true);
+  });
+
+  test("a malformed incident request is refused, not routed", async () => {
+    await load();
+    expect(await harness.emitMessage({ kind: "incident", pageUrl: "" })).toBeUndefined();
+  });
+
+  test("incident: a storage read failure → server_error", async () => {
+    await load();
+    harness.storageGet.mockRejectedValueOnce(new Error("boom"));
+    expect(await harness.emitMessage({ kind: "incident", pageUrl: INCIDENT })).toEqual({
+      kind: "incident",
+      ok: false,
+      reason: "server_error",
+    });
+  });
+
+  test("incidents-hint-dismiss persists the flag and answers ok", async () => {
+    await load();
+    const res = await harness.emitMessage({ kind: "incidents-hint-dismiss" });
+    expect(res).toEqual({ kind: "incidents-hint-dismiss", ok: true });
+    expect(harness.storage.get("incidents-hint-dismissed")).toBe(true);
+  });
+
+  test("incidents-hint-dismiss: a storage write failure answers ok:false", async () => {
+    await load();
+    harness.storageSet.mockRejectedValueOnce(new Error("boom"));
+    expect(await harness.emitMessage({ kind: "incidents-hint-dismiss" })).toEqual({
+      kind: "incidents-hint-dismiss",
+      ok: false,
+    });
+  });
+});
+
 describe("egress routing", () => {
   test.each(["egress-window", "egress-verify", "egress-prove"])(
     "%s: not paired answers not_paired under its own kind, without a request",
