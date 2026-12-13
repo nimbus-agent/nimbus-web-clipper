@@ -1,0 +1,170 @@
+/**
+ * Covers `docs/development.md` → "Manual verification — Incident records (N8.2)".
+ *
+ * COVERS `incident-record`: on a PagerDuty incident page, a gateway that
+ * answers `GET /v1/incidents` with a record renders a section headed "Incident
+ * record" carrying the incident's headline and a change lane whose deployment
+ * row is a link.
+ *
+ * COVERS `incident-scope-hint`: a 403 `required: "incidents"` renders the quiet
+ * "needs a separate grant" line, the pasteable `nimbus clip scopes …
+ * incidents` command and a "Don't show this again" button. Clicking it hides
+ * the section, and closing and reopening the panel keeps it hidden.
+ *
+ * COVERS `incident-old-gateway`: a gateway without the route answers a bare
+ * 404, and the section renders nothing at all — no heading, no error line.
+ *
+ * COVERS `incident-data-gate`: a 403 `required: "data"` is a gateway older than
+ * the `incidents` scope; the section stays silent and never prompts for `data`.
+ *
+ * What this suite does NOT prove: a real gateway's record, nor a real scope
+ * refusal. It drives the mock, which answers whatever status and body a
+ * scenario hands it. The incident page is the same test-only stand-in
+ * `oncall-lane.e2e.ts` documents: the mock's loopback origin, seeded as a
+ * configured `pagerduty` origin.
+ */
+import { expect, test } from "@playwright/test";
+import { launchExtension } from "../../scripts/e2e/launch.ts";
+import {
+  INCIDENT_RESPONSE,
+  ONCALL_INCIDENT_RESOLVE,
+  type Scenario,
+} from "../../scripts/screenshots/gateway-fixtures.ts";
+import { GATEWAY_PATHS } from "../../src/shared/gateway.ts";
+import { gotoRecognisedPage, togglePanel } from "./helpers.ts";
+
+export const COVERS = [
+  "incident-record",
+  "incident-scope-hint",
+  "incident-old-gateway",
+  "incident-data-gate",
+] as const;
+
+const INCIDENT_PATH = "/sample/incidents/PT4KHLK";
+
+type Harness = Awaited<ReturnType<typeof launchExtension>>;
+
+/**
+ * A harness whose mock counts `GET /v1/incidents` requests. A count is how a
+ * test knows the section has mounted and asked before it asserts the section
+ * is gone: the loading frame carries the heading, so "no heading" asserted
+ * before the ask would pass without proving anything.
+ */
+async function launchCounting(scenario: Scenario): Promise<{ h: Harness; asks: () => number }> {
+  let count = 0;
+  const h = await launchExtension({
+    scenario: {
+      resolveDefault: ONCALL_INCIDENT_RESOLVE,
+      ...scenario,
+      onRequest: (pathname) => {
+        if (pathname === GATEWAY_PATHS.incidents) {
+          count += 1;
+        }
+      },
+    },
+  });
+  try {
+    await h.sw.evaluate(async (origin) => {
+      await chrome.storage.local.set({
+        origins: [{ origin: `${origin}/sample`, product: "pagerduty" }],
+      });
+    }, h.origin);
+  } catch (err) {
+    await h.close();
+    throw err;
+  }
+  return { h, asks: () => count };
+}
+
+test("a record renders under an Incident record heading, with its change lane linked", async () => {
+  const { h } = await launchCounting({ incident: { status: 200, body: INCIDENT_RESPONSE } });
+  try {
+    const page = await h.context.newPage();
+    const url = await gotoRecognisedPage(page, h.origin, INCIDENT_PATH);
+    await togglePanel(h.sw, url);
+
+    await expect(page.locator(".nimbus-incident__title")).toHaveText("Incident record");
+    await expect(page.locator(".nimbus-incident__headline")).toContainText(
+      "checkout latency above SLO",
+    );
+    const deploy = page.locator(".nimbus-incident__change a", { hasText: "Deploy checkout 1.4.2" });
+    await expect(deploy).toHaveAttribute("href", "https://github.com/acme/checkout/deployments/1");
+  } finally {
+    await h.close();
+  }
+});
+
+test("a scope gap shows the grant hint, and dismissing it keeps the section gone after reopening", async () => {
+  const { h, asks } = await launchCounting({
+    incident: { status: 403, body: { required: "incidents", granted: ["clip", "briefs"] } },
+  });
+  try {
+    // The harness pairs as "Mock Device", which `scopeCommand`'s SAFE_LABEL
+    // refuses (the space); a label it vouches for lets the command render.
+    await h.sw.evaluate(async () => {
+      const { connection } = await chrome.storage.local.get("connection");
+      await chrome.storage.local.set({
+        connection: { ...(connection as object), label: "mock-device" },
+      });
+    });
+    const page = await h.context.newPage();
+    const url = await gotoRecognisedPage(page, h.origin, INCIDENT_PATH);
+    await togglePanel(h.sw, url);
+
+    const section = page.locator(".nimbus-incident-section");
+    await expect(section.locator(".nimbus-prereview__status")).toHaveText(
+      "The incident record needs a separate grant.",
+    );
+    const command = section.locator(".nimbus-prereview__grant code");
+    await expect(command).toContainText("nimbus clip scopes");
+    await expect(command).toContainText("mock-device");
+    await expect(command).toContainText("incidents");
+
+    await section.locator(".nimbus-prereview__dismiss").click();
+    await expect(page.locator(".nimbus-incident__title")).toHaveCount(0);
+
+    // Close, then reopen fresh — NOT page.reload() (the mock answers it 405).
+    // The reopened panel asks again; once it has, the section must clear.
+    const before = asks();
+    await togglePanel(h.sw, url);
+    await togglePanel(h.sw, url);
+    await expect.poll(asks).toBeGreaterThan(before);
+    await expect(page.locator(".nimbus-incident__title")).toHaveCount(0);
+    await expect(page.locator(".nimbus-prereview__dismiss")).toHaveCount(0);
+  } finally {
+    await h.close();
+  }
+});
+
+test("a gateway without the route renders no Incident record section at all", async () => {
+  const { h, asks } = await launchCounting({});
+  try {
+    const page = await h.context.newPage();
+    const url = await gotoRecognisedPage(page, h.origin, INCIDENT_PATH);
+    await togglePanel(h.sw, url);
+
+    await expect.poll(asks).toBeGreaterThan(0);
+    await expect(page.locator(".nimbus-incident__title")).toHaveCount(0);
+    await expect(page.locator(".nimbus-incident__status")).toHaveCount(0);
+  } finally {
+    await h.close();
+  }
+});
+
+test("a gateway older than the incidents scope (403 required data) stays silent", async () => {
+  const { h, asks } = await launchCounting({
+    incident: { status: 403, body: { required: "data", granted: ["clip", "briefs"] } },
+  });
+  try {
+    const page = await h.context.newPage();
+    const url = await gotoRecognisedPage(page, h.origin, INCIDENT_PATH);
+    await togglePanel(h.sw, url);
+
+    await expect.poll(asks).toBeGreaterThan(0);
+    await expect(page.locator(".nimbus-incident__title")).toHaveCount(0);
+    await expect(page.locator(".nimbus-prereview__refusal")).toHaveCount(0);
+    await expect(page.locator(".nimbus-incident__status")).toHaveCount(0);
+  } finally {
+    await h.close();
+  }
+});

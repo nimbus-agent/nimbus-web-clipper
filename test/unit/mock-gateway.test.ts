@@ -142,6 +142,31 @@ describe("mock gateway fixtures — locked contract shape", () => {
   });
 });
 
+describe("GET /v1/incidents", () => {
+  const get = (scenario?: Scenario) =>
+    handleRequest(
+      new Request(
+        "http://127.0.0.1:8765/v1/incidents?url=https%3A%2F%2Fx.pagerduty.com%2Fincidents%2FQ1",
+        {
+          method: "GET",
+          headers: { authorization: "Bearer test-token" },
+        },
+      ),
+      scenario,
+    );
+
+  it("serves the scenario's status and body, and a bare 404 (not a 405) when unset", async () => {
+    const gap = { required: "incidents", granted: ["clip", "briefs"] };
+    const refused = await get({ incident: { status: 403, body: gap } });
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual(gap);
+
+    const unset = await get();
+    expect(unset.status).toBe(404);
+    expect(await unset.text()).toBe("");
+  });
+});
+
 describe("the four egress-ledger reads", () => {
   const get = (path: string, scenario?: Parameters<typeof handleRequest>[1]) =>
     handleRequest(

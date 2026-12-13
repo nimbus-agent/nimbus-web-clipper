@@ -1468,6 +1468,14 @@ export interface Scenario {
    * unaffected.
    */
   readonly prereview?: { readonly status: number; readonly body: unknown };
+  /**
+   * `GET /v1/incidents` (N8.2) — the status AND the JSON body to answer with,
+   * for the same reason as `prereview`: the `incidents` scope gap and the
+   * `data` gap of a gateway older than the scope are statuses that carry a
+   * body. UNSET answers a plain 404 with no body — an older gateway without the
+   * route — so every existing PagerDuty suite sees nothing, not a 405.
+   */
+  readonly incident?: { readonly status: number; readonly body: unknown };
   /** Path → HTTP status, applied before the body is chosen. */
   readonly status?: Readonly<Record<string, number>>;
   /**

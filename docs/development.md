@@ -779,6 +779,50 @@ presence is the capability signal.
    command, close and reopen the panel, and confirm the brief appears without
    re-pairing.
 
+## Manual verification — Incident records (N8.2)
+
+**Steps 1–4 run on every PR** (`test/e2e/incident-record.e2e.ts`). What they
+cannot prove is a real `GET /v1/incidents` answer — the mock returns exactly the
+status and body a scenario hands it, never a record assembled over a real index.
+
+Prereq: paired, page access granted on your PagerDuty host. The route is a
+bearer-authed read under its own `incidents` scope — not `data` — so a browser
+paired before that scope existed gets the grant hint in step 2 until the owner
+runs `nimbus clip scopes`. There is no version floor: the route's presence is
+the capability signal.
+
+1. <!-- e2e:incident-record --> On a PagerDuty incident the index holds, open
+   the panel. A section headed **Incident record** appears on incident pages
+   only: the incident's headline, status and service, what changed before it
+   (deployment, pull request and CI run as links), incidents open at the same
+   time, earlier incidents on the service, and any gaps the gateway reported.
+2. <!-- e2e:incident-scope-hint --> [With a device label `scopeCommand`
+   vouches for; a label it refuses gets the generic guidance instead of a
+   command.] On a browser without the `incidents` grant, the section reads
+   "The incident record needs a separate grant.", with **How to grant it**
+   disclosing the pasteable `nimbus clip scopes … incidents` command and a
+   **Don't show this again** button. Pressing it hides the section, and closing
+   and reopening the panel keeps it hidden.
+3. <!-- e2e:incident-old-gateway --> Against a gateway without the route (a
+   plain 404), the panel shows no Incident record section at all — no heading,
+   no error line.
+4. <!-- e2e:incident-data-gate --> Against a gateway older than the `incidents`
+   scope, which refuses with `required: "data"`, the panel stays silent: no
+   section and no prompt to grant `data`.
+5. **(human — needs a real gateway with a PagerDuty incident indexed and the
+   `incidents` grant.)** Add the grant with
+   `nimbus clip scopes <label> --set clip,briefs,incidents` (keep the scopes the
+   device already has), open a real incident and confirm the record renders as
+   in step 1 — the proof the real payload passes the client's guard, which the
+   e2e only proves against the mock's fixture.
+6. **(human — needs a real gateway paired without the `incidents` grant.)**
+   Confirm the real 403 body produces the hint and command of step 2; run the
+   command, close and reopen the panel, and confirm the record appears without
+   re-pairing.
+7. **(human — needs a real gateway older than the `incidents` scope.)** Open an
+   incident page and confirm the panel shows nothing for the section and never
+   suggests granting `data`.
+
 ## Manual verification — Delivery metrics (C10.2)
 
 Needs a gateway at v7.19.0 or later for steps 1–2, and an older one (or the

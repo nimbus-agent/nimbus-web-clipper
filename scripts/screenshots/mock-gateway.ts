@@ -289,6 +289,18 @@ export async function handleRequest(
       scenario.stats?.[metric] ?? statsFixture(service, metric, windowMs, bucketMs),
     );
   }
+  // `GET /v1/incidents?url=` (N8.2). A GET, so it must be matched here, ahead
+  // of the POST-only gate that would answer it 405. Unset is a bare 404 — an
+  // older gateway without the route — so existing PagerDuty suites are
+  // unaffected.
+  if (req.method === "GET" && url.pathname === GATEWAY_PATHS.incidents) {
+    return scenario.incident === undefined
+      ? new Response(null, { status: 404 })
+      : new Response(JSON.stringify(scenario.incident.body), {
+          status: scenario.incident.status,
+          headers: { "content-type": "application/json" },
+        });
+  }
   // The four egress-ledger reads. GETs, checked before the POST-only gate below.
   // `egress` is matched before its three children because none of them is a
   // prefix of another — an exact match each, same as the real route table.
