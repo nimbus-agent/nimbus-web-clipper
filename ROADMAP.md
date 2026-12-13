@@ -3,7 +3,9 @@
 > **Status:** a direction, not a commitment. This file holds only what is **not
 > built yet**. What shipped is in the [changelog](./CHANGELOG.md); how it is built
 > is in [`docs/architecture.md`](./docs/architecture.md); why the extension exists
-> is in the [README](./README.md#vision).
+> is in the [README](./README.md#vision). One exception: an item built here
+> that waits on an upstream gateway release stays listed, tagged **waiting on a
+> release**, until that release ships; then it moves to the changelog.
 >
 > **Checked against** the Nimbus gateway's `main` at commit `34e802369`
 > (2026-12-13): its HTTP routes (`packages/gateway/src/ipc/http-route-auth.ts`),
@@ -56,7 +58,7 @@ Every item carries one tag:
 | **reachable** | The route exists and a token scope this client already requests covers it. Client work only. |
 | **needs a scope** | The route exists, but behind a scope this client does not request. Today that is only `data`, and the decision (2026-11-30) is to keep declining it: these become asks for narrower routes. |
 | **needs a route** | The gateway does not serve it over HTTP. Names the Nimbus phase or row it waits on. |
-| **waiting on a release** | The gateway change it needs is proposed upstream but in no gateway release yet. Client work may already be built against the proposed shape; the item leaves this file when the release ships. |
+| **waiting on a release** | Built here, but the gateway change it needs is proposed upstream and in no gateway release yet. It stays listed until that release ships, then moves to the changelog. |
 | **client only** | No gateway involvement. |
 
 Each brief has the same shape:
@@ -90,7 +92,7 @@ browser user would otherwise switch to, where one exists.
 | Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
 | Pre-review brief on a pull request | `nimbus pre-review` | `POST /v1/prereview` (`prereview`) | ✅ panel section |
 | How your services are doing, in one brief | `nimbus excellence` | `POST /v1/agents/excellence` (`agents`) | reachable → [N8.5](#n85-excellence-as-a-service-lane--reachable) |
-| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`data` today; `incidents` once the companion release ships) | ✅ panel section, PagerDuty only — waiting on a release → [N8.2](#n82-incident-records-on-alert-pages--waiting-on-a-release); other alert pages → [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--waiting-on-a-release) |
+| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`data` today; `incidents` once the companion release ships) | ✅ panel section, PagerDuty only — waiting on a release → [N8.2](#n82-incident-records-on-alert-pages--waiting-on-a-release); other alert pages → [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable) |
 
 ### Save
 
@@ -158,7 +160,10 @@ client already holds.*
 
 One item is open, filed under its gateway phase so it keeps its number:
 [N8.5 `excellence` as a service lane](#n85-excellence-as-a-service-lane--reachable),
-served since Nimbus#2274 under the `agents` scope this client already holds. Every
+served since Nimbus#2274 under the `agents` scope this client already holds. The
+recogniser items [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable)
+are client work too, but their route reaches this client only once N8.2's
+`incidents` scope release ships. Every
 other capability the gateway serves today under a scope the client holds is
 reached from the browser (the coverage map above).
 
@@ -244,28 +249,30 @@ gateway release of the `incidents` scope.*
 > requests. Offer it only when `GET /v1/agents` publishes it, like every lane.
 
 The gateway assembles incident records for five trigger types; N8.2 recognises
-the first. The other four are each a recogniser plus N8.2's section on one more
-surface, and wait on the same release:
+the first. The other four are client work — a recogniser each, plus N8.2's
+section on one more surface — over a route the gateway already serves; what they
+wait on is N8.2's scope release, not a gateway change of their own:
 
-### N8.6 Incident records on Jira Service Management alert pages · waiting on a release
+### N8.6 Incident records on Jira Service Management alert pages · reachable
 > **What** Recognise a JSM alert page and show its incident record, as N8.2 does
 > on PagerDuty.
-> **Depends** N8.2's `incidents` scope release. The gateway builds records for
-> `jira` alerts already (`packages/gateway/src/incident/trigger-sources.ts`).
+> **Depends** The `incidents` scope release (same route as N8.2). The gateway
+> builds records for `jira` alerts already
+> (`packages/gateway/src/incident/trigger-sources.ts`).
 
-### N8.7 Incident records on Sentry issue pages · waiting on a release
+### N8.7 Incident records on Sentry issue pages · reachable
 > **What** Recognise a Sentry issue page and show its incident record.
-> **Depends** N8.2's `incidents` scope release; the gateway's `sentry`
+> **Depends** The `incidents` scope release (same route as N8.2); the gateway's `sentry`
 > `error_issue` trigger already exists.
 
-### N8.8 Incident records on Monte Carlo incident pages · waiting on a release
+### N8.8 Incident records on Monte Carlo incident pages · reachable
 > **What** Recognise a Monte Carlo incident page and show its incident record.
-> **Depends** N8.2's `incidents` scope release; the gateway's `montecarlo`
+> **Depends** The `incidents` scope release (same route as N8.2); the gateway's `montecarlo`
 > `data_quality_test` trigger already exists.
 
-### N8.9 Incident records on Bigeye issue pages · waiting on a release
+### N8.9 Incident records on Bigeye issue pages · reachable
 > **What** Recognise a Bigeye issue page and show its incident record.
-> **Depends** N8.2's `incidents` scope release; the gateway's `bigeye`
+> **Depends** The `incidents` scope release (same route as N8.2); the gateway's `bigeye`
 > `data_quality_test` trigger already exists.
 
 ## Phase N12 — Security Engineering
