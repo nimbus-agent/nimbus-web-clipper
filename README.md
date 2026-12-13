@@ -32,6 +32,10 @@ searchable alongside your Drive files, email, and bookmarks.
 - **Is it safe to ship?** — on a pull request or a build, a deploy-readiness
   section shows the gateway's verdict over active P1 incidents, failing CI runs
   and merge conflicts, once you bind the repo to a Nimbus service.
+- **Pre-review a pull request** — on a pull request, a pre-review section shows
+  how its size compares with merged PRs, the files that usually change alongside
+  the ones it touches but are missing from it, and your own past review notes on
+  that code.
 - **See what was done for you** — an Activity page reads the gateway's
   append-only egress ledger back, so nothing happens on your behalf unseen.
 
@@ -54,8 +58,8 @@ no cloud calls.
 > incident (C6), the source-file lanes (C7 — these need a gateway carrying the
 > file-resolve route; on an older one the page simply renders without them),
 > structured lane answers (C8), evidence titles that link to the item they name
-> (C9), and the deploy-readiness section (C10.1 and C10.3) and the DORA
-> metrics page (C10.2). Tagging `vX.Y.Z` builds, signs and submits to both stores
+> (C9), the deploy-readiness section (C10.1 and C10.3), the DORA metrics page
+> (C10.2), and the pre-review section (N8.1). Tagging `vX.Y.Z` builds, signs and submits to both stores
 > ([store/publishing.md](./store/publishing.md)); each store's own review then
 > gates the public rollout. See the
 > [changelog](./CHANGELOG.md) for the per-slice breakdown.

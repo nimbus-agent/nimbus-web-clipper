@@ -141,9 +141,10 @@ monorepo's git history.)
   — the two run stores use both, `service-binding-store.ts` only the chain, and
   that file's header says why the array-backed stores keep their own), the four
   `*-pref(s).ts` toggles (`preview-pref.ts`, `index-pref.ts`, `ambient-prefs.ts`,
-  and N8.1's `prereview-pref.ts` — the pre-review scope hint's dismissal), `http-json.ts` (what the gateway clients share: the request
-  timeout, the body read, the scope-gap parse and the scoped-route status
-  ladder, plus the `withLabel` step the handlers apply to that gap),
+  and N8.1's `prereview-pref.ts` — the pre-review scope hint's dismissal),
+  `http-json.ts` (what the gateway clients share: the request timeout, the body
+  read, the scope-gap parse and the scoped-route status ladder, plus the
+  `withLabel` step the handlers apply to that gap),
   `ambient.ts`, `capture-tab.ts`, `menus.ts`, `palette-open.ts` (the palette hotkey:
   restricted-page badge, then `recognise` → `PaletteInit`)
 - `src/browser/` — the thin typed seam over `chrome.*` (`storage`, `tabs`,

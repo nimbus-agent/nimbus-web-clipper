@@ -748,7 +748,7 @@ prove is a real `POST /v1/prereview` answer — the mock returns exactly the
 status and body a scenario hands it, never a brief computed over a real index.
 
 Prereq: paired, page access granted on a forge you have indexed. The route is a
-bearer write-shaped call under its own `prereview` scope — not `agents` — so a
+bearer-authed read over POST under its own `prereview` scope — not `agents` — so a
 browser paired before that scope existed gets the grant hint in step 2 until
 the owner runs `nimbus clip scopes`. There is no version floor: the route's
 presence is the capability signal.
@@ -772,7 +772,7 @@ presence is the capability signal.
    error line.
 4. **(human — needs a real gateway with a pull request indexed and the
    `prereview` grant.)** Open a real pull request and confirm the brief renders
-   as in step 1 — the proof that the real agent's payload still passes the
+   as in step 1 — the proof that the real gateway's payload still passes the
    client's guard, which the e2e only proves against the mock's fixture.
 5. **(human — needs a real gateway paired without the `prereview` grant.)**
    Confirm the real 403 body produces the hint and command of step 2; run the
