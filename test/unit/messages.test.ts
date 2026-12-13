@@ -2357,7 +2357,9 @@ describe("N8.1 pre-review messages", () => {
     expect(isPrereviewDismissRequest({ kind: "prereview-dismiss" })).toBe(true);
     expect(isPrereviewDismissRequest({ kind: "prereview" })).toBe(false);
     expect(isPrereviewDismissResponse({ kind: "prereview-dismiss", ok: true })).toBe(true);
-    expect(isPrereviewDismissResponse({ kind: "prereview-dismiss", ok: false })).toBe(false);
+    expect(isPrereviewDismissResponse({ kind: "prereview-dismiss", ok: false })).toBe(true);
+    expect(isPrereviewDismissResponse({ kind: "prereview-dismiss", ok: "yes" })).toBe(false);
+    expect(isPrereviewDismissResponse({ kind: "prereview-dismiss" })).toBe(false);
     expect(isPrereviewDismissResponse(null)).toBe(false);
   });
 

@@ -1936,10 +1936,10 @@ export interface PrereviewDismissRequest {
   readonly kind: "prereview-dismiss";
 }
 
-export interface PrereviewDismissResponse {
-  readonly kind: "prereview-dismiss";
-  readonly ok: true;
-}
+/** `ok: false` when the flag could not be saved — the hint shows again next time. */
+export type PrereviewDismissResponse =
+  | { readonly kind: "prereview-dismiss"; readonly ok: true }
+  | { readonly kind: "prereview-dismiss"; readonly ok: false };
 
 /** The same bound the clip lookup puts on a page URL. */
 const MAX_PREREVIEW_URL_LEN = 8192;
@@ -1979,5 +1979,5 @@ export function isPrereviewDismissRequest(v: unknown): v is PrereviewDismissRequ
 }
 
 export function isPrereviewDismissResponse(v: unknown): v is PrereviewDismissResponse {
-  return isObject(v) && v["kind"] === "prereview-dismiss" && v["ok"] === true;
+  return isObject(v) && v["kind"] === "prereview-dismiss" && typeof v["ok"] === "boolean";
 }

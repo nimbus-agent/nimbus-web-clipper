@@ -161,4 +161,12 @@ describe("handlePrereviewDismiss", () => {
     expect(setHintDismissed).toHaveBeenCalledWith(true);
     expect(res).toEqual({ kind: "prereview-dismiss", ok: true });
   });
+
+  test("a failed write answers ok:false instead of rejecting", async () => {
+    const setHintDismissed = vi.fn(async () => {
+      throw new Error("quota");
+    });
+    const res = await handlePrereviewDismiss(deps({ setHintDismissed }));
+    expect(res).toEqual({ kind: "prereview-dismiss", ok: false });
+  });
 });

@@ -1618,9 +1618,8 @@ function routePrereview(message: unknown, respond: Respond): Routed {
     return true;
   }
   if (isPrereviewDismissRequest(message)) {
-    // A failed write still answers, with `ok: false` — a shape
-    // `isPrereviewDismissResponse` rejects, so the panel learns nothing was
-    // saved and the hint simply shows again next time.
+    // The handler folds a failed write into `ok: false` itself; this `.catch`
+    // is the same answer for anything else that rejects.
     handlePrereviewDismiss(prereviewDeps)
       .then(respond)
       .catch(() => {

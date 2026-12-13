@@ -69,10 +69,18 @@ export async function handlePrereview(
   return { kind: "prereview", ok: false, reason: res.reason };
 }
 
-/** Hide the scope hint from now on. The pre-review request itself is unaffected. */
+/**
+ * Hide the scope hint from now on. The pre-review request itself is unaffected.
+ * A failed write is `ok: false`, never a rejection: nothing was saved, so the
+ * hint shows again next time.
+ */
 export async function handlePrereviewDismiss(
   deps: PrereviewDeps,
 ): Promise<PrereviewDismissResponse> {
-  await deps.setHintDismissed(true);
-  return { kind: "prereview-dismiss", ok: true };
+  try {
+    await deps.setHintDismissed(true);
+    return { kind: "prereview-dismiss", ok: true };
+  } catch {
+    return { kind: "prereview-dismiss", ok: false };
+  }
 }
