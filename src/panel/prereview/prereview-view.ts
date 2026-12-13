@@ -16,9 +16,8 @@ import type {
   PrereviewReviewNote,
   PrereviewSize,
 } from "../../shared/prereview.ts";
-import { scopeCommand } from "../../shared/scope-command.ts";
-import type { ScopeGap } from "../../shared/types.ts";
 import { findingLink, renderEmptyLine, renderGaps } from "../findings/shared-view.ts";
+import { renderScopeHint } from "../scope-hint.ts";
 
 export const PREREVIEW_SECTION_TITLE = "Pre-review";
 
@@ -235,53 +234,6 @@ export const PREREVIEW_FAILURE_COPY: Record<PrereviewOutcome | PrereviewMissReas
     unresolvable_url: "Nimbus couldn't ask about this page.",
   };
 
-/**
- * The scope refusal: one quiet line, the remedy behind a disclosure, and a way
- * to stop seeing it. The pasteable command appears only when `scopeCommand`
- * vouches for every gateway-supplied part of it; otherwise the guidance names
- * the tool and the scope without pretending to know the device.
- */
-function renderScopeRefusal(
-  doc: Document,
-  scopeGap: ScopeGap | undefined,
-  onDismiss: () => void,
-): HTMLElement {
-  const box = doc.createElement("div");
-  box.className = "nimbus-prereview__refusal";
-  box.append(para(doc, "nimbus-prereview__status", "Pre-review needs a separate grant."));
-
-  const details = doc.createElement("details");
-  details.className = "nimbus-prereview__grant";
-  const summary = doc.createElement("summary");
-  summary.textContent = "How to grant it";
-  details.append(summary);
-  const cmd = scopeGap === undefined ? null : scopeCommand(scopeGap);
-  if (cmd === null) {
-    details.append(
-      para(
-        doc,
-        "nimbus-prereview__grant-text",
-        "On the gateway, run nimbus clip status to find this device, then nimbus clip scopes to add prereview to its scopes.",
-      ),
-    );
-  } else {
-    const p = para(doc, "nimbus-prereview__grant-text", "Run this on the gateway:");
-    const code = doc.createElement("code");
-    code.textContent = cmd;
-    p.append(doc.createElement("br"), code);
-    details.append(p);
-  }
-
-  const dismiss = doc.createElement("button");
-  dismiss.type = "button";
-  dismiss.className = "nimbus-prereview__dismiss";
-  dismiss.textContent = "Don't show this again";
-  dismiss.addEventListener("click", onDismiss);
-
-  box.append(details, dismiss);
-  return box;
-}
-
 /** null = render nothing (unsupported, not_a_pr_page, dismissed scope refusal). */
 export function renderPrereviewFailure(
   doc: Document,
@@ -289,7 +241,14 @@ export function renderPrereviewFailure(
   onDismiss: () => void,
 ): HTMLElement | null {
   if (res.reason === "insufficient_scope") {
-    return res.dismissed ? null : renderScopeRefusal(doc, res.scopeGap, onDismiss);
+    return res.dismissed
+      ? null
+      : renderScopeHint(doc, {
+          lead: "Pre-review needs a separate grant.",
+          scope: "prereview",
+          ...(res.scopeGap === undefined ? {} : { gap: res.scopeGap }),
+          onDismiss,
+        });
   }
   const copy = PREREVIEW_FAILURE_COPY[res.reason === "unresolved" ? res.miss : res.reason];
   return copy === null ? null : para(doc, "nimbus-prereview__status", copy);
