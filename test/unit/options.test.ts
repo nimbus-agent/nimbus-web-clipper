@@ -43,6 +43,7 @@ const FIXTURE = `
     <button id="trust-ledger-open" type="button">Open Activity</button>
     <input id="preview-toggle" type="checkbox" checked />
     <input id="index-toggle" type="checkbox" />
+    <input id="prereview-hint-toggle" type="checkbox" checked />
   </section>
 `;
 
@@ -1007,6 +1008,46 @@ describe("index-search toggle", () => {
     await bootOptions();
     const toggle = document.getElementById("index-toggle");
     expect(toggle instanceof HTMLInputElement && toggle.checked).toBe(false);
+  });
+});
+
+describe("pre-review grant-hint toggle", () => {
+  test("a stored dismissal leaves it unchecked", async () => {
+    harness = installChromeMock();
+    harness.storage.set("prereview-hint-dismissed", true);
+    await bootOptions();
+    expect(input("prereview-hint-toggle").checked).toBe(false);
+  });
+
+  test("defaults to checked when nothing is stored", async () => {
+    harness = installChromeMock();
+    await bootOptions();
+    expect(input("prereview-hint-toggle").checked).toBe(true);
+  });
+
+  test("checking it writes dismissed = false", async () => {
+    harness = installChromeMock();
+    harness.storage.set("prereview-hint-dismissed", true);
+    await bootOptions();
+    const toggle = input("prereview-hint-toggle");
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change"));
+    await flush();
+    expect(harness.storage.get("prereview-hint-dismissed")).toBe(false);
+  });
+
+  // Same fail-safe as the preview toggle: an unreadable preference shows the hint.
+  test("stays checked on a read failure", async () => {
+    harness = installChromeMock();
+    harness.storage.set("prereview-hint-dismissed", true);
+    harness.storageGet.mockImplementation(async (key: string) => {
+      if (key === "prereview-hint-dismissed") {
+        throw new Error("storage unavailable");
+      }
+      return { [key]: harness.storage.get(key) };
+    });
+    await bootOptions();
+    expect(input("prereview-hint-toggle").checked).toBe(true);
   });
 });
 

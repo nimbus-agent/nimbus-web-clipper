@@ -1,6 +1,10 @@
 import { getAmbientHosts, setAmbientHost } from "../background/ambient-prefs.ts";
 import { isIndexSearchEnabled, setIndexSearchEnabled } from "../background/index-pref.ts";
 import { getOrigins, setOrigins } from "../background/origin-store.ts";
+import {
+  isPrereviewHintDismissed,
+  setPrereviewHintDismissed,
+} from "../background/prereview-pref.ts";
 import { isPreviewEnabled, setPreviewEnabled } from "../background/preview-pref.ts";
 import { getAllCommands } from "../browser/commands.ts";
 import { hasOrigin, removeOrigin, requestOrigin } from "../browser/permissions.ts";
@@ -820,6 +824,35 @@ function onIndexChange(): Promise<void> {
   return toggle === null ? Promise.resolve() : setIndexSearchEnabled(toggle.checked);
 }
 
+function prereviewHintToggle(): HTMLInputElement | null {
+  const el = document.getElementById("prereview-hint-toggle");
+  return el instanceof HTMLInputElement ? el : null;
+}
+
+/**
+ * The checkbox is the inverse of the stored flag: checked = the grant hint is
+ * shown = not dismissed. Like `refreshPreviewToggle` (and unlike
+ * `refreshIndexToggle`), a failed read leaves it checked, matching
+ * `isPrereviewHintDismissed`'s own fail-safe: an unreadable preference shows the
+ * hint. The try/catch is required for the same unhandled-rejection reason.
+ */
+async function refreshPrereviewHintToggle(): Promise<void> {
+  const toggle = prereviewHintToggle();
+  if (toggle === null) {
+    return;
+  }
+  try {
+    toggle.checked = !(await isPrereviewHintDismissed());
+  } catch {
+    toggle.checked = true;
+  }
+}
+
+function onPrereviewHintChange(): Promise<void> {
+  const toggle = prereviewHintToggle();
+  return toggle === null ? Promise.resolve() : setPrereviewHintDismissed(!toggle.checked);
+}
+
 function onAmbientChange(event: Event): Promise<void> {
   const target = event.target;
   if (!(target instanceof HTMLInputElement) || target.dataset["action"] !== "ambient") {
@@ -854,6 +887,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("index-toggle")?.addEventListener("change", () => {
     void onIndexChange();
   });
+  document.getElementById("prereview-hint-toggle")?.addEventListener("change", () => {
+    void onPrereviewHintChange();
+  });
   // Opens in a tab of its own — a brief run outlives this page too, and the
   // composer needs the room. Click-driven, deliberately not a `commands` entry.
   document.getElementById("open-brief")?.addEventListener("click", () => {
@@ -879,5 +915,6 @@ document.addEventListener("DOMContentLoaded", () => {
   void refreshShortcuts();
   void refreshPreviewToggle();
   void refreshIndexToggle();
+  void refreshPrereviewHintToggle();
   void refreshBriefLog();
 });
