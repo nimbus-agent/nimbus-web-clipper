@@ -150,6 +150,13 @@ export const GATEWAY_PATHS = {
    * so (`RefBasis`).
    */
   items: "/v1/items",
+  /**
+   * `POST /v1/prereview` body `{ url }` — the pre-review brief for a PR the
+   * index holds. Its own `prereview` scope, NOT `agents`: the brief quotes the
+   * owner's own review text. Route presence is the capability signal (a 404
+   * without the `unresolved` body is an old gateway); no version floor.
+   */
+  prereview: "/v1/prereview",
 } as const;
 
 export type GatewayEndpoint = keyof typeof GATEWAY_PATHS;
