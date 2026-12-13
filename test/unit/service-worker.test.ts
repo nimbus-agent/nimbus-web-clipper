@@ -3085,6 +3085,65 @@ describe("C10 routing", () => {
   });
 });
 
+describe("N8.1 pre-review routing", () => {
+  const PR = "https://github.com/acme/web/pull/482";
+
+  test("prereview on a PR page posts the resolveUrl to the gateway", async () => {
+    // Before `load`: the worker's deps capture `fetch` at import.
+    globalThis.fetch = vi.fn(async () => jsonRes(429, {}));
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    const res = await harness.emitMessage({ kind: "prereview", pageUrl: PR });
+    expect(res).toEqual({ kind: "prereview", ok: false, reason: "rate_limited" });
+    const [url, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe("http://127.0.0.1:8765/v1/prereview");
+    expect(JSON.parse(String(init.body))).toEqual({ url: PR });
+  });
+
+  test("prereview off a PR page answers not_a_pr_page without a request", async () => {
+    globalThis.fetch = vi.fn();
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    const res = await harness.emitMessage({ kind: "prereview", pageUrl: "https://example.com/" });
+    expect(res).toEqual({ kind: "prereview", ok: false, reason: "not_a_pr_page" });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test("a malformed prereview is refused, not routed", async () => {
+    await load();
+    expect(await harness.emitMessage({ kind: "prereview", pageUrl: "" })).toBeUndefined();
+  });
+
+  test("prereview: a storage read failure → server_error", async () => {
+    await load();
+    harness.storageGet.mockRejectedValueOnce(new Error("boom"));
+    expect(await harness.emitMessage({ kind: "prereview", pageUrl: PR })).toEqual({
+      kind: "prereview",
+      ok: false,
+      reason: "server_error",
+    });
+  });
+
+  test("prereview-dismiss persists the flag and answers ok", async () => {
+    await load();
+    const res = await harness.emitMessage({ kind: "prereview-dismiss" });
+    expect(res).toEqual({ kind: "prereview-dismiss", ok: true });
+    expect(harness.storage.get("prereview-hint-dismissed")).toBe(true);
+  });
+
+  test("prereview-dismiss: a storage write failure answers ok:false", async () => {
+    await load();
+    harness.storageSet.mockRejectedValueOnce(new Error("boom"));
+    expect(await harness.emitMessage({ kind: "prereview-dismiss" })).toEqual({
+      kind: "prereview-dismiss",
+      ok: false,
+    });
+  });
+});
+
 describe("egress routing", () => {
   test.each(["egress-window", "egress-verify", "egress-prove"])(
     "%s: not paired answers not_paired under its own kind, without a request",

@@ -1,4 +1,5 @@
 import { describe, expect, it, test, vi } from "vitest";
+import { PREREVIEW_BRIEF } from "../../scripts/screenshots/gateway-fixtures.ts";
 import { BRIEF_CAPS } from "../../src/shared/brief.ts";
 import { DORA_RANGES, STATS_METRIC_IDS } from "../../src/shared/dora.ts";
 import type { CueOpenRequest } from "../../src/shared/messages.ts";
@@ -36,6 +37,10 @@ import {
   isPassageClearRequest,
   isPassageDropRequest,
   isPingMessage,
+  isPrereviewDismissRequest,
+  isPrereviewDismissResponse,
+  isPrereviewRequest,
+  isPrereviewResponse,
   isQueueListRequest,
   isQueueRemoveRequest,
   isQueueResponse,
@@ -2327,5 +2332,111 @@ describe("isBriefPanelLatestRequest", () => {
       false,
     );
     expect(isBriefPanelLatestRequest({ kind: "brief-panel-latest" })).toBe(false);
+  });
+});
+
+describe("N8.1 pre-review messages", () => {
+  const brief = JSON.parse(JSON.stringify(PREREVIEW_BRIEF)) as Record<string, unknown>;
+  const gap = { label: "laptop", required: "prereview", granted: ["clip"] };
+
+  it("isPrereviewRequest wants a non-empty, bounded pageUrl", () => {
+    expect(
+      isPrereviewRequest({ kind: "prereview", pageUrl: "https://github.com/a/b/pull/1" }),
+    ).toBe(true);
+    expect(isPrereviewRequest({ kind: "prereview", pageUrl: "" })).toBe(false);
+    expect(isPrereviewRequest({ kind: "prereview", pageUrl: 1 })).toBe(false);
+    expect(isPrereviewRequest({ kind: "prereview" })).toBe(false);
+    expect(
+      isPrereviewRequest({ kind: "prereview", pageUrl: `https://x/${"a".repeat(8192)}` }),
+    ).toBe(false);
+    expect(isPrereviewRequest({ kind: "prereview", pageUrl: "x".repeat(8192) })).toBe(true);
+    expect(isPrereviewRequest(null)).toBe(false);
+  });
+
+  it("isPrereviewDismissRequest / Response", () => {
+    expect(isPrereviewDismissRequest({ kind: "prereview-dismiss" })).toBe(true);
+    expect(isPrereviewDismissRequest({ kind: "prereview" })).toBe(false);
+    expect(isPrereviewDismissResponse({ kind: "prereview-dismiss", ok: true })).toBe(true);
+    expect(isPrereviewDismissResponse({ kind: "prereview-dismiss", ok: false })).toBe(false);
+    expect(isPrereviewDismissResponse(null)).toBe(false);
+  });
+
+  it("accepts each well-formed response arm", () => {
+    expect(isPrereviewResponse({ kind: "prereview", ok: true, brief })).toBe(true);
+    expect(
+      isPrereviewResponse({
+        kind: "prereview",
+        ok: false,
+        reason: "unresolved",
+        miss: "ambiguous",
+      }),
+    ).toBe(true);
+    expect(
+      isPrereviewResponse({
+        kind: "prereview",
+        ok: false,
+        reason: "insufficient_scope",
+        dismissed: true,
+        scopeGap: gap,
+      }),
+    ).toBe(true);
+    expect(
+      isPrereviewResponse({
+        kind: "prereview",
+        ok: false,
+        reason: "insufficient_scope",
+        dismissed: false,
+      }),
+    ).toBe(true);
+    for (const reason of [
+      "not_a_pr_page",
+      "unpaired",
+      "unsupported",
+      "unauthorized",
+      "rate_limited",
+      "unreachable",
+      "timeout",
+      "server_error",
+      "malformed",
+    ]) {
+      expect(isPrereviewResponse({ kind: "prereview", ok: false, reason })).toBe(true);
+    }
+  });
+
+  it("rejects malformed responses", () => {
+    expect(isPrereviewResponse({ kind: "prereview", ok: false, reason: "nope" })).toBe(false);
+    expect(
+      isPrereviewResponse({ kind: "prereview", ok: false, reason: "unresolved", miss: "gone" }),
+    ).toBe(false);
+    expect(isPrereviewResponse({ kind: "prereview", ok: false, reason: "unresolved" })).toBe(false);
+    expect(
+      isPrereviewResponse({ kind: "prereview", ok: true, brief: { ...brief, agentVersion: 2 } }),
+    ).toBe(false);
+    expect(isPrereviewResponse({ kind: "prereview", ok: true })).toBe(false);
+    expect(
+      isPrereviewResponse({
+        kind: "prereview",
+        ok: false,
+        reason: "insufficient_scope",
+        dismissed: "yes",
+      }),
+    ).toBe(false);
+    expect(
+      isPrereviewResponse({ kind: "prereview", ok: false, reason: "insufficient_scope" }),
+    ).toBe(false);
+    expect(
+      isPrereviewResponse({
+        kind: "prereview",
+        ok: false,
+        reason: "insufficient_scope",
+        dismissed: true,
+        scopeGap: { label: "laptop", required: ["prereview"], granted: [] },
+      }),
+    ).toBe(false);
+    expect(isPrereviewResponse({ kind: "prereview", ok: "yes", reason: "timeout" })).toBe(false);
+    expect(isPrereviewResponse({ kind: "deploy-preflight", ok: false, reason: "timeout" })).toBe(
+      false,
+    );
+    expect(isPrereviewResponse(null)).toBe(false);
   });
 });

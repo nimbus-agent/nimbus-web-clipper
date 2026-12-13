@@ -58,6 +58,8 @@ import {
   isPaletteIntentRequest,
   isPassageClearRequest,
   isPassageDropRequest,
+  isPrereviewDismissRequest,
+  isPrereviewRequest,
   isQueueListRequest,
   isQueueRemoveRequest,
   isQueueRetryRequest,
@@ -171,6 +173,13 @@ import { getOrigins } from "./origin-store.ts";
 import { type OpenPaletteDeps, openPalette } from "./palette-open.ts";
 import { collectPassage, type PassageCollectDeps } from "./passage-collect.ts";
 import { getPassages, updatePassages } from "./passage-store.ts";
+import { postPrereview } from "./prereview-client.ts";
+import {
+  handlePrereview,
+  handlePrereviewDismiss,
+  type PrereviewDeps,
+} from "./prereview-handlers.ts";
+import { isPrereviewHintDismissed, setPrereviewHintDismissed } from "./prereview-pref.ts";
 import { isPreviewEnabled } from "./preview-pref.ts";
 import { type FlushDeps, flushQueue } from "./queue-flush.ts";
 import { type QuickClipDeps, quickClip } from "./quick-clip.ts";
@@ -851,6 +860,18 @@ const deployDeps: DeployDeps = {
   doFetch: fetch,
 };
 
+// The pre-review read (N8.1): a bearer call under the `prereview` scope, so the
+// whole connection is injected, plus the configured origins the handler
+// re-recognises the page against.
+const prereviewDeps: PrereviewDeps = {
+  getConnection,
+  getOrigins,
+  isHintDismissed: isPrereviewHintDismissed,
+  setHintDismissed: setPrereviewHintDismissed,
+  post: postPrereview,
+  doFetch: fetch,
+};
+
 /**
  * The three ledger kinds, narrowed off the raw message by prefix.
  *
@@ -917,9 +938,9 @@ function isBriefMessage(v: unknown): v is BriefMessage {
  * Fan-out for the six brief message kinds.
  *
  * A separate function, not six branches in the router: the router already carries
- * many branches, and has since been split into seven order-preserving slices
+ * many branches, and has since been split into eight order-preserving slices
  * (`routeCapturePair` / `routeIndexReads` / `routeQueueAndConnection` /
- * `routeDeploy` / `routeDora` / `routePalette` / `routeSubRouters`) to stay under Sonar's cognitive-complexity cap
+ * `routeDeploy` / `routePrereview` / `routeDora` / `routePalette` / `routeSubRouters`) to stay under Sonar's cognitive-complexity cap
  * (S3776, 15) — having earlier needed `openPanelForCue` extracted for the same reason.
  */
 async function routeBriefMessage(message: BriefMessage): Promise<unknown> {
@@ -1192,7 +1213,7 @@ addMenuClickListener((menuItemId, tabId, selectionText) => {
  * act on.
  *
  * Lives outside the message listener rather than inline: the listener is a flat
- * router (now seven order-preserving slices carrying many branches between
+ * router (now eight order-preserving slices carrying many branches between
  * them), and a nested `if` inside one of them costs more cognitive complexity
  * than the branch itself (SonarCloud S3776, which this pushed to 16 against a
  * threshold of 15). The router routes; this decides.
@@ -1298,7 +1319,7 @@ function replyAfterQueueSync(mutation: Promise<QueueResponse>, respond: Respond)
 }
 
 /**
- * The router is split into five in ORDER-PRESERVING slices, not for tidiness:
+ * The router is split into ORDER-PRESERVING slices, not for tidiness:
  * one function carrying every branch is past S3776's cognitive-complexity cap,
  * and a message must still meet the same guards in the same sequence, because
  * the guards are not disjoint by construction — only by the order they run in.
@@ -1583,6 +1604,34 @@ function routeDora(message: unknown, respond: Respond): Routed {
 }
 
 /**
+ * The pre-review section's two kinds (N8.1). A slice of its own rather than
+ * more arms on `routeDeploy`, which sits near Sonar's cognitive-complexity
+ * ceiling (S3776, 15).
+ */
+function routePrereview(message: unknown, respond: Respond): Routed {
+  if (isPrereviewRequest(message)) {
+    handlePrereview(message, prereviewDeps)
+      .then(respond)
+      .catch(() => {
+        respond({ kind: "prereview", ok: false, reason: "server_error" });
+      });
+    return true;
+  }
+  if (isPrereviewDismissRequest(message)) {
+    // A failed write still answers, with `ok: false` — a shape
+    // `isPrereviewDismissResponse` rejects, so the panel learns nothing was
+    // saved and the hint simply shows again next time.
+    handlePrereviewDismiss(prereviewDeps)
+      .then(respond)
+      .catch(() => {
+        respond({ kind: "prereview-dismiss", ok: false });
+      });
+    return true;
+  }
+  return null;
+}
+
+/**
  * The panel's two brief kinds (Phase 1.1). `null` for anything else.
  *
  * The tab is `sender.tabId` — never a payload field — so a content script can
@@ -1759,6 +1808,7 @@ addMessageListener((message, rawRespond, sender) => {
     routeIndexReads(message, respond, sender) ??
     routeQueueAndConnection(message, respond) ??
     routeDeploy(message, respond) ??
+    routePrereview(message, respond) ??
     routeDora(message, respond) ??
     routePalette(message, sender) ??
     routeSubRouters(message, respond, sender) ??
