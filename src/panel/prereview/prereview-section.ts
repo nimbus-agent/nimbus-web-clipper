@@ -41,12 +41,16 @@ const LATCH = Symbol.for("nimbus.prereview.latch");
 /** Whether the live ask's answer was `unresolved / not_indexed`. */
 const NOT_INDEXED = Symbol.for("nimbus.prereview.notIndexed");
 
+/** The newest ctx mounted under the key, for a re-ask when the answer lands late. */
+const LATEST = Symbol.for("nimbus.prereview.latest");
+
 type MarkedHost = HTMLElement & {
   [KEY]?: string;
   [MOUNT]?: object;
   [ASKED_ITEM]?: string;
   [LATCH]?: true;
   [NOT_INDEXED]?: true;
+  [LATEST]?: PrereviewCtx;
 };
 
 function ctxKey(ctx: PrereviewCtx): string {
@@ -83,6 +87,7 @@ function wantsReask(marked: MarkedHost, ctx: PrereviewCtx): boolean {
 export function mountPrereviewSection(host: HTMLElement, ctx: PrereviewCtx, send: Send): void {
   const marked: MarkedHost = host;
   const key = ctxKey(ctx);
+  marked[LATEST] = ctx;
   if (marked[KEY] === key) {
     if (wantsReask(marked, ctx)) {
       marked[LATCH] = true;
@@ -152,6 +157,13 @@ function ask(marked: MarkedHost, ctx: PrereviewCtx, send: Send): void {
         marked[NOT_INDEXED] = true;
       }
       paintFailure(res);
+      // An item id may have arrived while this answer was in flight; no repaint
+      // is guaranteed to follow, so evaluate the re-ask rule here too.
+      const latest = marked[LATEST];
+      if (latest !== undefined && wantsReask(marked, latest)) {
+        marked[LATCH] = true;
+        ask(marked, latest, send);
+      }
     })
     .catch(() => {
       // A rejected `send` is a closed channel — nothing arrived to parse.
@@ -173,5 +185,6 @@ export function unmountPrereviewSection(host: HTMLElement): void {
   delete marked[ASKED_ITEM];
   delete marked[LATCH];
   delete marked[NOT_INDEXED];
+  delete marked[LATEST];
   clearHost(host);
 }

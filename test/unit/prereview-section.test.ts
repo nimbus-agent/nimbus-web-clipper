@@ -97,6 +97,31 @@ describe("mountPrereviewSection", () => {
     expect(send).toHaveBeenCalledTimes(2);
   });
 
+  test("an item id synced while the first ask is pending re-asks once when not_indexed lands", async () => {
+    const host = document.createElement("div");
+    let resolveFirst: (v: unknown) => void = () => undefined;
+    let n = 0;
+    const send = vi.fn((msg: unknown) => {
+      if ((msg as { kind?: unknown }).kind !== "prereview") {
+        return Promise.resolve({ kind: "prereview-dismiss", ok: true });
+      }
+      n += 1;
+      return n === 1
+        ? new Promise<unknown>((r) => {
+            resolveFirst = r;
+          })
+        : Promise.resolve(notIndexed);
+    });
+    mountPrereviewSection(host, ctx, send);
+    mountPrereviewSection(host, { ...ctx, itemId: "i1" }, send);
+    expect(prereviewCalls(send)).toHaveLength(1);
+    resolveFirst(notIndexed);
+    await flush();
+    expect(prereviewCalls(send)).toHaveLength(2);
+    await flush();
+    expect(prereviewCalls(send)).toHaveLength(2);
+  });
+
   test("an item id present from the first ask never re-asks on not_indexed", async () => {
     const host = document.createElement("div");
     const send = stubSend(notIndexed);

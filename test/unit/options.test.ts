@@ -1036,6 +1036,18 @@ describe("pre-review grant-hint toggle", () => {
     expect(harness.storage.get("prereview-hint-dismissed")).toBe(false);
   });
 
+  test("a rejected save puts the checkbox back to what is stored", async () => {
+    harness = installChromeMock();
+    harness.storage.set("prereview-hint-dismissed", true);
+    await bootOptions();
+    harness.storageSet.mockRejectedValue(new Error("quota"));
+    const toggle = input("prereview-hint-toggle");
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change"));
+    await flush();
+    expect(toggle.checked).toBe(false);
+  });
+
   // Same fail-safe as the preview toggle: an unreadable preference shows the hint.
   test("stays checked on a read failure", async () => {
     harness = installChromeMock();

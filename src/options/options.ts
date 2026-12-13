@@ -848,9 +848,17 @@ async function refreshPrereviewHintToggle(): Promise<void> {
   }
 }
 
-function onPrereviewHintChange(): Promise<void> {
+/** A rejected write must not leave the box showing a state storage does not hold. */
+async function onPrereviewHintChange(): Promise<void> {
   const toggle = prereviewHintToggle();
-  return toggle === null ? Promise.resolve() : setPrereviewHintDismissed(!toggle.checked);
+  if (toggle === null) {
+    return;
+  }
+  try {
+    await setPrereviewHintDismissed(!toggle.checked);
+  } catch {
+    await refreshPrereviewHintToggle();
+  }
 }
 
 function onAmbientChange(event: Event): Promise<void> {
