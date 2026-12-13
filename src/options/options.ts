@@ -1,4 +1,8 @@
 import { getAmbientHosts, setAmbientHost } from "../background/ambient-prefs.ts";
+import {
+  isIncidentsHintDismissed,
+  setIncidentsHintDismissed,
+} from "../background/incidents-hint-pref.ts";
 import { isIndexSearchEnabled, setIndexSearchEnabled } from "../background/index-pref.ts";
 import { getOrigins, setOrigins } from "../background/origin-store.ts";
 import {
@@ -861,6 +865,37 @@ async function onPrereviewHintChange(): Promise<void> {
   }
 }
 
+function incidentsHintToggle(): HTMLInputElement | null {
+  const el = document.getElementById("incidents-hint-toggle");
+  return el instanceof HTMLInputElement ? el : null;
+}
+
+/** Same inverse mapping and fail-safe as the pre-review toggle: unreadable = shown. */
+async function refreshIncidentsHintToggle(): Promise<void> {
+  const toggle = incidentsHintToggle();
+  if (toggle === null) {
+    return;
+  }
+  try {
+    toggle.checked = !(await isIncidentsHintDismissed());
+  } catch {
+    toggle.checked = true;
+  }
+}
+
+/** A rejected write must not leave the box showing a state storage does not hold. */
+async function onIncidentsHintChange(): Promise<void> {
+  const toggle = incidentsHintToggle();
+  if (toggle === null) {
+    return;
+  }
+  try {
+    await setIncidentsHintDismissed(!toggle.checked);
+  } catch {
+    await refreshIncidentsHintToggle();
+  }
+}
+
 function onAmbientChange(event: Event): Promise<void> {
   const target = event.target;
   if (!(target instanceof HTMLInputElement) || target.dataset["action"] !== "ambient") {
@@ -898,6 +933,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("prereview-hint-toggle")?.addEventListener("change", () => {
     void onPrereviewHintChange();
   });
+  document.getElementById("incidents-hint-toggle")?.addEventListener("change", () => {
+    void onIncidentsHintChange();
+  });
   // Opens in a tab of its own — a brief run outlives this page too, and the
   // composer needs the room. Click-driven, deliberately not a `commands` entry.
   document.getElementById("open-brief")?.addEventListener("click", () => {
@@ -924,5 +962,6 @@ document.addEventListener("DOMContentLoaded", () => {
   void refreshPreviewToggle();
   void refreshIndexToggle();
   void refreshPrereviewHintToggle();
+  void refreshIncidentsHintToggle();
   void refreshBriefLog();
 });

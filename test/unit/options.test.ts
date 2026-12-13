@@ -44,6 +44,7 @@ const FIXTURE = `
     <input id="preview-toggle" type="checkbox" checked />
     <input id="index-toggle" type="checkbox" />
     <input id="prereview-hint-toggle" type="checkbox" checked />
+    <input id="incidents-hint-toggle" type="checkbox" checked />
   </section>
 `;
 
@@ -1060,6 +1061,57 @@ describe("pre-review grant-hint toggle", () => {
     });
     await bootOptions();
     expect(input("prereview-hint-toggle").checked).toBe(true);
+  });
+});
+
+describe("incident-record grant-hint toggle", () => {
+  test("a stored dismissal leaves it unchecked", async () => {
+    harness = installChromeMock();
+    harness.storage.set("incidents-hint-dismissed", true);
+    await bootOptions();
+    expect(input("incidents-hint-toggle").checked).toBe(false);
+  });
+
+  test("defaults to checked when nothing is stored", async () => {
+    harness = installChromeMock();
+    await bootOptions();
+    expect(input("incidents-hint-toggle").checked).toBe(true);
+  });
+
+  test("checking it writes dismissed = false", async () => {
+    harness = installChromeMock();
+    harness.storage.set("incidents-hint-dismissed", true);
+    await bootOptions();
+    const toggle = input("incidents-hint-toggle");
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change"));
+    await flush();
+    expect(harness.storage.get("incidents-hint-dismissed")).toBe(false);
+  });
+
+  test("a rejected save puts the checkbox back to what is stored", async () => {
+    harness = installChromeMock();
+    harness.storage.set("incidents-hint-dismissed", true);
+    await bootOptions();
+    harness.storageSet.mockRejectedValue(new Error("quota"));
+    const toggle = input("incidents-hint-toggle");
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change"));
+    await flush();
+    expect(toggle.checked).toBe(false);
+  });
+
+  test("stays checked on a read failure", async () => {
+    harness = installChromeMock();
+    harness.storage.set("incidents-hint-dismissed", true);
+    harness.storageGet.mockImplementation(async (key: string) => {
+      if (key === "incidents-hint-dismissed") {
+        throw new Error("storage unavailable");
+      }
+      return { [key]: harness.storage.get(key) };
+    });
+    await bootOptions();
+    expect(input("incidents-hint-toggle").checked).toBe(true);
   });
 });
 
