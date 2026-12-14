@@ -27,6 +27,13 @@ test("the popup remembers the capture shape", async () => {
     await first.goto(popupUrl);
     await expect(first.locator('input[name="capture-shape"][value="readable"]')).toBeChecked();
     await first.locator('input[name="capture-shape"][value="full"]').check();
+    await expect
+      .poll(() =>
+        h.sw.evaluate(
+          async () => (await chrome.storage.local.get("capture-shape"))["capture-shape"],
+        ),
+      )
+      .toBe("full");
     await first.close();
 
     const second = await h.context.newPage();
@@ -59,6 +66,8 @@ test("Save a copy sends the readable article or the whole page per the stored sh
     expect(sent[0]?.mode).toBe("article");
     expect(readable).toContain("Local-first software");
     expect(readable).not.toContain("SIDEBAR-MARK");
+    expect(readable).not.toContain("SCRIPT-MARK");
+    expect(readable).not.toContain("HIDDEN-MARK");
 
     // Full page: the sidebar is kept, script and hidden text are not.
     await h.sw.evaluate(() => chrome.storage.local.set({ "capture-shape": "full" }));
@@ -69,6 +78,7 @@ test("Save a copy sends the readable article or the whole page per the stored sh
     const full = String(sent[1]?.body);
     expect(sent[1]?.mode).toBe("article");
     expect(sent[1]).not.toHaveProperty("shape");
+    expect(full).toContain("Local-first software");
     expect(full).toContain("SIDEBAR-MARK");
     expect(full).not.toContain("SCRIPT-MARK");
     expect(full).not.toContain("HIDDEN-MARK");
