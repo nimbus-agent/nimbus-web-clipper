@@ -106,7 +106,20 @@ describe("failed lanes", () => {
   };
 
   it("collapses four identical no-declared failures to one line and the toml hint", () => {
-    const t = text(make({ ...all, services: [{ id: "cat-1", declared: false, owners: [] }] }));
+    const el = renderExcellenceFindings(
+      document,
+      make({ ...all, services: [{ id: "cat-1", declared: false, owners: [] }] }),
+      NOW,
+    );
+    const t = el.textContent ?? "";
+    expect(t).toContain(
+      "Declare a service in the gateway's nimbus.toml ([ci.service.<id>] or [metrics.dora.<id>]) to see it here.",
+    );
+    expect([...el.querySelectorAll("code")].map((c) => c.textContent)).toEqual([
+      "nimbus.toml",
+      "[ci.service.<id>]",
+      "[metrics.dora.<id>]",
+    ]);
     expect(t).toContain("cat-1");
     expect(t.split("could not be computed")).toHaveLength(2);
     expect(t).toContain(
@@ -132,7 +145,17 @@ describe("failed lanes", () => {
   });
 
   it("keeps the other lanes when one fails", () => {
-    const el = renderExcellenceFindings(document, make({ flags: fail("boom"), dora: ok([]) }), NOW);
+    const el = renderExcellenceFindings(
+      document,
+      make({
+        flags: fail("boom"),
+        change: ok({ rows: [{ id: "q", kind: "quiet" }], top: [] }),
+        incidents: ok([{ id: "d", kind: "no_bindings" }]),
+      }),
+      NOW,
+    );
+    expect(el.textContent).toContain("q — no merged PRs or deploys recorded in the window");
+    expect(el.textContent).toContain("d — no incident bindings");
     expect(el.textContent).toContain("flags could not be computed: boom");
     expect(el.textContent).toContain("No ranked service to measure.");
     expect(el.querySelector("strong")?.textContent).toBe("flags");

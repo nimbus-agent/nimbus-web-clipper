@@ -295,6 +295,7 @@ function renderFlags(doc: Document, f: ExcellenceFindings): HTMLElement {
   if (!lane.ok) {
     box.append(failureLine(doc, "flags", lane.reason));
   } else {
+    // Deliberately one "N more": stale keys and the disclosure families share this footer.
     appendLines(doc, box, flagsLines(lane.value), f.omitted.staleKeys + f.omitted.flagLines);
   }
   return box;
