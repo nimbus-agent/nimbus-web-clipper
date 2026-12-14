@@ -162,9 +162,11 @@ test("a bound repo with a failing CI run shows that finding as a link", async ()
     // of a ref is the page's own — `item.branch` on the mock's default resolve
     // answer. It reached the preflight, and the verdict carries no "doesn't know
     // this page's branch" caveat (`ciRefNote` is silent for `refBasis: "page"`).
-    expect(preflightQueries.some((q) => new URLSearchParams(q).get("target_ref") === "main")).toBe(
-      true,
-    );
+    // The first preflight can land before resolve does, so wait for the one
+    // the page branch triggers rather than reading the list once.
+    await expect
+      .poll(() => preflightQueries.some((q) => new URLSearchParams(q).get("target_ref") === "main"))
+      .toBe(true);
     await expect(page.locator(".nimbus-deploy-section")).not.toContainText(
       "doesn't know this page's",
     );
