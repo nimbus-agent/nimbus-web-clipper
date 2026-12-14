@@ -43,7 +43,7 @@ async function openOnSample(h: Awaited<ReturnType<typeof launchExtension>>): Pro
   return page;
 }
 
-test("the palette offers the lane when the roster names it, and it renders the four sections", async () => {
+test("the palette offers the lane when the roster names it, and it renders the five sections", async () => {
   const invokes: { agent: string; body: unknown }[] = [];
   const scenario: Scenario = {
     agentRoster: { agents: [...AGENT_LANES], version: "11.30.0" },
