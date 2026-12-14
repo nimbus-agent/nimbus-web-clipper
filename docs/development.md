@@ -1157,6 +1157,19 @@ bundle, and the real extension plumbing.
     whose active tab would be the popup itself) and checks the popup's memory
     separately; the Firefox repeat is human-only.]**
 
+## Manual verification — Tag memory
+
+1. <!-- e2e:tag-memory --> After clipping a few pages with tags from the
+   popup, open the popup again: the tags you used appear as chips under
+   **Tags**, most recent first. Type a few letters: only matching chips stay.
+   Click one: it fills the field. Then open Options, stage 4, click **Forget
+   tag history**: the status reads "Tag history cleared." and a reopened popup
+   shows no chips. **[The e2e seeds the history from the service worker rather
+   than recording it from a clip.]**
+2. Not yet automated: clip a page with tags from the real popup, then reopen
+   it: those tags are suggested. A clip sent by the hotkey or right-click menu
+   records nothing.
+
 ## Manual verification — Research briefs
 
 **Needs a REAL gateway, and this checklist is mostly unverifiable without one.**

@@ -25,6 +25,7 @@ import {
   isServiceBindingsCheckResponse,
   isServiceBindingsListResponse,
   isServiceBindResponse,
+  isTagHistoryClearResponse,
   type PairResponse,
 } from "../shared/messages.ts";
 import {
@@ -767,6 +768,20 @@ async function onClearBriefLog(): Promise<void> {
   await refreshBriefLog();
 }
 
+async function onForgetTags(): Promise<void> {
+  let cleared = false;
+  try {
+    const res: unknown = await sendMessage({ kind: "tag-history-clear" });
+    cleared = isTagHistoryClearResponse(res) && res.ok;
+  } catch {
+    /* reported through the status line below */
+  }
+  const status = document.getElementById("forget-tags-status");
+  if (status !== null) {
+    status.textContent = cleared ? "Tag history cleared." : "Couldn't clear the tag history.";
+  }
+}
+
 function previewToggle(): HTMLInputElement | null {
   const el = document.getElementById("preview-toggle");
   return el instanceof HTMLInputElement ? el : null;
@@ -945,6 +960,9 @@ document.addEventListener("DOMContentLoaded", () => {
     if (event.target instanceof HTMLButtonElement && event.target.id === "clear-brief-log") {
       void onClearBriefLog();
     }
+  });
+  document.getElementById("forget-tags")?.addEventListener("click", () => {
+    void onForgetTags();
   });
   void refreshConnection();
   void refreshLedgerSummary();

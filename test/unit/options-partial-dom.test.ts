@@ -164,4 +164,17 @@ describe("a control that is missing or is the wrong element", () => {
     await flush();
     expect(opened).toEqual(["chrome-extension://abc/dora.html"]);
   });
+  test("Forget tag history sends and tolerates a missing status line", async () => {
+    await bootWith(`<button id="forget-tags" type="button">Forget</button>`, { ok: true });
+    (document.getElementById("forget-tags") as HTMLButtonElement).click();
+    await flush();
+    expect(kinds()).toEqual(["tag-history-clear"]);
+  });
+
+  test("a status line with no button is left alone", async () => {
+    await bootWith(`<output id="forget-tags-status"></output>`);
+    await flush();
+    expect(kinds()).toEqual([]);
+    expect(document.getElementById("forget-tags-status")?.textContent).toBe("");
+  });
 });
