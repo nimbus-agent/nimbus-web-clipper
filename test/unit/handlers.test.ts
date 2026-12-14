@@ -112,6 +112,27 @@ describe("handleCapture", () => {
     expect(seen).toBe(PAGE);
   });
 
+  test("an unreadable shape pref falls back to readable rather than refusing the save", async () => {
+    let asked: string | null = null;
+    const res = await handleCapture(
+      {
+        captureTab: async (_tabId, _expected, shape) => {
+          asked = shape;
+          return { ok: true, capture };
+        },
+        captureShape: async () => {
+          throw new Error("storage unavailable");
+        },
+        previewEnabled: async () => false,
+        now: () => 1,
+      },
+      { kind: "capture", pageUrl: PAGE },
+      7,
+    );
+    expect(asked).toBe("readable");
+    expect(res.ok).toBe(true);
+  });
+
   test("captures in the stored shape and the preview's Mode row names it", async () => {
     let asked: string | null = null;
     const res = await handleCapture(

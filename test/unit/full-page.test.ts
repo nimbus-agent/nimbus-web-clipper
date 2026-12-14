@@ -1,6 +1,7 @@
 // test/unit/full-page.test.ts
 import { describe, expect, test } from "vitest";
-import { MAX_FULL_PAGE_CHARS, normaliseFullPageText } from "../../src/capture/full-page.ts";
+import { normaliseFullPageText } from "../../src/capture/full-page.ts";
+import { MAX_FULL_PAGE_CHARS } from "../../src/shared/types.ts";
 
 describe("normaliseFullPageText", () => {
   test.each([

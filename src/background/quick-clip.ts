@@ -66,6 +66,16 @@ const CANT_CLIP: ToastState = {
   text: "Nimbus can't clip browser system or store pages.",
 };
 
+/** A selection passes no shape at all; a page clip passes the one it read. */
+function captureFor(
+  deps: QuickClipDeps,
+  tabId: number,
+  mode: "article" | "selection",
+  shape: CaptureShape | undefined,
+): Promise<CaptureResult> {
+  return shape === undefined ? deps.runCapture(tabId, mode) : deps.runCapture(tabId, mode, shape);
+}
+
 /**
  * Clip a tab without the popup. `clickedTabId`, when given (a context-menu click),
  * wins over the active tab: a right-click in a non-focused window targets a
@@ -102,10 +112,7 @@ export async function quickClip(
       : undefined;
   let capture: CaptureResult;
   try {
-    capture =
-      shape === undefined
-        ? await deps.runCapture(tabId, mode)
-        : await deps.runCapture(tabId, mode, shape);
+    capture = await captureFor(deps, tabId, mode, shape);
   } catch {
     await deps.showFeedback(tabId, CANT_CLIP, true);
     return;

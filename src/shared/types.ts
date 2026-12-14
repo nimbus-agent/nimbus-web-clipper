@@ -36,6 +36,13 @@ export function isCaptureShape(v: unknown): v is CaptureShape {
   return v === "readable" || v === "full";
 }
 
+/**
+ * The most a full-page capture may carry. 200,000 characters is at most 800 KB
+ * even at four UTF-8 bytes each, so the request stays under the gateway's 1 MiB
+ * limit with room for metadata — and far beyond what the store keeps.
+ */
+export const MAX_FULL_PAGE_CHARS = 200_000;
+
 export interface CaptureResult {
   readonly url: string;
   readonly canonicalUrl?: string;

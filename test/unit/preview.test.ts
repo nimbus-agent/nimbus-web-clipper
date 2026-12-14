@@ -1,6 +1,5 @@
 // test/unit/preview.test.ts
 import { describe, expect, it, test } from "vitest";
-import { MAX_FULL_PAGE_CHARS } from "../../src/capture/full-page.ts";
 import type { ClipPayload } from "../../src/shared/clip.ts";
 import { PASSAGE_SEPARATOR } from "../../src/shared/passage.ts";
 import {
@@ -10,8 +9,7 @@ import {
   EXCERPT_CHARS,
   SYNTHESIS_NOTICE,
 } from "../../src/shared/preview.ts";
-import type { FetchTarget } from "../../src/shared/types.ts";
-import { SURFACE_KINDS } from "../../src/shared/types.ts";
+import { type FetchTarget, MAX_FULL_PAGE_CHARS, SURFACE_KINDS } from "../../src/shared/types.ts";
 
 const payload: ClipPayload = {
   url: "https://ex.com/p?utm_source=x",

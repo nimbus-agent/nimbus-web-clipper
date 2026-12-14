@@ -3,12 +3,15 @@
 // Pure and shared so the two previews cannot drift from each other or from the
 // requests they describe: both are built from exactly the data the caller is
 // about to send, not from a second description of it.
-
-import { MAX_FULL_PAGE_CHARS } from "../capture/full-page.ts";
 import type { CanonicalRejection } from "./canonical.ts";
 import type { ClipPayload } from "./clip.ts";
 import { joinPassages } from "./passage.ts";
-import type { CaptureShape, ClipSource, FetchTarget } from "./types.ts";
+import {
+  type CaptureShape,
+  type ClipSource,
+  type FetchTarget,
+  MAX_FULL_PAGE_CHARS,
+} from "./types.ts";
 
 /** How much body text the preview shows. The FULL body is still what is sent. */
 export const EXCERPT_CHARS = 300;

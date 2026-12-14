@@ -93,7 +93,9 @@ export async function handleCapture(
   req: CaptureRequest,
   tabId: number,
 ): Promise<CaptureResponse> {
-  const shape = await deps.captureShape();
+  // A pref that cannot be read falls back to readable, as quickClip does: a
+  // storage hiccup must not refuse the panel's save.
+  const shape = await deps.captureShape().catch(() => "readable" as const);
   const out = await deps.captureTab(tabId, req.pageUrl, shape);
   if (!out.ok) {
     return { kind: "capture", ok: false, reason: out.reason };
