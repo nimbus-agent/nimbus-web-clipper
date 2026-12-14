@@ -1353,7 +1353,15 @@ build. Keys and clicks it sends are trusted input.
     — run `nimbus team pair`" exactly once, and no "No activity" line. On a
     gateway that does not serve `huddle`, the row is absent. (Federation needs a second, paired gateway, which neither the mock
     nor CI has.)
-17. **(human — a real federation peer)** With a teammate paired, select a resource
+17. <!-- e2e:excellence-lane --> On a page no recogniser knows, open the palette
+    on a gateway that publishes `excellence` and choose *How are my services
+    doing?*. The panel opens with that lane expanded, showing Services, Recent
+    change, DORA, Flags and Incidents sections (a section the gateway could not
+    answer shows its one-line reason instead), and nothing was sent but an empty
+    body. On a gateway that does not publish `excellence`, or whose roster
+    cannot be read, the row is absent. The real payload needs a live gateway,
+    which the mock stands in for.
+18. **(human — a real federation peer)** With a teammate paired, select a resource
     id on any page — one their Nimbus mentions, and one it does not — right-click,
     and choose *Is this resource still used?*. The panel opens with *Is “<id>”
     still used?* expanded: "Still in use." with their name and how many days ago,

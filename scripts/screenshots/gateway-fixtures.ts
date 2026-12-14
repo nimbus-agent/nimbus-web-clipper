@@ -336,7 +336,8 @@ export interface AgentRunDoneResponse {
     | AgentRunGlossaryFindingsWire
     | AgentRunDecisionsFindingsWire
     | AgentRunCatchupFindingsWire
-    | AgentRunOncallFindingsWire;
+    | AgentRunOncallFindingsWire
+    | AgentRunExcellenceFindingsWire;
   readonly synthesis?: AgentRunSynthesisWire;
 }
 
@@ -907,6 +908,138 @@ export const AGENT_RUN_DONE_ONCALL: AgentRunDoneResponse = {
 };
 
 /**
+ * Wire shape of the `excellence` lane's brief (`ExcellenceBrief`, Nimbus
+ * `packages/gateway/src/agents/_lib/excellence-types.ts`), hand-mirrored like
+ * {@link AgentRunOncallFindingsWire}. The WHOLE wire object: `agentVersion`,
+ * `latencyMs`, `gaps` and `query.service` / `query.team` are fields the client's
+ * projection (`excellenceFindingsFrom`) drops, here so the e2e proves the guard
+ * narrows a real payload. Each lane is `{ok:true,value}` or `{ok:false,reason}`.
+ */
+export interface AgentRunExcellenceFindingsWire {
+  readonly kind: "excellence";
+  readonly agentVersion: 1;
+  readonly generatedAt: number;
+  readonly latencyMs: number;
+  readonly gaps: readonly unknown[];
+  readonly query: {
+    readonly service: string | null;
+    readonly team: string | null;
+    readonly windowDays: number;
+  };
+  readonly services: readonly {
+    readonly id: string;
+    readonly declared: boolean;
+    readonly owners: readonly { readonly value: string; readonly source: string }[];
+  }[];
+  readonly change: ExcellenceLaneWire<{
+    readonly rows: readonly Record<string, unknown>[];
+    readonly top: readonly string[];
+  }>;
+  readonly dora: ExcellenceLaneWire<readonly Record<string, unknown>[]>;
+  readonly flags: ExcellenceLaneWire<Record<string, unknown>>;
+  readonly incidents: ExcellenceLaneWire<readonly Record<string, unknown>[]>;
+}
+
+type ExcellenceLaneWire<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly reason: string };
+
+/**
+ * `GET /v1/agents/runs/{id}` for an `excellence` invoke — opted into via
+ * `Scenario.agentRun`. Reaches every union arm once: change rows `active` (with
+ * and without a gap), `quiet` and `not_measurable`; DORA with a null value and
+ * a gap; flags `counts`; incidents `count`, `no_bindings`, `no_data` and
+ * `unsynced`.
+ */
+export const AGENT_RUN_DONE_EXCELLENCE: AgentRunDoneResponse = {
+  status: "done",
+  brief: "Four services in scope; checkout has the most recent change.",
+  findings: {
+    kind: "excellence",
+    agentVersion: 1,
+    generatedAt: 1_700_000_000_000,
+    latencyMs: 410,
+    gaps: [],
+    query: { service: null, team: null, windowDays: 30 },
+    services: [
+      {
+        id: "checkout",
+        declared: true,
+        owners: [{ value: "team-payments", source: "nimbus.toml" }],
+      },
+      { id: "search", declared: true, owners: [] },
+      { id: "ledger", declared: false, owners: [] },
+      { id: "mailer", declared: true, owners: [{ value: "team-comms", source: "backstage" }] },
+    ],
+    change: {
+      ok: true,
+      value: {
+        rows: [
+          { id: "search", kind: "quiet" },
+          {
+            id: "checkout",
+            kind: "active",
+            prs: 7,
+            prGap: null,
+            deploys: 12,
+            deployGap: null,
+            total: 19,
+          },
+          {
+            id: "mailer",
+            kind: "active",
+            prs: 2,
+            prGap: null,
+            deploys: null,
+            deployGap: "no_deploy_source",
+            total: 2,
+          },
+          { id: "ledger", kind: "not_measurable", gaps: ["no_repo_binding"] },
+        ],
+        top: ["checkout", "mailer"],
+      },
+    },
+    dora: {
+      ok: true,
+      value: [
+        {
+          id: "checkout",
+          metrics: [
+            { name: "deploy_frequency", value: 1.5, unit: "per day", gap: null },
+            { name: "change_failure_rate", value: null, unit: "%", gap: "no_incident_source" },
+          ],
+        },
+      ],
+    },
+    flags: {
+      ok: true,
+      value: {
+        kind: "counts",
+        stale: 3,
+        fresh: 11,
+        notJudged: 2,
+        archived: 1,
+        notApplicable: 0,
+        staleKeys: ["new-checkout-flow"],
+        unsynced: [],
+        zeroRows: [],
+        emptyBindings: [],
+        unboundServices: ["mailer"],
+      },
+    },
+    incidents: {
+      ok: true,
+      value: [
+        { id: "checkout", kind: "count", open: 2, capped: false, unknown: 0, unsynced: [] },
+        { id: "search", kind: "no_bindings" },
+        { id: "ledger", kind: "no_data", unsynced: ["pagerduty"] },
+        { id: "mailer", kind: "unsynced", sources: ["pagerduty"] },
+      ],
+    },
+  },
+};
+
+/**
  * `GET /v1/items/resolve-ids` row — the wire shape `resolveItemIds`
  * (gateway-client.ts) parses. That client reads `id` and `url` only and
  * ignores the rest, but this fixture carries every field the real route
@@ -1431,6 +1564,10 @@ export interface Scenario {
   readonly ingest?: unknown;
   readonly itemsFetch?: unknown;
   readonly agentRun?: unknown;
+  /** Called with every `POST /v1/agents/{agent}` — the agent name and the body
+   *  as it arrived (`undefined` for an empty one): what a lane actually sent,
+   *  which no unit test of the client can say. */
+  readonly onAgentInvoke?: (agent: string, body: unknown) => void;
   /**
    * `GET /v1/agents` — the roster (`{ agents, version? }`) C6 reads to decide
    * which lanes to offer. UNSET keeps the route answering exactly what it did

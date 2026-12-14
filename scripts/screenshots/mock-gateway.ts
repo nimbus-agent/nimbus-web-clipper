@@ -429,6 +429,10 @@ export async function handleRequest(
   // an arbitrary lane name.
   if (url.pathname.startsWith(`${GATEWAY_PATHS.agents}/`)) {
     const agent = url.pathname.slice(GATEWAY_PATHS.agents.length + 1);
+    if (scenario.onAgentInvoke !== undefined) {
+      const text = await req.text();
+      scenario.onAgentInvoke(agent, text === "" ? undefined : (JSON.parse(text) as unknown));
+    }
     return (AGENT_LANES as readonly string[]).includes(agent)
       ? new Response(JSON.stringify(AGENT_INVOKE), {
           status: 202,
