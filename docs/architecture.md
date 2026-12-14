@@ -125,8 +125,9 @@ check that constant rather than this diagram when the two could disagree.
   `scripting`, `runtime`, `action`, `alarms`, `context-menus`, `commands`,
   `permissions`). The only module layer that imports WebExtension APIs.
 - **`src/capture/`** — page capture injected into the tab: `capture-in-page.ts`
-  (Readability / selection → `CaptureResult`) with a pure `fallback.ts`
-  (meta-description/URL bookmark when no readable content is found) and
+  (Readability / full-page text / selection → `CaptureResult`) with a pure
+  `fallback.ts` (meta-description/URL bookmark when no readable content is found),
+  `full-page.ts` (the full-page shape's text normaliser and cap) and
   `page-meta.ts` (the page's own author/date/site metadata), plus the injected
   `toast` (result feedback) view.
 - **`src/panel/`** — the other injected surfaces: the related-items + agent-lane
@@ -304,7 +305,7 @@ gesture (popup button │ context menu │ hotkey)
       │
       ▼
 capture-in-page.ts  ──►  CaptureResult { url, canonicalUrl?, canonicalRejected?, source?, title, mode, body, readableFound }
-      │                    (Readability, or fallback.ts bookmark; page-meta.ts for source)
+      │                    (Readability, full-page text, or fallback.ts bookmark; page-meta.ts for source)
       ▼
 handleClip(deps)  ──►  clip.ts builds ClipPayload  ──►  postClip → gateway POST /v1/clips
       │
@@ -341,6 +342,52 @@ per-member rejection would discard the entire clip rather than the field.
 gateways drop it with no error. That is a floor from an old release line — the
 gateway's own version has since passed **7.5.0** — not a claim that 2.12.0 is
 recent.
+
+### Two page shapes: readable and full page
+
+An `article` capture has two shapes, `CaptureShape = "readable" | "full"`
+(`src/shared/types.ts`). **Readable** is Readability on a clone of the page, then
+the fallback chain. **Full page** is the live `document.body.innerText`, run
+through the pure `normaliseFullPageText` in
+[`full-page.ts`](../src/capture/full-page.ts) (line endings to `\n`, runs of
+spaces/tabs to one space, spaces around a newline dropped, three or more newlines
+to two, trimmed). `innerText` follows layout, so `<script>`, `<style>` and
+`display:none` text stay out; a `null` body, a body that is not rendered (the HTML
+standard makes `innerText` return `textContent` there, scripts included — the
+check also covers a hidden `<html>` and uses `checkVisibility` when present) or
+text that is empty after normalising falls through to the same fallback chain, so
+a full-page clip reports `readableFound: false` only when the page truly had no
+text. It exists for the pages Readability keeps the wrong block of or nothing from
+(dashboards, runbooks, wiki tables).
+
+- **Sent as `article`.** The locked contract accepts `mode: "article" |
+  "selection"` only, and an `article` clip's identity is its canonical URL alone,
+  so re-clipping a page in the other shape *updates the same item* — one page, one
+  clip, the latest shape wins. `shape` is never in `ClipPayload`;
+  `buildClipPayload` does not copy it.
+- **Capped at 200,000 characters** (`MAX_FULL_PAGE_CHARS`, `src/shared/types.ts`).
+  The gateway answers a request over 1 MiB with a terminal, unqueued `413`; 200,000
+  characters is at most 800 KB at 4 UTF-8 bytes each, leaving room for metadata,
+  and is far more than the store keeps. The cap never splits a surrogate pair; a
+  capped body ends with `…` and the preview's "Cut" row says so.
+- **The worker sets the shape, not the page.** `runCapture(tabId, mode, shape)`
+  attaches the shape it *requested* to an `article` result and omits it on
+  `selection`. There is one `isCaptureResult` (`src/shared/messages.ts`), imported
+  by `src/browser/scripting.ts`; it accepts `shape` absent or a valid value.
+- **Known bounds.** Top frame only (no `allFrames`), so iframe content is not
+  captured; only the DOM as currently rendered (a virtualised list yields what is
+  on screen); rendered `aria-hidden` text such as icon ligatures is kept; a browser
+  PDF viewer has no text body and falls back to the URL.
+- **Who reads the remembered default** ([`capture-shape-pref.ts`](../src/background/capture-shape-pref.ts),
+  key `capture-shape`, any other stored value reads `readable`, as does a failed
+  read): the popup's "Clip page" (its Readable / Full page control writes the
+  default), `quickClip(…, "article")` — shortcut, context menu and palette — and
+  the panel's "Save a copy" / "Update this copy". **Never** the pref: `selection`
+  clips, research briefs and the panel's Ask (`briefDeps.capture` is always
+  `readable`) — a brief source is research text, and the toggle is about what a
+  *clip* stores. The preview's Mode row reads `article (full page)` /
+  `article (readable)`, and the quick-clip toast adds "(full page)" to a created or
+  updated result.
 
 The gateway's status codes are mapped to a small, closed set of typed reasons in
 [`gateway-client.ts`](../src/background/gateway-client.ts): `unreachable`,

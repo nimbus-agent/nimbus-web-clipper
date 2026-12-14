@@ -147,10 +147,11 @@ monorepo's git history.)
   `brief-run`, `brief-log`, `passage`, `origin`, `connector-health`,
   `service-binding`; `keyed-store.ts` holds the shared read guard and write chain
   — the two run stores use both, `service-binding-store.ts` only the chain, and
-  that file's header says why the array-backed stores keep their own), the five
+  that file's header says why the array-backed stores keep their own), the six
   `*-pref(s).ts` toggles (`preview-pref.ts`, `index-pref.ts`, `ambient-prefs.ts`,
-  N8.1's `prereview-pref.ts` — the pre-review scope hint's dismissal — and N8.2's
-  `incidents-hint-pref.ts`, the incident record's),
+  N8.1's `prereview-pref.ts` — the pre-review scope hint's dismissal — N8.2's
+  `incidents-hint-pref.ts`, the incident record's, and `capture-shape-pref.ts` —
+  the remembered "readable" / "full page" default for a page clip),
   `http-json.ts` (what the gateway clients share: the request timeout, the body
   read, the scope-gap parse and the scoped-route status ladder, plus the
   `withLabel` step the handlers apply to that gap),
@@ -160,8 +161,9 @@ monorepo's git history.)
   `scripting`, `runtime`, `action`, `alarms`, `context-menus`, `commands`,
   `permissions`); the only place WebExtension APIs are touched directly
 - `src/capture/` — page capture: `capture-in-page.ts` (injected `capture.js`,
-  Mozilla Readability / selection → `CaptureResult`) + pure `fallback.ts` and
-  `page-meta.ts` (the page's own author/date/site metadata), plus the injected
+  Mozilla Readability / full-page text / selection → `CaptureResult`) + pure
+  `fallback.ts`, `full-page.ts` (the full-page shape's normaliser and 200,000-character
+  cap) and `page-meta.ts` (the page's own author/date/site metadata), plus the injected
   result toast (`toast-in-page.ts` → `toast.js`, pure `toast-view.ts`)
 - `src/panel/` — the injected related-items + agent-lane panel (`panel-in-page.ts`
   → `panel.js`, pure `panel-view.ts`), the pure `header-state.ts` (resolve response →

@@ -364,8 +364,6 @@ stitched clip. A single stitched clip was deliberately not built.*
   graceful fallback for scanned PDFs (bundle a small extractor; no runtime deps).
 - **Video transcripts** — clip a video's transcript track when the page has one;
   no transcript degrades to the bookmark fallback.
-- **Full-page vs. readable toggle** — choose the capture shape per clip, remembered
-  as a default. A good first contribution.
 - **Hard pages** — wait-for-content heuristics and a smarter fallback chain for
   the unconnectored internal tools capture exists for. A connectored page is
   synced, never scraped harder.

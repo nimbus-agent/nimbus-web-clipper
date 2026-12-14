@@ -17,6 +17,16 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   it. It is a local read on your own gateway: nothing is sent to teammates, and
   nothing from the page goes along. It is offered only when your gateway
   publishes the `excellence` agent (released in gateway 11.25.0).
+
+- **Full page vs. readable clips.** The popup has a *Readable* / *Full page*
+  control under *Clip page*, remembered as your default. *Full page* clips the
+  page's visible text (no scripts, styles or hidden elements) instead of what
+  Readability keeps, for dashboards, runbooks and wiki tables it handles badly.
+  The shortcut, the context-menu entry, the palette row and the panel's *Save a
+  copy* use your default too; selection clips, briefs and *Ask* are unchanged.
+  A full-page body is capped at 200,000 characters (the preview says when it was
+  cut), and re-clipping a page in the other shape updates the same item.
+
 - **Pre-review on pull requests.** On a GitHub, GitLab or Bitbucket pull request
   your index holds, the panel has a *Pre-review* section that loads on its own:
   the files that usually change together with the ones this pull request touches
