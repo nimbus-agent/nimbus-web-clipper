@@ -123,7 +123,7 @@ function onSuggestionClick(event: Event): void {
   if (!(event.target instanceof HTMLButtonElement) || !(tags instanceof HTMLInputElement)) {
     return;
   }
-  tags.value = appendTag(tags.value, event.target.textContent ?? "");
+  tags.value = appendTag(tags.value, event.target.title);
   renderSuggestions();
   tags.focus();
 }

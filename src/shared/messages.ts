@@ -450,6 +450,7 @@ export interface TagHistoryClearRequest {
 
 /** `ok: false` when the sender was refused or the history could not be removed. */
 export interface TagHistoryClearResponse {
+  readonly kind: "tag-history-clear";
   readonly ok: boolean;
 }
 
@@ -1330,7 +1331,7 @@ export function isTagHistoryClearRequest(v: unknown): v is TagHistoryClearReques
 }
 
 export function isTagHistoryClearResponse(v: unknown): v is TagHistoryClearResponse {
-  return isObject(v) && typeof v["ok"] === "boolean";
+  return isObject(v) && v["kind"] === "tag-history-clear" && typeof v["ok"] === "boolean";
 }
 
 /**

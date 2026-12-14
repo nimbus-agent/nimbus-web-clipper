@@ -1167,8 +1167,9 @@ bundle, and the real extension plumbing.
    shows no chips. **[The e2e seeds the history from the service worker rather
    than recording it from a clip.]**
 2. Not yet automated: clip a page with tags from the real popup, then reopen
-   it: those tags are suggested. A clip sent by the hotkey or right-click menu
-   records nothing.
+   it: those tags are suggested. A clip sent by the hotkey or right-click menu,
+   or the panel's *Save a copy*, records nothing. Repeat in Firefox: a popup
+   clip's tags are suggested, and *Forget tag history* reports cleared.
 
 ## Manual verification — Research briefs
 

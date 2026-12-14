@@ -1425,7 +1425,7 @@ function routeCapturePair(message: unknown, respond: Respond, sender: SenderInfo
  */
 function clearTagHistoryThenReply(respond: Respond, sender: SenderInfo): void {
   const reply = (ok: boolean): void => {
-    respond({ ok } satisfies TagHistoryClearResponse);
+    respond({ kind: "tag-history-clear", ok } satisfies TagHistoryClearResponse);
   };
   if (!sender.isExtensionPage) {
     reply(false);

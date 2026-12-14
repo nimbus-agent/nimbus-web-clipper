@@ -1054,6 +1054,14 @@ describe("tag suggestion chips", () => {
     expect(suggestionBox().hidden).toBe(true);
   });
 
+  test("clicking the fieldset itself, not a chip, leaves the field alone", async () => {
+    await rebootWith();
+    await vi.waitFor(() => expect(chipLabels()).toHaveLength(3));
+    typeTags("keep");
+    suggestionBox().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(tagsInput().value).toBe("keep");
+  });
+
   test("typing narrows the chips and hides them when nothing matches", async () => {
     await rebootWith();
     await vi.waitFor(() => expect(chipLabels()).toHaveLength(3));

@@ -1270,9 +1270,11 @@ describe("tag-history-clear guards", () => {
   });
 
   test("the response needs a boolean ok", () => {
-    expect(isTagHistoryClearResponse({ ok: true })).toBe(true);
-    expect(isTagHistoryClearResponse({ ok: false })).toBe(true);
-    expect(isTagHistoryClearResponse({ ok: "yes" })).toBe(false);
+    expect(isTagHistoryClearResponse({ kind: "tag-history-clear", ok: true })).toBe(true);
+    expect(isTagHistoryClearResponse({ kind: "tag-history-clear", ok: false })).toBe(true);
+    expect(isTagHistoryClearResponse({ ok: true })).toBe(false);
+    expect(isTagHistoryClearResponse({ kind: "passage-clear", ok: true })).toBe(false);
+    expect(isTagHistoryClearResponse({ kind: "tag-history-clear", ok: "yes" })).toBe(false);
     expect(isTagHistoryClearResponse({})).toBe(false);
     expect(isTagHistoryClearResponse(undefined)).toBe(false);
   });

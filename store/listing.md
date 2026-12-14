@@ -45,7 +45,7 @@ and is revocable from the gateway with `nimbus clip revoke`.
 
 Features:
 - Clip an article — extract the readable content of the current page, with the byline, date and publication kept so a clip is a record you can cite. Switch to Full page when the readable view misses what you need; the choice is remembered.
-- Clip a selection — highlight text and clip just that, with optional tags. The popup suggests the tags you used before, kept only in your browser.
+- Clip a selection — highlight text and clip just that. Page and selection clips both take optional tags, and the popup's Tags field suggests the ones you used before, kept only in your browser.
 - Never clip twice — open the popup on a page you already saved and it says when you clipped it, and offers to update that copy instead of adding a second one.
 - Quick clip — clip the page or a selection without opening the popup: right-click → "Clip page / Clip selection to Nimbus", or press Alt+Shift+D / Alt+Shift+S. A small in-page toast confirms the result.
 - Command palette — press Alt+Shift+K on any page to see everything Nimbus can do there, filter by typing, and run it with Enter: ask one of your gateway's agents, check deploy readiness, see related items, define a selection, or clip. The answer opens in the Nimbus panel.

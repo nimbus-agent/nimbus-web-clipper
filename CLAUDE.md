@@ -146,7 +146,7 @@ monorepo's git history.)
   id → URL resolution), the `*-store.ts` persistence set (`agent-run`,
   `brief-run`, `brief-log`, `passage`, `origin`, `connector-health`,
   `service-binding`, `tag-history` — the popup's remembered tags, written only by
-  the worker); `keyed-store.ts` holds the shared read guard and write chain
+  the worker; `keyed-store.ts` holds the shared read guard and write chain
   — the two run stores use both, `service-binding-store.ts` and
   `tag-history-store.ts` only the chain, and
   that file's header says why the array-backed stores keep their own), the six

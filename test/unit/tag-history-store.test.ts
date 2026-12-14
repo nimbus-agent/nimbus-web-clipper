@@ -32,6 +32,26 @@ describe("tag-history-store", () => {
     expect(stub.storage.has("tag-history")).toBe(false);
   });
 
+  test("re-recording the tag already at the front does not write", async () => {
+    const stub = installChromeStub();
+    await recordTags(["a", "b"]);
+    const stored = stub.storage.get("tag-history");
+    await recordTags(["a"]);
+    // A write stores a fresh object; the same reference means no write happened.
+    expect(stub.storage.get("tag-history")).toBe(stored);
+  });
+
+  test("a new tag into a full history writes, dropping the oldest", async () => {
+    const full = { v: 1, tags: Array.from({ length: 50 }, (_, i) => `t${i}`) };
+    const stub = installChromeStub({ storage: { "tag-history": full } });
+    await recordTags(["fresh"]);
+    expect(stub.storage.get("tag-history")).not.toBe(full);
+    const next = await readTagHistory();
+    expect(next).toHaveLength(50);
+    expect(next[0]).toBe("fresh");
+    expect(next).not.toContain("t49");
+  });
+
   test("two concurrent records both land", async () => {
     installChromeStub();
     await Promise.all([recordTags(["a"]), recordTags(["b"])]);

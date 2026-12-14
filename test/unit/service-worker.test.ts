@@ -637,7 +637,7 @@ describe("tag history — only extension pages write it", () => {
 
     const res = await harness.emitMessageFromExtensionTab({ kind: "tag-history-clear" }, 12);
 
-    expect(res).toEqual({ ok: true });
+    expect(res).toEqual({ kind: "tag-history-clear", ok: true });
     expect(harness.storage.has(TAG_HISTORY_KEY)).toBe(false);
   });
 
@@ -647,7 +647,7 @@ describe("tag history — only extension pages write it", () => {
 
     const res = await harness.emitMessageFromTab({ kind: "tag-history-clear" }, 4);
 
-    expect(res).toEqual({ ok: false });
+    expect(res).toEqual({ kind: "tag-history-clear", ok: false });
     expect(harness.storage.get(TAG_HISTORY_KEY)).toEqual({ v: 1, tags: ["a"] });
   });
 
@@ -657,7 +657,7 @@ describe("tag history — only extension pages write it", () => {
 
     const res = await harness.emitMessageFromExtensionTab({ kind: "tag-history-clear" }, 12);
 
-    expect(res).toEqual({ ok: false });
+    expect(res).toEqual({ kind: "tag-history-clear", ok: false });
   });
 });
 

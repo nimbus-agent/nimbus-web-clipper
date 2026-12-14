@@ -2047,7 +2047,7 @@ describe("Forget tag history", () => {
   }
 
   test("a successful clear says so", async () => {
-    await bootForget(() => ({ ok: true }));
+    await bootForget(() => ({ kind: "tag-history-clear", ok: true }));
     button("forget-tags").click();
     await flush();
     expect(harness.sendMessage).toHaveBeenCalledWith({ kind: "tag-history-clear" });
@@ -2055,7 +2055,7 @@ describe("Forget tag history", () => {
   });
 
   test("a refused clear (ok: false) says it could not", async () => {
-    await bootForget(() => ({ ok: false }));
+    await bootForget(() => ({ kind: "tag-history-clear", ok: false }));
     button("forget-tags").click();
     await flush();
     expect(el("forget-tags-status").textContent).toBe("Couldn't clear the tag history.");
@@ -2077,13 +2077,20 @@ describe("Forget tag history", () => {
     expect(el("forget-tags-status").textContent).toBe("Couldn't clear the tag history.");
   });
 
+  test("a reply without the clear kind says it could not", async () => {
+    await bootForget(() => ({ ok: true }));
+    button("forget-tags").click();
+    await flush();
+    expect(el("forget-tags-status").textContent).toBe("Couldn't clear the tag history.");
+  });
+
   test("the previous status is cleared while a later attempt is in flight", async () => {
     let release: (v: unknown) => void = () => undefined;
     let first = true;
     await bootForget(() => {
       if (first) {
         first = false;
-        return { ok: true };
+        return { kind: "tag-history-clear", ok: true };
       }
       return new Promise((resolve) => {
         release = resolve;
@@ -2096,7 +2103,7 @@ describe("Forget tag history", () => {
     button("forget-tags").click();
     await flush();
     expect(el("forget-tags-status").textContent).toBe("");
-    release({ ok: true });
+    release({ kind: "tag-history-clear", ok: true });
     await flush();
     expect(el("forget-tags-status").textContent).toBe("Tag history cleared.");
   });

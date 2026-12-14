@@ -1,6 +1,6 @@
 # Privacy Policy — Nimbus Companion
 
-_Last updated: 2026-10-03_
+_Last updated: 2026-12-14_
 
 Nimbus Companion is a local-first browser extension. It does not collect,
 transmit, sell, or share any personal data, and it contains no analytics or
@@ -53,11 +53,16 @@ shared.
   are working (each one's state and when it last synced) is cached too, and
   reused for one minute; it stays stored until the next report replaces it, and
   unpairing does not remove it.
+- **Tags you recently used.** The last 50 tags you sent from the popup, so it
+  can suggest them. Kept until you click *Forget tag history* in Options;
+  unpairing keeps them. Each tag was already sent to your gateway with its clip;
+  the list itself never leaves the browser.
 - **A local disclosure log.** One row per research brief you ran — when, the
   question, how many sources, and which model answered — so you can see what was
   asked on your behalf. You can clear it from the Options page.
 - **Your settings.** The sites you configured for recognition, which of them may
-  show the ambient cue, your preview / index-search preferences, and the
+  show the ambient cue, your preview / index-search preferences, your remembered capture shape (Readable or Full
+  page), and the
   repositories you have bound to a Nimbus service for the deploy-readiness
   check, and your last-chosen range on the delivery metrics page.
 
