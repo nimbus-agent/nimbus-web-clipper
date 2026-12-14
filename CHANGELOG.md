@@ -10,6 +10,12 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **Tag memory.** The popup's Tags field offers the tags you have used before as
+  chips, most recent first, narrowing as you type. Click one to add it. The
+  history is the last 50 tags you sent from the popup, kept only in this browser
+  (unpairing keeps it), and Options has a *Forget tag history* button under
+  *Where your data goes*.
+
 - **How are my services doing?** A new command in the palette asks your gateway
   for its whole-scope services overview and shows it in the panel on any page:
   the services it knows with their owners, recent change, DORA metrics, flags and

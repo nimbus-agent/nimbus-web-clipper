@@ -370,8 +370,10 @@ stitched clip. A single stitched clip was deliberately not built.*
 - **Inline figures** — deferred when source metadata shipped: `body` is plain
   `textContent` by contract, so keeping figures means redesigning extraction, with
   its own body-cap and embedding consequences.
-- **Tag memory** — suggest recently used tags and tags from related items as you
-  clip. Upgrades to the gateway's suggestions when the ingest ask above lands.
+- **Tags from related items** — suggest the tags the items related to this page
+  already carry. The popup already offers your own recently used tags; this half
+  needs the gateway's related-items response to carry tags, which it does not.
+  Upgrades to the gateway's suggestions when the ingest ask above lands.
 
 ### Ecosystem
 - **Move the on-call, pre-review, incident-record and excellence answer types into the SDK** —

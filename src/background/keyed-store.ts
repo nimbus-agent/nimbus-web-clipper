@@ -4,7 +4,8 @@
 // Before this module, `readGuarded` existed in two copies (agent-run-store,
 // brief-run-store) and `createWriteChain` in five — those two plus
 // brief-log-store, clip-queue-store and passage-store. The two run stores now
-// import both from here. The other three still hold their own chain, and that is
+// import both from here, and service-binding-store and tag-history-store import
+// only the chain. The other three still hold their own chain, and that is
 // the honest state: `readGuarded` does not fit them at all (they persist an
 // ARRAY, not a keyed record), and each carries a different write-failure policy —
 // the clip queue drops its oldest entry under storage pressure, the passage store

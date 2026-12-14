@@ -145,8 +145,10 @@ monorepo's git history.)
   `agents-capability.ts` (the C6 roster gate), `item-urls.ts` (C9's item
   id → URL resolution), the `*-store.ts` persistence set (`agent-run`,
   `brief-run`, `brief-log`, `passage`, `origin`, `connector-health`,
-  `service-binding`; `keyed-store.ts` holds the shared read guard and write chain
-  — the two run stores use both, `service-binding-store.ts` only the chain, and
+  `service-binding`, `tag-history` — the popup's remembered tags, written only by
+  the worker); `keyed-store.ts` holds the shared read guard and write chain
+  — the two run stores use both, `service-binding-store.ts` and
+  `tag-history-store.ts` only the chain, and
   that file's header says why the array-backed stores keep their own), the six
   `*-pref(s).ts` toggles (`preview-pref.ts`, `index-pref.ts`, `ambient-prefs.ts`,
   N8.1's `prereview-pref.ts` — the pre-review scope hint's dismissal — N8.2's
@@ -184,8 +186,8 @@ monorepo's git history.)
 - `src/dora/` — the DORA metrics page (C10.2): `dora.ts` → `dora.js` +
   `dora.html`/`dora.css`, pure `dora-view.ts`, `dora-format.ts`, `sparkline.ts`
 - `src/popup/` — toolbar popup (clip page / clip selection + tags + status) plus the
-  pure `queue-view.ts` (offline-queue manager rendering) and `lookup-view.ts`
-  (the never-clip-twice line)
+  pure `queue-view.ts` (offline-queue manager rendering), `lookup-view.ts`
+  (the never-clip-twice line) and `tag-suggestions.ts` (the recent-tag chips)
 - `src/options/` — options page (gateway URL + 6-digit code → pairing form) plus the
   pure views it composes: `connection-view.ts` (pairing status + unpair),
   `setup-view.ts`, `surfaces-view.ts`, `shortcuts-view.ts`,
@@ -195,7 +197,7 @@ monorepo's git history.)
   types, `clip.ts` tag parsing + payload builder, `gateway.ts` endpoints +
   loopback origin validation, `messages.ts` typed message envelope + guards,
   `queue.ts`, `related.ts`, `incident.ts`, `excellence.ts` (the `excellence` answer's guard), `origins.ts` + `recognise/` (page recognition —
-  one module per product behind a registry table), `canonical.ts`,
+  one module per product behind a registry table), `tag-history.ts` (the one tag predicate + merge/parse of the remembered tags), `canonical.ts`,
   `preview.ts`, `brief.ts`, `passage.ts`, `egress.ts`, `panel-host.ts` (the panel/palette
   hand-off: `PanelIntent`, `PaletteInit`, `samePage`), …) —
   `ls src/shared` is the current list, not this parenthesis

@@ -400,6 +400,47 @@ The gateway's status codes are mapped to a small, closed set of typed reasons in
 terminal is the whole game** — it decides whether a failed clip is queued for
 retry or reported and dropped.
 
+### Tag memory: the worker writes, the popup reads
+
+The popup's Tags field offers the user's own recent tags back as chips. The
+history is the key `tag-history` in `chrome.storage.local`, `{ v: 1, tags: string[] }`,
+most recent first, capped at 50; at most 8 are offered.
+
+- **One predicate, on write and on read.** `isRememberableTag`
+  ([`tag-history.ts`](../src/shared/tag-history.ts)): a string of 1-64 characters,
+  equal to its trim, with no comma and no control, format/bidi or line/paragraph
+  separator character. `parseTagHistory` re-applies it to what storage returns
+  (type narrow, runtime wide), so a hand-edited value reads as at most 50 valid
+  tags. A longer or odd tag is still sent with its clip; it is just not remembered.
+  Tags dedupe case-sensitively, because the gateway stores them verbatim.
+- **Only the worker writes.** [`tag-history-store.ts`](../src/background/tag-history-store.ts)
+  keeps one `createWriteChain()`, and the chain is in-memory and per-context, so a
+  second writer would lose updates. `recordTags` reads storage directly rather than
+  through `readTagHistory`: a failed read must abort the write, not overwrite the
+  history with a merge onto nothing. The popup reads through the storage seam, as
+  `getCaptureShape` does, never `sendMessage`. Unpair keeps the history; it is the
+  user's vocabulary, not the gateway's data.
+- **When it records.** `handleClip` records after `created` / `updated`, and after
+  the queue write resolves for a queued clip. It is awaited (the MV3 worker must
+  not suspend first) inside `.catch(() => undefined)`, so it can never fail a
+  clip. Validation errors, 413, other failures and a throwing queue write record
+  nothing.
+- **Only extension pages record or clear.** The message seam's `SenderInfo` carries
+  `isExtensionPage` next to `tabId`: the sender's URL starts with
+  `chrome.runtime.getURL("")`. A tab id cannot tell the two apart, because Options
+  opens in a tab and its messages carry one. A `clip` from a content script (the
+  panel) never records, whatever tags it sends, and the quick-clip path passes
+  `false`. The `tag-history-clear` message (Options' *Forget tag history*, Stage 4)
+  is refused from anything else.
+- **Matching** ([`tag-suggestions.ts`](../src/popup/tag-suggestions.ts)):
+  `suggestTags` and `appendTag` share one matcher (the trailing fragment, trimmed
+  and lower-cased with `toLowerCase`, is empty or a prefix of the tag). The popup
+  reads history once per `DOMContentLoaded`, discards a stale read by generation,
+  renders from the live field value, and disables the chips with the composer.
+- **Why not tags from related items.** `POST /v1/clips/related` returns no tags
+  and no other route the client may call exposes an item's, so that half waits for
+  the gateway ([ROADMAP](../ROADMAP.md)).
+
 ## Showing what leaves (Phase 1.3 / C4.2)
 
 Two different outbound requests get a confirm step: the popup's clip, and the

@@ -467,6 +467,9 @@ export async function handleClipLookup(
   sender: { readonly tabId?: number } = {},
 ): Promise<ClipLookupResponse> {
   const none: ClipLookupResponse = { kind: "clip-lookup", state: "none" };
+  // Deliberately also excludes Options (it has a tab id too): this only withholds a
+  // hint, and Options never sends clip-lookup. Unlike the tag-history checks, which
+  // use `isExtensionPage`, nothing here depends on telling the two apart.
   if (sender.tabId !== undefined) return none;
   const pageUrl = safeHttpUrl(req.pageUrl);
   if (pageUrl === null) return none;
