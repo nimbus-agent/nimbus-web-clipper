@@ -170,10 +170,13 @@ text, capped.
 - The real `innerText` behaviour (hidden elements, `<script>`/`<style>`, block
   breaks) is asserted in the e2e, which runs a real browser.
 - E2E (mock gateway): `test/e2e/capture-shape.e2e.ts`, `COVERS` `capture-shape`
-  — on a fixture page whose article Readability keeps and whose sidebar it drops:
-  readable clip body lacks the sidebar text; switch to Full page, clip, the body
-  contains it and the mock records `mode:"article"`; reopen the popup, Full page
-  is still selected. A matching `<!-- e2e:capture-shape -->` step in
+  — Playwright opens the popup as its own tab, so it cannot clip from the popup
+  (the popup's active tab would be itself). The suite (a) opens `popup.html`,
+  selects Full page, reopens it and finds Full page still selected; (b) clips a
+  fixture page — an article Readability keeps, a sidebar it drops, a `<script>`
+  marker, a `display:none` marker — through the panel's "Save a copy", once per
+  stored default: readable lacks the sidebar; full has it, has neither marker,
+  and the mock records `mode:"article"` with no `shape`. A matching `<!-- e2e:capture-shape -->` step in
   `development.md`.
 
 ## Docs
@@ -200,3 +203,6 @@ guarded in both `isCaptureResult` copies; null/non-rendered body; the
 `aria-hidden` claim corrected; preview via the Mode row; toast vocabulary kept;
 popup races and preview lock; normaliser order; non-pref callers corrected; key
 `capture-shape`; known bounds stated; Options and `CLAUDE.md` pointers fixed.
+
+Antigravity, plan round (2026-12-14) — the e2e cannot clip from the popup in
+Playwright; it clips through the panel and checks the popup's memory separately.
