@@ -40,8 +40,7 @@ searchable alongside your Drive files, email, and bookmarks.
   record section shows the gateway's assembled record: the last deployment
   before it opened with its PR and CI run, incidents open at the same time and
   earlier ones on the same service. Needs a gateway that offers the narrow
-  `incidents` scope (proposed in the Nimbus companion PR
-  (`dev/asaf/incidents-scope`)).
+  `incidents` scope (proposed in Nimbus#2426).
 - **See what was done for you** — an Activity page reads the gateway's
   append-only egress ledger back, so nothing happens on your behalf unseen.
 

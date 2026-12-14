@@ -70,7 +70,7 @@ because the brief quotes the owner's own past review text; a read over POST like
 body means an older gateway, never a version floor), and N8.2's
 `GET /v1/incidents?url=` (`incidents` — a narrow scope of its own, **not**
 `data`: the route shipped under `data` in v11.25.0 and moves to `incidents` in
-the Nimbus companion PR (`dev/asaf/incidents-scope`); a 403 whose gap names
+Nimbus#2426; a 403 whose gap names
 `data` is a gateway in between and reads as unsupported, never a `data` prompt,
 and a plain 404 means an older gateway — presence is the capability signal).
 Tokenless, on the gateway's public read-only table: `GET /v1/health`,

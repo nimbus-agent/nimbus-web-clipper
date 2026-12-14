@@ -12,8 +12,8 @@
 > the agents it serves over HTTP (`EXTERNAL_EXCLUDED_AGENT_METHODS` in
 > `ipc/agents-rpc.ts`) and its phase order (`docs/roadmap.md` § Build order).
 > Re-check those three before trusting a cell below. One change is ahead of that
-> commit: the narrow `incidents` scope N8.2 reads under, proposed in the Nimbus
-> companion PR (`dev/asaf/incidents-scope`) and not yet in a gateway release.
+> commit: the narrow `incidents` scope N8.2 reads under, proposed in
+> Nimbus#2426 and not yet in a gateway release.
 
 ## Vision
 
@@ -222,8 +222,7 @@ gateway release of the `incidents` scope.*
 > scope this client asks for. The route shipped in Nimbus#2260 (gateway
 > v11.25.0) under `data`, which this client declines ([Non-goals](#non-goals));
 > until the release, such a gateway's `data` 403 leaves the section silent.
-> **Depends** The narrow `incidents` scope, proposed in the Nimbus companion PR
-> (`dev/asaf/incidents-scope`). When a gateway release carries it, this item
+> **Depends** The narrow `incidents` scope, proposed in Nimbus#2426. When a gateway release carries it, this item
 > leaves the roadmap and the store listing's version floor names that release.
 
 ### N8.3 Feature-flag pages · needs a route
@@ -339,7 +338,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 
 | Ask | What the browser would do | Nimbus phase | Nimbus row? |
 | --- | --- | --- | --- |
-| A narrower incident read instead of `data` | N8.2 — the record behind an alert page without the `data` scope `GET /v1/incidents` sits under today | 8, Wave 7 | proposed in the Nimbus companion PR (`dev/asaf/incidents-scope`) — a narrow `incidents` scope; the route shipped in Nimbus#2260 under `data` |
+| A narrower incident read instead of `data` | N8.2 — the record behind an alert page without the `data` scope `GET /v1/incidents` sits under today | 8, Wave 7 | proposed in Nimbus#2426 — a narrow `incidents` scope; the route shipped in Nimbus#2260 under `data` |
 | `nimbus ask` over HTTP | A free-form question, scoped to the page by default | 8, Wave 7 (proposed) | **no** |
 | A text search over the index | Search from the toolbar; "continue reading" resurfacing | 8, Wave 7 (proposed) | **no** |
 | A read of pending suggestions and approvals | Show what is waiting, approved at the terminal | 8, Wave 7 (proposed) | **no** |

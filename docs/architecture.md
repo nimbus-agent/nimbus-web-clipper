@@ -2735,8 +2735,7 @@ acknowledges, resolves or remediates.
 **Its own `incidents` scope, and why not `data`.** The route shipped under
 `data`, which also opens every item's full body, `/v1/people` and `/v1/audit`;
 the 2026-11-30 decision to decline `data` stands. The owner chose (2026-12-13) a
-narrow `incidents` scope instead, proposed in the Nimbus companion PR
-(`dev/asaf/incidents-scope`): it adds `incidents` to `API_SCOPES` (not to
+narrow `incidents` scope instead, proposed in Nimbus#2426: it adds `incidents` to `API_SCOPES` (not to
 `LEGACY_SCOPES`) and moves the route to it. Like `prereview`, no browser holds it
 until the owner runs `nimbus clip scopes <label> --set …,incidents`; the client
 never asks at pairing time, only explains a gap.

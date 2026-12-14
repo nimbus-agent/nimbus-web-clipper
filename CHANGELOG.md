@@ -33,8 +33,7 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   what the record could not see — including sources too stale to trust. Every
   part the gateway skipped says why rather than showing an empty list. Nothing on
   the page acknowledges or resolves the incident. It needs a gateway that offers
-  the narrow `incidents` scope (proposed in the Nimbus companion PR
-  (`dev/asaf/incidents-scope`)) and a separate grant:
+  the narrow `incidents` scope (proposed in Nimbus#2426) and a separate grant:
   `nimbus clip scopes <label> --set …,incidents`. Until you give it, the section
   says so in one line with that command ready to copy; *Don't show this again*
   hides the line, and *Explain when the incident record needs a separate grant*
