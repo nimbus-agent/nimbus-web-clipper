@@ -1309,8 +1309,13 @@ last, and `huddle` stays the default row.
   names and units, gap codes, owner sources, provider names) are kept exactly
   and any over 256 characters rejects the answer; free text (a lane's `reason`,
   empty-binding lines, owner values, stale keys) is cut at 280 characters plus
-  an ellipsis. What the guard drops is counted in `omitted` and the view ends
-  with "N more not shown — run `nimbus excellence` for the full brief."; a
+  an ellipsis. Drops from services, change rows, incidents, stale keys and the
+  four flag lists are counted in `omitted`, and their section ends with "N more
+  not shown — run `nimbus excellence` for the full brief." Three cuts are not
+  counted: `top` and DORA services/metrics, whose caps the gateway never reaches
+  (it ranks at most three services, four metrics each), and a row's own
+  gaps/sources/unsynced/owners list, which is marked `cut: true` and ends in "…"
+  instead; a
   re-run over its own output is a no-op, so a stored answer re-read by
   `sanitiseState` is byte-identical.
 - **Size.** Measured, not estimated: a typical large scope (30 services, two

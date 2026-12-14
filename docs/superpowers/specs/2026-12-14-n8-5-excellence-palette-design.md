@@ -28,8 +28,10 @@ my team been doing?"), and reuses that machinery end to end.
   change, DORA, Flags, Incidents.
 - Every line the gateway marks as a disclosure (I31, `excellence-disclosures.ts`)
   renders — no unknown shown as 0, no failed lane shown as empty. The projection
-  is bounded (below); a bound keeps disclosure rows before clean ones, and any
-  cut ends in "N more not shown — run `nimbus excellence` for the full brief."
+  is bounded (below); a bound keeps disclosure rows before clean ones. A cut
+  counted in `omitted` ends its section in "N more not shown — run `nimbus
+  excellence` for the full brief."; a per-row list cut ends in "…" (`cut: true`);
+  `top` and DORA cuts are uncounted because the gateway never reaches their caps.
 
 ## Non-goals
 
@@ -208,8 +210,10 @@ lines. Sections, in order:
 A failed lane renders "<label> could not be computed: <reason>" in its own
 section, `<label>` being the gateway's `LANE_LABEL` (`recent change`, `DORA`,
 `flags`, `incidents`) set in a `<strong>` element; the others still render. Gap codes render as sent (`no_repos`), as the
-CLI does — a humanised dictionary is a follow-up, not this change. A cut list ends
-with "N more not shown — run `nimbus excellence` for the full brief." All text
+CLI does — a humanised dictionary is a follow-up, not this change. A list cut counted
+in `omitted` ends with "N more not shown — run `nimbus excellence` for the full
+brief."; a per-row cut ends in "…"; `top`/DORA cuts are uncounted (unreachable
+caps). All text
 goes in through `textContent`.
 
 ### Store and prose
