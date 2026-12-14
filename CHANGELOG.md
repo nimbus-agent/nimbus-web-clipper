@@ -59,6 +59,11 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Fixed
 
+- **A full offline queue no longer loses the newest clip.** When the browser's
+  storage is full, the offline queue now drops its oldest clips until the new
+  one fits, instead of dropping one and giving up — which matters now that a
+  full-page clip can be hundreds of kilobytes.
+
 - **The deploy-readiness verdict checks the page's own branch again.** Since
   gateway 10.0.0 the verdict had been falling back to the service's default
   branch (or saying CI was not checked) on almost every page, because the read it
