@@ -1,3 +1,4 @@
+import { getCaptureShape, setCaptureShape } from "../background/capture-shape-pref.ts";
 import { isPreviewEnabled } from "../background/preview-pref.ts";
 import { sendMessage } from "../browser/runtime.ts";
 import { injectPanel, runCapture } from "../browser/scripting.ts";
@@ -6,7 +7,7 @@ import { buildClipPayload, parseTags } from "../shared/clip.ts";
 import { type ClipResponse, isClipLookupResponse, isQueueResponse } from "../shared/messages.ts";
 import { buildClipPreview } from "../shared/preview.ts";
 import { renderPreview } from "../shared/preview-view.ts";
-import type { CaptureResult } from "../shared/types.ts";
+import { type CaptureResult, type CaptureShape, isCaptureShape } from "../shared/types.ts";
 import { lookupLine } from "./lookup-view.ts";
 import { renderQueueList } from "./queue-view.ts";
 
@@ -43,12 +44,61 @@ function setStatus(text: string): void {
  */
 let pending: { capture: CaptureResult; tags: string[] } | null = null;
 
+/**
+ * The shape "Clip page" will capture in. Seeded by the stored default, then
+ * owned by the control: `userChose` marks a choice made in this popup, so the
+ * (async) initial read can never overwrite it, and `shapeReady` is what a click
+ * awaits so an instant click still sees the stored default.
+ */
+let selectedShape: CaptureShape = "readable";
+let userChose = false;
+let shapeReady: Promise<void> = Promise.resolve();
+
+function shapeRadios(): NodeListOf<HTMLInputElement> {
+  return document.querySelectorAll<HTMLInputElement>('input[name="capture-shape"]');
+}
+
+function showShape(shape: CaptureShape): void {
+  for (const radio of shapeRadios()) {
+    radio.checked = radio.value === shape;
+  }
+}
+
+/** A failed read leaves the control on readable — the shape every clip had before. */
+async function loadShape(): Promise<void> {
+  try {
+    const stored = await getCaptureShape();
+    if (!userChose) {
+      selectedShape = stored;
+      showShape(stored);
+    }
+  } catch {
+    // Stay on readable.
+  }
+}
+
+function onShapeChange(event: Event): void {
+  const value = event.target instanceof HTMLInputElement ? event.target.value : undefined;
+  if (!isCaptureShape(value)) {
+    return;
+  }
+  userChose = true;
+  selectedShape = value;
+  void setCaptureShape(value).catch(() => undefined);
+}
+
 /** The controls that must not be reachable while a decision is pending. */
 function setComposerEnabled(on: boolean): void {
   const actions = document.querySelector(".popup__actions");
   const tags = document.getElementById("tags");
+  const shape = document.getElementById("capture-shape");
   if (actions instanceof HTMLElement) {
     actions.hidden = !on;
+  }
+  if (shape instanceof HTMLFieldSetElement) {
+    // Disabled with the rest of the composer, so the shape cannot disagree with
+    // the clip the preview is showing.
+    shape.disabled = !on;
   }
   if (tags instanceof HTMLInputElement) {
     // Disabled, not hidden: the tags stay READABLE so the user can check them
@@ -78,7 +128,11 @@ function showPreview(capture: CaptureResult, tags: string[]): void {
   body.replaceChildren(
     renderPreview(
       document,
-      buildClipPreview(buildClipPayload(capture, tags, Date.now()), capture.canonicalRejected),
+      buildClipPreview(
+        buildClipPayload(capture, tags, Date.now()),
+        capture.canonicalRejected,
+        capture.shape,
+      ),
     ),
   );
   section.hidden = false;
@@ -156,8 +210,11 @@ async function clip(mode: "article" | "selection"): Promise<void> {
   const tags = tagsInput instanceof HTMLInputElement ? parseTags(tagsInput.value) : [];
   let capture: Awaited<ReturnType<typeof runCapture>>;
   try {
+    if (mode === "article") {
+      await shapeReady;
+    }
     const tab = await activeTab();
-    capture = await runCapture(tab.id, mode);
+    capture = await runCapture(tab.id, mode, selectedShape);
   } catch {
     setStatus("Nimbus can't clip browser system or store pages.");
     return;
@@ -220,6 +277,10 @@ async function onQueueClick(event: MouseEvent): Promise<void> {
 }
 
 document.addEventListener("DOMContentLoaded", () => {
+  userChose = false;
+  selectedShape = "readable";
+  shapeReady = loadShape();
+  document.getElementById("capture-shape")?.addEventListener("change", onShapeChange);
   document.getElementById("clip-page")?.addEventListener("click", () => void clip("article"));
   document
     .getElementById("clip-selection")
