@@ -55,8 +55,9 @@ shared.
   unpairing does not remove it.
 - **Tags you recently used.** The last 50 tags you sent from the popup, so it
   can suggest them. Kept until you click *Forget tag history* in Options;
-  unpairing keeps them. Each tag was already sent to your gateway with its clip;
-  the list itself never leaves the browser.
+  unpairing keeps them. A tag is remembered once its clip was saved to your
+  gateway or queued to retry (a queued clip that is later dropped keeps its tags
+  here); the list itself never leaves the browser.
 - **A local disclosure log.** One row per research brief you ran — when, the
   question, how many sources, and which model answered — so you can see what was
   asked on your behalf. You can clear it from the Options page.
