@@ -7,7 +7,7 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 .popup__label { display: block; font-size: 12px; opacity: 0.8; margin-bottom: 4px; }
 .popup__tags { width: 100%; box-sizing: border-box; padding: 6px 8px; margin-bottom: 12px; }
 .popup__suggestions { display: flex; flex-wrap: wrap; gap: 4px; margin: -6px 0 12px; padding: 0; border: 0; min-width: 0; }
-.popup__suggestions[hidden], #tag-suggestions[hidden] { display: none; }
+#tag-suggestions[hidden] { display: none; }
 .popup__suggestions button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; padding: 2px 8px; cursor: pointer; }
 .popup__actions { display: flex; gap: 8px; }
 .popup__actions button { flex: 1; padding: 8px; cursor: pointer; }

@@ -1104,6 +1104,48 @@ describe("tag suggestion chips", () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
+    let reads = 0;
+    harness.storageGet.mockImplementation(async (key: string) => {
+      if (key !== "tag-history") {
+        return { [key]: harness.storage.get(key) };
+      }
+      reads += 1;
+      if (reads === 1) {
+        await gate;
+        return { [key]: { v: 1, tags: ["stale"] } };
+      }
+      return { [key]: { v: 1, tags: ["fresh"] } };
+    });
+    try {
+      await rebootWith();
+      await rebootWith();
+      await vi.waitFor(() => expect(chipLabels()).toEqual(["fresh"]));
+      release();
+      await gate;
+      await vi.waitFor(() => expect(reads).toBe(2));
+      await new Promise((r) => setTimeout(r, 0));
+      expect(chipLabels()).toEqual(["fresh"]);
+    } finally {
+      release();
+    }
+  });
+
+  test("a reboot clears the previous boot's chips while its read is pending", async () => {
+    await rebootWith();
+    await vi.waitFor(() => expect(chipLabels()).toHaveLength(3));
+    harness.storageGet.mockImplementation(async (key: string) =>
+      key === "tag-history" ? new Promise<never>(() => undefined) : { [key]: undefined },
+    );
+    await rebootWith();
+    expect(suggestionBox().hidden).toBe(true);
+    expect(chipLabels()).toEqual([]);
+  });
+
+  test("typing before the read resolves filters the late chips", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
     harness.storageGet.mockImplementation(async (key: string) => {
       if (key === "tag-history") {
         await gate;
@@ -1112,15 +1154,10 @@ describe("tag suggestion chips", () => {
     });
     try {
       await rebootWith();
-      harness.storage.set("tag-history", { v: 1, tags: ["fresh"] });
-      harness.storageGet.mockImplementation(async (key: string) => ({
-        [key]: harness.storage.get(key),
-      }));
-      await rebootWith();
-      await vi.waitFor(() => expect(chipLabels()).toEqual(["fresh"]));
+      typeTags("on");
+      expect(suggestionBox().hidden).toBe(true);
       release();
-      await new Promise((r) => setTimeout(r, 10));
-      expect(chipLabels()).toEqual(["fresh"]);
+      await vi.waitFor(() => expect(chipLabels()).toEqual(["oncall"]));
     } finally {
       release();
     }
