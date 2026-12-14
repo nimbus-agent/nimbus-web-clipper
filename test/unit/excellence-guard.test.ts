@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_SUMMONED_FINDINGS_BYTES } from "../../src/background/agent-run-store.ts";
 import {
   EXCELLENCE_LIMITS,
   type ExcellenceFindings,
@@ -491,5 +492,69 @@ describe("excellenceFindingsFrom", () => {
     expect(excellenceFindingsFrom(wire({ generatedAt: Number.NaN }))).toBeUndefined();
     expect(excellenceFindingsFrom(wire({ query: {} }))).toBeUndefined();
     expect(excellenceFindingsFrom(wire({ services: "nope" }))).toBeUndefined();
+  });
+});
+
+describe("excellenceFindingsFrom size", () => {
+  const text = (n: number): string => "x".repeat(n);
+  const services = (n: number, ownersEach: number): Raw[] =>
+    ids("svc-", n).map((id) => ({
+      id,
+      declared: true,
+      owners: Array.from({ length: ownersEach }, (_, i) => ({
+        value: `team-${String(i)}-${text(20)}`,
+        source: "backstage",
+      })),
+    }));
+  const changeRows = (n: number): Raw[] =>
+    ids("svc-", n).map((id) => ({
+      id,
+      kind: "active",
+      prs: 12,
+      prGap: null,
+      deploys: 30,
+      deployGap: null,
+      total: 42,
+    }));
+  const doraOf = (n: number, metrics: number): Raw[] =>
+    ids("svc-", n).map((id) => ({
+      id,
+      metrics: Array.from({ length: metrics }, (_, i) => ({
+        name: `metric_${String(i)}`,
+        value: 1.25,
+        unit: "per-day",
+        gap: null,
+      })),
+    }));
+
+  it("a typical large scope stays well inside the summoned findings budget", () => {
+    const few = (p: string): string[] => ids(p, 3);
+    const out = parse(
+      wire({
+        services: services(30, 2),
+        change: { ok: true, value: { rows: changeRows(30), top: ids("svc-", 3) } },
+        dora: { ok: true, value: doraOf(3, 4) },
+        flags: {
+          ok: true,
+          value: {
+            kind: "counts",
+            stale: 4,
+            fresh: 40,
+            notJudged: 3,
+            archived: 2,
+            notApplicable: 1,
+            staleKeys: few("stale-flag-key-"),
+            unsynced: few("provider-"),
+            zeroRows: few("zero-"),
+            emptyBindings: few("svc-0: flags/x matches none "),
+            unboundServices: few("svc-"),
+          },
+        },
+        ...incidentsOf(ids("svc-", 30).map(cleanCount)),
+      }),
+    );
+    const size = JSON.stringify(out).length;
+    // The summoned budget is MAX_SUMMONED_FINDINGS_BYTES (agent-run-store.ts).
+    expect(size).toBeLessThan(MAX_SUMMONED_FINDINGS_BYTES);
   });
 });

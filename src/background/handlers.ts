@@ -1061,7 +1061,7 @@ type AgentParams =
   | { incidentId: string }
   /** The forge coordinate, unsplit — `requireFileParam`'s forge arm upstream. */
   | { service: string; repo: string; refAndPath: string }
-  /** A summoned lane's body: nothing. each summoned lane's gateway defaults its own scope and window. */
+  /** A summoned lane's body: nothing. Each summoned lane's gateway defaults its own scope and window. */
   | Record<string, never>
   /** A resource lane's body: the ref alone. `janitor`'s `idleDays`, `cleanupAction` and
    *  `allowGaps` are never sent — the gateway's strict defaults stand, and this client

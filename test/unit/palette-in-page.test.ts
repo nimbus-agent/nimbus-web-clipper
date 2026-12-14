@@ -603,8 +603,15 @@ describe("How are my services doing?", () => {
     expect(titles.indexOf(SERVICES)).toBe(titles.indexOf("What has my team been doing?") + 1);
   });
 
-  it("is not offered when the roster omits it or could not be read", async () => {
+  it("is not offered when the roster omits it", async () => {
     respond({ ...UNRECOGNISED, offeredLanes: ["glossary", "huddle"] });
+    (await load())({ recognition: NONE });
+    await settle();
+    expect(rowTitles()).not.toContain(SERVICES);
+  });
+
+  it("is not offered when the roster could not be read (no offeredLanes)", async () => {
+    respond({ ...UNRECOGNISED });
     (await load())({ recognition: NONE });
     await settle();
     expect(rowTitles()).not.toContain(SERVICES);

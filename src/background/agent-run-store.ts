@@ -278,11 +278,12 @@ const exclusively = createWriteChain();
 export const MAX_FINDINGS_BYTES = 16 * 1024;
 
 /**
- * The budget for a SUMMONED run (`huddle`, `excellence`): one answer about a whole team or scope, where
- * every other lane answers about one page. Raising it is bounded by construction —
+ * The budget for a SUMMONED run (`huddle`, `excellence`): one answer about a whole team or
+ * scope, where every other lane answers about one page. Raising it is bounded by construction —
  * `{kind:"summoned"}` has no fields, so ONE such run exists per lane — two lanes, so at
  * most 96 KB (2 x 48 KB over the base budget) added to the store's 256 KB worst case.
- * The projections bound the answer too (`huddleFindingsFrom`, `excellenceFindingsFrom`); this is what lets a team of ten keep its grouped view.
+ * The projections bound the answer too (`huddleFindingsFrom`, `excellenceFindingsFrom`); this
+ * is what lets a team of ten keep its grouped view.
  */
 export const MAX_SUMMONED_FINDINGS_BYTES = 64 * 1024;
 

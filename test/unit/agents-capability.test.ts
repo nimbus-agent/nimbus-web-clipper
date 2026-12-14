@@ -446,7 +446,7 @@ describe("offeredLanes and the existence-required oncall lane", () => {
 
 // An unrecognised page has no SurfaceKind, so `offeredLanes` cannot answer for it;
 // this is the answer the palette and panel read there, and the one place a
-// summoned lane (`huddle`) is most likely to be asked for.
+// summoned lane (`huddle` or `excellence`) is most likely to be asked for.
 describe("offeredOnAnyPage", () => {
   it("withholds only the fail-closed lanes when the roster could not be read", () => {
     expect(offeredOnAnyPage({ unavailable: true })).toEqual(
