@@ -1005,8 +1005,10 @@ export const AGENT_RUN_DONE_EXCELLENCE: AgentRunDoneResponse = {
         {
           id: "checkout",
           metrics: [
-            { name: "deploy_frequency", value: 1.5, unit: "per day", gap: null },
-            { name: "change_failure_rate", value: null, unit: "%", gap: "no_incident_source" },
+            { name: "deployment frequency", value: 1.5, unit: "deploys_per_day", gap: null },
+            { name: "lead time", value: 5400, unit: "seconds_median", gap: null },
+            { name: "change failure rate", value: null, unit: "ratio", gap: "no_incident_source" },
+            { name: "time to restore", value: 1800, unit: "seconds_median", gap: null },
           ],
         },
       ],

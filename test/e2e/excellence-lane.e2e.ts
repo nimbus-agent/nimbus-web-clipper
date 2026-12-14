@@ -1,13 +1,15 @@
 /**
  * Covers `docs/development.md` → "Manual verification — Command palette (3.1)",
- * the *How are my services doing?* step.
+ * the *How are my services doing?* step (palette step 17, the
+ * `<!-- e2e:excellence-lane -->` step).
  *
  * COVERS step 1 (id excellence-lane): on an UNRECOGNISED page (no binding, no
  * recognition needed — the lane is summoned) whose paired gateway publishes
  * `excellence` in its roster, the palette offers the lane under its title;
  * choosing it invokes `POST /v1/agents/excellence` with an empty `{}` body —
- * never a service, team or window — and the panel renders the four typed
- * sections. A roster that omits the lane, and a roster the gateway does not
+ * never a service, team or window — and the panel renders the five typed
+ * sections, asserting their titles (Services, Recent change, DORA, Flags,
+ * Incidents). A roster that omits the lane, and a roster the gateway does not
  * serve, offer no such row.
  *
  * The fixture is the gateway WIRE shape (`AGENT_RUN_DONE_EXCELLENCE`, hand-mirrored),
@@ -69,6 +71,7 @@ test("the palette offers the lane when the roster names it, and it renders the f
     await expect(titles).toHaveText(["Services", "Recent change", "DORA", "Flags", "Incidents"]);
     await expect(findings).toContainText("checkout");
     await expect(findings).toContainText("new-checkout-flow");
+    await expect(findings).toContainText("1.5 h median");
 
     expect(invokes).toEqual([{ agent: "excellence", body: {} }]);
   } finally {

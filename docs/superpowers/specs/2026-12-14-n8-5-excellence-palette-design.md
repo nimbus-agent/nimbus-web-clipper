@@ -105,10 +105,10 @@ With nothing declared, the run is `done` and all four lanes are
 
 ### The local mirror and its projection
 
-`ExcellenceFindings` (in `src/shared/findings.ts`, a projection of the gateway
-type, wire nesting kept so the guard is idempotent) and `excellenceFindingsFrom`
-(in `findings-guards.ts`, beside the `oncall` mirror, same header naming the
-gateway source file). The guard rebuilds every object field by field, validates
+`ExcellenceFindings` (a projection of the gateway type, wire nesting kept so the
+guard is idempotent) and `excellenceFindingsFrom` both live in
+`src/shared/excellence.ts`, whose header names the gateway source file; the
+`LaneFindings` union in `src/shared/findings.ts` imports the type. The guard rebuilds every object field by field, validates
 enums with `isOneOf`, and requires each `Lane` to be exactly one of its two arms.
 
 Dropped by the projection: `agentVersion`, `latencyMs`, `gaps` (always empty; if a

@@ -1090,10 +1090,9 @@ have:
 
 Summoned and resource lanes **fail closed** on a roster that could not be read
 (`failsClosed`, `src/shared/types.ts`): page and term lanes rendered before the
-roster existed, so not knowing leaves them as they were; these two never did, and
-a summoned lane sends nothing the user did not ask for, and `huddle` and
-`janitor` send something off the machine to teammates' gateways (`excellence`
-does not: it is a local read).
+roster existed, so not knowing leaves them as they were; these never did.
+`huddle` and `janitor` also send something to teammates' gateways; `excellence`
+is a local read.
 
 `impact` and `expert` were previously gated on "the page resolved to an item"
 alone, so a resolved Jira issue or Jenkins build offered *What breaks if it
@@ -1284,7 +1283,6 @@ gateway owner as intended for this agent.
   connector-health gate blanks the lanes whose answers come from that connector,
   and a teammate's activity does not.
 
-
 ##### `excellence` (N8.5 · how are my services doing?)
 
 `excellence` is the second summoned lane. The palette's *How are my services
@@ -1320,8 +1318,11 @@ last, and `huddle` stays the default row.
   the 64 KB summoned findings budget. A fully max-bounded answer (every list at
   its cap, every free text at 280) is about 680 KB, so an extreme catalog falls
   back to the prose brief, as any over-budget lane does.
+- **Exposure.** The answer (service ids, owner names, stale flag keys) renders in
+  the panel's shadow root on whatever page the user summoned it from. Nothing is
+  sent to that page or off the machine.
 - **Shared failure.** Each section is a gateway `Lane`, ok or a reason. When the
-  same reason fails every section (nothing declared, no catalog), the view
+  same reason fails every section (nothing declared), the view
   prints it once rather than four times, and catalog-only services are still
   listed. An incident source that is unsynced, capped or of unknown status never
   reads as "0 open".
