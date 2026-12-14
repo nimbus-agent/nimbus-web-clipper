@@ -13,10 +13,12 @@ import type { CaptureResult, CaptureShape, CueState, ToastState } from "../share
  * keeps the heavy Readability bundle out of the func body (func cannot carry imports).
  *
  * `shape` reaches the page only for an `article` capture — a selection is the
- * selection whatever the remembered default. The page is untrusted, so any
+ * selection whatever the remembered default. The page is untrusted: a valid
  * `shape` it returns is DROPPED and the shape this call requested is attached
- * instead (article only; a selection result carries none). The popup calls this
- * directly, so this is where the shape is set for every caller.
+ * instead (article only; a selection result carries none), while an invalid one
+ * makes `isCaptureResult` reject the whole result — so a hostile page can only
+ * spoil its own clip. The popup calls this directly, so this is where the shape
+ * is set for every caller.
  */
 export async function runCapture(
   tabId: number,

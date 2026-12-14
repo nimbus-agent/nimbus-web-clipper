@@ -12,7 +12,8 @@ the readable article or your current selection into Nimbus, where it becomes
 searchable alongside your Drive files, email, and bookmarks.
 
 - **Clip an article** — extract the readable content of the current page and send
-  it to your local index.
+  it to your local index. Switch to Full page when the readable view misses what
+  you need; the choice is remembered.
 - **Clip a selection** — highlight text and clip just that.
 - **Related items** — an on-demand panel surfaces related things already in your
   index, without leaving the tab.

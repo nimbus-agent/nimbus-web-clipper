@@ -2,12 +2,15 @@
 import { MAX_FULL_PAGE_CHARS } from "../shared/types.ts";
 
 /**
- * `innerText` made ready to send: line endings unified, runs of spaces/tabs
+ * `innerText` made ready to send: C0 control characters (bar tab, newline and
+ * carriage return) and DEL stripped, line endings unified, runs of spaces/tabs
  * collapsed, spaces/tabs around a newline dropped, three or more newlines cut
  * to two, trimmed — in that order — then capped, with a trailing `…` when cut.
  */
 export function normaliseFullPageText(raw: string): string {
   const text = raw
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: stripping them is the point: they are not visible text, and each C0 one would cost a 6-byte `\u00XX` escape in the JSON body.
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]+/g, " ")
     .replace(/ ?\n ?/g, "\n")

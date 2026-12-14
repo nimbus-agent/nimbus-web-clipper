@@ -15,6 +15,12 @@ describe("normaliseFullPageText", () => {
     expect(normaliseFullPageText(raw)).toBe(expected);
   });
 
+  test("strips C0 controls and DEL but keeps tab, newline and carriage return", () => {
+    expect(normaliseFullPageText("a\u0000b\u0007c\u000Bd\u000Ce\u001Bf\u007Fg\th\r\ni")).toBe(
+      "abcdefg h\ni",
+    );
+  });
+
   test("caps at MAX_FULL_PAGE_CHARS and marks the cut with an ellipsis", () => {
     expect(MAX_FULL_PAGE_CHARS).toBe(200_000);
     const out = normaliseFullPageText("x".repeat(250_000));

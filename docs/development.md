@@ -60,8 +60,8 @@ to get a code.
 2. **Clip article:** open a news/blog article → popup → add a tag → Clip page →
    "Saved to Nimbus". Re-clip → "Updated in Nimbus".
 3. **Clip selection:** select text → Clip selection → "Saved to Nimbus".
-4. **Bookmark fallback:** open an SPA/app page Readability can't parse → Clip page →
-   "Saved as a bookmark".
+4. **Bookmark fallback:** open an SPA/app page Readability can't parse → Clip page
+   (with *Readable* selected) → "Saved as a bookmark".
 5. **Restricted page:** on chrome://extensions → Clip page → "Nimbus can't clip
    browser system or store pages."
 6. **Offline:** stop the gateway → Clip page → "Can't reach Nimbus".
@@ -1151,9 +1151,11 @@ bundle, and the real extension plumbing.
     pick **Full page**, then clip: the clip is `article` mode and its body
     includes the sidebar's text but no script or hidden text; pick
     **Readable** and clip again: the sidebar is gone. Close and reopen the
-    popup: the choice is remembered. **[The e2e clips through the panel's
-    Save a copy (Playwright cannot clip from the popup, whose active tab would
-    be the popup itself) and checks the popup's memory separately.]**
+    popup: the choice is remembered. Repeat the Full page clip in Firefox: the
+    sidebar is kept, the script and hidden text are not. **[The e2e clips
+    through the panel's Save a copy (Playwright cannot clip from the popup,
+    whose active tab would be the popup itself) and checks the popup's memory
+    separately; the Firefox repeat is human-only.]**
 
 ## Manual verification — Research briefs
 

@@ -304,7 +304,7 @@ quick-clip route (context menu / `Alt+Shift+D` hotkey). Both build the same
 gesture (popup button │ context menu │ hotkey)
       │
       ▼
-capture-in-page.ts  ──►  CaptureResult { url, canonicalUrl?, canonicalRejected?, source?, title, mode, body, readableFound }
+capture-in-page.ts  ──►  CaptureResult { url, canonicalUrl?, canonicalRejected?, source?, title, mode, body, readableFound, shape? }
       │                    (Readability, full-page text, or fallback.ts bookmark; page-meta.ts for source)
       ▼
 handleClip(deps)  ──►  clip.ts builds ClipPayload  ──►  postClip → gateway POST /v1/clips
@@ -333,7 +333,7 @@ on `CaptureResult` that is **page-controlled and unbounded**:
 [`buildClipPayload`](../src/shared/clip.ts) rebuilds it from the five known
 fields under the gateway's own caps (`buildClipSource`), and nothing forwards the
 object the page returned. That is the client half of the gateway's **I32** rule,
-and it is why the `source` rung in all three cross-boundary guards
+and it is why the `source` rung in both cross-boundary guards
 (`isSourceShape`) is deliberately shallow: a malformed byline is dropped during
 the rebuild rather than costing the user the whole capture — and at the offline
 queue, where `clip-queue-store.ts` reads with `value.filter(isQueuedClip)`, a
@@ -349,7 +349,7 @@ An `article` capture has two shapes, `CaptureShape = "readable" | "full"`
 (`src/shared/types.ts`). **Readable** is Readability on a clone of the page, then
 the fallback chain. **Full page** is the live `document.body.innerText`, run
 through the pure `normaliseFullPageText` in
-[`full-page.ts`](../src/capture/full-page.ts) (line endings to `\n`, runs of
+[`full-page.ts`](../src/capture/full-page.ts) (C0 controls and DEL stripped, line endings to `\n`, runs of
 spaces/tabs to one space, spaces around a newline dropped, three or more newlines
 to two, trimmed). `innerText` follows layout, so `<script>`, `<style>` and
 `display:none` text stay out; a `null` body, a body that is not rendered (the HTML
@@ -367,8 +367,10 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
   `buildClipPayload` does not copy it.
 - **Capped at 200,000 characters** (`MAX_FULL_PAGE_CHARS`, `src/shared/types.ts`).
   The gateway answers a request over 1 MiB with a terminal, unqueued `413`; 200,000
-  characters is at most 800 KB at 4 UTF-8 bytes each, leaving room for metadata,
-  and is far more than the store keeps. The cap never splits a surrogate pair; a
+  UTF-16 units is at most ~600 KB at 3 UTF-8 bytes each (a surrogate pair is two
+  units for four bytes), and the normaliser strips control characters, so none
+  costs a 6-byte JSON escape — leaving room for metadata, and far more than the
+  store keeps. The cap never splits a surrogate pair; a
   capped body ends with `…` and the preview's "Cut" row says so.
 - **The worker sets the shape, not the page.** `runCapture(tabId, mode, shape)`
   attaches the shape it *requested* to an `article` result and omits it on

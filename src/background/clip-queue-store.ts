@@ -22,20 +22,23 @@ export function updateQueue(mutator: (q: QueuedClip[]) => QueuedClip[]): Promise
   const next = chain.then(async () => {
     const current = await getQueue();
     let desired = mutator(current);
-    try {
-      await storageSet(QUEUE_KEY, desired);
-    } catch {
-      // Quota fail-safe: if this write grew the queue, drop the oldest entry and
-      // retry once. If it still fails (or wasn't a growth), surface by throwing —
-      // the prior persisted queue is left intact (we never wrote a partial array).
-      if (desired.length > current.length && desired.length > 1) {
-        desired = desired.slice(1);
+    // Quota fail-safe: if this write grew the queue, drop the oldest entry and
+    // retry, as many times as it takes for the write to fit. When only the newest
+    // entry is left and it still does not fit (or the write wasn't a growth),
+    // surface by throwing — the prior persisted queue is left intact (a failed
+    // set writes nothing, so there is never a partial array).
+    const grew = desired.length > current.length;
+    for (;;) {
+      try {
         await storageSet(QUEUE_KEY, desired);
-      } else {
-        throw new Error("clip queue write failed");
+        return desired;
+      } catch {
+        if (!grew || desired.length <= 1) {
+          throw new Error("clip queue write failed");
+        }
+        desired = desired.slice(1);
       }
     }
-    return desired;
   });
   // Keep the lock chain alive whether or not this call resolved or rejected.
   chain = next.catch(() => undefined);

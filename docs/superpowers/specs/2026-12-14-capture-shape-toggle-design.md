@@ -73,10 +73,12 @@ clip and remembered as the default for next time.
 - `full` — `document.body.innerText` on the live document (innerText is layout-
   aware: it skips `display:none`, `<script>`, `<style>`, and keeps line breaks
   between blocks), then normalised by a pure `normaliseFullPageText(raw)` in
-  `src/capture/full-page.ts`, in this order: `\r\n`/`\r` → `\n`; runs of
+  `src/capture/full-page.ts`, in this order: C0 controls (bar `\t`, `\n`,
+  `\r`) and DEL stripped; `\r\n`/`\r` → `\n`; runs of
   spaces/tabs → one space; spaces/tabs around a newline removed; three or more
   newlines → two; trimmed. Then **capped at 200,000 characters**
-  (`MAX_FULL_PAGE_CHARS`, ≤ 800 KB even at 4 UTF-8 bytes per character, so a
+  (`MAX_FULL_PAGE_CHARS`, in UTF-16 units — ≤ ~600 KB at 3 UTF-8 bytes per unit,
+  with control characters stripped so none costs a 6-byte JSON escape, so a
   request stays under the 1 MiB limit with room for metadata; far beyond what the
   store keeps). A capped body ends with "…" and the preview says it was cut.
   - `document.body` is `null` (XML, SVG, frameset) → the fallback chain.

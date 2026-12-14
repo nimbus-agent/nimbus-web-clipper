@@ -518,6 +518,22 @@ describe("full-page shape", () => {
     }
   });
 
+  // jsdom has no checkVisibility; set it on the body to reach the branch a real
+  // browser takes, and delete it so the other tests keep jsdom's shape.
+  test.each([
+    [false, ""],
+    [true, "hello world"],
+  ])("readFullPageText: body.checkVisibility() %s reads %j", (visible, expected) => {
+    setInnerText("  hello \t world  ");
+    expect("checkVisibility" in document.body).toBe(false);
+    Object.assign(document.body, { checkVisibility: () => visible });
+    try {
+      expect(readFullPageText(document)).toBe(expected);
+    } finally {
+      Reflect.deleteProperty(document.body, "checkVisibility");
+    }
+  });
+
   test("readFullPageText: a rendered body reads normalised", () => {
     setInnerText("  hello \t world \r\n\r\n\r\n\r\nbye  ");
     expect(readFullPageText(document)).toBe("hello world\n\nbye");

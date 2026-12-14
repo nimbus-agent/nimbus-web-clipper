@@ -179,15 +179,12 @@ function capture(mode: string, shape?: string): CaptureResult {
   if (text === "") {
     return fallbackResult(url, title, canonicalPart, pageMeta, article);
   }
-  const articleTitle = article?.title;
   return {
     url,
     ...canonicalPart,
     ...sourcePart(mergeSource(pageMeta, article)),
-    title:
-      articleTitle !== undefined && articleTitle !== null && articleTitle !== ""
-        ? articleTitle
-        : title,
+    // An empty Readability title falls back to the page's, like a missing one.
+    title: article?.title || title,
     mode: "article",
     body: text,
     readableFound: true,

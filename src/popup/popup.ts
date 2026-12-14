@@ -66,16 +66,10 @@ function showShape(shape: CaptureShape): void {
 
 /** A failed read leaves the control on readable — the shape every clip had before. */
 async function loadShape(): Promise<void> {
-  try {
-    const stored = await getCaptureShape();
-    if (!userChose) {
-      selectedShape = stored;
-      showShape(stored);
-    }
-  } catch {
-    if (!userChose) {
-      showShape("readable");
-    }
+  const stored = await getCaptureShape().catch((): CaptureShape => "readable");
+  if (!userChose) {
+    selectedShape = stored;
+    showShape(stored);
   }
 }
 

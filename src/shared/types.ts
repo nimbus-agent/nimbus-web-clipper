@@ -37,9 +37,11 @@ export function isCaptureShape(v: unknown): v is CaptureShape {
 }
 
 /**
- * The most a full-page capture may carry. 200,000 characters is at most 800 KB
- * even at four UTF-8 bytes each, so the request stays under the gateway's 1 MiB
- * limit with room for metadata — and far beyond what the store keeps.
+ * The most a full-page capture may carry, in UTF-16 units. Each unit is at most
+ * three UTF-8 bytes (a surrogate pair is two units for four bytes), so 200,000
+ * is at most ~600 KB; `normaliseFullPageText` strips control characters, so none
+ * costs a 6-byte JSON escape. The request stays under the gateway's 1 MiB limit
+ * with room for metadata — and far beyond what the store keeps.
  */
 export const MAX_FULL_PAGE_CHARS = 200_000;
 

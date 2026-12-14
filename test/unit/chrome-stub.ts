@@ -4,6 +4,8 @@ interface StubOptions {
   executeResults?: Array<{ result?: unknown }>;
   failFirstSet?: boolean;
   failFirstGet?: boolean;
+  /** Reject any `set` whose items serialise to more than this many characters. */
+  setQuota?: number;
 }
 
 /** Install a minimal fake `chrome` on globalThis; returns the backing storage map. */
@@ -33,6 +35,9 @@ export function installChromeStub(opts: StubOptions = {}): {
         set: async (items: Record<string, unknown>) => {
           if (failsLeft > 0) {
             failsLeft--;
+            throw new Error("QUOTA_BYTES quota exceeded");
+          }
+          if (opts.setQuota !== undefined && JSON.stringify(items).length > opts.setQuota) {
             throw new Error("QUOTA_BYTES quota exceeded");
           }
           for (const [k, v] of Object.entries(items)) storage.set(k, v);
