@@ -1,5 +1,6 @@
 // test/unit/preview.test.ts
 import { describe, expect, it, test } from "vitest";
+import { MAX_FULL_PAGE_CHARS } from "../../src/capture/full-page.ts";
 import type { ClipPayload } from "../../src/shared/clip.ts";
 import { PASSAGE_SEPARATOR } from "../../src/shared/passage.ts";
 import {
@@ -72,6 +73,44 @@ describe("buildClipPreview", () => {
     const serialised = JSON.stringify(buildClipPreview(contaminated));
     expect(serialised).not.toContain("secret-bearer-token");
     expect(serialised.toLowerCase()).not.toContain("token");
+  });
+});
+
+describe("buildClipPreview — the capture shape", () => {
+  function rows(p: ClipPayload, shape?: "readable" | "full"): Map<string, string> {
+    return new Map(buildClipPreview(p, undefined, shape).fields.map((f) => [f.label, f.value]));
+  }
+
+  test("an article names its shape in the Mode row", () => {
+    expect(rows(payload, "full").get("Mode")).toBe("article (full page)");
+    expect(rows(payload, "readable").get("Mode")).toBe("article (readable)");
+  });
+
+  test("no shape given, or a selection, leaves the Mode row as the bare mode", () => {
+    expect(rows(payload).get("Mode")).toBe("article");
+    expect(rows({ ...payload, mode: "selection" }, "full").get("Mode")).toBe("selection");
+  });
+
+  const capped = `${"x".repeat(MAX_FULL_PAGE_CHARS)}…`;
+
+  test("a capped full-page body says it was cut, directly after Mode", () => {
+    const fields = buildClipPreview({ ...payload, body: capped }, undefined, "full").fields;
+    const labels = fields.map((f) => f.label);
+    expect(labels.indexOf("Cut")).toBe(labels.indexOf("Mode") + 1);
+    expect(fields.find((f) => f.label === "Cut")?.value).toBe(
+      "The page's text was cut at 200,000 characters.",
+    );
+  });
+
+  test("a cap one unit short (a surrogate pair kept whole) still says it was cut", () => {
+    const shortCap = `${"x".repeat(MAX_FULL_PAGE_CHARS - 1)}…`;
+    expect(rows({ ...payload, body: shortCap }, "full").has("Cut")).toBe(true);
+  });
+
+  test("no Cut row for an uncapped body, a readable body, or a short one ending in …", () => {
+    expect(rows(payload, "full").has("Cut")).toBe(false);
+    expect(rows({ ...payload, body: capped }, "readable").has("Cut")).toBe(false);
+    expect(rows({ ...payload, body: "and so on…" }, "full").has("Cut")).toBe(false);
   });
 });
 

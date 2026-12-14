@@ -29,6 +29,7 @@ function deps(over: Partial<QuickClipDeps> = {}): {
   const d: QuickClipDeps = {
     activeTab: vi.fn(async () => ({ id: 1, url: "https://ex.com/a", title: "An Article" })),
     runCapture: vi.fn(async () => CAPTURE),
+    captureShape: vi.fn(async () => "readable" as const),
     clip,
     showFeedback: feedback,
     ...over,
@@ -88,6 +89,24 @@ describe("toToastState", () => {
     ).toBe("Couldn't save this page.");
   });
 
+  test("a full-page success says so; every other outcome is unchanged", () => {
+    const created = { kind: "clip", ok: true, status: "created", bookmarked: false } as const;
+    const updated = { kind: "clip", ok: true, status: "updated", bookmarked: false } as const;
+    expect(toToastState(created, "full").text).toBe("Saved to Nimbus (full page).");
+    expect(toToastState(updated, "full").text).toBe("Updated in Nimbus (full page).");
+    expect(toToastState(created, "readable").text).toBe("Saved to Nimbus.");
+    expect(toToastState(updated, "readable").text).toBe("Updated in Nimbus.");
+    expect(toToastState({ ...created, bookmarked: true }, "full").text).toBe(
+      "Saved as a bookmark.",
+    );
+    expect(
+      toToastState({ kind: "clip", ok: false, reason: "unreachable", queued: true }, "full").text,
+    ).toBe("Saved offline — will sync when Nimbus is back.");
+    expect(toToastState({ kind: "clip", ok: false, reason: "not_paired" }, "full").text).toBe(
+      "Pair a browser first (Options).",
+    );
+  });
+
   // Queued, but NOT the offline wording — the gateway is up, just throttling.
   test("rate_limited is the busy toast, not the offline one", () => {
     expect(toToastState({ kind: "clip", ok: false, reason: "rate_limited", queued: true })).toEqual(
@@ -102,6 +121,40 @@ describe("quickClip", () => {
     await quickClip(d, "article");
     expect(clip).toHaveBeenCalledWith({ kind: "clip", capture: CAPTURE, tags: [] });
     expect(feedback).toHaveBeenCalledWith(1, { variant: "success", text: "Saved to Nimbus." });
+  });
+
+  // Review focus: a hotkey user whose remembered default is full page.
+  test("a page clip with the stored default full captures full and the toast says so", async () => {
+    const { d, feedback } = deps({ captureShape: vi.fn(async () => "full" as const) });
+    await quickClip(d, "article");
+    expect(d.runCapture).toHaveBeenCalledWith(1, "article", "full");
+    expect(feedback).toHaveBeenCalledWith(1, {
+      variant: "success",
+      text: "Saved to Nimbus (full page).",
+    });
+  });
+
+  test("a selection clip never reads the shape and passes none", async () => {
+    const captureShape = vi.fn(async () => "full" as const);
+    const { d, feedback } = deps({
+      captureShape,
+      runCapture: vi.fn(async () => ({ ...CAPTURE, mode: "selection" as const })),
+    });
+    await quickClip(d, "selection");
+    expect(captureShape).not.toHaveBeenCalled();
+    expect(d.runCapture).toHaveBeenCalledWith(1, "selection");
+    expect(feedback).toHaveBeenCalledWith(1, { variant: "success", text: "Saved to Nimbus." });
+  });
+
+  test("an unreadable shape pref falls back to readable rather than losing the clip", async () => {
+    const { d, clip } = deps({
+      captureShape: vi.fn(async (): Promise<never> => {
+        throw new Error("storage unavailable");
+      }),
+    });
+    await quickClip(d, "article");
+    expect(d.runCapture).toHaveBeenCalledWith(1, "article", "readable");
+    expect(clip).toHaveBeenCalled();
   });
 
   test("restricted page → error feedback, no capture", async () => {
@@ -178,7 +231,7 @@ describe("quickClip", () => {
 
     await quickClip(d, "article", 42);
 
-    expect(d.runCapture).toHaveBeenCalledWith(42, "article");
+    expect(d.runCapture).toHaveBeenCalledWith(42, "article", "readable");
     expect(feedback).toHaveBeenCalledWith(42, { variant: "success", text: "Saved to Nimbus." });
   });
 
@@ -191,7 +244,7 @@ describe("quickClip", () => {
 
     await quickClip(d, "article", 42);
 
-    expect(d.runCapture).toHaveBeenCalledWith(42, "article");
+    expect(d.runCapture).toHaveBeenCalledWith(42, "article", "readable");
     expect(clip).toHaveBeenCalled();
   });
 

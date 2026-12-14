@@ -35,6 +35,11 @@ describe("buildClipPayload", () => {
       capturedAt: 1750000000000,
     });
   });
+  test("never copies the capture shape onto the wire payload", () => {
+    for (const shape of ["readable", "full"] as const) {
+      expect("shape" in buildClipPayload({ ...cap, shape }, [], 1)).toBe(false);
+    }
+  });
   test("includes canonicalUrl only when present (exactOptionalPropertyTypes)", () => {
     const out = buildClipPayload({ ...cap, canonicalUrl: "https://ex.com/p?x" }, [], 1);
     expect(out.canonicalUrl).toBe("https://ex.com/p?x");

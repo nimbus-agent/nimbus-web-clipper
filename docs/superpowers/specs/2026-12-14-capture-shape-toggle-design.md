@@ -96,10 +96,10 @@ can return anything, as today. `CaptureResult` gains `readonly shape?:
 CaptureShape`, but the **worker sets it**, not the page: `runCapture(tabId, mode,
 shape)` attaches the shape it *requested* to an `article` result and omits it on
 `selection` (spread-omit under `exactOptionalPropertyTypes`, never
-`shape: undefined`). A shared `isCaptureShape` guard joins **both**
-`isCaptureResult` copies (`src/browser/scripting.ts` and `src/shared/messages.ts`,
-the latter used by `isClipRequest`/`isCaptureResponse`), each accepting `shape`
-absent or one of the two values. `shape` is never sent: `ClipPayload` is the wire
+`shape: undefined`). The two `isCaptureResult` copies became one, exported
+from `src/shared/messages.ts` (used by `isClipRequest`/`isCaptureResponse`) and
+imported by `src/browser/scripting.ts`; it accepts `shape` absent or one of the
+two values (via `isCaptureShape`). `shape` is never sent: `ClipPayload` is the wire
 shape and `buildClipPayload` does not copy it (tested).
 
 **Known bounds.** Top frame only (`executeScript` without `allFrames`), so iframe

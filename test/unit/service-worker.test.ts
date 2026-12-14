@@ -922,6 +922,26 @@ describe("quick clip — context menu + shortcut routes", () => {
     );
   });
 
+  test("clip-page with the remembered shape full captures full and the toast says so", async () => {
+    await load();
+    harness.storage.set("capture-shape", "full");
+    seedQuickClip(harness);
+    globalThis.fetch = vi.fn(async () => jsonRes(200, { id: "1", status: "created" }));
+
+    harness.emitCommand("clip-page");
+    await settle();
+
+    expect(harness.executeScript).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { tabId: 5 }, args: ["article", "full"] }),
+    );
+    expect(harness.executeScript).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        target: { tabId: 5 },
+        args: [{ variant: "success", text: "Saved to Nimbus (full page)." }],
+      }),
+    );
+  });
+
   test("a badge-sync failure does not swallow the success toast", async () => {
     await load();
     seedQuickClip(harness);
@@ -971,7 +991,15 @@ describe("quick clip — context menu + shortcut routes", () => {
     seedQuickClip(harness);
     globalThis.fetch = vi.fn(async () => jsonRes(200, { id: "1", status: "created" }));
     // The connection read inside handleClip fails → the clip promise rejects.
-    harness.storageGet.mockRejectedValueOnce(new Error("storage boom"));
+    // Keyed, not the next read: the capture-shape read comes first now.
+    let failed = false;
+    harness.storageGet.mockImplementation(async (key: string) => {
+      if (key === CONNECTION_KEY && !failed) {
+        failed = true;
+        throw new Error("storage boom");
+      }
+      return { [key]: harness.storage.get(key) };
+    });
 
     harness.emitCommand("clip-page");
     await settle();
@@ -3348,6 +3376,20 @@ describe("capture route", () => {
     });
     expect(res).toMatchObject({ kind: "capture", ok: true, capture: captured });
     expect((res as { preview: unknown }).preview).not.toBeNull();
+  });
+
+  test("a panel capture uses the remembered shape and the preview names it", async () => {
+    await load();
+    harness.storage.set("capture-shape", "full");
+    seedCapture(harness);
+    const res = await harness.emitMessageFromTab({ kind: "capture", pageUrl: PAGE }, 9);
+    expect(harness.executeScript).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { tabId: 9 }, args: ["article", "full"] }),
+    );
+    expect(res).toMatchObject({ kind: "capture", ok: true, capture: { shape: "full" } });
+    const fields = (res as { preview: { fields: { label: string; value: string }[] } }).preview
+      .fields;
+    expect(fields.find((f) => f.label === "Mode")?.value).toBe("article (full page)");
   });
 
   // No sender tab means no page to capture. Fail closed with the vocabulary the

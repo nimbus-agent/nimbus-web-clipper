@@ -18,6 +18,23 @@ describe("captureTab", () => {
     expect(out).toEqual({ ok: true, capture: result() });
   });
 
+  test("passes the shape it is given to runCapture, readable by default", async () => {
+    const seen: unknown[][] = [];
+    const deps = {
+      tabUrl: async () => PAGE,
+      runCapture: async (...args: unknown[]) => {
+        seen.push(args);
+        return result();
+      },
+    };
+    await captureTab(deps, 7, "article", PAGE);
+    await captureTab(deps, 7, "article", PAGE, "full");
+    expect(seen).toEqual([
+      [7, "article", "readable"],
+      [7, "article", "full"],
+    ]);
+  });
+
   test("refuses a restricted scheme WITHOUT injecting", async () => {
     let injected = false;
     const out = await captureTab(

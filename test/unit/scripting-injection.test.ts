@@ -105,6 +105,27 @@ describe("runCapture's injected body", () => {
     expect(injectedFiles()).toEqual(["capture.js"]);
   });
 
+  test("hands an article capture the requested shape as the second argument", async () => {
+    const article = { ...capture, mode: "article" as const };
+    const nimbusCapture = vi.fn((..._args: unknown[]) => article);
+    (globalThis as unknown as Record<string, unknown>)["__nimbusCapture"] = nimbusCapture;
+    driveExecuteScript();
+
+    expect(await runCapture(7, "article", "full")).toEqual({ ...article, shape: "full" });
+    expect(nimbusCapture).toHaveBeenCalledWith("article", "full");
+  });
+
+  test("a page-returned shape is stripped on selection and overwritten on article", async () => {
+    (globalThis as unknown as Record<string, unknown>)["__nimbusCapture"] = (
+      m: string,
+    ): unknown => ({ ...capture, mode: m, shape: "full" });
+    driveExecuteScript();
+
+    const sel = await runCapture(7, "selection", "full");
+    expect("shape" in sel).toBe(false);
+    expect((await runCapture(7, "article", "readable")).shape).toBe("readable");
+  });
+
   test("rejects when the page global returns something that is not a CaptureResult", async () => {
     // A page can define `__nimbusCapture` itself. Whatever it returns is
     // untrusted input crossing back into the extension, so it is guarded here

@@ -1,52 +1,45 @@
-import { isCanonicalRejection } from "../shared/canonical.ts";
-import { isSourceShape } from "../shared/clip.ts";
+import { isCaptureResult } from "../shared/messages.ts";
 import {
   PANEL_HOST_ID,
   PANEL_INTENT_HOOK,
   type PaletteInit,
   type PanelIntent,
 } from "../shared/panel-host.ts";
-import type { CaptureResult, CueState, ToastState } from "../shared/types.ts";
-
-function isCaptureResult(v: unknown): v is CaptureResult {
-  if (typeof v !== "object" || v === null) {
-    return false;
-  }
-  const o = v as Record<string, unknown>;
-  return (
-    typeof o["url"] === "string" &&
-    (o["canonicalUrl"] === undefined || typeof o["canonicalUrl"] === "string") &&
-    (o["canonicalRejected"] === undefined || isCanonicalRejection(o["canonicalRejected"])) &&
-    // Shallow for the reason given in messages.ts's isCaptureResult.
-    (o["source"] === undefined || isSourceShape(o["source"])) &&
-    typeof o["title"] === "string" &&
-    (o["mode"] === "article" || o["mode"] === "selection") &&
-    typeof o["body"] === "string" &&
-    typeof o["readableFound"] === "boolean"
-  );
-}
+import type { CaptureResult, CaptureShape, CueState, ToastState } from "../shared/types.ts";
 
 /**
  * Inject the bundled capture.js (which sets globalThis.__nimbusCapture), then call it
  * via a tiny func injection whose completion value is the CaptureResult. The two-step
  * keeps the heavy Readability bundle out of the func body (func cannot carry imports).
+ *
+ * `shape` reaches the page only for an `article` capture — a selection is the
+ * selection whatever the remembered default. The page is untrusted, so any
+ * `shape` it returns is DROPPED and the shape this call requested is attached
+ * instead (article only; a selection result carries none). The popup calls this
+ * directly, so this is where the shape is set for every caller.
  */
 export async function runCapture(
   tabId: number,
   mode: "article" | "selection",
+  shape: CaptureShape = "readable",
 ): Promise<CaptureResult> {
   await chrome.scripting.executeScript({ target: { tabId }, files: ["capture.js"] });
   const results = await chrome.scripting.executeScript({
     target: { tabId },
-    func: (m: "article" | "selection") =>
-      (globalThis as unknown as { __nimbusCapture: (m: string) => unknown }).__nimbusCapture(m),
-    args: [mode],
+    // Rest-spread so a selection call passes exactly one argument, not a
+    // trailing `undefined` the page could tell apart.
+    func: (...a: string[]) =>
+      (globalThis as unknown as { __nimbusCapture: (...a: string[]) => unknown }).__nimbusCapture(
+        ...a,
+      ),
+    args: mode === "article" ? [mode, shape] : [mode],
   });
   const value = results[0]?.result;
   if (!isCaptureResult(value)) {
     throw new Error("capture failed");
   }
-  return value;
+  const { shape: _ignored, ...rest } = value;
+  return mode === "article" ? { ...rest, shape } : rest;
 }
 
 /** Inject the bundled panel.js into a tab. The script self-toggles on re-injection. */

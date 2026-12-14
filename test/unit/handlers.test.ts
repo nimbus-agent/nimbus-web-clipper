@@ -48,6 +48,7 @@ describe("handleCapture", () => {
     const res = await handleCapture(
       {
         captureTab: async () => ({ ok: true, capture }),
+        captureShape: async () => "readable",
         previewEnabled: async () => true,
         now: () => 1_700_000_000_000,
       },
@@ -69,6 +70,7 @@ describe("handleCapture", () => {
     const res = await handleCapture(
       {
         captureTab: async () => ({ ok: true, capture }),
+        captureShape: async () => "readable",
         previewEnabled: async () => false,
         now: () => 1,
       },
@@ -82,6 +84,7 @@ describe("handleCapture", () => {
     const res = await handleCapture(
       {
         captureTab: async () => ({ ok: false, reason: "url-changed" }),
+        captureShape: async () => "readable",
         previewEnabled: async () => true,
         now: () => 1,
       },
@@ -99,6 +102,7 @@ describe("handleCapture", () => {
           seen = expected;
           return { ok: true, capture };
         },
+        captureShape: async () => "readable",
         previewEnabled: async () => false,
         now: () => 1,
       },
@@ -106,6 +110,26 @@ describe("handleCapture", () => {
       7,
     );
     expect(seen).toBe(PAGE);
+  });
+
+  test("captures in the stored shape and the preview's Mode row names it", async () => {
+    let asked: string | null = null;
+    const res = await handleCapture(
+      {
+        captureTab: async (_tabId, _expected, shape) => {
+          asked = shape;
+          return { ok: true, capture: { ...capture, shape } };
+        },
+        captureShape: async () => "full",
+        previewEnabled: async () => true,
+        now: () => 1,
+      },
+      { kind: "capture", pageUrl: PAGE },
+      7,
+    );
+    expect(asked).toBe("full");
+    const mode = res.ok ? res.preview?.fields.find((f) => f.label === "Mode")?.value : undefined;
+    expect(mode).toBe("article (full page)");
   });
 });
 

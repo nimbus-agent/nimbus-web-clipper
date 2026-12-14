@@ -520,12 +520,42 @@ describe("service worker brief poll loop", () => {
       files: ["capture.js"],
     });
     expect(harness.executeScript).toHaveBeenCalledWith(
-      expect.objectContaining({ target: { tabId: 4 }, args: ["article"] }),
+      expect.objectContaining({ target: { tabId: 4 }, args: ["article", "readable"] }),
     );
     const feed = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
       (c) => String(c[0]) === `${ORIGIN}/v1/briefs/b1/sources`,
     ) as [string, RequestInit] | undefined;
     expect(String(feed?.[1].body)).toContain("the tab body");
+  });
+
+  // Review focus: research is unaffected by the clip shape. A brief reads the
+  // page's article, never its whole visible text, whatever the remembered default.
+  it("captures a picked tab readable even when the remembered shape is full", async () => {
+    stubGateway([{ status: "done", report: REPORT }]);
+    harness.storage.set("capture-shape", "full");
+    harness.tabsQuery.mockResolvedValue([{ id: 4, url: PAGE, title: "A" }]);
+    harness.tabsGet.mockResolvedValue({ url: PAGE });
+    harness.executeScript.mockResolvedValueOnce([{ result: undefined }]).mockResolvedValueOnce([
+      {
+        result: {
+          url: PAGE,
+          title: "A",
+          mode: "article",
+          body: "the tab body",
+          readableFound: true,
+        },
+      },
+    ]);
+    await bootPaired();
+
+    await harness.emitMessage({ ...START, picks: [{ kind: "tab", id: 4 }] });
+
+    expect(harness.executeScript).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { tabId: 4 }, args: ["article", "readable"] }),
+    );
+    expect(harness.executeScript).not.toHaveBeenCalledWith(
+      expect.objectContaining({ args: ["article", "full"] }),
+    );
   });
 
   it("routes brief-save with an id to the gateway and answers the saved run", async () => {

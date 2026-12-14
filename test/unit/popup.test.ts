@@ -94,11 +94,11 @@ describe("clip(article)", () => {
     expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
       target: { tabId: 1 },
       func: expect.any(Function),
-      args: ["article"],
+      args: ["article", "readable"],
     });
     expect(harness.sendMessage).toHaveBeenCalledWith({
       kind: "clip",
-      capture: ARTICLE_CAPTURE,
+      capture: { ...ARTICLE_CAPTURE, shape: "readable" },
       tags: [],
     });
   });
@@ -124,7 +124,7 @@ describe("clip(article)", () => {
     await vi.waitFor(() => expect(statusText()).toBe("Saved to Nimbus."));
     expect(harness.sendMessage).toHaveBeenCalledWith({
       kind: "clip",
-      capture: ARTICLE_CAPTURE,
+      capture: { ...ARTICLE_CAPTURE, shape: "readable" },
       tags: ["research", "work"],
     });
   });
@@ -635,7 +635,7 @@ describe("popup with partial markup", () => {
     await vi.waitFor(() => expect(statusText()).toBe("Saved to Nimbus."));
     expect(harness.sendMessage).toHaveBeenCalledWith({
       kind: "clip",
-      capture: ARTICLE_CAPTURE,
+      capture: { ...ARTICLE_CAPTURE, shape: "readable" },
       tags: [],
     });
   });

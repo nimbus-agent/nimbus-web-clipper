@@ -74,6 +74,7 @@ import {
   type FetchOutcome,
   FILE_MISS_REASONS,
   type FileResolution,
+  isCaptureShape,
   LANE_RULES,
   type LaneState,
   type PairError,
@@ -789,7 +790,11 @@ export function isPairRequest(v: unknown): v is PairRequest {
   );
 }
 
-function isCaptureResult(v: unknown): v is CaptureResult {
+/**
+ * The ONE guard for a CaptureResult — the messaging boundary uses it, and so
+ * does `browser/scripting.ts` for the value a page's `__nimbusCapture` returned.
+ */
+export function isCaptureResult(v: unknown): v is CaptureResult {
   return (
     isObject(v) &&
     typeof v["url"] === "string" &&
@@ -806,7 +811,8 @@ function isCaptureResult(v: unknown): v is CaptureResult {
     typeof v["title"] === "string" &&
     (v["mode"] === "article" || v["mode"] === "selection") &&
     typeof v["body"] === "string" &&
-    typeof v["readableFound"] === "boolean"
+    typeof v["readableFound"] === "boolean" &&
+    (v["shape"] === undefined || isCaptureShape(v["shape"]))
   );
 }
 

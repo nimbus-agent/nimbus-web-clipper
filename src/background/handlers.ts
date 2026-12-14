@@ -37,6 +37,7 @@ import { safeHttpUrl } from "../shared/safe-url.ts";
 import {
   type AgentError,
   type AgentLane,
+  type CaptureShape,
   CLIP_SERVICE,
   type ClipPostResult,
   type ConfiguredOrigin,
@@ -70,7 +71,13 @@ import type { CaptureOutcome } from "./capture-tab.ts";
 import { type RawScopeGap, withLabel } from "./http-json.ts";
 
 export interface CaptureDeps {
-  readonly captureTab: (tabId: number, expectedUrl: string) => Promise<CaptureOutcome>;
+  readonly captureTab: (
+    tabId: number,
+    expectedUrl: string,
+    shape: CaptureShape,
+  ) => Promise<CaptureOutcome>;
+  /** The remembered default — the panel's save clips in the shape the popup shows. */
+  readonly captureShape: () => Promise<CaptureShape>;
   readonly previewEnabled: () => Promise<boolean>;
   readonly now: () => number;
 }
@@ -86,7 +93,8 @@ export async function handleCapture(
   req: CaptureRequest,
   tabId: number,
 ): Promise<CaptureResponse> {
-  const out = await deps.captureTab(tabId, req.pageUrl);
+  const shape = await deps.captureShape();
+  const out = await deps.captureTab(tabId, req.pageUrl, shape);
   if (!out.ok) {
     return { kind: "capture", ok: false, reason: out.reason };
   }
@@ -97,6 +105,7 @@ export async function handleCapture(
   const preview = buildClipPreview(
     buildClipPayload(out.capture, [], deps.now()),
     out.capture.canonicalRejected,
+    shape,
   );
   return { kind: "capture", ok: true, capture: out.capture, preview };
 }

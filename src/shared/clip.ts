@@ -85,9 +85,9 @@ function safeLeadImage(v: unknown): string | undefined {
 }
 
 /**
- * The one rung all three cross-boundary guards apply to `source` — the two
- * `isCaptureResult` copies (`messages.ts`, `browser/scripting.ts`) and
- * `isClipPayload` (`queue.ts`).
+ * The one rung both cross-boundary guards apply to `source` — `isCaptureResult`
+ * (`messages.ts`, which `browser/scripting.ts` also uses) and `isClipPayload`
+ * (`queue.ts`).
  *
  * It checks the SHAPE and nothing else, on purpose. Members are not inspected
  * because `buildClipSource` rebuilds the object from the five known fields

@@ -109,6 +109,7 @@ import {
   listBriefRuns,
   putBriefRun,
 } from "./brief-run-store.ts";
+import { getCaptureShape } from "./capture-shape-pref.ts";
 import { captureTab } from "./capture-tab.ts";
 import { getQueue, updateQueue } from "./clip-queue-store.ts";
 import {
@@ -680,8 +681,10 @@ const briefDeps: BriefDeps = {
   now: () => Date.now(),
   listTabs: listCandidateTabs,
   origins: getOrigins,
+  // ALWAYS readable, never the remembered clip shape: a brief (and the panel's
+  // Ask, which spreads these deps) reads a page's article, not its chrome.
   capture: (tabId, expectedUrl) =>
-    captureTab({ tabUrl, runCapture }, tabId, "article", expectedUrl),
+    captureTab({ tabUrl, runCapture }, tabId, "article", expectedUrl, "readable"),
   passages: getPassages,
   // BY IDENTITY: each fed passage is dropped by the instant it was captured,
   // through the same `removePassage` the composer's per-passage remove uses.
@@ -1045,6 +1048,7 @@ async function routePassageMessage(message: PassageMessage): Promise<{ ok: boole
 const quickClipDeps: QuickClipDeps = {
   activeTab,
   runCapture,
+  captureShape: getCaptureShape,
   // The badge sync runs AFTER the response is settled, never gating it: the clip may
   // have enqueued (keep the count fresh), but a storage failure while syncing must
   // not turn a successful clip into a silent no-toast — `reconcileAfterClip` never
@@ -1355,7 +1359,9 @@ function routeCapturePair(message: unknown, respond: Respond, sender: SenderInfo
     }
     handleCapture(
       {
-        captureTab: (id, expected) => captureTab({ tabUrl, runCapture }, id, "article", expected),
+        captureTab: (id, expected, shape) =>
+          captureTab({ tabUrl, runCapture }, id, "article", expected, shape),
+        captureShape: getCaptureShape,
         previewEnabled: isPreviewEnabled,
         now: () => Date.now(),
       },

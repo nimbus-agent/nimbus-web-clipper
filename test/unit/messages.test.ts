@@ -14,6 +14,7 @@ import {
   isBriefStartRequest,
   isCaptureRequest,
   isCaptureResponse,
+  isCaptureResult,
   isClipLookupRequest,
   isClipLookupResponse,
   isClipRequest,
@@ -116,6 +117,28 @@ describe("isCaptureResponse", () => {
   });
 });
 
+describe("isCaptureResult", () => {
+  const capture = {
+    url: "https://x.test/a",
+    title: "T",
+    mode: "article",
+    body: "b",
+    readableFound: true,
+  };
+  test("accepts shape absent or one of the two values", () => {
+    expect(isCaptureResult(capture)).toBe(true);
+    expect(isCaptureResult({ ...capture, shape: "readable" })).toBe(true);
+    expect(isCaptureResult({ ...capture, shape: "full" })).toBe(true);
+  });
+  test("refuses a shape outside the closed set", () => {
+    expect(isCaptureResult({ ...capture, shape: "page" })).toBe(false);
+  });
+  test("refuses a non-object", () => {
+    expect(isCaptureResult(null)).toBe(false);
+    expect(isCaptureResult("capture")).toBe(false);
+  });
+});
+
 describe("isPairRequest", () => {
   test("accepts a well-formed pair request", () => {
     expect(isPairRequest({ kind: "pair", origin: "http://127.0.0.1:8765", code: "429173" })).toBe(
@@ -199,6 +222,14 @@ describe("isClipRequest", () => {
         tags: [],
       }),
     ).toBe(false);
+  });
+  test("a capture carrying either shape passes; any other shape is refused", () => {
+    for (const shape of ["readable", "full"]) {
+      expect(isClipRequest({ kind: "clip", capture: { ...capture, shape }, tags: [] })).toBe(true);
+    }
+    for (const shape of ["FULL", "", 1, null]) {
+      expect(isClipRequest({ kind: "clip", capture: { ...capture, shape }, tags: [] })).toBe(false);
+    }
   });
   test("a string canonicalRejected that isn't a valid reason is refused", () => {
     expect(

@@ -16,7 +16,7 @@
 // path's stricter rule is the right one and is not being loosened to match:
 // refusing an empty article capture, rather than saving a hollow item, is
 // what this last-resort flow exists to get right.
-import type { CaptureError, CaptureResult } from "../shared/types.ts";
+import type { CaptureError, CaptureResult, CaptureShape } from "../shared/types.ts";
 
 const RESTRICTED_SCHEMES = new Set([
   "chrome:",
@@ -38,7 +38,11 @@ export function isRestrictedUrl(url: string): boolean {
 
 export interface CaptureTabDeps {
   readonly tabUrl: (tabId: number) => Promise<string | null>;
-  readonly runCapture: (tabId: number, mode: "article" | "selection") => Promise<CaptureResult>;
+  readonly runCapture: (
+    tabId: number,
+    mode: "article" | "selection",
+    shape?: CaptureShape,
+  ) => Promise<CaptureResult>;
 }
 
 export type CaptureOutcome =
@@ -55,6 +59,9 @@ export type CaptureOutcome =
  * address — a corrupt index entry, and worse than refusing. The hotkey path omits
  * `expectedUrl` because it has no pinned page to be wrong about.
  *
+ * `shape` defaults to `"readable"`: only the panel's save reads the remembered
+ * default and passes it; a research brief passes `"readable"` explicitly.
+ *
  * Both refusals happen BEFORE `runCapture`, deliberately: the scheme guard is a
  * security boundary (the caller may be a content script sending an arbitrary url),
  * and injecting first would defeat it.
@@ -64,6 +71,7 @@ export async function captureTab(
   tabId: number,
   mode: "article" | "selection",
   expectedUrl?: string,
+  shape: CaptureShape = "readable",
 ): Promise<CaptureOutcome> {
   const live = await deps.tabUrl(tabId).catch(() => null);
   // Fail closed on an unknown url: "we could not read the tab" is not evidence
@@ -76,7 +84,7 @@ export async function captureTab(
   }
   let capture: CaptureResult;
   try {
-    capture = await deps.runCapture(tabId, mode);
+    capture = await deps.runCapture(tabId, mode, shape);
   } catch {
     return { ok: false, reason: "injection-failed" };
   }
