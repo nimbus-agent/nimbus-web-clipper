@@ -36,6 +36,11 @@ describe("normaliseFullPageText", () => {
   test("a cut never splits a surrogate pair", () => {
     // The emoji's high surrogate sits at index 199,999 and its low at 200,000.
     const out = normaliseFullPageText(`${"x".repeat(199_999)}\u{1F600}yyy`);
-    expect(out).toBe(`${"x".repeat(199_999)}…`);
+    expect(out).toBe(`${"x".repeat(199_999)}\u{1F600}…`);
+    expect(out.length).toBeGreaterThan(200_000);
+  });
+
+  test("lone surrogates become U+FFFD, one unit each; a valid pair is kept", () => {
+    expect(normaliseFullPageText("a\uD800b\uDC00c\u{1F600}d")).toBe("a\uFFFDb\uFFFDc\u{1F600}d");
   });
 });

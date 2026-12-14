@@ -78,12 +78,13 @@ function modeValue(mode: ClipPayload["mode"], shape: CaptureShape | undefined): 
 const CUT_NOTICE = `The page's text was cut at ${MAX_FULL_PAGE_CHARS.toLocaleString("en-US")} characters.`;
 
 /**
- * A full-page body that hit `MAX_FULL_PAGE_CHARS`. The cap ends the body with
- * "…" at 200,000 units — or 199,999 when the cut would have split a surrogate
- * pair — so this tests "at least the cap, ending in …" rather than one length.
+ * A full-page body that hit `MAX_FULL_PAGE_CHARS`. A capped body is the cap (or
+ * the cap plus one, keeping a surrogate pair whole) followed by "…", so it is
+ * always longer than the cap; an uncapped body never is — even one that ends in
+ * a literal "…".
  */
 function wasCut(body: string, shape: CaptureShape | undefined): boolean {
-  return shape === "full" && body.endsWith("…") && body.length >= MAX_FULL_PAGE_CHARS;
+  return shape === "full" && body.length > MAX_FULL_PAGE_CHARS && body.endsWith("…");
 }
 
 /**

@@ -368,10 +368,12 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
 - **Capped at 200,000 characters** (`MAX_FULL_PAGE_CHARS`, `src/shared/types.ts`).
   The gateway answers a request over 1 MiB with a terminal, unqueued `413`; 200,000
   UTF-16 units is at most ~600 KB at 3 UTF-8 bytes each (a surrogate pair is two
-  units for four bytes), and the normaliser strips control characters, so none
-  costs a 6-byte JSON escape — leaving room for metadata, and far more than the
-  store keeps. The cap never splits a surrogate pair; a
-  capped body ends with `…` and the preview's "Cut" row says so.
+  units for four bytes), and the normaliser strips control characters and turns
+  lone surrogates into U+FFFD, so none costs a 6-byte JSON escape — leaving room
+  for metadata, and far more than the store keeps. The cap never splits a
+  surrogate pair (it keeps the pair whole, one unit over), and a capped body ends
+  with `…`; so a capped body is always longer than the cap and an uncapped one
+  never is, which is how the preview's "Cut" row tells them apart.
 - **The worker sets the shape, not the page.** `runCapture(tabId, mode, shape)`
   attaches the shape it *requested* to an `article` result and omits it on
   `selection`. There is one `isCaptureResult` (`src/shared/messages.ts`), imported

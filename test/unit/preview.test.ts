@@ -100,9 +100,15 @@ describe("buildClipPreview — the capture shape", () => {
     );
   });
 
-  test("a cap one unit short (a surrogate pair kept whole) still says it was cut", () => {
-    const shortCap = `${"x".repeat(MAX_FULL_PAGE_CHARS - 1)}…`;
-    expect(rows({ ...payload, body: shortCap }, "full").has("Cut")).toBe(true);
+  test("a cap one unit long (a surrogate pair kept whole) still says it was cut", () => {
+    const longCap = `${"x".repeat(MAX_FULL_PAGE_CHARS - 1)}\u{1F600}…`;
+    expect(rows({ ...payload, body: longCap }, "full").has("Cut")).toBe(true);
+  });
+
+  test("no Cut row for an uncapped body of exactly the cap that ends in a literal …", () => {
+    const exact = `${"x".repeat(MAX_FULL_PAGE_CHARS - 1)}…`;
+    expect(exact).toHaveLength(MAX_FULL_PAGE_CHARS);
+    expect(rows({ ...payload, body: exact }, "full").has("Cut")).toBe(false);
   });
 
   test("no Cut row for an uncapped body, a readable body, or a short one ending in …", () => {
