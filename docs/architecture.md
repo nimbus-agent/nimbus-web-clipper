@@ -1301,8 +1301,8 @@ last, and `huddle` stays the default row.
 - **What it sends.** `{}` and nothing else: never `service`, `team` or
   `windowDays`. A per-service variant was considered and declined by the owner,
   so there is no scoping, and no page text, URL or selection reaches the agent.
-- **Bounds.** The guard (`src/shared/excellence.ts`, the third hand-mirrored
-  gateway type after `OncallBrief` and `PrereviewBrief`) caps services at 50,
+- **Bounds.** The guard (`src/shared/excellence.ts`, the fourth hand-mirrored
+  gateway type after `OncallBrief`, `PrereviewBrief` and `IncidentView`) caps services at 50,
   owners per service at 10, change rows at 50 (the `top` rows first, then the
   disclosure rows, then the rest, so a ranked service declared late still
   renders), `top` at 3, DORA services at 10, metrics at 8, incidents at 50

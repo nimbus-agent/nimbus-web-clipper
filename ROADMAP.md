@@ -380,7 +380,7 @@ stitched clip. A single stitched clip was deliberately not built.*
   `@nimbus-dev/sdk` has no `OncallBrief`, no `PrereviewBrief`, no incident
   record and no `ExcellenceBrief`, so `findings-guards.ts`, `src/shared/prereview.ts`,
   `src/shared/incident.ts` (`IncidentView`, the rendered parts of
-  `IncidentRecordV1` — the third mirror) and `src/shared/excellence.ts` copy the gateway's types by hand. Move
+  `IncidentRecordV1`) and `src/shared/excellence.ts` copy the gateway's types by hand. Move
   them upstream, then replace the local copies with the SDK types.
 - **Adopt an SDK gateway client** — replace `gateway-client.ts`, `handlers.ts` and
   `connection-store.ts` with SDK calls, identical behaviour. Waits on a
