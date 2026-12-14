@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 // test/unit/capture-in-page.test.ts
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import "../../src/capture/capture-in-page.ts";
+import { readFullPageText } from "../../src/capture/full-page.ts";
 import type { CaptureResult } from "../../src/shared/types.ts";
 
 type CaptureFn = (mode: string) => CaptureResult;
@@ -479,5 +480,115 @@ describe("selection mode without a selection object", () => {
     } finally {
       window.getSelection = original;
     }
+  });
+});
+
+describe("full-page shape", () => {
+  type ShapedCaptureFn = (mode: string, shape?: string) => CaptureResult;
+  const shaped = (): ShapedCaptureFn => getCapture() as ShapedCaptureFn;
+
+  function setInnerText(value: string): void {
+    Object.defineProperty(document.body, "innerText", { value, configurable: true });
+  }
+
+  afterEach(() => {
+    Reflect.deleteProperty(document.body, "innerText");
+    document.body.style.display = "";
+  });
+
+  test("readFullPageText: a null body reads as empty", () => {
+    const xml = document.implementation.createDocument(null, "root");
+    expect(xml.body).toBeNull();
+    expect(readFullPageText(xml)).toBe("");
+  });
+
+  test("readFullPageText: a non-rendered body reads as empty even with innerText set", () => {
+    setInnerText("script text that must not leak");
+    document.body.style.display = "none";
+    expect(readFullPageText(document)).toBe("");
+  });
+
+  test("readFullPageText: a rendered body reads normalised", () => {
+    setInnerText("  hello \t world \r\n\r\n\r\n\r\nbye  ");
+    expect(readFullPageText(document)).toBe("hello world\n\nbye");
+  });
+
+  test("full shape captures the visible text without a Readability parse", () => {
+    setArticleDocument();
+    setInnerText("Nav One Two\n\nThe whole page text\n\nCopyright");
+    const result = shaped()("article", "full");
+
+    expect(result.mode).toBe("article");
+    expect(result.readableFound).toBe(true);
+    expect(result.body).toBe("Nav One Two\n\nThe whole page text\n\nCopyright");
+    expect(result.title).toBe("Document Title");
+    expect(result.shape).toBeUndefined();
+  });
+
+  test("full shape takes source metadata from the page's own tags", () => {
+    setArticleDocument();
+    setInnerText("some text");
+    const meta = document.createElement("meta");
+    meta.setAttribute("property", "og:site_name");
+    meta.setAttribute("content", "Example Site");
+    document.head.appendChild(meta);
+    expect(shaped()("article", "full").source?.siteName).toBe("Example Site");
+  });
+
+  test("full shape with no text falls back to the meta description, unreadable", () => {
+    setArticleDocument();
+    addMetaDescription("A description");
+    setInnerText("   \n  ");
+    const result = shaped()("article", "full");
+
+    expect(result.body).toBe("A description");
+    expect(result.readableFound).toBe(false);
+  });
+
+  test("full shape with no text and no description falls back to the URL", () => {
+    setArticleDocument();
+    setInnerText("");
+    const result = shaped()("article", "full");
+
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(result.readableFound).toBe(false);
+  });
+
+  test("a huge page is capped, with the cut marked", () => {
+    setInnerText("y".repeat(2_000_000));
+    const result = shaped()("article", "full");
+
+    expect(result.body).toHaveLength(200_001);
+    expect(result.body.endsWith("…")).toBe(true);
+  });
+
+  test("a non-rendered body falls back rather than leaking text", () => {
+    setArticleDocument();
+    setInnerText("hidden script text");
+    document.body.style.display = "none";
+    const result = shaped()("article", "full");
+
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(result.readableFound).toBe(false);
+  });
+
+  test.each([[undefined], ["readable"], ["bogus"]])("shape %j behaves as readable", (shape) => {
+    setArticleDocument();
+    setInnerText("full text that must not be used");
+    const result = shaped()("article", shape);
+
+    expect(result.readableFound).toBe(true);
+    expect(result.body).toContain("local-first index");
+    expect(result.body).not.toContain("must not be used");
+  });
+
+  test("selection mode ignores shape", () => {
+    setArticleDocument();
+    const p = document.querySelector("p");
+    if (p) selectText(p);
+    const result = shaped()("selection", "full");
+
+    expect(result.mode).toBe("selection");
+    expect(result.body).toContain("local-first index");
   });
 });

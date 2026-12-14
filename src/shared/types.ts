@@ -26,6 +26,16 @@ export interface ClipSource {
   readonly leadImage?: string;
 }
 
+/**
+ * What an `article` clip captures: `readable` is the Readability extraction,
+ * `full` is the page's visible text, normalised and capped.
+ */
+export type CaptureShape = "readable" | "full";
+
+export function isCaptureShape(v: unknown): v is CaptureShape {
+  return v === "readable" || v === "full";
+}
+
 export interface CaptureResult {
   readonly url: string;
   readonly canonicalUrl?: string;
@@ -49,6 +59,13 @@ export interface CaptureResult {
   readonly mode: "article" | "selection";
   readonly body: string;
   readonly readableFound: boolean;
+  /**
+   * The shape the worker REQUESTED for an `article` capture; absent on a
+   * selection. Set by the worker, never by the page (a page cannot be trusted to
+   * say what it was asked for), and never sent — `ClipPayload` is the wire shape
+   * and does not have this field.
+   */
+  readonly shape?: CaptureShape;
 }
 
 export interface Connection {

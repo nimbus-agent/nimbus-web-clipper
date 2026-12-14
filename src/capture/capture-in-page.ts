@@ -8,6 +8,7 @@ import {
 } from "../shared/canonical.ts";
 import type { CaptureResult, ClipSource } from "../shared/types.ts";
 import { fallbackBody } from "./fallback.ts";
+import { readFullPageText } from "./full-page.ts";
 import { parsePublishedAt, readPageMeta } from "./page-meta.ts";
 
 function metaDescription(doc: Document): string | undefined {
@@ -90,7 +91,62 @@ function canonicalPartOf(
   return {};
 }
 
-function capture(mode: string): CaptureResult {
+type CanonicalPart = ReturnType<typeof canonicalPartOf>;
+
+/**
+ * No usable text: the meta description, else the URL. `article` is whatever a
+ * Readability parse produced — `null` on the full-page path, which runs none.
+ */
+function fallbackResult(
+  url: string,
+  title: string,
+  canonicalPart: CanonicalPart,
+  pageMeta: ClipSource,
+  article: ReadabilityMeta | null,
+): CaptureResult {
+  const desc = metaDescription(document);
+  return {
+    url,
+    ...canonicalPart,
+    // On the readable path `article` is still in scope, and merging it costs
+    // nothing since the parse is already paid for. It is worth LESS than it
+    // looks, though: measured against @mozilla/readability 0.6.0, `parse()`
+    // returns null outright when it finds no body — metadata included — so on a
+    // genuinely unreadable page there is nothing here to merge. What this does
+    // catch is the narrow case where Readability found a body and that body
+    // trimmed to empty. Free, so take it; just do not read it as JSON-LD
+    // coverage for hard pages.
+    ...sourcePart(mergeSource(pageMeta, article)),
+    title,
+    mode: "article",
+    body: fallbackBody(desc !== undefined ? { description: desc, url } : { url }),
+    readableFound: false,
+  };
+}
+
+/** The page's visible text; no Readability parse, so only the page's own tags. */
+function captureFullPage(
+  url: string,
+  title: string,
+  canonicalPart: CanonicalPart,
+  pageMeta: ClipSource,
+): CaptureResult {
+  const text = readFullPageText(document);
+  if (text === "") {
+    return fallbackResult(url, title, canonicalPart, pageMeta, null);
+  }
+  return {
+    url,
+    ...canonicalPart,
+    ...sourcePart(mergeSource(pageMeta, null)),
+    title,
+    mode: "article",
+    body: text,
+    readableFound: true,
+  };
+}
+
+function capture(mode: string, shape?: string): CaptureResult {
   const url = location.href;
   const title = document.title;
   const canonicalPart = canonicalPartOf(resolveCanonical(declaredCanonicalHref(document), url));
@@ -111,44 +167,35 @@ function capture(mode: string): CaptureResult {
     };
   }
 
+  if (shape === "full") {
+    return captureFullPage(url, title, canonicalPart, pageMeta);
+  }
+
   // Readability mutates the DOM it parses — give it a clone. document.cloneNode(true)
   // is Mozilla's documented entry: `new Readability(document.cloneNode(true)).parse()`.
   const clone = document.cloneNode(true) as Document;
   const article = new Readability(clone).parse();
   const text = article?.textContent?.trim() ?? "";
-  if (text !== "") {
-    const articleTitle = article?.title;
-    return {
-      url,
-      ...canonicalPart,
-      ...sourcePart(mergeSource(pageMeta, article)),
-      title:
-        articleTitle !== undefined && articleTitle !== null && articleTitle !== ""
-          ? articleTitle
-          : title,
-      mode: "article",
-      body: text,
-      readableFound: true,
-    };
+  if (text === "") {
+    return fallbackResult(url, title, canonicalPart, pageMeta, article);
   }
-  const desc = metaDescription(document);
+  const articleTitle = article?.title;
   return {
     url,
     ...canonicalPart,
-    // `article` is still in scope, and merging it costs nothing since the parse
-    // is already paid for. It is worth LESS than it looks, though: measured
-    // against @mozilla/readability 0.6.0, `parse()` returns null outright when
-    // it finds no body — metadata included — so on a genuinely unreadable page
-    // there is nothing here to merge. What this does catch is the narrow case
-    // where Readability found a body and that body trimmed to empty. Free, so
-    // take it; just do not read it as JSON-LD coverage for hard pages.
     ...sourcePart(mergeSource(pageMeta, article)),
-    title,
+    title:
+      articleTitle !== undefined && articleTitle !== null && articleTitle !== ""
+        ? articleTitle
+        : title,
     mode: "article",
-    body: fallbackBody(desc !== undefined ? { description: desc, url } : { url }),
-    readableFound: false,
+    body: text,
+    readableFound: true,
   };
 }
 
-(globalThis as unknown as { __nimbusCapture: (mode: string) => CaptureResult }).__nimbusCapture =
-  capture;
+(
+  globalThis as unknown as {
+    __nimbusCapture: (mode: string, shape?: string) => CaptureResult;
+  }
+).__nimbusCapture = capture;

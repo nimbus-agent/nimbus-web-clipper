@@ -1,0 +1,28 @@
+// test/unit/full-page.test.ts
+import { describe, expect, test } from "vitest";
+import { MAX_FULL_PAGE_CHARS, normaliseFullPageText } from "../../src/capture/full-page.ts";
+
+describe("normaliseFullPageText", () => {
+  test.each([
+    ["a\r\nb\rc", "a\nb\nc"],
+    ["a \t  b", "a b"],
+    ["a  \n  b", "a\nb"],
+    ["a\n  \n  \n\nb", "a\n\nb"],
+    ["  x  ", "x"],
+    ["", ""],
+  ])("%j -> %j", (raw, expected) => {
+    expect(normaliseFullPageText(raw)).toBe(expected);
+  });
+
+  test("caps at MAX_FULL_PAGE_CHARS and marks the cut with an ellipsis", () => {
+    expect(MAX_FULL_PAGE_CHARS).toBe(200_000);
+    const out = normaliseFullPageText("x".repeat(250_000));
+    expect(out).toHaveLength(200_001);
+    expect(out.endsWith("…")).toBe(true);
+  });
+
+  test("exactly the cap is left unchanged", () => {
+    const exact = "x".repeat(200_000);
+    expect(normaliseFullPageText(exact)).toBe(exact);
+  });
+});
