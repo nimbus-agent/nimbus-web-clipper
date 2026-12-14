@@ -142,7 +142,10 @@ then the rest, as the CLI does.
 flagLines }` — each a count, **absent on the wire (→ 0)** and validated with
 `isCount` on a projection, the guard adding what it drops this pass to what the
 input already carried, so re-running it over its own output is a no-op. Per-row
-lists cut at 10 carry no count; the row says "…" after its last item.
+lists cut at 10 carry no count: the row (a service, change row or incident row)
+gains `cut: true` — absent when nothing was cut, so wire input defaults to
+uncut and a re-run over a projection keeps it — and the view writes "…" after
+the row's last kept item.
 
 **Strings.** Two classes, never mixed:
 - *Identifiers and tokens* — service ids, `top` entries, metric `name`, `unit`,
@@ -190,7 +193,9 @@ lines. Sections, in order:
    `ratio` → "N%", `deploys_per_day` → "N per day", otherwise "N unit"; a null value is "not
    measured (gap)"; a measured value with a gap keeps "(gap)". Empty → "No ranked
    service to measure."
-6. **Flags**: `unbound` → "No feature flags are bound to these services."; else the
+6. **Flags**: `unbound` → the gateway's `FLAGS_UNBOUND_LINE` verbatim, "no feature
+   flags are bound to these services" (every disclosure line keeps the gateway's
+   exact text, case and punctuation included, so it can be matched against the CLI); else the
    CLI's head line (`N stale, N fresh, N not judged`, or its two special cases),
    the stale keys, then every disclosure family (`<provider> not synced`,
    `0 bound <provider> flags indexed`, each empty binding, `<id> binds no feature
@@ -266,3 +271,7 @@ Antigravity, round 1 (2026-12-14) — nine findings, all accepted:
 7. `CLAUDE.md` already lists three mirrors; `ROADMAP.md` § Ecosystem missed → both updated.
 8. "Summoned = asks teammates" comments go false → reworded.
 9. Wording drift from the CLI (`rows.length > 0`, `num()`/"h median", `LANE_LABEL`) → aligned.
+
+Antigravity, plan round (2026-12-14) — two findings landed in the spec: per-row
+cuts needed a representation (`cut: true`), and the unbound-flags line keeps the
+gateway's exact text.
