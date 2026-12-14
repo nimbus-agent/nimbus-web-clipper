@@ -58,6 +58,10 @@ describe("mergeTagHistory", () => {
     expect(out).not.toContain("h49");
   });
 
+  test("non-string elements of sent are skipped at runtime", () => {
+    expect(mergeTagHistory(["x"], [1, null, "a"] as unknown as string[])).toEqual(["a", "x"]);
+  });
+
   test("all-invalid input returns the history unchanged", () => {
     const history = ["a", "b"];
     expect(mergeTagHistory(history, ["", "x,y", "a".repeat(65), "  "])).toEqual(history);

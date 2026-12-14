@@ -38,6 +38,12 @@ describe("tag-history-store", () => {
     expect([...(await readTagHistory())].sort()).toEqual(["a", "b"]);
   });
 
+  test("record and clear are serialised on one chain", async () => {
+    const stub = installChromeStub();
+    await Promise.all([recordTags(["a"]), clearTagHistory()]);
+    expect(stub.storage.has("tag-history")).toBe(false);
+  });
+
   test("clear removes the key", async () => {
     const stub = installChromeStub({ storage: { "tag-history": { v: 1, tags: ["a"] } } });
     await clearTagHistory();
@@ -45,7 +51,7 @@ describe("tag-history-store", () => {
     expect(await readTagHistory()).toEqual([]);
   });
 
-  test("a rejected read is an empty history and a record does not throw", async () => {
+  test("a rejected read is an empty history", async () => {
     installChromeStub({ failFirstGet: true });
     expect(await readTagHistory()).toEqual([]);
   });
@@ -54,7 +60,8 @@ describe("tag-history-store", () => {
     const tags = Array.from({ length: 500 }, (_, i) => (i % 2 ? i : `t${i}`));
     installChromeStub({ storage: { "tag-history": { v: 1, tags } } });
     const out = await readTagHistory();
-    expect(out).toHaveLength(50);
+    // Even indexes are the valid strings; the first 50 of them, in order.
+    expect(out).toEqual(Array.from({ length: 50 }, (_, i) => `t${i * 2}`));
   });
 });
 

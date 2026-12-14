@@ -37,7 +37,14 @@ function dedupe(tags: Iterable<string>): string[] {
  * `sent` is valid the history comes back unchanged, so the store can skip the write.
  */
 export function mergeTagHistory(history: readonly string[], sent: readonly string[]): string[] {
-  const fresh = [...new Set(sent.map((t) => t.trim()).filter(isRememberableTag))];
+  const fresh = [
+    ...new Set(
+      sent
+        .filter((t): t is string => typeof t === "string")
+        .map((t) => t.trim())
+        .filter(isRememberableTag),
+    ),
+  ];
   if (fresh.length === 0) {
     return [...history];
   }
