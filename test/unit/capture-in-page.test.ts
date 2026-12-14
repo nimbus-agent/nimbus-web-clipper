@@ -508,6 +508,16 @@ describe("full-page shape", () => {
     expect(readFullPageText(document)).toBe("");
   });
 
+  test("readFullPageText: a body under a hidden <html> reads as empty", () => {
+    setInnerText("script text that must not leak");
+    document.documentElement.style.display = "none";
+    try {
+      expect(readFullPageText(document)).toBe("");
+    } finally {
+      document.documentElement.style.display = "";
+    }
+  });
+
   test("readFullPageText: a rendered body reads normalised", () => {
     setInnerText("  hello \t world \r\n\r\n\r\n\r\nbye  ");
     expect(readFullPageText(document)).toBe("hello world\n\nbye");

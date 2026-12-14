@@ -25,4 +25,10 @@ describe("normaliseFullPageText", () => {
     const exact = "x".repeat(200_000);
     expect(normaliseFullPageText(exact)).toBe(exact);
   });
+
+  test("a cut never splits a surrogate pair", () => {
+    // The emoji's high surrogate sits at index 199,999 and its low at 200,000.
+    const out = normaliseFullPageText(`${"x".repeat(199_999)}\u{1F600}yyy`);
+    expect(out).toBe(`${"x".repeat(199_999)}…`);
+  });
 });

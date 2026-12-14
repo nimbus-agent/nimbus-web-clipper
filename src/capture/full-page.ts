@@ -19,7 +19,26 @@ export function normaliseFullPageText(raw: string): string {
     .replace(/ ?\n ?/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  return text.length > MAX_FULL_PAGE_CHARS ? `${text.slice(0, MAX_FULL_PAGE_CHARS)}…` : text;
+  return text.length > MAX_FULL_PAGE_CHARS ? `${cutAtCap(text)}…` : text;
+}
+
+/** The first `MAX_FULL_PAGE_CHARS` UTF-16 units, never ending on half a surrogate pair. */
+function cutAtCap(text: string): string {
+  const last = text.charCodeAt(MAX_FULL_PAGE_CHARS - 1);
+  const splitsPair = last >= 0xd800 && last <= 0xdbff;
+  return text.slice(0, splitsPair ? MAX_FULL_PAGE_CHARS - 1 : MAX_FULL_PAGE_CHARS);
+}
+
+/** A hidden body or <html> has no layout box, so innerText degrades to textContent. */
+function isRendered(doc: Document, body: HTMLElement): boolean {
+  if (typeof body.checkVisibility === "function" && !body.checkVisibility()) {
+    return false;
+  }
+  const view = doc.defaultView;
+  return (
+    view?.getComputedStyle(body).display !== "none" &&
+    view?.getComputedStyle(doc.documentElement).display !== "none"
+  );
 }
 
 /**
@@ -33,7 +52,7 @@ export function readFullPageText(doc: Document): string {
   if (body === null) {
     return "";
   }
-  if (doc.defaultView?.getComputedStyle(body).display === "none") {
+  if (!isRendered(doc, body)) {
     return "";
   }
   // biome-ignore lint/performance/useDomNodeTextContent: innerText is the point — it is layout-aware (skips hidden nodes, scripts, styles; keeps block line breaks), which textContent is not.
