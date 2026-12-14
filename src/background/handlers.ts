@@ -457,7 +457,7 @@ export async function handleResolve(
   if (!recognition.ok) {
     // Nothing to RESOLVE — no item, no resolve request. `fetchable:false` because an
     // unrecognised page is not a fetch candidate either. Paired, the roster is still
-    // read: a summoned lane (`huddle`) is offered on any page, and fails closed
+    // read: a summoned lane (`huddle`, `excellence`) is offered on any page, and fails closed
     // without it. Unpaired, no request at all. The ambient cue never reaches here —
     // `decideAmbient` stops at an unrecognised page first — so only the user
     // opening the panel or palette costs this one read.
@@ -744,7 +744,7 @@ type ResolveForAgent =
       readonly ref: string;
     }
   | {
-      /** A summoned lane (`huddle`): no page input at all, so nothing but the pairing. */
+      /** A summoned lane (`huddle`, `excellence`): no page input at all, so nothing but the pairing. */
       readonly ok: true;
       readonly scope: "summoned";
       readonly origin: string;
@@ -826,7 +826,7 @@ async function resolveTermLane(
  * The summoned-lane half of {@link resolveForAgent}: the pairing and nothing else.
  *
  * No recogniser gate and no resolve call, for the term lane's reason and one more:
- * a summoned lane sends NO page input at all (`huddle` posts `{}`), so the page
+ * a summoned lane sends NO page input at all (`huddle` and `excellence` post `{}`), so the page
  * the user happens to be on is not part of the question. Like the term lane, it
  * needs only the `agents` scope.
  */
@@ -1061,7 +1061,7 @@ type AgentParams =
   | { incidentId: string }
   /** The forge coordinate, unsplit — `requireFileParam`'s forge arm upstream. */
   | { service: string; repo: string; refAndPath: string }
-  /** A summoned lane's body: nothing. `huddle`'s gateway defaults its own window. */
+  /** A summoned lane's body: nothing. each summoned lane's gateway defaults its own scope and window. */
   | Record<string, never>
   /** A resource lane's body: the ref alone. `janitor`'s `idleDays`, `cleanupAction` and
    *  `allowGaps` are never sent — the gateway's strict defaults stand, and this client
@@ -1147,15 +1147,16 @@ function agentParams(
       return { incidentId: resolved.item.id };
     case "glossary":
     case "huddle":
+    case "excellence":
     case "janitor":
     case "catchup":
     case "decisions":
     case "expert":
       // Two facts, one case.
       //
-      // `glossary`, `huddle`, `janitor`, `catchup` and `decisions` are unreachable here:
+      // `glossary`, `huddle`, `excellence`, `janitor`, `catchup` and `decisions` are unreachable here:
       // `LANE_RULES[lane].input` routes `glossary` to `resolveTermLane` (scope
-      // `"term"`), `huddle` to `resolveSummonedLane` (scope `"summoned"`), `janitor` to
+      // `"term"`), `huddle` and `excellence` to `resolveSummonedLane` (scope `"summoned"`), `janitor` to
       // `resolveResourceLane` (scope `"resource"`), and the
       // two remaining service lanes to the `kind === "home"` branch (scope
       // `"service"`) above, so `resolveForAgent` never returns

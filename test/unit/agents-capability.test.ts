@@ -339,6 +339,7 @@ describe("offeredLanes", () => {
       "glossary",
       "oncall",
       "huddle",
+      "excellence",
       "janitor",
       "impact",
       "expert",
@@ -449,7 +450,9 @@ describe("offeredLanes and the existence-required oncall lane", () => {
 describe("offeredOnAnyPage", () => {
   it("withholds only the fail-closed lanes when the roster could not be read", () => {
     expect(offeredOnAnyPage({ unavailable: true })).toEqual(
-      AGENT_LANES.filter((lane) => lane !== "huddle" && lane !== "janitor"),
+      AGENT_LANES.filter(
+        (lane) => lane !== "huddle" && lane !== "excellence" && lane !== "janitor",
+      ),
     );
   });
 
@@ -476,6 +479,21 @@ describe("offeredLanes and a summoned lane", () => {
       expect(offeredLanes({ unavailable: true }, kind)).not.toContain("huddle");
     },
   );
+
+  it.each(["issue", "incident"] as const)(
+    "withholds excellence on %s when the roster is unavailable",
+    (kind) => {
+      expect(offeredLanes({ unavailable: true }, kind)).not.toContain("excellence");
+    },
+  );
+
+  it("offers excellence only when published, with no floor", () => {
+    expect(offeredLanes({ names: ["excellence"], version: null }, "issue")).toEqual(["excellence"]);
+    expect(offeredLanes({ names: ["huddle"], version: "9.0.0" }, "issue")).not.toContain(
+      "excellence",
+    );
+    expect(offeredOnAnyPage({ names: ["glossary"], version: null })).not.toContain("excellence");
+  });
 
   it("offers huddle when published, with no floor", () => {
     expect(offeredLanes({ names: ["huddle"], version: null }, "issue")).toEqual(["huddle"]);

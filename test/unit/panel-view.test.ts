@@ -1197,6 +1197,30 @@ describe("renderLaneBody", () => {
     expect(el.querySelector("pre.nimbus-related__brief")).toBeNull();
   });
 
+  test("an excellence answer renders through its own view, not the prose fallback", () => {
+    const el = renderLaneBody(
+      document,
+      {
+        kind: "done",
+        brief: "prose",
+        findings: {
+          kind: "excellence",
+          generatedAt: NOW,
+          query: { windowDays: 30 },
+          services: [{ id: "pay-service", declared: true, owners: [] }],
+          change: { ok: false, reason: "no change data" },
+          dora: { ok: false, reason: "no DORA data" },
+          flags: { ok: false, reason: "no flag data" },
+          incidents: { ok: false, reason: "no incident data" },
+          omitted: { services: 0, changeRows: 0, incidents: 0, staleKeys: 0, flagLines: 0 },
+        },
+      },
+      NOW,
+    );
+    expect(el.textContent).toContain("pay-service");
+    expect(el.querySelector("pre.nimbus-related__brief")).toBeNull();
+  });
+
   test("an EMPTY gaps list renders no gaps box at all", () => {
     const el = renderLaneBody(document, { kind: "done", brief: "prose", gaps: [] }, NOW);
     expect(el.querySelector(".nimbus-findings__gaps")).toBeNull();

@@ -590,6 +590,42 @@ describe("What has my team been doing?", () => {
   });
 });
 
+describe("How are my services doing?", () => {
+  const SERVICES = "How are my services doing?";
+  const WITH_BOTH = { ...UNRECOGNISED, offeredLanes: ["glossary", "huddle", "excellence"] };
+
+  it("is offered after the team row when the gateway serves both", async () => {
+    respond(WITH_BOTH);
+    (await load())({ recognition: NONE });
+    await settle();
+    const titles = rowTitles();
+    expect(titles).toContain(SERVICES);
+    expect(titles.indexOf(SERVICES)).toBe(titles.indexOf("What has my team been doing?") + 1);
+  });
+
+  it("is not offered when the roster omits it or could not be read", async () => {
+    respond({ ...UNRECOGNISED, offeredLanes: ["glossary", "huddle"] });
+    (await load())({ recognition: NONE });
+    await settle();
+    expect(rowTitles()).not.toContain(SERVICES);
+  });
+
+  it("choosing it sends the excellence lane intent", async () => {
+    respond({ ...UNRECOGNISED, offeredLanes: ["glossary", "excellence"] });
+    (await load())({ recognition: NONE });
+    await settle();
+    typeFilter("services");
+    press("Enter");
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.message).toEqual({
+      kind: "palette-intent",
+      intent: { kind: "lane", lane: "excellence" },
+    });
+  });
+});
+
 describe("Is this resource still used?", () => {
   const TITLE = "Is this resource still used?";
   const OFFERING = { ...UNRECOGNISED, offeredLanes: ["glossary", "janitor"] };

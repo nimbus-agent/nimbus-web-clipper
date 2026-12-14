@@ -8,6 +8,7 @@ import {
   type ResolveItemIdsFn,
   resolveItemUrls,
 } from "../../src/background/item-urls.ts";
+import type { ExcellenceFindings } from "../../src/shared/excellence.ts";
 import type {
   CatchupFindings,
   DecisionsFindings,
@@ -305,7 +306,7 @@ describe("itemIdsOf", () => {
     expect(itemIdsOf(findings)).toEqual(["github:acme/web#9", "github:acme/web#10", "jira:PROJ-1"]);
   });
 
-  it("returns [] for why, glossary, decisions, impact, ownership, oncall, huddle and janitor", () => {
+  it("returns [] for why, glossary, decisions, impact, ownership, oncall, huddle, excellence and janitor", () => {
     const why: WhyFindings = {
       kind: "why",
       findings: [],
@@ -401,8 +402,21 @@ describe("itemIdsOf", () => {
       peersClear: 1,
       peersTouched: [],
     };
+    // A read of the owner's own declared services: ids and metrics, no item id.
+    const excellence: ExcellenceFindings = {
+      kind: "excellence",
+      generatedAt: 1,
+      query: { windowDays: 30 },
+      services: [{ id: "pay", declared: true, owners: [] }],
+      change: { ok: false, reason: "x" },
+      dora: { ok: false, reason: "x" },
+      flags: { ok: false, reason: "x" },
+      incidents: { ok: false, reason: "x" },
+      omitted: { services: 0, changeRows: 0, incidents: 0, staleKeys: 0, flagLines: 0 },
+    };
     const cases: readonly LaneFindings[] = [
       janitor,
+      excellence,
       why,
       glossary,
       decisions,

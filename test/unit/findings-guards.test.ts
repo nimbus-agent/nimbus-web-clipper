@@ -1170,6 +1170,27 @@ describe("laneFindingsFrom is idempotent over its own projection", () => {
         ],
       },
     ],
+    [
+      "excellence",
+      {
+        kind: "excellence",
+        agentVersion: 1,
+        generatedAt: 1,
+        latencyMs: 1,
+        gaps: [],
+        query: { service: null, team: null, windowDays: 30 },
+        services: [
+          { id: "pay", declared: true, owners: [{ value: "team-a", source: "backstage" }] },
+        ],
+        change: { ok: true, value: { rows: [{ id: "pay", kind: "quiet" }], top: [] } },
+        dora: { ok: false, reason: "no DORA data" },
+        flags: { ok: false, reason: "no flag provider" },
+        incidents: {
+          ok: true,
+          value: [{ id: "pay", kind: "count", open: 0, capped: false, unknown: 0, unsynced: [] }],
+        },
+      },
+    ],
   ];
 
   test.each(IDEMPOTENCE_CASES)("%s round-trips through its own projection", (lane, wire) => {

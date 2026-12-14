@@ -4,11 +4,11 @@
 // This lane has the widest reach of any in the product: its `LANE_RULES` entry
 // is `{input: "term"}` with no surface restriction, so it renders on ANY page,
 // including one the recogniser rejects outright. Every page lane needs a
-// recognised page (the summoned `huddle` needs none, but only when asked for).
+// recognised page (the summoned `huddle` and `excellence` need none, but only when asked for).
 // Its findings carry a real result URL straight off the wire
-// (`topSources[].url`). Of the browser's ten lanes, four do that — `why`,
+// (`topSources[].url`). Of the browser's eleven lanes, four do that — `why`,
 // `decisions`, `glossary` and `oncall`; `catchup` and `expert` carry item ids the
-// worker resolves to URLs, and `impact`, `ownership`, `huddle` and `janitor` carry neither
+// worker resolves to URLs, and `impact`, `ownership`, `huddle`, `excellence` and `janitor` carry neither
 // (`docs/architecture.md`'s §4.6 link inventory).
 import type { GlossaryEntry, GlossaryFindings, GlossaryMatchedVia } from "../../shared/findings.ts";
 import { formatAge } from "../../shared/freshness.ts";

@@ -367,6 +367,25 @@ describe("a summoned lane", () => {
     expect(laneTitle("huddle", "issue", NO_TERM)).toBe("What has my team been doing?");
   });
 
+  it("shows excellence only when summoned and offered, after huddle", () => {
+    const both = lanesFor(
+      ctx({ summoned: ["excellence", "huddle"], offered: ["huddle", "excellence"] }),
+    );
+    expect(both).toEqual(["huddle", "excellence"]);
+    expect(lanesFor(ctx({ offered: ["excellence"] }))).not.toContain("excellence");
+    expect(lanesFor(ctx({ summoned: ["excellence"], offered: ["huddle"] }))).not.toContain(
+      "excellence",
+    );
+    expect(lanesFor(ctx({ summoned: ["excellence"], offered: null }))).not.toContain("excellence");
+  });
+
+  it("sends {} for excellence and titles it as the question", () => {
+    expect(
+      laneRequestInput("excellence", ctx({ pickedItemId: "x", summoned: ["excellence"] })),
+    ).toEqual({});
+    expect(laneTitle("excellence", null, NO_TERM)).toBe("How are my services doing?");
+  });
+
   // The connector-health gate blanks a dashboard's lanes because THEIR answers
   // come from that connector; a teammate's activity does not.
   it("survives an unhealthy dashboard connector", () => {

@@ -24,6 +24,7 @@ import type {
 } from "../shared/types.ts";
 import { renderCatchupFindings } from "./findings/catchup-view.ts";
 import { renderDecisionsFindings } from "./findings/decisions-view.ts";
+import { renderExcellenceFindings } from "./findings/excellence-view.ts";
 import { renderExpertFindings } from "./findings/expert-view.ts";
 import { renderGlossaryFindings } from "./findings/glossary-view.ts";
 import { renderHuddleFindings } from "./findings/huddle-view.ts";
@@ -963,9 +964,9 @@ export function renderCapturePreview(
  *
  * `itemUrls` is threaded through to `expert` and `catchup` ONLY — the two
  * lanes `itemIdsOf` (item-urls.ts) resolves ids for, and the only two whose
- * renderer accepts the map. None of the other eight takes it: `why`,
+ * renderer accepts the map. None of the other nine takes it: `why`,
  * `glossary`, `decisions` and `oncall` already carry a URL on the wire, and
- * `impact`/`ownership`/`huddle`/`janitor` have no item id to link at all (see
+ * `impact`/`ownership`/`huddle`/`excellence`/`janitor` have no item id to link at all (see
  * item-urls.ts's own comment) — so there is nothing for a map to add there, and
  * no reason to widen signatures that gain no new behaviour. `hasGaps` is
  * threaded to `huddle` and `janitor` ONLY, for the same reason: they are the two
@@ -998,6 +999,8 @@ function renderFindings(
       return renderOncallFindings(doc, findings, nowMs);
     case "huddle":
       return renderHuddleFindings(doc, findings, nowMs, hasGaps);
+    case "excellence":
+      return renderExcellenceFindings(doc, findings, nowMs);
     case "janitor":
       return renderJanitorFindings(doc, findings, hasGaps);
   }

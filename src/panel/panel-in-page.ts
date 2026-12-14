@@ -766,6 +766,7 @@ function createPanel(
     glossary: { kind: "collapsed" },
     oncall: { kind: "collapsed" },
     huddle: { kind: "collapsed" },
+    excellence: { kind: "collapsed" },
     janitor: { kind: "collapsed" },
     impact: { kind: "collapsed" },
     expert: { kind: "collapsed" },
@@ -780,6 +781,7 @@ function createPanel(
     glossary: false,
     oncall: false,
     huddle: false,
+    excellence: false,
     janitor: false,
     impact: false,
     expert: false,
@@ -797,7 +799,7 @@ function createPanel(
    */
   let term: TermState = { kind: "none" };
   /**
-   * The summoned lanes (`huddle`) the user asked for in this view, from the
+   * The summoned lanes (`huddle`, `excellence`) the user asked for in this view, from the
    * palette. Empty until asked: a summoned lane never appears on its own. Per
    * page, like `term` — `reread()` clears it — and gone with the panel on close.
    * The ANSWER outlives both: its run is keyed on no page (`{kind:"summoned"}`).

@@ -371,6 +371,30 @@ describe("agent-run-store", () => {
     });
   });
 
+  it("keeps a summoned excellence run and a summoned huddle run under distinct keys", async () => {
+    for (const [lane, runId] of [
+      ["huddle", "run_huddle"],
+      ["excellence", "run_excellence"],
+    ] as const) {
+      await putRun(
+        {
+          subject: { kind: "summoned" },
+          lane,
+          runId,
+          state: { kind: "done", brief: "B" },
+          expiresAtMs: NOW + 1000,
+        },
+        NOW,
+      );
+    }
+    expect(await getRun({ kind: "summoned" }, "huddle", NOW)).toMatchObject({
+      runId: "run_huddle",
+    });
+    expect(await getRun({ kind: "summoned" }, "excellence", NOW)).toMatchObject({
+      runId: "run_excellence",
+    });
+  });
+
   it("drops a stored entry whose subject kind it does not know", async () => {
     chrome.storage.local.set({
       agentRuns: {

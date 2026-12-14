@@ -82,9 +82,9 @@ export type RunSubject =
    */
   | { readonly kind: "file"; readonly repo: string; readonly refAndPath: string }
   /**
-   * A summoned lane (`huddle`). No fields: it takes no input, so the lane in the
-   * key is the whole subject — ONE run shared across every page it is asked on,
-   * and the gateway's fan-out to teammates runs once per TTL, not once per tab.
+   * A summoned lane (`huddle`, `excellence`). No fields: it takes no input, so the
+   * lane in the key is the whole subject — ONE run per lane shared across every
+   * page it is asked on, so the gateway's work runs once per TTL, not once per tab.
    */
   | { readonly kind: "summoned" }
   /**
@@ -278,11 +278,11 @@ const exclusively = createWriteChain();
 export const MAX_FINDINGS_BYTES = 16 * 1024;
 
 /**
- * The budget for a SUMMONED run (`huddle`): one answer about a whole team, where
+ * The budget for a SUMMONED run (`huddle`, `excellence`): one answer about a whole team or scope, where
  * every other lane answers about one page. Raising it is bounded by construction —
- * `{kind:"summoned"}` has no fields, so ONE such run exists per lane, adding at
- * most 48 KB to the store's 256 KB worst case. The projection bounds the answer
- * too (`huddleFindingsFrom`); this is what lets a team of ten keep its grouped view.
+ * `{kind:"summoned"}` has no fields, so ONE such run exists per lane — two lanes, so at
+ * most 96 KB (2 x 48 KB over the base budget) added to the store's 256 KB worst case.
+ * The projections bound the answer too (`huddleFindingsFrom`, `excellenceFindingsFrom`); this is what lets a team of ten keep its grouped view.
  */
 export const MAX_SUMMONED_FINDINGS_BYTES = 64 * 1024;
 

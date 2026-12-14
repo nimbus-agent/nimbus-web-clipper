@@ -2397,6 +2397,21 @@ describe("handleAgentRun — a summoned lane takes nothing from the page", () =>
     expect(subjects).toEqual([{ kind: "summoned" }]);
   });
 
+  it("invokes excellence with an empty body on a page no recogniser knows", async () => {
+    const seen: Array<{ agent: string; params: unknown }> = [];
+    const subjects: unknown[] = [];
+    const res = await handleAgentRun(deps(seen, subjects), {
+      kind: "agent-run",
+      lane: "excellence",
+      pageUrl: "https://wiki.internal.example/runbooks/deploy",
+      itemId: "forged-1",
+    });
+    expect(res.state).toEqual({ kind: "running", runId: "r1" });
+    // Never `service`, `team` or `windowDays`.
+    expect(seen).toEqual([{ agent: "excellence", params: {} }]);
+    expect(subjects).toEqual([{ kind: "summoned" }]);
+  });
+
   // The page reaches the gateway only as `pageUrl` on the message, which a summoned
   // lane never reads — and a picked item id, were a forged message to carry one,
   // is not forwarded either.

@@ -484,13 +484,16 @@ export type FetchError =
  *
  * `huddle` is THIRD: it is summoned (see `LaneRule`), so it renders only when the
  * user asked for it by name — and then it is the answer they asked for, ahead of
- * whatever the page offers. `janitor` follows it for the same reason: it renders only
+ * whatever the page offers. `excellence` follows it directly: the two whole-scope
+ * summoned questions are grouped, and `huddle` stays the palette's first (default)
+ * row. `janitor` follows them for the same reason: it renders only
  * when the user asked "is this resource still used?" about a selection.
  */
 export const AGENT_LANES = [
   "glossary",
   "oncall",
   "huddle",
+  "excellence",
   "janitor",
   "impact",
   "expert",
@@ -582,6 +585,10 @@ export const LANE_RULES: Record<AgentLane, LaneRule> = {
   // fans out to the owner's paired teammates. Nothing from the page is sent, so it
   // belongs on no surface; the user summons it from the palette.
   huddle: { input: "summoned" },
+  // "How are my services doing?" — `POST /v1/agents/excellence` with `{}`: a local read
+  // of every declared service. Nothing from the page is sent and nothing leaves the
+  // machine, so it belongs on no surface; the user summons it from the palette.
+  excellence: { input: "summoned" },
   // "Is this resource still used?" — `POST /v1/agents/janitor` with `{ resourceRef }`:
   // the gateway asks every paired teammate's gateway whether it has mentioned that id
   // lately. The input is a selection, set only by an explicit gesture; no surface.
@@ -615,9 +622,10 @@ export const LANE_RULES: Record<AgentLane, LaneRule> = {
  * Is this a lane that appears only when the gateway's roster NAMES it?
  *
  * Page and term lanes rendered before the roster existed, so a roster we could not
- * read must leave them as they were ("filter nothing"). A summoned lane (`huddle`)
- * and a resource lane (`janitor`) never did, so not knowing is no reason to offer
- * them — and both send something off this machine to teammates' gateways. One
+ * read must leave them as they were ("filter nothing"). A summoned lane (`huddle`,
+ * `excellence`) and a resource lane (`janitor`) never did, so not knowing is no
+ * reason to offer them — and `huddle` and `janitor` send something off this
+ * machine to teammates' gateways. One
  * predicate for `lanesFor`, `offeredLanes` and `offeredOnAnyPage`, so the three
  * cannot disagree.
  */

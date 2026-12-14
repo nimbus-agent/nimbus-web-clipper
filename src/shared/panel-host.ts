@@ -44,7 +44,7 @@ export interface PanelSelection {
  *
  * - `selection` — the context menu's two entries, and the palette's glossary
  *   row (which sends `define` with the text it saved at mount).
- * - `lane` — expand a page lane, or summon a summoned one (`huddle`), and ask it.
+ * - `lane` — expand a page lane, or summon a summoned one (`huddle`, `excellence`), and ask it.
  *   Never a term lane: the guard
  *   (`isPanelIntent`, shared/messages.ts) refuses one, because a term lane's
  *   question is the selection, and that arrives as a `selection` intent.

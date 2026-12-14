@@ -300,6 +300,8 @@ describe("excellenceFindingsFrom", () => {
     expect(out.incidents.value[0]?.id).toBe("bad");
     expect(out.incidents.value).toHaveLength(50);
     expect(out.omitted.incidents).toBe(1);
+    // A cut answer re-read from storage must be a no-op: `omitted` is not doubled.
+    expect(excellenceFindingsFrom(out as unknown as Raw)).toEqual(out);
   });
 
   it("treats a capped or unknown count as a disclosure row", () => {

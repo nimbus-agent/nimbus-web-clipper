@@ -292,6 +292,7 @@ const LANE_TITLES: Record<AgentLane, string> = {
   // Incident-only (`LANE_RULES`), so this IS its item-surface title — no override below.
   oncall: "Who’s on call and what changed",
   huddle: "What has my team been doing?",
+  excellence: "How are my services doing?",
   // The fallback only — a lane with a ready ref wears the ref (see `laneTitle`).
   janitor: "Is this resource still used?",
   impact: "What breaks if it lands",
@@ -395,7 +396,8 @@ function visibleLane(lane: AgentLane, ctx: LaneContext): VisibleLane {
  * included: three lanes that can only ever come back empty read as "you have no
  * work", not as "Nimbus cannot ask this connector anything". The fail-closed
  * lanes (summoned and resource) are the exception: their answers come from
- * teammates' gateways, not this connector.
+ * teammates' gateways (`huddle`, `janitor`) or from the whole local index
+ * (`excellence`), not this connector.
  */
 export function visibleLanes(ctx: LaneContext): readonly VisibleLane[] {
   if (ctx.surfaceKind === "home" && !ctx.connectorHealthy) {

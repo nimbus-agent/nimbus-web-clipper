@@ -647,7 +647,7 @@ export type ResolveResponse =
        * failed is a far larger claim than the one we failed to check. Same
        * fail-open as `connector`, above.
        *
-       * Except for a SUMMONED lane (`huddle`), which absent HIDES: it never
+       * Except for a SUMMONED lane (`huddle`, `excellence`), which absent HIDES: it never
        * rendered before the roster existed, so not knowing is no reason to offer it.
        *
        * Absent is NOT the same as "we did not learn", though, and reading it that

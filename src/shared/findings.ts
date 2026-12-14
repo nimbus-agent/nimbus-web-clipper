@@ -16,6 +16,7 @@
 // something the SDK does not publish (it publishes a wider `DecisionsEntry`
 // of its own) — it is a deliberate narrowing of that wider shape; see its own
 // comment for why.
+
 import type {
   CatchupSection,
   DecisionEvidence,
@@ -35,6 +36,7 @@ import type {
   WhyItemSubject,
   WhySubject,
 } from "@nimbus-dev/sdk";
+import type { ExcellenceFindings } from "./excellence.ts";
 
 // The SDK vocabulary the rest of `src/` reads through this module. Re-exported
 // straight from the SDK rather than through the import above, which names only
@@ -382,7 +384,8 @@ export type HuddleFindings = {
  * in 2026-09-08-a-title-you-can-follow; `impact` and `ownership` stay
  * link-less, having no item id to resolve (see their own comments above);
  * `oncall` in C11.2, whose rows carry their own URLs on the wire; and `huddle`,
- * whose federated items carry neither an item id nor a URL.
+ * whose federated items carry neither an item id nor a URL; and `excellence`,
+ * whose rows carry service ids and metrics, not item ids.
  *
  * A lane whose arm does not exist yet behaves exactly like a guard rejection —
  * no findings, prose body, and its gaps and provenance still render.
@@ -397,6 +400,7 @@ export type LaneFindings =
   | OwnershipFindings
   | OncallFindings
   | HuddleFindings
+  | ExcellenceFindings
   | JanitorFindings;
 
 /**

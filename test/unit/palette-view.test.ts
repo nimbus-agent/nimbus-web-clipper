@@ -437,6 +437,33 @@ describe("a summoned lane row", () => {
     expect(row?.action).toEqual({ kind: "intent", intent: { kind: "lane", lane: "huddle" } });
   });
 
+  it("offers the services row after the team row, with huddle still first", () => {
+    const c = ctx({
+      surfaceKind: null,
+      pageSubject: false,
+      offered: ["huddle", "excellence"],
+      summoned: ["huddle", "excellence"],
+    });
+    const rows = paletteRows(input(NONE, done(c)));
+    const laneIds = ids(rows).filter((id) => id.startsWith("lane:"));
+    expect(laneIds).toEqual(["lane:huddle", "lane:excellence"]);
+    expect(rows.find((r) => r.enabled)?.id).toBe("lane:huddle");
+    const row = rows.find((r) => r.id === "lane:excellence");
+    expect(row?.title).toBe("How are my services doing?");
+    expect(row?.action).toEqual({ kind: "intent", intent: { kind: "lane", lane: "excellence" } });
+  });
+
+  it("offers no services row when the roster omits it or could not be read", () => {
+    const only = ctx({
+      surfaceKind: null,
+      pageSubject: false,
+      offered: ["huddle"],
+      summoned: ["huddle", "excellence"],
+    });
+    expect(ids(paletteRows(input(NONE, done(only))))).not.toContain("lane:excellence");
+    expect(ids(paletteRows(input(NONE, done(summonedCtx(null)))))).not.toContain("lane:excellence");
+  });
+
   it("offers no team row when the roster could not be read", () => {
     expect(ids(paletteRows(input(NONE, done(summonedCtx(null)))))).not.toContain("lane:huddle");
   });

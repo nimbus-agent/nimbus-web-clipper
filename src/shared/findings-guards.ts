@@ -22,6 +22,8 @@
 // use for in the first place. The two halves fit together - the guard is only
 // ever as strict as the projection makes it, and the projection is kept
 // exactly as wide as the lane needs, no wider.
+
+import { excellenceFindingsFrom } from "./excellence.ts";
 import type {
   CatchupFindings,
   CatchupItem,
@@ -997,6 +999,7 @@ const LANE_PARSERS: Record<AgentLane, (raw: Record<string, unknown>) => LaneFind
     ownership: ownershipFindingsFrom,
     oncall: oncallFindingsFrom,
     huddle: huddleFindingsFrom,
+    excellence: excellenceFindingsFrom,
     janitor: janitorFindingsFrom,
   };
 

@@ -235,6 +235,7 @@ describe("a summoned lane", () => {
   it("belongs on no surface", () => {
     for (const kind of SURFACE_KINDS) {
       expect(laneBelongsOnSurface("huddle", kind), kind).toBe(false);
+      expect(laneBelongsOnSurface("excellence", kind), kind).toBe(false);
     }
   });
 });
