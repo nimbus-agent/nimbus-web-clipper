@@ -86,6 +86,32 @@ const SAMPLE_PAGE = samplePage("/sample");
  */
 const SAMPLE_PAGE_BAD_CANONICAL = samplePage("https://elsewhere.example/stolen");
 
+/**
+ * A page whose readable article and whole-page text differ, for
+ * `test/e2e/capture-shape.e2e.ts`: a long `<article>` Readability keeps, a
+ * short sidebar it drops (the full-page shape keeps it), a `<script>` and a
+ * `display:none` block neither shape may send.
+ */
+const SHAPE_PARAGRAPH =
+  "Local-first software keeps your data on your own machine while still supporting collaboration and sync, so the work stays yours even when the network is gone, the vendor retires the service, or the account is closed.";
+const SHAPE_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Shape fixture</title>
+</head>
+<body style="max-width:680px;margin:40px auto;font:16px/1.6 system-ui,sans-serif">
+  <article>
+    <h1>Shape fixture</h1>
+${Array.from({ length: 8 }, () => `    <p>${SHAPE_PARAGRAPH}</p>`).join("\n")}
+  </article>
+  <aside class="sidebar"><ul><li>SIDEBAR-MARK</li></ul></aside>
+  <div style="display:none">HIDDEN-MARK</div>
+  <script>var scriptMark = "SCRIPT-MARK";</script>
+</body>
+</html>
+`;
+
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -162,6 +188,12 @@ export async function handleRequest(
   }
   if (req.method === "GET" && url.pathname === "/sample") {
     return new Response(SAMPLE_PAGE, {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
+  if (req.method === "GET" && url.pathname === "/sample-shape") {
+    return new Response(SHAPE_PAGE, {
       status: 200,
       headers: { "content-type": "text/html; charset=utf-8" },
     });

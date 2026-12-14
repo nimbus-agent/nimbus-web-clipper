@@ -1147,6 +1147,13 @@ bundle, and the real extension plumbing.
     an older gateway accepts the clip and drops them with no error. **[Same
     substitution as steps 9–10: driven through the
     panel's capture offer, which shares `shared/preview.ts` with the popup.]**
+13. <!-- e2e:capture-shape --> On a page with a sidebar, open the popup and
+    pick **Full page**, then clip: the clip is `article` mode and its body
+    includes the sidebar's text but no script or hidden text; pick
+    **Readable** and clip again: the sidebar is gone. Close and reopen the
+    popup: the choice is remembered. **[The e2e clips through the panel's
+    Save a copy (Playwright cannot clip from the popup, whose active tab would
+    be the popup itself) and checks the popup's memory separately.]**
 
 ## Manual verification — Research briefs
 
