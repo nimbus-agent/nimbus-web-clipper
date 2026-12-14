@@ -1,5 +1,6 @@
 import { getCaptureShape, setCaptureShape } from "../background/capture-shape-pref.ts";
 import { isPreviewEnabled } from "../background/preview-pref.ts";
+import { readTagHistory } from "../background/tag-history-store.ts";
 import { sendMessage } from "../browser/runtime.ts";
 import { injectPanel, runCapture } from "../browser/scripting.ts";
 import { activeTab, openExtensionPage } from "../browser/tabs.ts";
@@ -10,6 +11,7 @@ import { renderPreview } from "../shared/preview-view.ts";
 import { type CaptureResult, type CaptureShape, isCaptureShape } from "../shared/types.ts";
 import { lookupLine } from "./lookup-view.ts";
 import { renderQueueList } from "./queue-view.ts";
+import { appendTag, suggestTags } from "./tag-suggestions.ts";
 
 const RATE_LIMITED_MESSAGE = "Nimbus is busy — queued, will retry shortly.";
 
@@ -83,11 +85,59 @@ function onShapeChange(event: Event): void {
   void setCaptureShape(value).catch(() => undefined);
 }
 
+/**
+ * The remembered tags, read once per boot. `historyLoad` numbers the boot so a
+ * read that resolves after a newer DOMContentLoaded is discarded.
+ */
+let tagHistory: string[] = [];
+let historyLoad = 0;
+
+/** Chips for the live `#tags` value; the fieldset is hidden when nothing matches. */
+function renderSuggestions(): void {
+  const box = document.getElementById("tag-suggestions");
+  const tags = document.getElementById("tags");
+  if (box === null || !(tags instanceof HTMLInputElement)) {
+    return;
+  }
+  const chips = suggestTags(tagHistory, tags.value).map((tag) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.textContent = tag;
+    chip.title = tag;
+    return chip;
+  });
+  box.replaceChildren(...chips);
+  box.hidden = chips.length === 0;
+}
+
+async function loadSuggestions(load: number): Promise<void> {
+  const history = await readTagHistory().catch((): string[] => []);
+  if (load === historyLoad) {
+    tagHistory = history;
+    renderSuggestions();
+  }
+}
+
+function onSuggestionClick(event: Event): void {
+  const tags = document.getElementById("tags");
+  if (!(event.target instanceof HTMLButtonElement) || !(tags instanceof HTMLInputElement)) {
+    return;
+  }
+  tags.value = appendTag(tags.value, event.target.textContent ?? "");
+  renderSuggestions();
+  tags.focus();
+}
+
 /** The controls that must not be reachable while a decision is pending. */
 function setComposerEnabled(on: boolean): void {
   const actions = document.querySelector(".popup__actions");
   const tags = document.getElementById("tags");
   const shape = document.getElementById("capture-shape");
+  const suggestions = document.getElementById("tag-suggestions");
+  if (suggestions instanceof HTMLFieldSetElement) {
+    // Also covers chips rendered late, after a preview opened.
+    suggestions.disabled = !on;
+  }
   if (actions instanceof HTMLElement) {
     actions.hidden = !on;
   }
@@ -279,6 +329,12 @@ document.addEventListener("DOMContentLoaded", () => {
   userChose = false;
   selectedShape = "readable";
   shapeReady = loadShape();
+  tagHistory = [];
+  historyLoad += 1;
+  renderSuggestions();
+  void loadSuggestions(historyLoad);
+  document.getElementById("tags")?.addEventListener("input", renderSuggestions);
+  document.getElementById("tag-suggestions")?.addEventListener("click", onSuggestionClick);
   document.getElementById("capture-shape")?.addEventListener("change", onShapeChange);
   document.getElementById("clip-page")?.addEventListener("click", () => void clip("article"));
   document
