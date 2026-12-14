@@ -73,7 +73,9 @@ async function loadShape(): Promise<void> {
       showShape(stored);
     }
   } catch {
-    // Stay on readable.
+    if (!userChose) {
+      showShape("readable");
+    }
   }
 }
 
@@ -214,7 +216,10 @@ async function clip(mode: "article" | "selection"): Promise<void> {
       await shapeReady;
     }
     const tab = await activeTab();
-    capture = await runCapture(tab.id, mode, selectedShape);
+    capture =
+      mode === "article"
+        ? await runCapture(tab.id, mode, selectedShape)
+        : await runCapture(tab.id, mode);
   } catch {
     setStatus("Nimbus can't clip browser system or store pages.");
     return;
