@@ -441,6 +441,19 @@ export interface PassageClearRequest {
 }
 
 /**
+ * Forget the popup's tag history. Carries nothing; the worker refuses it unless
+ * the sender is one of the extension's own pages, and answers `{ ok }`.
+ */
+export interface TagHistoryClearRequest {
+  readonly kind: "tag-history-clear";
+}
+
+/** `ok: false` when the sender was refused or the history could not be removed. */
+export interface TagHistoryClearResponse {
+  readonly ok: boolean;
+}
+
+/**
  * Read a page of the gateway's egress ledger. Read-only; causes no egress of its
  * own, and persists nothing — every row rendered comes from the gateway on that
  * read.
@@ -586,6 +599,7 @@ export type ExtensionRequest =
   | BriefLogClearRequest
   | PassageDropRequest
   | PassageClearRequest
+  | TagHistoryClearRequest
   | EgressWindowRequest
   | EgressVerifyRequest
   | EgressProveRequest
@@ -1309,6 +1323,14 @@ export function isPassageDropRequest(v: unknown): v is PassageDropRequest {
 
 export function isPassageClearRequest(v: unknown): v is PassageClearRequest {
   return isObject(v) && v["kind"] === "passage-clear";
+}
+
+export function isTagHistoryClearRequest(v: unknown): v is TagHistoryClearRequest {
+  return isObject(v) && v["kind"] === "tag-history-clear";
+}
+
+export function isTagHistoryClearResponse(v: unknown): v is TagHistoryClearResponse {
+  return isObject(v) && typeof v["ok"] === "boolean";
 }
 
 /**

@@ -46,7 +46,7 @@ describe("browser/runtime seam", () => {
   // by the page. Both halves of that contract need a case: a message that came
   // from a tab, and one that (like the popup or options page) did not.
   test("addMessageListener forwards { tabId: 7 } when the message came from tab 7", async () => {
-    let received: { readonly tabId?: number } | undefined;
+    let received: { readonly tabId?: number; readonly isExtensionPage: boolean } | undefined;
     addMessageListener((message, respond, sender) => {
       received = sender;
       respond({ echo: message });
@@ -55,11 +55,11 @@ describe("browser/runtime seam", () => {
 
     await harness.emitMessageFromTab({ kind: "cue-open" }, 7);
 
-    expect(received).toEqual({ tabId: 7 });
+    expect(received).toStrictEqual({ tabId: 7, isExtensionPage: false });
   });
 
-  test("addMessageListener forwards { tabId: undefined } for a popup/options message (no sender.tab)", async () => {
-    let received: { readonly tabId?: number } | undefined;
+  test("addMessageListener forwards { tabId: undefined } for a popup message (no sender.tab)", async () => {
+    let received: { readonly tabId?: number; readonly isExtensionPage: boolean } | undefined;
     addMessageListener((message, respond, sender) => {
       received = sender;
       respond({ echo: message });
@@ -72,7 +72,39 @@ describe("browser/runtime seam", () => {
     // must produce `{}` (the key ABSENT) here, not `{ tabId: undefined }` (the
     // key present with an explicit undefined) — toEqual treats those as equal
     // and would not catch a regression to the latter.
-    expect(received).toStrictEqual({});
+    expect(received).toStrictEqual({ isExtensionPage: true });
+  });
+
+  // A tab id cannot tell an extension page from a web page: Options opens in a
+  // tab. Only the sender's URL can — the browser's word, not the page's.
+  test("addMessageListener marks an extension page in a tab (Options) as an extension page", async () => {
+    let received: { readonly tabId?: number; readonly isExtensionPage: boolean } | undefined;
+    addMessageListener((_message, respond, sender) => {
+      received = sender;
+      respond(null);
+      return true;
+    });
+
+    await harness.emitMessageFromExtensionTab({ kind: "ping" }, 9);
+
+    expect(received).toStrictEqual({ tabId: 9, isExtensionPage: true });
+  });
+
+  test("addMessageListener does not mark a sender with no url as an extension page", async () => {
+    let received: { readonly tabId?: number; readonly isExtensionPage: boolean } | undefined;
+    addMessageListener((_message, respond, sender) => {
+      received = sender;
+      respond(null);
+      return true;
+    });
+    const listener = harness.messageListeners[0];
+    if (listener === undefined) {
+      throw new Error("no listener");
+    }
+
+    listener({ kind: "ping" }, {}, () => undefined);
+
+    expect(received).toStrictEqual({ isExtensionPage: false });
   });
 
   test("addInstalledListener is invoked on runtime.onInstalled", () => {

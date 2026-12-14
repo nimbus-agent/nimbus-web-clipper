@@ -73,8 +73,10 @@ import {
   isServiceBindingsListRequest,
   isServiceBindRequest,
   isServiceUnbindRequest,
+  isTagHistoryClearRequest,
   isUnpairRequest,
   type QueueResponse,
+  type TagHistoryClearResponse,
 } from "../shared/messages.ts";
 import type { PanelIntent, PanelSelection } from "../shared/panel-host.ts";
 import { removeGroup, removePassage } from "../shared/passage.ts";
@@ -196,6 +198,7 @@ import { type QuickClipDeps, quickClip } from "./quick-clip.ts";
 import { clearPause, getPauseUntil, setPauseUntil } from "./rate-limit-pause.ts";
 import { dropBinding, getBindings, putBinding } from "./service-binding-store.ts";
 import { singleFlight } from "./single-flight.ts";
+import { clearTagHistory, recordTags } from "./tag-history-store.ts";
 
 const FLUSH_ALARM = "flush-clip-queue";
 
@@ -288,7 +291,13 @@ async function syncQueueState(): Promise<void> {
 
 // One clip pipeline for both entry points: the popup's `clip` message and the
 // quick-clip (context menu / hotkey) route go through the same handler deps.
-const clipDeps = { getConnection, postClip: postClipPaced, updateQueue, nowMs: () => Date.now() };
+const clipDeps = {
+  getConnection,
+  postClip: postClipPaced,
+  updateQueue,
+  recordTags,
+  nowMs: () => Date.now(),
+};
 
 /**
  * The reconcile that follows a clip, shared by both entry points for the reason
@@ -1059,7 +1068,8 @@ const quickClipDeps: QuickClipDeps = {
   clip: async (req) => {
     let res: ClipResponse | undefined;
     try {
-      res = await handleClip(clipDeps, req);
+      // `false`: a quick clip sends no tags, and nothing it sends is the user's typing.
+      res = await handleClip(clipDeps, req, false);
       return res;
     } finally {
       await reconcileAfterClip(res);
@@ -1292,8 +1302,12 @@ function carriesUnauthorized(res: unknown): boolean {
 /** The reply callback every route is handed — the wrapped one, never `rawRespond`. */
 type Respond = (res: unknown) => void;
 
-/** What the runtime seam knows about the sender: the tab id, when there is one. */
-type SenderInfo = { readonly tabId?: number };
+/**
+ * What the runtime seam knows about the sender: the tab id, when there is one,
+ * and whether it is one of the extension's own pages (by URL — Options sits in a
+ * tab, so a tab id cannot tell).
+ */
+type SenderInfo = { readonly tabId?: number; readonly isExtensionPage: boolean };
 
 /**
  * `null` when a route does not recognise the message, so the next one gets a
@@ -1391,12 +1405,36 @@ function routeCapturePair(message: unknown, respond: Respond, sender: SenderInfo
     return true;
   }
   if (isClipRequest(message)) {
-    clipThenReply(message, respond).catch(() => {
+    // Only the extension's own pages (the popup) add to the tag history; a
+    // content script's `clip` is posted but its tags are never remembered.
+    clipThenReply(message, respond, sender.isExtensionPage).catch(() => {
       respond({ kind: "clip", ok: false, reason: "server_error" });
     });
     return true;
   }
+  if (isTagHistoryClearRequest(message)) {
+    clearTagHistoryThenReply(respond, sender);
+    return true;
+  }
   return null;
+}
+
+/**
+ * Forget the tag history — Options' button. Refused unless the sender is one of
+ * the extension's own pages, so a web page cannot wipe it. Answers `{ ok }`.
+ */
+function clearTagHistoryThenReply(respond: Respond, sender: SenderInfo): void {
+  const reply = (ok: boolean): void => {
+    respond({ ok } satisfies TagHistoryClearResponse);
+  };
+  if (!sender.isExtensionPage) {
+    reply(false);
+    return;
+  }
+  clearTagHistory().then(
+    () => reply(true),
+    () => reply(false),
+  );
 }
 
 /**
@@ -1409,8 +1447,12 @@ function routeCapturePair(message: unknown, respond: Respond, sender: SenderInfo
  * answer must not wait on that storage write, and its `.catch` is what keeps a
  * failed write from surfacing as an unhandled rejection.
  */
-async function clipThenReply(message: ClipRequest, respond: Respond): Promise<void> {
-  const res = await handleClip(clipDeps, message);
+async function clipThenReply(
+  message: ClipRequest,
+  respond: Respond,
+  rememberTags: boolean,
+): Promise<void> {
+  const res = await handleClip(clipDeps, message, rememberTags);
   if (res.ok) {
     markClipSuccess(Date.now()).catch(() => undefined);
   }

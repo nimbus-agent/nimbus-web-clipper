@@ -63,6 +63,8 @@ import {
   isServiceBindRequest,
   isServiceBindResponse,
   isServiceUnbindRequest,
+  isTagHistoryClearRequest,
+  isTagHistoryClearResponse,
   isUnpairRequest,
   MAX_INTENT_TEXT,
 } from "../../src/shared/messages.ts";
@@ -1257,6 +1259,22 @@ describe("isPassageClearRequest", () => {
     expect(isPassageClearRequest({ kind: "passage-clear" })).toBe(true);
     expect(isPassageClearRequest({ kind: "passage-drop", url: "http://h/a" })).toBe(false);
     expect(isPassageClearRequest(null)).toBe(false);
+  });
+});
+
+describe("tag-history-clear guards", () => {
+  test("the request is the bare kind", () => {
+    expect(isTagHistoryClearRequest({ kind: "tag-history-clear" })).toBe(true);
+    expect(isTagHistoryClearRequest({ kind: "passage-clear" })).toBe(false);
+    expect(isTagHistoryClearRequest(null)).toBe(false);
+  });
+
+  test("the response needs a boolean ok", () => {
+    expect(isTagHistoryClearResponse({ ok: true })).toBe(true);
+    expect(isTagHistoryClearResponse({ ok: false })).toBe(true);
+    expect(isTagHistoryClearResponse({ ok: "yes" })).toBe(false);
+    expect(isTagHistoryClearResponse({})).toBe(false);
+    expect(isTagHistoryClearResponse(undefined)).toBe(false);
   });
 });
 

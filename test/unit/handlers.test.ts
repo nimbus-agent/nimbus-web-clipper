@@ -1,6 +1,7 @@
 import { describe, expect, it, test, vi } from "vitest";
 import {
   type AgentRunDeps,
+  type ClipDeps,
   handleAgentRun,
   handleAgentState,
   handleCapture,
@@ -289,8 +290,10 @@ describe("handleClip", () => {
         },
         updateQueue: async (m) => m([]),
         nowMs: () => 1,
+        recordTags: async () => undefined,
       },
       { kind: "clip", capture, tags: [] },
+      false,
     );
     expect(res).toEqual({ kind: "clip", ok: false, reason: "not_paired" });
     expect(called).toBe(false);
@@ -306,8 +309,10 @@ describe("handleClip", () => {
         },
         updateQueue: async (m) => m([]),
         nowMs: () => 1,
+        recordTags: async () => undefined,
       },
       { kind: "clip", capture, tags: ["a"] },
+      false,
     );
     expect(postedTo).toBe("http://127.0.0.1:8765");
     expect(res).toEqual({ kind: "clip", ok: true, status: "created", bookmarked: false });
@@ -319,8 +324,10 @@ describe("handleClip", () => {
         postClip: async () => ({ ok: true, status: "created" }),
         updateQueue: async (m) => m([]),
         nowMs: () => 1,
+        recordTags: async () => undefined,
       },
       { kind: "clip", capture: { ...capture, readableFound: false }, tags: [] },
+      false,
     );
     expect(res).toEqual({ kind: "clip", ok: true, status: "created", bookmarked: true });
   });
@@ -331,8 +338,10 @@ describe("handleClip", () => {
         postClip: async () => ({ ok: false, reason: "unauthorized" }),
         updateQueue: async (m) => m([]),
         nowMs: () => 1,
+        recordTags: async () => undefined,
       },
       { kind: "clip", capture, tags: [] },
+      false,
     );
     expect(res).toEqual({ kind: "clip", ok: false, reason: "unauthorized" });
   });
@@ -412,8 +421,10 @@ describe("handleClip — offline queue", () => {
           return enqueued;
         },
         nowMs: () => 42,
+        recordTags: async () => undefined,
       },
       { kind: "clip", capture, tags: [] },
+      false,
     );
     expect(res).toEqual({ kind: "clip", ok: false, reason: "unreachable", queued: true });
     expect(enqueued).toHaveLength(1);
@@ -433,8 +444,10 @@ describe("handleClip — offline queue", () => {
           return queue;
         },
         nowMs: () => 1,
+        recordTags: async () => undefined,
       },
       { kind: "clip", capture, tags: [] },
+      false,
     );
     expect(res).toEqual({ kind: "clip", ok: false, reason: "rate_limited", queued: true });
     expect(queue).toHaveLength(1);
@@ -450,8 +463,10 @@ describe("handleClip — offline queue", () => {
           return m([]);
         },
         nowMs: () => 1,
+        recordTags: async () => undefined,
       },
       { kind: "clip", capture, tags: [] },
+      false,
     );
     expect(res).toEqual({ kind: "clip", ok: false, reason: "unauthorized" });
     expect(called).toBe(false);
@@ -467,11 +482,134 @@ describe("handleClip — offline queue", () => {
           return m([]);
         },
         nowMs: () => 1,
+        recordTags: async () => undefined,
       },
       { kind: "clip", capture, tags: [] },
+      false,
     );
     expect(res).toEqual({ kind: "clip", ok: false, reason: "payload_too_large" });
     expect(called).toBe(false);
+  });
+});
+
+describe("handleClip — remembering the tags it sent", () => {
+  type Outcome = Awaited<ReturnType<ClipDeps["postClip"]>>;
+
+  /** Deps whose post answers `outcome`, recording every `recordTags` call. */
+  function recordingDeps(
+    outcome: Outcome,
+    overrides: Partial<ClipDeps> = {},
+  ): { deps: ClipDeps; recorded: string[][]; order: string[] } {
+    const recorded: string[][] = [];
+    const order: string[] = [];
+    let queue: QueuedClip[] = [];
+    const deps: ClipDeps = {
+      getConnection: async () => conn,
+      postClip: async () => outcome,
+      updateQueue: async (m) => {
+        queue = m(queue);
+        order.push("queued");
+        return queue;
+      },
+      recordTags: async (tags) => {
+        recorded.push([...tags]);
+        order.push("recorded");
+      },
+      nowMs: () => 1,
+      ...overrides,
+    };
+    return { deps, recorded, order };
+  }
+
+  test.each(["created", "updated"] as const)("records the tags after a %s clip", async (status) => {
+    const { deps, recorded } = recordingDeps({ ok: true, status });
+    const res = await handleClip(deps, { kind: "clip", capture, tags: ["a", "b"] }, true);
+    expect(res).toMatchObject({ ok: true, status });
+    expect(recorded).toEqual([["a", "b"]]);
+  });
+
+  test.each(["unreachable", "server_error"] as const)(
+    "records the tags only after a %s clip's queue write lands",
+    async (reason) => {
+      const { deps, recorded, order } = recordingDeps({ ok: false, reason });
+      const res = await handleClip(deps, { kind: "clip", capture, tags: ["a"] }, true);
+      expect(res).toEqual({ kind: "clip", ok: false, reason, queued: true });
+      expect(recorded).toEqual([["a"]]);
+      expect(order).toEqual(["queued", "recorded"]);
+    },
+  );
+
+  test("records after a rate-limited clip is queued", async () => {
+    const { deps, recorded } = recordingDeps({
+      ok: false,
+      reason: "rate_limited",
+      retryAfterMs: 1_000,
+    });
+    await handleClip(deps, { kind: "clip", capture, tags: ["a"] }, true);
+    expect(recorded).toEqual([["a"]]);
+  });
+
+  test("records nothing when the queue write throws", async () => {
+    const { deps, recorded } = recordingDeps(
+      { ok: false, reason: "unreachable" },
+      {
+        updateQueue: async () => {
+          throw new Error("disk full");
+        },
+      },
+    );
+    await expect(handleClip(deps, { kind: "clip", capture, tags: ["a"] }, true)).rejects.toThrow(
+      "disk full",
+    );
+    expect(recorded).toEqual([]);
+  });
+
+  test.each(["unauthorized", "payload_too_large", "invalid_request"] as const)(
+    "records nothing on a terminal %s failure",
+    async (reason) => {
+      const { deps, recorded } = recordingDeps({ ok: false, reason });
+      await handleClip(deps, { kind: "clip", capture, tags: ["a"] }, true);
+      expect(recorded).toEqual([]);
+    },
+  );
+
+  test("records nothing when not paired", async () => {
+    const { deps, recorded } = recordingDeps(
+      { ok: true, status: "created" },
+      { getConnection: async () => null },
+    );
+    await handleClip(deps, { kind: "clip", capture, tags: ["a"] }, true);
+    expect(recorded).toEqual([]);
+  });
+
+  test("records nothing for a clip with no tags", async () => {
+    const { deps, recorded } = recordingDeps({ ok: true, status: "created" });
+    await handleClip(deps, { kind: "clip", capture, tags: [] }, true);
+    expect(recorded).toEqual([]);
+  });
+
+  test("records nothing when the sender may not remember tags", async () => {
+    const { deps, recorded } = recordingDeps({ ok: true, status: "created" });
+    await handleClip(deps, { kind: "clip", capture, tags: ["evil"] }, false);
+    expect(recorded).toEqual([]);
+  });
+
+  test("a rejecting recordTags does not fail the clip", async () => {
+    const { deps } = recordingDeps(
+      { ok: true, status: "created" },
+      { recordTags: () => Promise.reject(new Error("storage unavailable")) },
+    );
+    const res = await handleClip(deps, { kind: "clip", capture, tags: ["a"] }, true);
+    expect(res).toEqual({ kind: "clip", ok: true, status: "created", bookmarked: false });
+  });
+
+  test("a rejecting recordTags does not fail a queued clip", async () => {
+    const { deps } = recordingDeps(
+      { ok: false, reason: "unreachable" },
+      { recordTags: () => Promise.reject(new Error("storage unavailable")) },
+    );
+    const res = await handleClip(deps, { kind: "clip", capture, tags: ["a"] }, true);
+    expect(res).toEqual({ kind: "clip", ok: false, reason: "unreachable", queued: true });
   });
 });
 

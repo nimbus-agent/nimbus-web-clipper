@@ -604,6 +604,63 @@ describe("message routing — success shapes", () => {
   });
 });
 
+describe("tag history — only extension pages write it", () => {
+  // Mirrored as a literal: a local const in tag-history-store.ts, not exported.
+  const TAG_HISTORY_KEY = "tag-history";
+
+  test("a popup clip's tags are remembered", async () => {
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    globalThis.fetch = vi.fn().mockResolvedValue(jsonRes(200, { id: "1", status: "created" }));
+
+    await harness.emitMessage({ kind: "clip", capture, tags: ["runbook", "ops"] });
+
+    expect(harness.storage.get(TAG_HISTORY_KEY)).toEqual({ v: 1, tags: ["runbook", "ops"] });
+  });
+
+  // Review focus: a page script cannot plant suggestions in the popup by
+  // sending its own `clip` through a content script.
+  test("a web page's clip is posted but its tags are never remembered", async () => {
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    globalThis.fetch = vi.fn().mockResolvedValue(jsonRes(200, { id: "1", status: "created" }));
+
+    const res = await harness.emitMessageFromTab({ kind: "clip", capture, tags: ["evil"] }, 4);
+
+    expect(res).toEqual({ kind: "clip", ok: true, status: "created", bookmarked: false });
+    expect(harness.storage.has(TAG_HISTORY_KEY)).toBe(false);
+  });
+
+  test("clear from Options (an extension page in a tab) removes the history", async () => {
+    await load();
+    harness.storage.set(TAG_HISTORY_KEY, { v: 1, tags: ["a"] });
+
+    const res = await harness.emitMessageFromExtensionTab({ kind: "tag-history-clear" }, 12);
+
+    expect(res).toEqual({ ok: true });
+    expect(harness.storage.has(TAG_HISTORY_KEY)).toBe(false);
+  });
+
+  test("clear from a web page is refused and keeps the history", async () => {
+    await load();
+    harness.storage.set(TAG_HISTORY_KEY, { v: 1, tags: ["a"] });
+
+    const res = await harness.emitMessageFromTab({ kind: "tag-history-clear" }, 4);
+
+    expect(res).toEqual({ ok: false });
+    expect(harness.storage.get(TAG_HISTORY_KEY)).toEqual({ v: 1, tags: ["a"] });
+  });
+
+  test("clear answers ok:false when the storage remove fails", async () => {
+    await load();
+    harness.storageRemove.mockRejectedValueOnce(new Error("storage unavailable"));
+
+    const res = await harness.emitMessageFromExtensionTab({ kind: "tag-history-clear" }, 12);
+
+    expect(res).toEqual({ ok: false });
+  });
+});
+
 describe("message routing — fail-closed on a thrown/rejected handler", () => {
   test("pair: a storage write failure after a successful confirm → server_error, never an unhandled rejection", async () => {
     await load();

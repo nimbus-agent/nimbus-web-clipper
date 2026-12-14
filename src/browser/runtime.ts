@@ -4,16 +4,31 @@ export async function sendMessage(req: ExtensionRequest): Promise<unknown> {
   return chrome.runtime.sendMessage(req);
 }
 
+/**
+ * What the browser says about who sent a message. `tabId` is the sender's tab,
+ * when it has one. `isExtensionPage` is whether the sender is one of the
+ * extension's OWN pages — from the sender's URL, because a tab id cannot tell:
+ * Options opens in a tab (`open_in_tab: true`), so its messages carry a tab id
+ * just as a content script's do.
+ */
+export interface MessageSender {
+  readonly tabId?: number;
+  readonly isExtensionPage: boolean;
+}
+
 export function addMessageListener(
-  fn: (
-    message: unknown,
-    respond: (response: unknown) => void,
-    sender: { readonly tabId?: number },
-  ) => boolean,
+  fn: (message: unknown, respond: (response: unknown) => void, sender: MessageSender) => boolean,
 ): void {
-  chrome.runtime.onMessage.addListener((message, sender, sendResponse) =>
-    fn(message, sendResponse, sender.tab?.id === undefined ? {} : { tabId: sender.tab.id }),
-  );
+  chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    const isExtensionPage = sender.url?.startsWith(chrome.runtime.getURL("")) === true;
+    return fn(
+      message,
+      sendResponse,
+      sender.tab?.id === undefined
+        ? { isExtensionPage }
+        : { tabId: sender.tab.id, isExtensionPage },
+    );
+  });
 }
 
 /**
