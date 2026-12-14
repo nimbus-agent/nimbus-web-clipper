@@ -21,7 +21,8 @@ gateway's egress ledger back as an activity page, and on a PR or build page asks
 the gateway whether the change is safe to deploy, and shows that service's DORA
 metrics with their trends; on a PR page it also shows the gateway's pre-review
 brief (N8.1), and on a PagerDuty incident page the gateway's incident record
-(N8.2). It is a **thin client**: it
+(N8.2); from the command palette it also asks how your services are doing
+(`excellence`, N8.5). It is a **thin client**: it
 talks only to a Nimbus gateway on `127.0.0.1` over a locked HTTP contract. No
 cloud calls, no telemetry.
 
@@ -169,7 +170,8 @@ monorepo's git history.)
   deploy-readiness section in `deploy/` (C10), the Pre-review section in
   `prereview/` (N8.1), the Incident record section in `incident/` (N8.2), the
   scope hint both of those share in `scope-hint.ts`, and the "Ask about this
-  page" section in `ask/` (1.1), plus the ambient cue
+  page" section in `ask/` (1.1), the `excellence` answer's renderer in
+  `findings/excellence-view.ts` (N8.5), plus the ambient cue
   (`cue-in-page.ts` → `cue.js`, pure `cue-view.ts`) and `related-groups.ts`
 - `src/palette/` — the command palette (3.1): `palette-in-page.ts` → `palette.js`,
   pure `palette-view.ts` (rows + key reducer), `palette-css.ts`
@@ -190,7 +192,7 @@ monorepo's git history.)
 - `src/shared/` — pure modules shared across entries (`types.ts` cross-module
   types, `clip.ts` tag parsing + payload builder, `gateway.ts` endpoints +
   loopback origin validation, `messages.ts` typed message envelope + guards,
-  `queue.ts`, `related.ts`, `incident.ts`, `origins.ts` + `recognise/` (page recognition —
+  `queue.ts`, `related.ts`, `incident.ts`, `excellence.ts` (the `excellence` answer's guard), `origins.ts` + `recognise/` (page recognition —
   one module per product behind a registry table), `canonical.ts`,
   `preview.ts`, `brief.ts`, `passage.ts`, `egress.ts`, `panel-host.ts` (the panel/palette
   hand-off: `PanelIntent`, `PaletteInit`, `samePage`), …) —
@@ -235,12 +237,13 @@ handling in `src/background/` are currently hand-rolled here — and duplicated 
 one spec-driven, multi-language package that every surface consumes via small
 per-runtime adapters. It is still only a proposal: `@nimbus-dev/sdk` itself
 ships today — it is the connector/extension authoring contract, and this repo
-takes the agents' answer types from it, type-only. Three local exceptions mirror
+takes the agents' answer types from it, type-only. Four local exceptions mirror
 a gateway type by hand because the SDK does not carry it yet: `oncall`'s
 `OncallBrief` (in `findings-guards.ts`), N8.1's `PrereviewBrief` (in
 `src/shared/prereview.ts`) and N8.2's `IncidentView` (in
 `src/shared/incident.ts` — only the parts of the gateway's `IncidentRecordV1`
-the panel renders); the last two are gateway-local upstream — but the SDK repo's own
+the panel renders) and N8.5's `ExcellenceBrief` (in
+`src/shared/excellence.ts`); the last three are gateway-local upstream — but the SDK repo's own
 roadmap carries no gateway client yet. This repo would be its first consumer
 and proof surface:
 once such a client lands, `gateway-client.ts` / `handlers.ts` / `connection-store.ts`

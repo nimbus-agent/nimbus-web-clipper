@@ -156,10 +156,11 @@ the row's last kept item.
   flag keys: cut at **280** characters with "…", so a multi-provider reason or an
   empty-binding line keeps its meaning.
 
-Worst case: 50 services × 10 owners × ~300 bytes dominates at ~150 KB, so the
-summoned 64 KB budget is the real ceiling and an extreme catalog falls back to the
-prose brief, as any over-budget lane does. A typical scope (tens of services, one
-or two owners) is a few KB. A malformed answer (any guard rejection) falls back to
+Measured: a typical large scope (30 services, two owners each, 30 change and
+incident rows) is about 12 KB, well inside the 64 KB summoned budget; a fully
+max-bounded answer (every list at its cap, every free text at 280) is about
+680 KB, so an extreme catalog falls back to the prose brief, as any over-budget
+lane does. A malformed answer (any guard rejection) falls back to
 the prose `brief`, like every lane.
 
 ### The view (`src/panel/findings/excellence-view.ts`)

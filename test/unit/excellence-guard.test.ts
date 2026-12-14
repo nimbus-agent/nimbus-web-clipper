@@ -553,6 +553,8 @@ describe("excellenceFindingsFrom size", () => {
         ...incidentsOf(ids("svc-", 30).map(cleanCount)),
       }),
     );
+    // A lower bound too, so a regression that drops most of the answer cannot pass.
+    expect(out.services.length).toBe(30);
     const size = JSON.stringify(out).length;
     // The summoned budget is MAX_SUMMONED_FINDINGS_BYTES (agent-run-store.ts).
     expect(size).toBeLessThan(MAX_SUMMONED_FINDINGS_BYTES);

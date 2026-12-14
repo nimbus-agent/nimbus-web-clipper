@@ -1034,11 +1034,11 @@ exactly the shape each agent's own scope expects, no more.
   renderer for the lane that answered. `findings` narrows into `LaneState.done`
   as a typed `LaneFindings` — one arm per agent — and is rendered by a per-lane
   module under `src/panel/findings/`, never by `panel-view.ts` parsing `brief`
-  itself. **All ten lanes render it as of Phase 1.4**: `why` (C8.1), `glossary`
+  itself. **All eleven lanes render it as of N8.5**: `why` (C8.1), `glossary`
   and `decisions` (C8.2), `expert`, `impact`, `ownership` and `catchup`
-  (C8.3), `oncall` (C11.2), `huddle` (Phase 1.3), then `janitor` (Phase 1.4) — see "The typed lane answer: projection, guard, renderer" below for
+  (C8.3), `oncall` (C11.2), `huddle` (Phase 1.3), `janitor` (Phase 1.4), then `excellence` (N8.5) — see "The typed lane answer: projection, guard, renderer" below for
   how an arm is structured, and "What can be linked, and what cannot" for which
-  of the ten carry a URL, a resolvable id, or neither. The `textContent` rule
+  of the eleven carry a URL, a resolvable id, or neither. The `textContent` rule
   above is unchanged; it now applies **per field** rather than to one blob — a
   `findings` string (`why`'s `title` and `detail`, `glossary`'s `definition`,
   `decisions`' `statement` and `rationale`, and every string field the other
@@ -1083,15 +1083,17 @@ have:
 - `{input: "term"}` — the lane's input is a selection the user made, so a surface
   list would be meaningless. `glossary` is the only member.
 - `{input: "summoned"}` — the lane takes no input at all and appears only when the
-  user asks for it by name. `huddle` is the only member; see "Summoned lanes"
-  below.
+  user asks for it by name. `huddle` and `excellence` are the members; see
+  "Summoned lanes" below.
 - `{input: "resource"}` — the lane's input is a resource id the user selected and
   explicitly asked about. `janitor` is the only member; see "Resource lanes" below.
 
 Summoned and resource lanes **fail closed** on a roster that could not be read
 (`failsClosed`, `src/shared/types.ts`): page and term lanes rendered before the
 roster existed, so not knowing leaves them as they were; these two never did, and
-both send something off the machine to teammates' gateways.
+a summoned lane sends nothing the user did not ask for, and `huddle` and
+`janitor` send something off the machine to teammates' gateways (`excellence`
+does not: it is a local read).
 
 `impact` and `expert` were previously gated on "the page resolved to an item"
 alone, so a resolved Jira issue or Jenkins build offered *What breaks if it
@@ -1264,7 +1266,8 @@ gateway owner as intended for this agent.
   repeated once per namespace — with 280-character snippets. The guard drops the
   repeats, keeps each group's five newest (saying "and N more") and shortens
   snippets to 140 characters; a summoned run's findings budget is 64 KB, not 16,
-  which is safe because only one summoned run exists. A team past that falls back
+  which is safe because at most two summoned runs exist (`huddle`, `excellence`),
+  so the store's worst case grows by 96 KB (2 x 48 KB) over its 256 KB base. A team past that falls back
   to the prose brief, like any lane over budget.
 - **Before it can answer.** Sent `{}`, the gateway asks the namespaces it has
   already learned, and it learns one only from a federation query run with a
@@ -1280,6 +1283,48 @@ gateway owner as intended for this agent.
 - **A dashboard whose connector is down** still shows a summoned lane: the
   connector-health gate blanks the lanes whose answers come from that connector,
   and a teammate's activity does not.
+
+
+##### `excellence` (N8.5 · how are my services doing?)
+
+`excellence` is the second summoned lane. The palette's *How are my services
+doing?* posts `{}` to `POST /v1/agents/excellence` and renders the gateway's
+whole-scope brief: Services, Recent change, DORA, Flags and Incidents. Unlike
+`huddle` and `janitor` it sends nothing to anyone: it is a local read of the
+owner's own gateway (no federation, no egress). The gateway first released it
+in v11.25.0 (Nimbus#2274); there is no version floor, roster presence in
+`GET /v1/agents` is the capability signal, and it fails closed on an unreadable
+roster like every summoned lane. The palette lists summoned rows in
+`AGENT_LANES` order: `excellence` sits right after `huddle`, `janitor` moved
+last, and `huddle` stays the default row.
+
+- **What it sends.** `{}` and nothing else: never `service`, `team` or
+  `windowDays`. A per-service variant was considered and declined by the owner,
+  so there is no scoping, and no page text, URL or selection reaches the agent.
+- **Bounds.** The guard (`src/shared/excellence.ts`, the third hand-mirrored
+  gateway type after `OncallBrief` and `PrereviewBrief`) caps services at 50,
+  owners per service at 10, change rows at 50 (the `top` rows first, then the
+  disclosure rows, then the rest, so a ranked service declared late still
+  renders), `top` at 3, DORA services at 10, metrics at 8, incidents at 50
+  (non-clean rows first), stale keys at 10, the four flag lists at 20 each and a
+  row's gaps/sources/unsynced at 10. Identifier strings (service ids, metric
+  names and units, gap codes, owner sources, provider names) are kept exactly
+  and any over 256 characters rejects the answer; free text (a lane's `reason`,
+  empty-binding lines, owner values, stale keys) is cut at 280 characters plus
+  an ellipsis. What the guard drops is counted in `omitted` and the view ends
+  with "N more not shown — run `nimbus excellence` for the full brief."; a
+  re-run over its own output is a no-op, so a stored answer re-read by
+  `sanitiseState` is byte-identical.
+- **Size.** Measured, not estimated: a typical large scope (30 services, two
+  owners each, 30 change and incident rows) projects to about 12 KB, well inside
+  the 64 KB summoned findings budget. A fully max-bounded answer (every list at
+  its cap, every free text at 280) is about 680 KB, so an extreme catalog falls
+  back to the prose brief, as any over-budget lane does.
+- **Shared failure.** Each section is a gateway `Lane`, ok or a reason. When the
+  same reason fails every section (nothing declared, no catalog), the view
+  prints it once rather than four times, and catalog-only services are still
+  listed. An incident source that is unsynced, capped or of unknown status never
+  reads as "0 open".
 
 #### Capture as the last resort (Phase C3.2)
 
@@ -1873,7 +1918,7 @@ each is deliberately narrower than the one before it:
    exactly as wide as the lane needs, no wider.
 3. **Renderer** (`src/panel/findings/<lane>-view.ts`) — a pure module taking a
    typed `<Lane>Findings`, a `Document` and `nowMs`, returning a fragment.
-   `renderFindings` (`panel-view.ts`) is the one place all ten meet: a
+   `renderFindings` (`panel-view.ts`) is the one place all eleven meet: a
    `switch` on `findings.kind` with a `return` in every arm and **no
    `default`** — exhaustiveness is enforced by the declared return type, so
    adding an arm to `LaneFindings` without a case here is a compile error, not
@@ -1968,14 +2013,15 @@ this reason.
 
 ### What can be linked, and what cannot (§4.6)
 
-Exhaustive inventory of every URL and every id across the ten lanes'
-findings, current as of Phase 1.4:
+Exhaustive inventory of every URL and every id across the eleven lanes'
+findings, current as of N8.5:
 
 | carries a URL | carries a resolvable item id, resolved | carries neither |
 | --- | --- | --- |
 | `why.findings[].url`, `why.changeSubject.url`, `why.itemSubject.url` | `catchup.sections[].items[].itemId` | `impact` |
 | `decisions.entries[].evidence[].url` | `expert.ranked[].evidence[].itemId` | `ownership` |
 | | | `huddle` (a teammate's federated items: no id, no URL) |
+| | | `excellence` (service ids and counts: no id, no URL) |
 | | | `janitor` (a recency verdict about a selected resource id) |
 | `glossary.entries[].topSources[].url` | | |
 | `oncall.deployment.url`, `.change.url`, `.ciRun.url`, `.messages[].url`, `.priorIncidents[].url` | | |

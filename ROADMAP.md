@@ -41,8 +41,8 @@ item here.
 1. **[The coverage map](#the-coverage-map)** lists the gateway's capabilities,
    grouped by what a person is trying to do, and whether the browser reaches each.
 2. **[Phase 1](#phase-1--todays-gateway-fully-reachable)** closes every gap the
-   gateway already serves over HTTP. Its one open item today, N8.5, stays filed
-   under its gateway phase so it keeps its number.
+   gateway already serves over HTTP. It has no open item today: every route
+   the gateway serves under a scope the client holds is reached.
 3. **Phases N7, N8, …** follow the open phases of the Nimbus roadmap, in its
    build order, and carry **its** phase numbers (`N8` is the browser side of Nimbus
    Phase 8). When Nimbus renumbers, these follow.
@@ -91,7 +91,7 @@ browser user would otherwise switch to, where one exists.
 | What teammates have been doing | `nimbus huddle` | `POST /v1/agents/huddle` (`agents`) | ✅ palette |
 | Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
 | Pre-review brief on a pull request | `nimbus pre-review` | `POST /v1/prereview` (`prereview`) | ✅ panel section |
-| How your services are doing, in one brief | `nimbus excellence` | `POST /v1/agents/excellence` (`agents`) | reachable → [N8.5](#n85-excellence-as-a-service-lane--reachable) |
+| How your services are doing, in one brief | `nimbus excellence` | `POST /v1/agents/excellence` (`agents`) | ✅ palette |
 | Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`data` today; `incidents` once the companion release ships) | ✅ panel section, PagerDuty only — waiting on a release → [N8.2](#n82-incident-records-on-alert-pages--waiting-on-a-release); other alert pages → [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable) |
 
 ### Save
@@ -158,11 +158,8 @@ owner-scoped by construction). They are not gaps this roadmap can close.
 *Every item here is `reachable`: the route is served today under a scope the
 client already holds.*
 
-One item is open, filed under its gateway phase so it keeps its number:
-[N8.5 `excellence` as a service lane](#n85-excellence-as-a-service-lane--reachable),
-served since Nimbus#2274 under the `agents` scope this client already holds. Every
-other capability the gateway serves today under a scope the client holds is
-reached from the browser (the coverage map above).
+No item is open: every capability the gateway serves today under a scope the
+client holds is reached from the browser (the coverage map above).
 
 The recogniser items [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable),
 filed under N8, also become reachable in this phase's sense once N8.2's
@@ -240,14 +237,6 @@ gateway release of the `incidents` scope.*
 > (`catchup`, `decisions`, deploy readiness) one click away.
 > **Depends** Nimbus Phase 8's *Backstage* row and a read route. The repo-to-service
 > half already exists (`GET /v1/services/resolve`).
-
-### N8.5 `excellence` as a service lane · reachable
-> **What** On a service page, `nimbus excellence`'s brief: the catalog entry, DORA,
-> flags and recent deploy and incident activity, in one answer.
-> **Depends** Nothing upstream: `agents.excellence` shipped in Nimbus#2274 and is
-> not in `EXTERNAL_EXCLUDED_AGENT_METHODS`, so it is served through
-> `POST /v1/agents/excellence` under the `agents` scope this client already
-> requests. Offer it only when `GET /v1/agents` publishes it, like every lane.
 
 The gateway assembles incident records for five trigger types; N8.2 recognises
 the first. The other four are client work — a recogniser each, plus N8.2's
@@ -387,11 +376,11 @@ stitched clip. A single stitched clip was deliberately not built.*
   clip. Upgrades to the gateway's suggestions when the ingest ask above lands.
 
 ### Ecosystem
-- **Move the on-call, pre-review and incident-record answer types into the SDK** —
-  `@nimbus-dev/sdk` has no `OncallBrief`, no `PrereviewBrief` and no incident
-  record, so `findings-guards.ts`, `src/shared/prereview.ts` and
+- **Move the on-call, pre-review, incident-record and excellence answer types into the SDK** —
+  `@nimbus-dev/sdk` has no `OncallBrief`, no `PrereviewBrief`, no incident
+  record and no `ExcellenceBrief`, so `findings-guards.ts`, `src/shared/prereview.ts`,
   `src/shared/incident.ts` (`IncidentView`, the rendered parts of
-  `IncidentRecordV1` — the third mirror) copy the gateway's types by hand. Move
+  `IncidentRecordV1` — the third mirror) and `src/shared/excellence.ts` copy the gateway's types by hand. Move
   them upstream, then replace the local copies with the SDK types.
 - **Adopt an SDK gateway client** — replace `gateway-client.ts`, `handlers.ts` and
   `connection-store.ts` with SDK calls, identical behaviour. Waits on a

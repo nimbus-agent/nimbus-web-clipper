@@ -10,6 +10,13 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **How are my services doing?** A new command in the palette asks your gateway
+  for its whole-scope services overview and shows it in the panel on any page:
+  the services it knows with their owners, recent change, DORA metrics, flags and
+  incidents, each section saying so in one line when the gateway could not answer
+  it. It is a local read on your own gateway: nothing is sent to teammates, and
+  nothing from the page goes along. It is offered only when your gateway
+  publishes the `excellence` agent (released in gateway 11.25.0).
 - **Pre-review on pull requests.** On a GitHub, GitLab or Bitbucket pull request
   your index holds, the panel has a *Pre-review* section that loads on its own:
   the files that usually change together with the ones this pull request touches
