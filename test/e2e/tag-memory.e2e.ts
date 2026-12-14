@@ -37,6 +37,11 @@ test("recent tags are suggested, narrowed, picked, and forgotten from Options", 
     await expect(popup.locator("#tags")).toHaveValue("runbook, ");
     await popup.close();
 
+    const fresh = await h.context.newPage();
+    await fresh.goto(popupUrl);
+    await expect(fresh.locator("#tag-suggestions button")).toHaveCount(3);
+    await fresh.close();
+
     const options = await h.context.newPage();
     await options.goto(`chrome-extension://${h.extId}/options.html`);
     await options.locator("#forget-tags").click();
@@ -50,7 +55,12 @@ test("recent tags are suggested, narrowed, picked, and forgotten from Options", 
     const reopened = await h.context.newPage();
     await reopened.goto(popupUrl);
     await expect(reopened.locator("#tags")).toBeVisible();
+    // Storage calls complete in order, so once this read returns the popup's
+    // own earlier read has resolved; the frame lets its render land.
+    await reopened.evaluate(() => chrome.storage.local.get("tag-history"));
+    await reopened.evaluate(() => new Promise((r) => requestAnimationFrame(r)));
     await expect(reopened.locator("#tag-suggestions")).toBeHidden();
+    await expect(reopened.locator("#tag-suggestions button")).toHaveCount(0);
   } finally {
     await h.close();
   }

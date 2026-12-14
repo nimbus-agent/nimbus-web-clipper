@@ -769,6 +769,10 @@ async function onClearBriefLog(): Promise<void> {
 }
 
 async function onForgetTags(): Promise<void> {
+  const status = document.getElementById("forget-tags-status");
+  if (status !== null) {
+    status.textContent = "";
+  }
   let cleared = false;
   try {
     const res: unknown = await sendMessage({ kind: "tag-history-clear" });
@@ -776,7 +780,6 @@ async function onForgetTags(): Promise<void> {
   } catch {
     /* reported through the status line below */
   }
-  const status = document.getElementById("forget-tags-status");
   if (status !== null) {
     status.textContent = cleared ? "Tag history cleared." : "Couldn't clear the tag history.";
   }
