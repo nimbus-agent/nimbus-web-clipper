@@ -83,16 +83,19 @@ other failures, or a queue write that throws. The record is **awaited** (so the
 MV3 worker cannot suspend before it lands) inside `.catch(() => undefined)`, so
 it never fails the clip.
 
-Only extension pages may add to the history: `routeCapturePair`'s `clip` route
-passes a `rememberTags` flag that is true only when `sender.tabId === undefined`
-(the popup). A content-script `clip` (the panel, which sends `tags: []` today)
-never records, whatever tags it sends.
+Only extension pages may add to the history. `sender.tabId` cannot tell them
+apart — Options opens in a tab (`open_in_tab: true`), so its messages carry a tab
+id — so the message seam gains `isExtensionPage`: the sender's `url` starts with
+`chrome.runtime.getURL("")` (Chrome `chrome-extension://…`, Firefox
+`moz-extension://…`). The `clip` route passes `rememberTags =
+sender.isExtensionPage`; a content-script `clip` (the panel, which sends
+`tags: []` today) never records, whatever tags it sends. The quick-clip path
+passes `false` (it sends no tags).
 
 ### Clearing from Options
 
 A new message `{ kind: "tag-history-clear" }` (guarded in `messages.ts`),
-handled by the worker, which refuses it from a content script
-(`sender.tabId !== undefined`) and replies `{ ok: true }` / `{ ok: false }`.
+handled by the worker, which refuses it unless `sender.isExtensionPage` and replies `{ ok: true }` / `{ ok: false }`.
 Options' **Forget tag history** button sends it inside `try/catch` and shows
 "Tag history cleared." only on `ok: true`, else "Couldn't clear the tag
 history." The button lives in **Stage 4 (`#stage-trust`, "Where your data
@@ -176,3 +179,7 @@ write and read, batch order defined; recording only after the queue write lands,
 awaited, and never from a content script; e2e narrowing note and the Options →
 popup clear check; Stage 4 named, unpair keeps the history, `lastUsed` dropped,
 chip overflow, the storage justification.
+
+Antigravity, plan round (2026-12-14) — `sender.tabId` cannot identify an
+extension page (Options opens in a tab): the seam gains `isExtensionPage` from
+the sender URL.
