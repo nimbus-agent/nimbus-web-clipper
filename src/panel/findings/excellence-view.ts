@@ -85,14 +85,19 @@ function changeLine(r: ChangeRowView): string {
     case "quiet":
       return `${r.id} — no merged PRs or deploys recorded in the window`;
     case "not_measurable":
-      return `${r.id} — change not measurable (${r.gaps.join(", ")})${r.cut ? "…" : ""}`;
+      return `${r.id} — change not measurable (${listText(r.gaps, r.cut)})`;
     case "active":
       return `${r.id} — ${half("merged PRs", r.prs, r.prGap)}, ${half("deploys", r.deploys, r.deployGap)}`;
   }
 }
 
-function notSynced(u: readonly string[]): string {
-  return u.length === 0 ? "" : ` (${u.join(", ")} not synced)`;
+/** A per-row list; a list the guard cut ends in one more joined element, `…`. */
+function listText(items: readonly string[], cut: boolean | undefined): string {
+  return (cut === true ? [...items, "…"] : items).join(", ");
+}
+
+function notSynced(u: readonly string[], cut: boolean | undefined): string {
+  return u.length === 0 ? "" : ` (${listText(u, cut)} not synced)`;
 }
 
 function incidentLine(r: IncidentRowView): string {
@@ -100,22 +105,25 @@ function incidentLine(r: IncidentRowView): string {
     case "no_bindings":
       return `${r.id} — no incident bindings`;
     case "unsynced":
-      return `${r.id} — ${r.sources.join(", ")} not synced${r.cut ? "…" : ""}`;
+      return `${r.id} — ${listText(r.sources, r.cut)} not synced`;
     case "no_data":
-      return `${r.id} — no incident records yet (the incident engine has assembled none)${notSynced(r.unsynced)}${r.cut ? "…" : ""}`;
+      return `${r.id} — no incident records yet (the incident engine has assembled none)${notSynced(r.unsynced, r.cut)}`;
     case "count": {
       const unknown = r.unknown === 0 ? "" : `, ${String(r.unknown)} of unknown status`;
       const count = `${r.id} — ${r.capped ? "200+" : String(r.open)} open${unknown}`;
-      return `${count}${notSynced(r.unsynced)}${r.cut ? "…" : ""}`;
+      return `${count}${notSynced(r.unsynced, r.cut)}`;
     }
   }
 }
 
 function serviceLine(s: ExcellenceServiceView): string {
   const tag = s.declared ? "" : " (catalog only)";
-  const owners = s.owners.map((o) => `${o.value} (${o.source})`).join(", ");
+  const owners = listText(
+    s.owners.map((o) => `${o.value} (${o.source})`),
+    s.cut,
+  );
   const ownerText = owners === "" ? "" : ` — ${owners}`;
-  return `${s.id}${tag}${ownerText}${s.cut ? "…" : ""}`;
+  return `${s.id}${tag}${ownerText}`;
 }
 
 function flagsHead(f: Extract<FlagsView, { kind: "counts" }>): string {

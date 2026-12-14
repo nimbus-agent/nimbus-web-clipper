@@ -275,9 +275,32 @@ describe("cut rows and lists", () => {
     const exact = text(
       make({ change: ok({ rows: [{ id: "n", kind: "not_measurable", gaps: ten }], top: [] }) }),
     );
-    expect(cut).toContain("g9)…");
+    expect(cut).toContain("g9, …)");
     expect(exact).toContain("g9)");
     expect(exact).not.toContain("…");
+  });
+
+  it("puts the ellipsis inside cut owner and unsynced lists", () => {
+    const t = text(
+      make({
+        services: [{ id: "s", declared: true, owners: [{ value: "a", source: "X" }], cut: true }],
+        incidents: ok([
+          { id: "i", kind: "unsynced", sources: ["p", "q"], cut: true },
+          {
+            id: "j",
+            kind: "count",
+            open: 1,
+            capped: false,
+            unknown: 0,
+            unsynced: ["o"],
+            cut: true,
+          },
+        ]),
+      }),
+    );
+    expect(t).toContain("a (X), …");
+    expect(t).toContain("i — p, q, … not synced");
+    expect(t).toContain("(o, … not synced)");
   });
 
   it("ends a cut list with the footer and nimbus excellence in code", () => {
