@@ -221,6 +221,18 @@ describe("YouTube watch page", () => {
     expect(pg.log.filter((e) => e === "show")).toEqual(["show"]);
   });
 
+  test("a readable and a full capture together share one run: one panel open, one result", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Once."] });
+    const readable = getCapture()("article", "readable");
+    const full = getCapture()("article", "full");
+    expect(full).toBe(readable);
+    const [a, b] = await settle(Promise.all([readable, full]));
+
+    expect(a).toBe(b);
+    expect(a.transcript).toBe("youtube");
+    expect(pg.log).toEqual(["show", "close"]);
+  });
+
   test("a selection during an article wait is the selection, and the article still finishes", async () => {
     const pg = watchPage({ panel: "none", button: true, renders: ["Spoken."] });
     const article = getCapture()("article");
