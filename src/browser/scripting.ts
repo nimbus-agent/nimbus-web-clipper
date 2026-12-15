@@ -53,11 +53,17 @@ export async function runCapture(
   if (!isCaptureResult(value) || value.mode !== mode) {
     throw new Error("capture failed");
   }
-  const { shape: _ignored, transcript, ...rest } = value;
+  const { shape: _ignored, transcript, fallback, ...rest } = value;
   if (mode === "selection") {
     return rest;
   }
-  return transcript === undefined ? { ...rest, shape } : { ...rest, shape, transcript };
+  return {
+    ...rest,
+    shape,
+    ...(transcript === undefined ? {} : { transcript }),
+    // The full shape is the whole page by request, never a fallback to it.
+    ...(fallback === undefined || shape === "full" ? {} : { fallback }),
+  };
 }
 
 /** Inject the bundled panel.js into a tab. The script self-toggles on re-injection. */

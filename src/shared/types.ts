@@ -89,7 +89,18 @@ export interface CaptureResult {
    * shape and does not have this field.
    */
   readonly transcript?: TranscriptSource;
+  /**
+   * Set by the page when a readable capture found no article and fell back to
+   * the page's main section (`"main"`) or its whole visible text (`"page"`), so
+   * the preview and result lines can say so; never together with `transcript`,
+   * and dropped from a `selection` or full-shape result by the worker. Never
+   * sent — `ClipPayload` is the wire shape and does not have this field.
+   */
+  readonly fallback?: CaptureFallback;
 }
+
+/** Where a readable capture's text came from when there was no article. */
+export type CaptureFallback = "main" | "page";
 
 export interface Connection {
   readonly origin: string;

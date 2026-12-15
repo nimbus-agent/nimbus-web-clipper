@@ -835,7 +835,10 @@ export function isCaptureResult(v: unknown): v is CaptureResult {
     typeof v["body"] === "string" &&
     typeof v["readableFound"] === "boolean" &&
     (v["shape"] === undefined || isCaptureShape(v["shape"])) &&
-    (v["transcript"] === undefined || isTranscriptSource(v["transcript"]))
+    (v["transcript"] === undefined || isTranscriptSource(v["transcript"])) &&
+    (v["fallback"] === undefined || v["fallback"] === "main" || v["fallback"] === "page") &&
+    // A body is a transcript or a fallback's text, never both.
+    (v["fallback"] === undefined || v["transcript"] === undefined)
   );
 }
 

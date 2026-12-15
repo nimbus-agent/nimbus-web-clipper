@@ -127,6 +127,17 @@ describe("runCapture's injected body", () => {
     expect((await runCapture(7, "article", "readable")).shape).toBe("readable");
   });
 
+  test("a page-returned fallback is stripped on selection and on the full shape, kept on readable", async () => {
+    (globalThis as unknown as Record<string, unknown>)["__nimbusCapture"] = (
+      m: string,
+    ): unknown => ({ ...capture, mode: m, fallback: "page" });
+    driveExecuteScript();
+
+    expect("fallback" in (await runCapture(7, "selection"))).toBe(false);
+    expect("fallback" in (await runCapture(7, "article", "full"))).toBe(false);
+    expect((await runCapture(7, "article", "readable")).fallback).toBe("page");
+  });
+
   test("rejects when the page global returns something that is not a CaptureResult", async () => {
     // A page can define `__nimbusCapture` itself. Whatever it returns is
     // untrusted input crossing back into the extension, so it is guarded here

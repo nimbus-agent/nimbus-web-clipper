@@ -45,6 +45,11 @@ describe("buildClipPayload", () => {
       expect("transcript" in buildClipPayload({ ...cap, transcript }, [], 1)).toBe(false);
     }
   });
+  test("never copies the fallback marker onto the wire payload", () => {
+    for (const fallback of ["main", "page"] as const) {
+      expect("fallback" in buildClipPayload({ ...cap, fallback }, [], 1)).toBe(false);
+    }
+  });
   test("includes canonicalUrl only when present (exactOptionalPropertyTypes)", () => {
     const out = buildClipPayload({ ...cap, canonicalUrl: "https://ex.com/p?x" }, [], 1);
     expect(out.canonicalUrl).toBe("https://ex.com/p?x");

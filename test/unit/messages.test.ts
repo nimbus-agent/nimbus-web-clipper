@@ -163,6 +163,18 @@ describe("isCaptureResult", () => {
     expect(isCaptureResult({ ...capture, transcript: "x" })).toBe(false);
     expect(isCaptureResult({ ...capture, transcript: 1 })).toBe(false);
   });
+  test("accepts fallback absent, main or page", () => {
+    expect(isCaptureResult({ ...capture, fallback: "main" })).toBe(true);
+    expect(isCaptureResult({ ...capture, fallback: "page" })).toBe(true);
+  });
+  test("refuses a fallback outside the closed set", () => {
+    expect(isCaptureResult({ ...capture, fallback: "body" })).toBe(false);
+    expect(isCaptureResult({ ...capture, fallback: 1 })).toBe(false);
+  });
+  test("refuses a result carrying both a fallback and a transcript", () => {
+    expect(isCaptureResult({ ...capture, fallback: "main", transcript: "track" })).toBe(false);
+    expect(isCaptureResult({ ...capture, fallback: "page", transcript: "youtube" })).toBe(false);
+  });
   test("refuses a non-object", () => {
     expect(isCaptureResult(null)).toBe(false);
     expect(isCaptureResult("capture")).toBe(false);
