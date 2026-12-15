@@ -178,8 +178,11 @@ monorepo's git history.)
   full-page text / selection → `CaptureResult`, async) + pure `fallback.ts` (the
   bookmark, only for a page with no text), `full-page.ts` (visible text, the
   thin measure, the full-page normaliser and 200,000-character cap),
-  `main-section.ts` (the page's marked main section), `settle.ts` (the wait for
-  a still-rendering page, only when the first read finds nothing or a page that
+  `main-section.ts` (the page's marked main section, inside open shadow roots
+  too), `composed-text.ts` (visible text read through open shadow roots in
+  rendered order, `innerText` when the page has none), `dom-read.ts` (the
+  prototype-safe DOM reads a hostile page cannot clobber), `settle.ts` (the wait
+  for a still-rendering page, only when the first read finds nothing or a page that
   is not an article still has a thin `<main>`) and `page-meta.ts`
   (the page's own author/date/site metadata), the video transcript readers —
   `youtube-transcript.ts` (YouTube's own transcript panel, its selectors in one
