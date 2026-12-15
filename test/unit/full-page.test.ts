@@ -1,6 +1,6 @@
 // test/unit/full-page.test.ts
 import { describe, expect, test } from "vitest";
-import { normaliseFullPageText } from "../../src/capture/full-page.ts";
+import { isThin, normaliseFullPageText, THIN_CHARS } from "../../src/capture/full-page.ts";
 import { MAX_FULL_PAGE_CHARS } from "../../src/shared/types.ts";
 
 describe("normaliseFullPageText", () => {
@@ -42,5 +42,22 @@ describe("normaliseFullPageText", () => {
 
   test("lone surrogates become U+FFFD, one unit each; a valid pair is kept", () => {
     expect(normaliseFullPageText("a\uD800b\uDC00c\u{1F600}d")).toBe("a\uFFFDb\uFFFDc\u{1F600}d");
+  });
+});
+
+describe("isThin", () => {
+  test("THIN_CHARS is 200", () => {
+    expect(THIN_CHARS).toBe(200);
+  });
+
+  test("199 characters are thin, 200 are not", () => {
+    expect(isThin("a".repeat(199))).toBe(true);
+    expect(isThin("a".repeat(200))).toBe(false);
+  });
+
+  test("whitespace runs collapse and the text is trimmed before counting", () => {
+    expect(isThin(`  ${"a".repeat(99)} \n\n\t  ${"b".repeat(99)}  `)).toBe(true);
+    expect(isThin(`${"a".repeat(100)} ${"b".repeat(99)}`)).toBe(false);
+    expect(isThin("")).toBe(true);
   });
 });

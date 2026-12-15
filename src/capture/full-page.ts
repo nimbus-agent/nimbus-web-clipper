@@ -50,32 +50,54 @@ function cutAtCap(text: string): string {
   return text.slice(0, splitsPair ? MAX_FULL_PAGE_CHARS + 1 : MAX_FULL_PAGE_CHARS);
 }
 
-/** A hidden body or <html> has no layout box, so innerText degrades to textContent. */
-function isRendered(doc: Document, body: HTMLElement): boolean {
-  if (typeof body.checkVisibility === "function" && !body.checkVisibility()) {
-    return false;
-  }
-  const view = doc.defaultView;
-  return (
-    view?.getComputedStyle(body).display !== "none" &&
-    view?.getComputedStyle(doc.documentElement).display !== "none"
-  );
+/** Fewer visible characters than this, whitespace collapsed, is "thin". */
+export const THIN_CHARS = 200;
+
+/** True when the text, runs of whitespace collapsed to one space and trimmed, is under `THIN_CHARS`. */
+export function isThin(text: string): boolean {
+  return text.replace(/\s+/g, " ").trim().length < THIN_CHARS;
 }
 
 /**
- * The page's visible text, normalised and capped. `""` when there is no body
- * (XML, SVG, frameset) or the body is not rendered — the HTML standard makes
- * `innerText` return `textContent` there, scripts and styles included, which is
- * not "visible text" and must not leak.
+ * A hidden element has no layout box, so innerText degrades to textContent.
+ * `checkVisibility({ visibilityProperty: true })` when the browser has it; else
+ * the element and each ancestor up to <html> must be neither `display: none` nor
+ * `visibility: hidden`.
  */
-export function readFullPageText(doc: Document): string {
-  const body = doc.body as HTMLElement | null;
-  if (body === null) {
-    return "";
+function isRendered(doc: Document, el: HTMLElement): boolean {
+  if (typeof el.checkVisibility === "function") {
+    return el.checkVisibility({ visibilityProperty: true });
   }
-  if (!isRendered(doc, body)) {
+  const view = doc.defaultView;
+  if (view === null) {
+    return true;
+  }
+  for (let node: Element | null = el; node !== null; node = node.parentElement) {
+    const style = view.getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") {
+      return false;
+    }
+  }
+  return true;
+}
+
+/**
+ * An element's visible text, normalised and capped. `""` when it is not rendered
+ * or `innerText` is not a string (jsdom has none) — the HTML standard makes
+ * `innerText` return `textContent` for an unrendered element, scripts and styles
+ * included, which is not "visible text" and must not leak.
+ */
+export function readVisibleText(el: HTMLElement, doc: Document): string {
+  if (!isRendered(doc, el)) {
     return "";
   }
   // biome-ignore lint/performance/useDomNodeTextContent: innerText is the point — it is layout-aware (skips hidden nodes, scripts, styles; keeps block line breaks), which textContent is not.
-  return normaliseFullPageText(body.innerText);
+  const raw: unknown = el.innerText;
+  return typeof raw === "string" ? normaliseFullPageText(raw) : "";
+}
+
+/** The page's visible text. `""` when there is no body (XML, SVG, frameset). */
+export function readFullPageText(doc: Document): string {
+  const body = doc.body as HTMLElement | null;
+  return body === null ? "" : readVisibleText(body, doc);
 }
