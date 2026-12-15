@@ -27,6 +27,10 @@ describe("cleanCueText", () => {
     expect(document.body.innerHTML).toBe(before);
   });
 
+  test("a lone < with no tag after it stays as text", () => {
+    expect(cleanCueText("1 < 2 and 3 > 2")).toBe("1 < 2 and 3 > 2");
+  });
+
   test("newlines and runs of space become single spaces", () => {
     expect(cleanCueText("  one\ntwo \n\n  three ")).toBe("one two three");
   });

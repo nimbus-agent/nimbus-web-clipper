@@ -189,10 +189,8 @@ describe("readTrack", () => {
   });
 
   test("applies the cleaner", async () => {
-    const seam = fake({ mode: "hidden", readyState: 2, cues: [{ text: "<i>a</i>" }] });
-    expect(await readTrack(seam, { ...opts, clean: (s) => s.replace(/<[^>]+>/g, "") })).toEqual([
-      "a",
-    ]);
+    const seam = fake({ mode: "hidden", readyState: 2, cues: [{ text: "a" }] });
+    expect(await readTrack(seam, { ...opts, clean: (s) => s.toUpperCase() })).toEqual(["A"]);
   });
 
   test("non-interactive on a disabled track reads nothing and never waits", async () => {

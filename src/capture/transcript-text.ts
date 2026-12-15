@@ -7,15 +7,17 @@ const SOFT_BREAK = 600;
 const HARD_BREAK = 1200;
 
 /**
- * One caption cue or transcript segment as plain text: every `<…>` tag removed
- * (WebVTT voice/class/ruby/lang tags, inline timestamps, any HTML), THEN entities
- * decoded through a detached document (nothing is inserted into the page, and
- * with the tags gone a `<script>` is just text), whitespace collapsed, trimmed.
+ * One caption cue or transcript segment as plain text. WebVTT's inline timestamp
+ * tags (`<00:01.000>`) are not HTML and would survive a parse as text, so they go
+ * first; the HTML parser then reads everything else — voice, class, ruby, lang and
+ * formatting tags, entities — in a detached document (nothing is inserted into the
+ * page, and a detached document runs no script), and only its text is kept.
+ * Whitespace collapsed, trimmed.
  */
 export function cleanCueText(raw: string): string {
-  const tagFree = raw.replace(/<[^>]*>/g, "");
-  const decoded = new DOMParser().parseFromString(tagFree, "text/html").body.textContent ?? "";
-  return decoded.replace(/\s+/g, " ").trim();
+  const noTimestamps = raw.replace(/<\d[\d:.]*>/g, "");
+  const text = new DOMParser().parseFromString(noTimestamps, "text/html").body.textContent ?? "";
+  return text.replace(/\s+/g, " ").trim();
 }
 
 /**
