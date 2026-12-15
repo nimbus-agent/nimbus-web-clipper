@@ -258,6 +258,30 @@ describe("YouTube watch page", () => {
     expect(result.transcript).toBe("youtube");
   });
 
+  test("a non-interactive capture during an interactive wait never joins it or waits", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Spoken."] });
+    const interactive = getCapture()("article");
+    // No timer advance: a brief's read must settle without waiting out the click.
+    const brief = await getCapture()("article", "readable", { interactive: false });
+
+    expect(brief.body).toBe(WATCH);
+    expect("transcript" in brief).toBe(false);
+    const done = await settle(interactive);
+    expect(done.body).toBe("Spoken.");
+    expect(pg.log.filter((e) => e === "show")).toEqual(["show"]);
+  });
+
+  test("a non-interactive capture never holds the in-flight slot", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Mine."] });
+    const brief = getCapture()("article", "readable", { interactive: false });
+    const interactive = getCapture()("article");
+    const [b, a] = await settle(Promise.all([brief, interactive]));
+
+    expect(b).not.toBe(a);
+    expect(a.body).toBe("Mine.");
+    expect(pg.log.filter((e) => e === "show")).toEqual(["show"]);
+  });
+
   test("the in-flight slot clears once a capture settles", async () => {
     const pg = watchPage({ panel: "none", button: true, renders: ["Again."] });
     await settle(getCapture()("article"));

@@ -147,6 +147,27 @@ describe("readTrack", () => {
     expect(seam.listeners).toBe(0);
   });
 
+  test("captions the user turns on during the wait stay on", async () => {
+    const seam = fake({ mode: "disabled" });
+    const p = readTrack(seam, opts);
+    expect(seam.mode).toBe("hidden");
+    seam.mode = "showing";
+    seam.readyState = 2;
+    seam.cues = [{ text: "hi" }];
+    seam.settle();
+    expect(await p).toEqual(["hi"]);
+    expect(seam.mode).toBe("showing");
+  });
+
+  test("a track the capture never switched is left as the user set it", async () => {
+    const seam = fake({ mode: "showing" });
+    const p = readTrack(seam, opts);
+    seam.mode = "disabled";
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await p).toEqual([]);
+    expect(seam.mode).toBe("disabled");
+  });
+
   test("an error yields nothing and restores", async () => {
     const seam = fake({ mode: "disabled" });
     const p = readTrack(seam, opts);

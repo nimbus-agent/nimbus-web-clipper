@@ -372,16 +372,18 @@ interface CaptureGlobal {
 const captureGlobal = globalThis as unknown as CaptureGlobal;
 
 /**
- * One article capture at a time per page: an article call that arrives while
- * one is running gets that one's result rather than starting a second, which
- * would find the first one's opened panel or switched track and "restore" the
+ * One interactive article capture at a time per page: an article call that
+ * arrives while one is running gets that one's result rather than starting a
+ * second, which would find the first one's opened panel or switched track and "restore" the
  * wrong state. A selection never waits and touches nothing, so it neither uses
- * nor sets the slot — it must never be handed an article result. The slot is
- * cleared when the run settles, either way, so a rejection cannot wedge the
- * captures after it.
+ * nor sets the slot — it must never be handed an article result. Nor does a
+ * non-interactive capture (a research brief): it only reads, so it cannot
+ * disturb a run, and joining one could make it wait out that run's click. The
+ * slot is cleared when the run settles, either way, so a rejection cannot wedge
+ * the captures after it.
  */
 captureGlobal.__nimbusCapture = (mode, shape, opts) => {
-  if (mode !== "article") {
+  if (mode !== "article" || !isInteractive(opts)) {
     return capture(mode, shape, opts);
   }
   const pending = captureGlobal.__nimbusCaptureInFlight;

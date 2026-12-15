@@ -134,13 +134,16 @@ export async function readTrack(seam: TrackSeam, opts: ReadTrackOptions): Promis
     return visible && seam.cues !== null ? cueTexts(seam.cues, opts.clean) : [];
   }
   const remembered = seam.mode;
+  const switched = remembered === "disabled";
   try {
-    if (remembered === "disabled") seam.mode = "hidden";
+    if (switched) seam.mode = "hidden";
     if (!isLoaded(seam)) await waitForSettle(seam, opts.timeoutMs);
     return isLoaded(seam) ? cueTexts(seam.cues, opts.clean) : [];
   } catch {
     return [];
   } finally {
-    seam.mode = remembered;
+    // Put back only what this capture changed, and only if nobody changed it
+    // since: captions the user picks during the wait are theirs to keep.
+    if (switched && seam.mode === "hidden") seam.mode = remembered;
   }
 }

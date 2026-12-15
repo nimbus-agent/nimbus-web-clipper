@@ -218,6 +218,41 @@ describe("readYoutubeTranscript", () => {
     expectNoLeaks();
   });
 
+  test("a list emptied during the wait re-arms the settle for its replacement", async () => {
+    page({
+      panel: "none",
+      button: "visible",
+      batches: [
+        { at: 100, texts: ["a", "b"] },
+        { at: 350, texts: ["c", "d"] },
+        { at: 500, texts: ["e"] },
+      ],
+    });
+    setTimeout(() => {
+      const list = document.querySelector("#segments");
+      if (list !== null) list.innerHTML = "";
+    }, 200);
+    expect(await run()).toEqual(["c", "d", "e"]);
+    expectNoLeaks();
+  });
+
+  test("a panel closed during the wait re-arms the settle when it reopens", async () => {
+    const pg = page({ panel: "none", button: "visible", batches: [{ at: 100, texts: ["a"] }] });
+    setTimeout(() => pg.panel()?.setAttribute("visibility", HIDDEN), 200);
+    setTimeout(() => {
+      const list = pg.panel()?.querySelector("#segments");
+      if (list) list.innerHTML = segmentHtml("x", "old");
+      pg.panel()?.setAttribute("visibility", EXPANDED);
+    }, 380);
+    setTimeout(() => {
+      pg.panel()
+        ?.querySelector("#segments")
+        ?.insertAdjacentHTML("beforeend", segmentHtml("y", "old"));
+    }, 450);
+    expect(await run()).toEqual(["x", "y"]);
+    expectNoLeaks();
+  });
+
   test("the settle runs inside the budget: a list still growing at the deadline is read as it is", async () => {
     const batches = Array.from({ length: 20 }, (_, i) => ({ at: 100 + i * 200, texts: [`s${i}`] }));
     page({ panel: "none", button: "visible", batches });

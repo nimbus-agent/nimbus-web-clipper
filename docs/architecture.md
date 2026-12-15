@@ -458,8 +458,9 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   to `hidden` (the browser then loads the track's file, as if the user had picked
   it in the player), or it clicks YouTube's own *Show transcript* button (YouTube's
   code then loads the transcript, as for the user's click). The page is left as it
-  was found, on every exit: the track's `mode` is put back, a panel this capture
-  opened is closed, a description it expanded is collapsed.
+  was found, on every exit: the track's `mode` is put back (unless the user
+  changed it during the wait: their choice stands), a panel this capture opened
+  is closed, a description it expanded is collapsed.
 - **Detection order, `article` mode only.** (1) Before the shape branch, a desktop
   YouTube watch page (`www.youtube.com`, path `/watch`) tries the transcript in
   **either** shape, and without one is the **bookmark**: a watch page's own text
@@ -479,7 +480,8 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   panel with a `MutationObserver` (a background tab's timers are throttled, so no
   timer poll), and the panel's parent too, so a panel YouTube swaps for a new
   element is followed rather than waited out; it reads once the segment count has
-  held for 300 ms. The selectors are YouTube's, not a contract: they live in one
+  held for 300 ms. A panel that closes, or empties, mid-wait starts that settle
+  over, so a replacement batch gets its own 300 ms; the 5 s deadline stands. The selectors are YouTube's, not a contract: they live in one
   table, `YT_SELECTORS`, with the date they were checked.
 - **A re-clip of the same video is not stale.** Our own restore closes the panel,
   and YouTube keeps the closed panel's segment elements, so reopening it for the
@@ -506,13 +508,16 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   `chrome.scripting.executeScript` resolves in Chrome and Firefox MV3. A video
   page can take up to 5 s per attempt; the popup keeps its clip buttons disabled
   from the click until the capture (and, with no preview, the send) settles.
-- **One article capture at a time per page.** The in-flight promise lives on the
+- **One interactive article capture at a time per page.** The in-flight promise lives on the
   isolated world's global (it outlives each re-injection of `capture.js`). An
   `article` call that arrives during one gets **the first call's result**, even if
   it asked for the other shape: a second run would find the first one's opened
-  panel or switched track and "restore" the wrong state. A `selection` never
-  waits, never touches the page and never coalesces; `runCapture` refuses a
-  result whose `mode` differs from the one it asked for.
+  panel or switched track and "restore" the wrong state. Only an interactive
+  `article` call uses the slot. A non-interactive one (a research brief) neither
+  joins nor sets it: it only reads, so it cannot disturb a run, and joining one
+  would make it wait out that run's click. A `selection` never waits, never
+  touches the page and never coalesces; `runCapture` refuses a result whose
+  `mode` differs from the one it asked for.
 - **The address after the wait.** The capture re-reads `location.href` after
   every wait. If it moved (a YouTube SPA navigation to the next video), the
   attempt is dropped and the result is the **new** page's bookmark, so

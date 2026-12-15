@@ -10,12 +10,14 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
-- **Video transcripts.** Clipping a YouTube watch page, or a page whose video
-  carries a captions track, saves what is said in the video instead of the
-  page's comments or a bare bookmark. The extension never downloads captions
-  itself: it presses YouTube's own *Show transcript* button, or turns the
-  page's caption track on out of sight, reads the text, and puts the page back
-  as it was. The preview, the popup, the shortcut toast and the panel say the
+- **Video transcripts.** Clipping a YouTube watch page, in either the readable
+  or the full-page shape, saves what is said in the video instead of the page's
+  comments or a bare bookmark. On any other page, a readable clip of a page that
+  has no readable article but whose video carries a captions track saves that
+  track's text; a page with an article keeps its article, and a full-page clip
+  never reads the track. The extension never downloads captions itself: it
+  presses YouTube's own *Show transcript* button, or turns the page's caption
+  track on out of sight, reads the text, and puts the page back as it was. The preview, the popup, the shortcut toast and the panel say the
   clip is the video's transcript, and a transcript longer than the 16,384
   characters Nimbus keeps is flagged before you send it. A video with no
   transcript saves a bookmark, as before. Research briefs read a transcript

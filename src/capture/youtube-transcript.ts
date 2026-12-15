@@ -161,6 +161,13 @@ function waitForSegments(
       clearTimeout(deadline);
       resolve();
     };
+    // A panel that closes, or whose segments go, mid-wait starts the settle
+    // over: a later batch must hold for the full settle of its own.
+    const disarm = (): void => {
+      clearTimeout(settle);
+      settle = undefined;
+      lastCount = 0;
+    };
     const check = (): void => {
       const panel = findPanel(doc);
       // Watch the body only until the panel exists, then the panel.
@@ -173,13 +180,20 @@ function waitForSegments(
         if (panel?.parentNode) observer.observe(panel.parentNode, { childList: true });
         target = want;
       }
-      if (!isOpen(panel)) return;
+      if (!isOpen(panel)) {
+        disarm();
+        return;
+      }
       const count = fresh(panel, stale).length;
       if (count === 0 && reusable(panel)) {
         finish();
         return;
       }
-      if (count === 0 || count === lastCount) return;
+      if (count === 0) {
+        disarm();
+        return;
+      }
+      if (count === lastCount) return;
       lastCount = count;
       clearTimeout(settle);
       settle = setTimeout(finish, timing.settleMs);
