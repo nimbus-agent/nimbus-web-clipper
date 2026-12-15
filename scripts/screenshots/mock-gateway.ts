@@ -112,6 +112,38 @@ ${Array.from({ length: 8 }, () => `    <p>${SHAPE_PARAGRAPH}</p>`).join("\n")}
 </html>
 `;
 
+/**
+ * A video page with no article text and a same-origin captions track, for
+ * `test/e2e/video-transcript.e2e.ts`. The `<video>` has no `src` (a track
+ * loads without one) and an explicit size, because the capture only reads a
+ * video with a rendered area. The `.vtt` has three cues, one with a `<v>`
+ * voice tag the capture must strip.
+ */
+const VIDEO_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Video fixture</title>
+</head>
+<body>
+  <video width="640" height="360">
+    <track kind="captions" srclang="en" src="/sample-video.vtt" />
+  </video>
+</body>
+</html>
+`;
+const VIDEO_VTT = `WEBVTT
+
+00:00.000 --> 00:02.000
+CUE-ONE local-first software keeps your data.
+
+00:02.000 --> 00:04.000
+<v Speaker>CUE-TWO the network can go away.</v>
+
+00:04.000 --> 00:06.000
+CUE-THREE and the work stays yours.
+`;
+
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -196,6 +228,18 @@ export async function handleRequest(
     return new Response(SHAPE_PAGE, {
       status: 200,
       headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
+  if (req.method === "GET" && url.pathname === "/sample-video") {
+    return new Response(VIDEO_PAGE, {
+      status: 200,
+      headers: { "content-type": "text/html; charset=utf-8" },
+    });
+  }
+  if (req.method === "GET" && url.pathname === "/sample-video.vtt") {
+    return new Response(VIDEO_VTT, {
+      status: 200,
+      headers: { "content-type": "text/vtt; charset=utf-8" },
     });
   }
   if (req.method === "GET" && url.pathname === "/sample-bad-canonical") {

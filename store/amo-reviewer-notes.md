@@ -28,6 +28,10 @@ into the submitted zip).
 - `capture.js` — the page-capture script injected on a Clip action, and into
   the tabs the user picks as sources for a research brief
   (`src/capture/capture-in-page.ts`); `@mozilla/readability` is inlined here.
+  On a video page clipped by the user it may switch a caption `<track>` the
+  page declares to `hidden`, or press YouTube's own "Show transcript" button,
+  so the page loads its own captions; it fetches nothing itself and restores
+  the track and the panel afterwards.
 - `panel.js` — the related-items and agent-lane panel injected on demand
   (`src/panel/panel-in-page.ts`).
 - `toast.js` — the in-page confirmation toast shown after a context-menu /

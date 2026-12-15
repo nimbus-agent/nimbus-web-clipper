@@ -13,7 +13,8 @@ searchable alongside your Drive files, email, and bookmarks.
 
 - **Clip an article** — extract the readable content of the current page and send
   it to your local index. Switch to Full page when the readable view misses what
-  you need; the choice is remembered.
+  you need; the choice is remembered. On a YouTube video, or a page video with
+  captions, the clip is the video's transcript, which the page loads itself.
 - **Clip a selection** — highlight text and clip just that.
 - **Related items** — an on-demand panel surfaces related things already in your
   index, without leaving the tab.

@@ -1171,6 +1171,70 @@ bundle, and the real extension plumbing.
    or the panel's *Save a copy*, records nothing. Repeat in Firefox: a popup
    clip's tags are suggested, and *Forget tag history* reports cleared.
 
+## Manual verification — Video transcripts
+
+Prereq: paired. The YouTube steps (2–9) are **(not yet automated — CI cannot
+reach youtube.com; a suite would need a recorded copy of YouTube's watch-page
+markup, which goes stale as fast as the selectors do)**. When one fails because
+YouTube changed its markup, the fix is the `YT_SELECTORS` table in
+`src/capture/youtube-transcript.ts`, with the new check date.
+
+1. <!-- e2e:video-transcript --> On a page whose only content is a `<video>`
+   with a same-origin captions `<track>` (no article text), clip the page: the
+   clip is `article` mode and its body is the cue text, with no VTT markup
+   (`<v Speaker>` and the like are gone); the wire body carries no `transcript`
+   field; afterwards the track's `mode` is back to `disabled`. **[The e2e saves
+   through the panel's Save a copy (Playwright cannot clip from the popup), on
+   the mock gateway's `/sample-video` fixture, in Chromium only; the preview's
+   and the popup's transcript wording are covered by unit tests.]**
+2. On a YouTube video that has a transcript, with the description collapsed
+   and the transcript panel closed, click **Clip page** in the popup: the
+   buttons stay disabled while the status reads "Clipping…" (a few seconds at
+   most); the transcript panel opens and closes again and the description
+   collapses again by itself; the result reads "Saved the video's transcript to
+   Nimbus." and the item's text in Nimbus is what is said in the video, in
+   paragraphs, with no timestamps. Clip again: "Updated the video's transcript
+   in Nimbus." With preview on, the preview says "This is the video's
+   transcript." and the Mode row reads `article (transcript)`.
+3. Collapsed description: before clipping, check in DevTools that
+   `#description #expand` has a non-zero size; right after it is clicked, the
+   **Show transcript** button (`ytd-video-description-transcript-section-renderer
+   button`) is present and laid out. If the button only appears later, the
+   capture finds none and saves a bookmark — that is a selector or timing fix.
+4. Segment selector: in DevTools, inside the open transcript panel, check which
+   of the two segment selectors matches — `ytd-transcript-segment-renderer
+   .segment-text` or the newer layout's `transcript-segment-view-model
+   .yt-core-attributed-string` (the newer one has never been seen live; if
+   neither matches, update the table).
+5. With the transcript panel already open before clipping: the clip reads it,
+   and the panel stays open afterwards.
+6. A video with no transcript (transcripts disabled, or captions only in the
+   player): the clip is a bookmark — "Saved as a bookmark." — not the page's
+   comments or recommendations, in both the Readable and the Full page shape.
+7. A long video (an hour or more): the preview carries "Nimbus keeps the first
+   16,384 characters (about the first 20 minutes)." and its excerpt line ends
+   "All of it is sent; Nimbus keeps the first 16,384."
+8. In the same tab, clip one video, then click through to another video and
+   clip again: the second clip is the **second** video's transcript, not the
+   first one's and not a bookmark. YouTube may reuse the panel's segment
+   elements between videos; if it does, the capture sees no new segments and
+   saves a bookmark.
+9. Watch whether YouTube **replaces** the transcript panel element while it
+   loads (in DevTools, keep a reference to the panel and check `isConnected`
+   after the segments appear). If it does, a clip must still finish within
+   about 5 s and save the transcript — the wait watches the old element, so a
+   replaced panel is read only at the deadline. Separately, click through to
+   the next video while a clip waits: nothing is saved under the first video's
+   address — the result is the new page's bookmark (or, from the panel's Save,
+   "You've moved on — this panel is still about the page you opened it on.")
+10. Open three YouTube videos in tabs, none with the transcript panel open, and
+    ask a research brief over them from **Brief from open tabs…**: no tab's
+    transcript panel opens and nothing in those tabs is clicked; a tab whose
+    panel you had opened by hand before asking is read. **(not yet automated —
+    CI cannot reach youtube.com)**
+11. Repeat step 2 in Firefox. **(not yet automated — the e2e harness drives
+    Chromium only)**
+
 ## Manual verification — Research briefs
 
 **Needs a REAL gateway, and this checklist is mostly unverifiable without one.**

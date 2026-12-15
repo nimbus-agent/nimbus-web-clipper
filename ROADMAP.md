@@ -335,6 +335,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | An `itemId` arm on the item agents (`why`, `impact`, `expert`, `ownership`) | Lanes that answer about the candidate picked on an ambiguous page, not the page URL again (see architecture.md, "Lanes that take an input") | 8, Wave 7 (proposed) | **no** |
 | Cancelling an agent run | A real Stop control on a running lane; a UI-only stop would lie | 8, Wave 7 (proposed) | **no** |
 | Deleting a just-made clip | One-press undo from the clip toast | 8, Wave 7 (proposed) | **no** |
+| A larger body cap for a clipped video transcript | A whole talk or meeting searchable, not only its first 16,384 characters (`BODY_MAX_PROSE`, about 20 minutes of speech); the client already sends up to 200,000 | 8, Wave 7 (proposed) | **no** |
 | `huddle` over HTTP discovers its namespaces from grants, and its gaps name no peer id or raw error | Team catch-up answers for a freshly paired owner, and an offline teammate is named, not identified (see architecture.md, "Summoned lanes") | 8, Wave 7 (proposed) | **no** |
 | `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see architecture.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** — the failed-peer half is Nimbus#2278 (open) |
 | A local-index mode for `ghost` and `conflicts` on a forge file | Who else is touching this file, without federation fan-out | 8, Wave 7 (proposed) | **no** |
@@ -362,8 +363,13 @@ stitched clip. A single stitched clip was deliberately not built.*
 
 - **PDF capture** — clip a PDF open in the browser as readable text, with a
   graceful fallback for scanned PDFs (bundle a small extractor; no runtime deps).
-- **Video transcripts** — clip a video's transcript track when the page has one;
-  no transcript degrades to the bookmark fallback.
+- **Video transcripts, the rest** — a page clip already saves a desktop YouTube
+  watch page's transcript and a page `<video>`'s caption track (see
+  architecture.md, "Video transcripts"). Still to do: players inside another
+  site's iframe (Vimeo, Loom, Wistia, a YouTube embed), whose DOM needs host
+  access to that origin; mobile YouTube (`m.youtube.com`, different markup); and
+  choosing the transcript's language instead of the page's default. A long
+  transcript is cut by the gateway's web-clip cap — see the upstream ask.
 - **Hard pages** — wait-for-content heuristics and a smarter fallback chain for
   the unconnectored internal tools capture exists for. A connectored page is
   synced, never scraped harder.
