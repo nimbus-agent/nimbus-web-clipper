@@ -13,6 +13,7 @@ const FIXTURE = `
     <div class="popup__actions">
       <button id="clip-page" type="button">Clip page</button>
       <button id="clip-selection" type="button">Clip selection</button>
+      <button id="clip-as-pdf" type="button" hidden>Clip as PDF</button>
     </div>
     <fieldset id="capture-shape">
       <label><input type="radio" name="capture-shape" value="readable" checked /> Readable</label>
@@ -33,6 +34,7 @@ const FIXTURE = `
       <button id="queue-retry-all" type="button">Retry all</button>
     </section>
     <output id="status"></output>
+    <div id="scope-guidance" hidden></div>
   </main>
 `;
 
@@ -81,6 +83,7 @@ afterEach(() => {
 describe("clip(article)", () => {
   test("success (created, not bookmarked) sends the clip and reports Saved to Nimbus.", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
     harness.sendMessage.mockResolvedValueOnce({
@@ -96,7 +99,7 @@ describe("clip(article)", () => {
     await vi.waitFor(() => expect(statusText()).toBe("Saved to Nimbus."));
 
     expect(harness.tabsQuery).toHaveBeenCalledWith({ active: true, currentWindow: true });
-    expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
+    expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
       args: ["article", "readable", { interactive: true }],
@@ -110,6 +113,7 @@ describe("clip(article)", () => {
 
   test("parses the tags input and sends it with the clip", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
     harness.sendMessage.mockResolvedValueOnce({
@@ -136,6 +140,7 @@ describe("clip(article)", () => {
 
   test("bookmarked responses report Saved as a bookmark.", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
     harness.sendMessage.mockResolvedValueOnce({
@@ -153,6 +158,7 @@ describe("clip(article)", () => {
 
   test("updated status reports Updated in Nimbus.", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
     harness.sendMessage.mockResolvedValueOnce({
@@ -181,6 +187,7 @@ describe("clip(article)", () => {
 
   test("an unexpected sendMessage response reports Unexpected response.", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
     harness.sendMessage.mockResolvedValueOnce({ not: "a clip response" });
@@ -195,6 +202,7 @@ describe("clip(article)", () => {
 describe("clip(selection)", () => {
   test("empty selection body reports Select some text first. without sending a clip", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: { ...ARTICLE_CAPTURE, mode: "selection", body: "" } }]);
 
@@ -211,6 +219,7 @@ describe("clip(selection)", () => {
       body: "selected text",
     };
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: selectionCapture }]);
     harness.sendMessage.mockResolvedValueOnce({
@@ -224,7 +233,7 @@ describe("clip(selection)", () => {
     await confirmPreview();
 
     await vi.waitFor(() => expect(statusText()).toBe("Saved to Nimbus."));
-    expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
+    expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
       args: ["selection"],
@@ -249,6 +258,7 @@ describe("clip error mapping", () => {
   for (const { reason, message } of errorCases) {
     test(`reason "${reason}" reports "${message}" and refreshes the queue`, async () => {
       harness.executeScript
+        .mockResolvedValueOnce([{ result: "text/html" }])
         .mockResolvedValueOnce([{ result: undefined }])
         .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
       harness.sendMessage
@@ -266,6 +276,7 @@ describe("clip error mapping", () => {
 
   test("an unmapped reason falls back to Couldn't save this page.", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
     harness.sendMessage
@@ -281,6 +292,7 @@ describe("clip error mapping", () => {
   // rate_limited is queued too, but the gateway is UP — it must not claim otherwise.
   test("rate_limited reports the busy status rather than the offline one", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
     harness.sendMessage
@@ -297,6 +309,7 @@ describe("clip error mapping", () => {
 
   test("queued:true reports Saved offline — will sync when Nimbus is back.", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
     harness.sendMessage
@@ -452,6 +465,7 @@ describe("onQueueClick", () => {
 /** Stubs the two-step capture the way every existing clip test in this file does. */
 function stubCapture(): void {
   harness.executeScript
+    .mockResolvedValueOnce([{ result: "text/html" }])
     .mockResolvedValueOnce([{ result: undefined }])
     .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
 }
@@ -794,6 +808,7 @@ describe("never-clip-twice", () => {
   test("a first successful clip turns the button into Update clip", async () => {
     await openWith({ kind: "clip-lookup", state: "none" });
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
     harness.sendMessage.mockImplementation(async (m: { kind: string }) =>
@@ -865,7 +880,7 @@ describe("capture shape control", () => {
     stubCapture();
     click("clip-page");
     await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
-    expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
+    expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
       args: ["article", "readable", { interactive: true }],
@@ -888,7 +903,7 @@ describe("capture shape control", () => {
     click("clip-page");
     await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
 
-    expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
+    expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
       args: ["article", "full", { interactive: true }],
@@ -917,7 +932,7 @@ describe("capture shape control", () => {
       stubCapture();
       click("clip-page");
       await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
-      expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
+      expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
         target: { tabId: 1 },
         func: expect.any(Function),
         args: ["article", "full", { interactive: true }],
@@ -966,11 +981,12 @@ describe("capture shape control", () => {
   test("Clip selection ignores the shape", async () => {
     choose("full");
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: { ...ARTICLE_CAPTURE, mode: "selection", body: "x" } }]);
     click("clip-selection");
     await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
-    expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
+    expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
       args: ["selection"],
@@ -990,7 +1006,7 @@ describe("capture shape control", () => {
     });
     click("clip-page");
     await vi.waitFor(() => expect(statusText()).toBe("Saved to Nimbus."));
-    expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
+    expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
       args: ["article", "readable", { interactive: true }],
@@ -1184,6 +1200,7 @@ describe("transcript clips and the clip buttons", () => {
 
   test("the preview and the result line say it is the transcript", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: TRANSCRIPT_CAPTURE }]);
     harness.sendMessage.mockResolvedValueOnce({
@@ -1202,6 +1219,7 @@ describe("transcript clips and the clip buttons", () => {
 
   test("a fallback clip's preview and result line say which part was saved", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: { ...ARTICLE_CAPTURE, fallback: "main" } }]);
     harness.sendMessage.mockResolvedValueOnce({
@@ -1222,6 +1240,7 @@ describe("transcript clips and the clip buttons", () => {
 
   test("a whole-page fallback update says the page's text", async () => {
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([{ result: { ...ARTICLE_CAPTURE, fallback: "page" } }]);
     harness.sendMessage.mockResolvedValueOnce({
@@ -1239,6 +1258,7 @@ describe("transcript clips and the clip buttons", () => {
   test("both buttons are disabled during a pending capture and back after", async () => {
     let release: (v: unknown) => void = () => undefined;
     harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockReturnValueOnce(new Promise((r) => (release = r)));
     click("clip-page");
@@ -1258,5 +1278,375 @@ describe("transcript clips and the clip buttons", () => {
     );
     expect(disabled("clip-page")).toBe(false);
     expect(disabled("clip-selection")).toBe(false);
+  });
+});
+
+describe("PDF clips", () => {
+  const PDF_URL = "https://example.com/files/report.pdf";
+  const PDF_OK = {
+    kind: "clip-pdf",
+    ok: true,
+    success: { status: "created", pages: 12, truncated: false },
+  };
+
+  function pdfTab(
+    url: string = `${PDF_URL}#page=3`,
+    probe: string | null = "application/pdf",
+  ): void {
+    harness.tabsQuery.mockResolvedValue([{ id: 7, url, title: "Report" }]);
+    harness.executeScript.mockResolvedValueOnce([{ result: probe === null ? undefined : probe }]);
+  }
+
+  function pdfMessages(): unknown[] {
+    return harness.sendMessage.mock.calls
+      .map((c) => c[0] as { kind?: string })
+      .filter((m) => m.kind === "clip-pdf");
+  }
+
+  function button(id: string): HTMLButtonElement {
+    const el = document.getElementById(id);
+    if (!(el instanceof HTMLButtonElement)) {
+      throw new Error(`missing #${id}`);
+    }
+    return el;
+  }
+
+  function replyWith(pdf: unknown, others: Record<string, unknown> = {}): void {
+    harness.sendMessage.mockImplementation(async (m: { kind: string }) =>
+      m.kind === "clip-pdf" ? pdf : others[m.kind],
+    );
+  }
+
+  test("a PDF tab with the preview off sends exactly the clip-pdf request", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    replyWith(PDF_OK);
+    typeTags("a, b");
+
+    click("clip-page");
+
+    await vi.waitFor(() => expect(statusText()).toBe("Saved PDF text to Nimbus (12 pages)."));
+    expect(pdfMessages()).toEqual([
+      { kind: "clip-pdf", tabId: 7, expectedUrl: PDF_URL, tags: ["a", "b"] },
+    ]);
+    expect(button("clip-page").textContent).toBe("Update clip");
+    // Only the probe ran: no capture was injected.
+    expect(harness.executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  test("with the preview on, the confirm names the URL and nothing is sent until Send", async () => {
+    pdfTab();
+    replyWith(PDF_OK);
+
+    click("clip-page");
+    await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
+
+    expect(document.getElementById("preview-body")?.textContent).toContain(
+      "Nimbus will download this PDF and save its text:",
+    );
+    expect(document.getElementById("preview-body")?.textContent).toContain(PDF_URL);
+    expect(tagsInput().disabled).toBe(true);
+    expect(pdfMessages()).toEqual([]);
+
+    click("preview-confirm");
+    await vi.waitFor(() => expect(pdfMessages()).toHaveLength(1));
+    expect(pdfMessages()[0]).toEqual({
+      kind: "clip-pdf",
+      tabId: 7,
+      expectedUrl: PDF_URL,
+      tags: [],
+    });
+  });
+
+  test("Cancel on the confirm sends nothing", async () => {
+    pdfTab();
+    replyWith(PDF_OK);
+
+    click("clip-page");
+    await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
+    click("preview-cancel");
+
+    expect(statusText()).toBe("Cancelled — nothing was sent.");
+    expect(pdfMessages()).toEqual([]);
+  });
+
+  test("the three clip buttons are disabled while the request is in flight", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    let release: (v: unknown) => void = () => undefined;
+    harness.sendMessage.mockImplementation(async (m: { kind: string }) =>
+      m.kind === "clip-pdf"
+        ? new Promise((resolve) => {
+            release = resolve;
+          })
+        : undefined,
+    );
+
+    click("clip-page");
+    await vi.waitFor(() => expect(statusText()).toBe("Nimbus is downloading the PDF…"));
+    expect(button("clip-page").disabled).toBe(true);
+    expect(button("clip-selection").disabled).toBe(true);
+    expect(button("clip-as-pdf").disabled).toBe(true);
+
+    release(PDF_OK);
+    await vi.waitFor(() => expect(button("clip-page").disabled).toBe(false));
+    expect(button("clip-selection").disabled).toBe(false);
+    expect(button("clip-as-pdf").disabled).toBe(false);
+  });
+
+  test("the buttons are re-enabled even when the send throws", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    harness.sendMessage.mockImplementation(async (m: { kind: string }) => {
+      if (m.kind === "clip-pdf") {
+        throw new Error("worker gone");
+      }
+      return undefined;
+    });
+
+    click("clip-page");
+
+    await vi.waitFor(() => expect(button("clip-page").disabled).toBe(false));
+    expect(button("clip-selection").disabled).toBe(false);
+  });
+
+  test("an unrecognised reply reads as Unexpected response.", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    replyWith({ nonsense: true });
+
+    click("clip-page");
+
+    await vi.waitFor(() => expect(statusText()).toBe("Unexpected response."));
+  });
+
+  test("an unknown page on https shows Clip as PDF, and clicking it sends clip-pdf", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab("https://arxiv.org/pdf/2401.00001", null);
+    replyWith(PDF_OK);
+
+    click("clip-page");
+    await vi.waitFor(() =>
+      expect(statusText()).toBe("Nimbus can't clip browser system or store pages."),
+    );
+    expect(button("clip-as-pdf").hidden).toBe(false);
+    expect(pdfMessages()).toEqual([]);
+
+    typeTags("late");
+    click("clip-as-pdf");
+
+    expect(button("clip-as-pdf").hidden).toBe(true);
+    await vi.waitFor(() =>
+      expect(pdfMessages()).toEqual([
+        {
+          kind: "clip-pdf",
+          tabId: 7,
+          expectedUrl: "https://arxiv.org/pdf/2401.00001",
+          tags: ["late"],
+        },
+      ]),
+    );
+  });
+
+  test("an unknown page on a non-http URL does not show Clip as PDF", async () => {
+    harness.tabsQuery.mockResolvedValue([{ id: 7, url: "file:///home/me/notes", title: "n" }]);
+    harness.executeScript.mockResolvedValueOnce([{ result: undefined }]);
+    // file: with no probe and no .pdf path is not-pdf, so capture runs; make it fail.
+    harness.executeScript.mockRejectedValueOnce(new Error("no access"));
+
+    click("clip-page");
+
+    await vi.waitFor(() =>
+      expect(statusText()).toBe("Nimbus can't clip browser system or store pages."),
+    );
+    expect(button("clip-as-pdf").hidden).toBe(true);
+  });
+
+  test("every new clip start hides the button and the scope guidance", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab("https://arxiv.org/pdf/2401.00001", null);
+    click("clip-page");
+    await vi.waitFor(() => expect(button("clip-as-pdf").hidden).toBe(false));
+    const guidance = document.getElementById("scope-guidance");
+    if (guidance === null) {
+      throw new Error("missing #scope-guidance");
+    }
+    guidance.hidden = false;
+
+    harness.tabsQuery.mockResolvedValue([{ id: 7, url: "chrome://extensions", title: "x" }]);
+    click("clip-selection");
+
+    expect(button("clip-as-pdf").hidden).toBe(true);
+    expect(guidance.hidden).toBe(true);
+  });
+
+  test("Clip selection on a PDF says so and sends nothing", async () => {
+    pdfTab();
+    replyWith(PDF_OK);
+
+    click("clip-selection");
+
+    await vi.waitFor(() =>
+      expect(statusText()).toBe("Selecting text in a PDF can't be clipped — use Clip page."),
+    );
+    expect(pdfMessages()).toEqual([]);
+    expect(clipKinds()).toEqual([]);
+    expect(button("clip-as-pdf").hidden).toBe(true);
+    expect(harness.executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  test("Clip selection on an unknown page never shows Clip as PDF", async () => {
+    pdfTab("https://arxiv.org/pdf/2401.00001", null);
+
+    click("clip-selection");
+
+    await vi.waitFor(() =>
+      expect(statusText()).toBe("Nimbus can't clip browser system or store pages."),
+    );
+    expect(button("clip-as-pdf").hidden).toBe(true);
+  });
+
+  test("a local PDF gets the local line from both buttons, and nothing is sent", async () => {
+    for (const id of ["clip-page", "clip-selection"]) {
+      pdfTab("file:///home/me/a.pdf");
+      click(id);
+      await vi.waitFor(() =>
+        expect(statusText()).toBe(
+          "Nimbus can only clip PDFs from the web, not ones saved on this computer.",
+        ),
+      );
+      (document.getElementById("status") as HTMLElement).textContent = "";
+    }
+    expect(pdfMessages()).toEqual([]);
+    expect(clipKinds()).toEqual([]);
+  });
+
+  test("a restricted page keeps today's line and is not probed", async () => {
+    harness.tabsQuery.mockResolvedValue([{ id: 7, url: "chrome://extensions", title: "x" }]);
+
+    click("clip-page");
+
+    await vi.waitFor(() =>
+      expect(statusText()).toBe("Nimbus can't clip browser system or store pages."),
+    );
+    expect(harness.executeScript).not.toHaveBeenCalled();
+  });
+
+  test("an insufficient_scope reply renders the grant command under the line", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    replyWith({
+      kind: "clip-pdf",
+      ok: false,
+      reason: "insufficient_scope",
+      scopeGap: { label: "laptop", required: "pdf", granted: ["clip"] },
+      bookmark: { kind: "clip", ok: true, status: "created", bookmarked: true },
+    });
+
+    click("clip-page");
+
+    await vi.waitFor(() =>
+      expect(statusText()).toBe(
+        "Nimbus needs the pdf permission to save PDF text. Saved as a bookmark.",
+      ),
+    );
+    const guidance = document.getElementById("scope-guidance");
+    expect(guidance?.hidden).toBe(false);
+    expect(guidance?.querySelector("code")?.textContent).toBe(
+      "nimbus clip scopes laptop --set clip,pdf",
+    );
+  });
+
+  test("an insufficient_scope reply with no gap gives the generic guidance", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    replyWith({ kind: "clip-pdf", ok: false, reason: "insufficient_scope" });
+
+    click("clip-page");
+
+    await vi.waitFor(() =>
+      expect(document.getElementById("scope-guidance")?.textContent).toContain(
+        "nimbus clip scopes to add pdf to its scopes",
+      ),
+    );
+    expect(document.getElementById("scope-guidance")?.hidden).toBe(false);
+  });
+
+  test("an accepted bookmark turns the button into Update clip without a queue refresh", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    replyWith({
+      kind: "clip-pdf",
+      ok: false,
+      reason: "no_text",
+      bookmark: { kind: "clip", ok: true, status: "created", bookmarked: true },
+    });
+    harness.sendMessage.mockClear();
+
+    click("clip-page");
+
+    await vi.waitFor(() =>
+      expect(statusText()).toBe(
+        "This PDF has no text to read (it may be a scan). Saved as a bookmark.",
+      ),
+    );
+    expect(button("clip-page").textContent).toBe("Update clip");
+    expect(
+      harness.sendMessage.mock.calls.some((c) => (c[0] as { kind: string }).kind === "queue-list"),
+    ).toBe(false);
+  });
+
+  test("a queued bookmark turns the button into Update clip and refreshes the queue", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    replyWith({
+      kind: "clip-pdf",
+      ok: false,
+      reason: "fetch_failed",
+      bookmark: { kind: "clip", ok: false, reason: "unreachable", queued: true },
+    });
+    harness.sendMessage.mockClear();
+
+    click("clip-page");
+
+    await vi.waitFor(() =>
+      expect(harness.sendMessage).toHaveBeenCalledWith({ kind: "queue-list" }),
+    );
+    expect(button("clip-page").textContent).toBe("Update clip");
+  });
+
+  test("a failure with no bookmark leaves the button alone", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    replyWith({ kind: "clip-pdf", ok: false, reason: "busy" });
+
+    click("clip-page");
+
+    await vi.waitFor(() =>
+      expect(statusText()).toBe("Nimbus is reading another PDF — try again in a few seconds."),
+    );
+    expect(button("clip-page").textContent).toBe("Clip page");
+  });
+
+  test("a PDF URL too long to send still reaches the worker", async () => {
+    harness.storage.set("preview-enabled", false);
+    const long = `https://example.com/${"a".repeat(2100)}.pdf`;
+    pdfTab(long);
+    replyWith({ kind: "clip-pdf", ok: false, reason: "url_too_long" });
+
+    click("clip-page");
+
+    await vi.waitFor(() => expect(pdfMessages()).toHaveLength(1));
+    expect((pdfMessages()[0] as { expectedUrl: string }).expectedUrl).toBe(long);
+  });
+
+  test("with no preview markup in the page, the PDF is sent without a confirm", async () => {
+    await rebootWith(FIXTURE.replace(/<section id="preview"[\s\S]*?<\/section>/, ""));
+    pdfTab();
+    replyWith(PDF_OK);
+
+    click("clip-page");
+
+    await vi.waitFor(() => expect(pdfMessages()).toHaveLength(1));
   });
 });
