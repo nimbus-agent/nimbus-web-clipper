@@ -3,6 +3,14 @@
 // once the body has been quiet for `quietMs`, or `maxMs` after the start. Watches
 // with a MutationObserver; our own `nimbus-` UI hosts never count as page change.
 
+import {
+  composedChildrenOf,
+  composedParent,
+  isOwnHost,
+  openShadowRoot,
+  parentNodeOf,
+} from "./dom-read.ts";
+
 export const SETTLE_QUIET_MS = 500;
 export const SETTLE_MAX_MS = 3000;
 
@@ -11,17 +19,28 @@ export interface SettleOptions {
   maxMs: number;
 }
 
-const OWN_HOST = '[id^="nimbus-"]';
+const WATCH: MutationObserverInit = { childList: true, subtree: true, characterData: true };
+
+/** The element a node sits in: itself, a shadow root's host, or its parent element. */
+function elementOf(node: Node): Element | null {
+  if (node instanceof Element) return node;
+  const at = node instanceof ShadowRoot ? node : parentNodeOf(node);
+  if (at instanceof ShadowRoot) return at.host;
+  return at instanceof Element ? at : null;
+}
 
 /**
- * True when the node sits inside one of the extension's own `nimbus-` hosts.
- * Matched on the `id` attribute through `Element.prototype.closest`, never the
- * `id` / `parentElement` properties: on a `<form>` a control named `id` or
- * `parentElement` replaces them, and the page's DOM is not ours to trust.
+ * True when the node sits inside one of the extension's own `nimbus-` hosts,
+ * across shadow roots. Matched on the `id` attribute and walked through
+ * prototype reads (`dom-read.ts`), never the `id` / `parentElement` properties:
+ * on a `<form>` a control named `id` or `parentElement` replaces them, and the
+ * page's DOM is not ours to trust.
  */
 function isNimbusNode(node: Node): boolean {
-  const el = node instanceof Element ? node : node.parentElement;
-  return el !== null && Element.prototype.closest.call(el, OWN_HOST) !== null;
+  for (let el = elementOf(node); el !== null; el = composedParent(el)) {
+    if (isOwnHost(el)) return true;
+  }
+  return false;
 }
 
 /** A record is ours only if its target is, or it touched nodes and all are ours. */
@@ -31,13 +50,47 @@ function isIrrelevant(record: MutationRecord): boolean {
   return touched.length > 0 && touched.every(isNimbusNode);
 }
 
+/**
+ * Observes every open shadow root under `start` (its composed tree: through
+ * roots and the slots that place light children) not observed yet. A mutation
+ * inside a shadow root is not delivered to an observer on the light tree. The
+ * extension's own hosts are not walked.
+ */
+function watchRoots(start: Node, observer: MutationObserver, observed: Set<ShadowRoot>): void {
+  const stack: Node[] = [start];
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (!(node instanceof Element) || isOwnHost(node)) continue;
+    const root = openShadowRoot(node);
+    if (root !== null && !observed.has(root)) {
+      observed.add(root);
+      observer.observe(root, WATCH);
+    }
+    for (const child of composedChildrenOf(node)) stack.push(child);
+  }
+}
+
+/**
+ * Resolves once the page has been quiet for `quietMs`, or `maxMs` after the
+ * start. One observer watches the body and every open shadow root in it — those
+ * there at the start and those under an element added during the wait — and
+ * one `disconnect()` stops them all. A root attached during the wait to an
+ * element already in the page is not seen; `maxMs` bounds that miss.
+ */
 export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void> {
   const body = doc.body;
   if (body === null) return Promise.resolve();
   return new Promise<void>((resolve) => {
     let quietTimer: ReturnType<typeof setTimeout> | undefined;
     let maxTimer: ReturnType<typeof setTimeout> | undefined;
+    const observed = new Set<ShadowRoot>();
     const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const added of record.addedNodes) {
+          if (added instanceof Element && !isNimbusNode(added)) {
+            watchRoots(added, observer, observed);
+          }
+        }
+      }
       if (records.every(isIrrelevant)) return;
       clearTimeout(quietTimer);
       quietTimer = setTimeout(finish, opts.quietMs);
@@ -48,7 +101,8 @@ export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void>
       clearTimeout(maxTimer);
       resolve();
     }
-    observer.observe(body, { childList: true, subtree: true, characterData: true });
+    observer.observe(body, WATCH);
+    watchRoots(body, observer, observed);
     quietTimer = setTimeout(finish, opts.quietMs);
     maxTimer = setTimeout(finish, opts.maxMs);
   });
