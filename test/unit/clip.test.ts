@@ -40,6 +40,11 @@ describe("buildClipPayload", () => {
       expect("shape" in buildClipPayload({ ...cap, shape }, [], 1)).toBe(false);
     }
   });
+  test("never copies the transcript marker onto the wire payload", () => {
+    for (const transcript of ["youtube", "track"] as const) {
+      expect("transcript" in buildClipPayload({ ...cap, transcript }, [], 1)).toBe(false);
+    }
+  });
   test("includes canonicalUrl only when present (exactOptionalPropertyTypes)", () => {
     const out = buildClipPayload({ ...cap, canonicalUrl: "https://ex.com/p?x" }, [], 1);
     expect(out.canonicalUrl).toBe("https://ex.com/p?x");

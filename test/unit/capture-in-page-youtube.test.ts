@@ -1,0 +1,252 @@
+// @vitest-environment jsdom
+// @vitest-environment-options { "url": "https://www.youtube.com/watch?v=test" }
+// test/unit/capture-in-page-youtube.test.ts
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import "../../src/capture/capture-in-page.ts";
+import type { CaptureResult } from "../../src/shared/types.ts";
+
+type CaptureFn = (
+  mode: string,
+  shape?: string,
+  opts?: { interactive: boolean },
+) => Promise<CaptureResult>;
+
+function getCapture(): CaptureFn {
+  return (globalThis as unknown as { __nimbusCapture: CaptureFn }).__nimbusCapture;
+}
+
+const EXPANDED = "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED";
+const HIDDEN = "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN";
+const WATCH = "https://www.youtube.com/watch?v=test";
+
+function size(el: Element, width: number, height: number): void {
+  el.getBoundingClientRect = () => ({ width, height }) as DOMRect;
+}
+
+const ARTICLE_TEXT =
+  "This long comment section paragraph is the kind of watch-page text that Readability " +
+  "or the full-page reader would happily take for the article, which is exactly what a " +
+  "transcript clip must never fall back to when the transcript itself cannot be read. ";
+
+interface PageInit {
+  /** The transcript panel before the capture. */
+  panel: "none" | "open";
+  segments?: string[];
+  /** Whether a rendered "Show transcript" button is on the page. */
+  button: boolean;
+  /** Segments the page renders after the button is clicked. */
+  renders?: string[];
+  /** Runs inside the button's click, before anything renders. */
+  onShow?: () => void;
+}
+
+/** A watch page with comment-like prose, and YouTube's transcript machinery. */
+function watchPage(init: PageInit): { log: string[] } {
+  const log: string[] = [];
+  document.title = "A Video - YouTube";
+  document.body.innerHTML = `
+    <div id="description"><button id="expand">more</button><button id="collapse">less</button>
+      ${init.button ? "<ytd-video-description-transcript-section-renderer><button>Show transcript</button></ytd-video-description-transcript-section-renderer>" : ""}
+    </div>
+    <article id="comments"><p>${ARTICLE_TEXT.repeat(4)}</p><p>${ARTICLE_TEXT.repeat(4)}</p></article>`;
+  Object.defineProperty(document.body, "innerText", {
+    value: "Comments and recommendations",
+    configurable: true,
+  });
+  const expand = document.querySelector("#expand");
+  const collapse = document.querySelector("#collapse");
+  if (expand !== null) size(expand, 0, 0);
+  if (collapse !== null) size(collapse, 0, 0);
+
+  const makePanel = (visibility: string): Element => {
+    const p = document.createElement("ytd-engagement-panel-section-list-renderer");
+    p.setAttribute("target-id", "engagement-panel-searchable-transcript");
+    p.setAttribute("visibility", visibility);
+    const segs = (init.segments ?? [])
+      .map(
+        (t) =>
+          `<ytd-transcript-segment-renderer><div class="segment-text">${t}</div></ytd-transcript-segment-renderer>`,
+      )
+      .join("");
+    p.innerHTML = `<div id="visibility-button"><button>close</button></div><div id="segments">${segs}</div>`;
+    p.querySelector("#visibility-button button")?.addEventListener("click", () => {
+      log.push("close");
+      p.setAttribute("visibility", HIDDEN);
+    });
+    document.body.append(p);
+    return p;
+  };
+  if (init.panel === "open") makePanel(EXPANDED);
+
+  const button = document.querySelector("ytd-video-description-transcript-section-renderer button");
+  if (button !== null) {
+    size(button, 80, 20);
+    button.addEventListener("click", () => {
+      log.push("show");
+      init.onShow?.();
+      setTimeout(() => {
+        const panel =
+          document.querySelector("ytd-engagement-panel-section-list-renderer") ??
+          makePanel(EXPANDED);
+        panel.setAttribute("visibility", EXPANDED);
+        panel
+          .querySelector("#segments")
+          ?.insertAdjacentHTML(
+            "beforeend",
+            (init.renders ?? [])
+              .map(
+                (t) =>
+                  `<ytd-transcript-segment-renderer><div class="segment-text">${t}</div></ytd-transcript-segment-renderer>`,
+              )
+              .join(""),
+          );
+      }, 50);
+    });
+  }
+  return { log };
+}
+
+async function settle<T>(p: Promise<T>): Promise<T> {
+  await vi.advanceTimersByTimeAsync(6000);
+  return p;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  document.head.innerHTML = "";
+  window.history.pushState({}, "", WATCH);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  Reflect.deleteProperty(document.body, "innerText");
+  document.body.innerHTML = "";
+});
+
+describe("YouTube watch page", () => {
+  test("readable shape: the transcript is the clip", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Hello there.", "Bye."] });
+    const result = await settle(getCapture()("article"));
+
+    expect(result).toEqual({
+      url: WATCH,
+      title: "A Video - YouTube",
+      mode: "article",
+      body: "Hello there. Bye.",
+      readableFound: true,
+      transcript: "youtube",
+    });
+    expect(pg.log).toEqual(["show", "close"]);
+  });
+
+  test("full shape: the transcript is the clip, not the page text", async () => {
+    watchPage({ panel: "none", button: true, renders: ["Spoken words."] });
+    const result = await settle(getCapture()("article", "full"));
+
+    expect(result.body).toBe("Spoken words.");
+    expect(result.transcript).toBe("youtube");
+  });
+
+  test.each([["readable"], ["full"]])(
+    "no transcript, %s shape: the bookmark, never the page's own text",
+    async (shape) => {
+      watchPage({ panel: "none", button: false });
+      const result = await settle(getCapture()("article", shape));
+
+      expect(result.body).toBe(WATCH);
+      expect(result.readableFound).toBe(false);
+      expect("transcript" in result).toBe(false);
+    },
+  );
+
+  test("the canonical address and page meta ride on a transcript clip", async () => {
+    const link = document.createElement("link");
+    link.setAttribute("rel", "canonical");
+    link.setAttribute("href", "https://www.youtube.com/watch?v=test");
+    document.head.append(link);
+    const site = document.createElement("meta");
+    site.setAttribute("property", "og:site_name");
+    site.setAttribute("content", "YouTube");
+    document.head.append(site);
+    watchPage({ panel: "open", segments: ["Already open."], button: true });
+    const result = await settle(getCapture()("article"));
+
+    expect(result.canonicalUrl).toBe(WATCH);
+    expect(result.source?.siteName).toBe("YouTube");
+    expect(result.body).toBe("Already open.");
+  });
+
+  test("a URL change during the wait: no transcript, the new URL's bookmark", async () => {
+    const pg = watchPage({
+      panel: "none",
+      button: true,
+      renders: ["Old video words."],
+      onShow: () => {
+        window.history.pushState({}, "", "/watch?v=other");
+        document.title = "Other Video - YouTube";
+      },
+    });
+    const result = await settle(getCapture()("article"));
+
+    expect(result.url).toBe("https://www.youtube.com/watch?v=other");
+    expect(result.title).toBe("Other Video - YouTube");
+    expect(result.body).toBe("https://www.youtube.com/watch?v=other");
+    expect(result.readableFound).toBe(false);
+    expect("transcript" in result).toBe(false);
+    expect(pg.log).toContain("show");
+  });
+
+  test("two concurrent captures share one run and one result", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Once."] });
+    const first = getCapture()("article");
+    const second = getCapture()("article");
+    const [a, b] = await settle(Promise.all([first, second]));
+
+    expect(a).toBe(b);
+    expect(a.body).toBe("Once.");
+    expect(pg.log.filter((e) => e === "show")).toEqual(["show"]);
+  });
+
+  test("the in-flight slot clears once a capture settles", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Again."] });
+    await settle(getCapture()("article"));
+    await settle(getCapture()("article"));
+
+    expect(pg.log.filter((e) => e === "show")).toEqual(["show", "show"]);
+  });
+
+  test("non-interactive: a closed transcript is never opened", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Never."] });
+    const result = await settle(getCapture()("article", "readable", { interactive: false }));
+
+    expect(result.body).toBe(WATCH);
+    expect("transcript" in result).toBe(false);
+    expect(pg.log).toEqual([]);
+  });
+
+  test("non-interactive: an already open transcript is read", async () => {
+    const pg = watchPage({ panel: "open", segments: ["Open already."], button: true });
+    const result = await getCapture()("article", "readable", { interactive: false });
+
+    expect(result.body).toBe("Open already.");
+    expect(result.transcript).toBe("youtube");
+    expect(pg.log).toEqual([]);
+  });
+
+  test("selection mode on a watch page is the selection, no transcript attempt", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Never."] });
+    const p = document.querySelector("#comments p");
+    if (p !== null) {
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+    }
+    const result = await getCapture()("selection");
+
+    expect(result.mode).toBe("selection");
+    expect(result.body).toContain("comment section");
+    expect(pg.log).toEqual([]);
+    window.getSelection()?.removeAllRanges();
+  });
+});

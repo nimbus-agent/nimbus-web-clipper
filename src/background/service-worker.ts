@@ -692,8 +692,12 @@ const briefDeps: BriefDeps = {
   origins: getOrigins,
   // ALWAYS readable, never the remembered clip shape: a brief (and the panel's
   // Ask, which spreads these deps) reads a page's article, not its chrome.
+  // Non-interactive: a brief reads tabs the user is not looking at, so it never
+  // clicks a page's transcript button or switches a caption track.
   capture: (tabId, expectedUrl) =>
-    captureTab({ tabUrl, runCapture }, tabId, "article", expectedUrl, "readable"),
+    captureTab({ tabUrl, runCapture }, tabId, "article", expectedUrl, "readable", {
+      interactive: false,
+    }),
   passages: getPassages,
   // BY IDENTITY: each fed passage is dropped by the instant it was captured,
   // through the same `removePassage` the composer's per-passage remove uses.

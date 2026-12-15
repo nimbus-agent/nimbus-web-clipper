@@ -36,6 +36,13 @@ export function isCaptureShape(v: unknown): v is CaptureShape {
   return v === "readable" || v === "full";
 }
 
+/** Where a transcript clip's text came from: YouTube's panel, or an HTML5 caption track. */
+export type TranscriptSource = "youtube" | "track";
+
+export function isTranscriptSource(v: unknown): v is TranscriptSource {
+  return v === "youtube" || v === "track";
+}
+
 /**
  * The most a full-page capture may carry, in UTF-16 units. Each unit is at most
  * three UTF-8 bytes (a surrogate pair is two units for four bytes), so 200,000
@@ -75,6 +82,13 @@ export interface CaptureResult {
    * and does not have this field.
    */
   readonly shape?: CaptureShape;
+  /**
+   * Set by the page when the clip's body is a video transcript, so the preview
+   * and result lines can say so; absent otherwise, and dropped from a
+   * `selection` result by the worker. Never sent — `ClipPayload` is the wire
+   * shape and does not have this field.
+   */
+  readonly transcript?: TranscriptSource;
 }
 
 export interface Connection {

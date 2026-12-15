@@ -70,7 +70,11 @@ describe("runCapture", () => {
     };
     const { executeCalls } = installChromeStub({ executeResults: [{ result: capture }] });
     expect(await runCapture(7, "article", "full")).toEqual({ ...capture, shape: "full" });
-    expect((executeCalls[1] as { args?: unknown[] }).args).toEqual(["article", "full"]);
+    expect((executeCalls[1] as { args?: unknown[] }).args).toEqual([
+      "article",
+      "full",
+      { interactive: true },
+    ]);
   });
   test("a page-returned shape is overwritten on article by the shape the worker asked for", async () => {
     const capture = {
@@ -97,6 +101,36 @@ describe("runCapture", () => {
     const out = await runCapture(7, "selection", "full");
     expect("shape" in out).toBe(false);
     expect((executeCalls[1] as { args?: unknown[] }).args).toEqual(["selection"]);
+  });
+  test("a non-interactive article capture hands the page interactive: false", async () => {
+    const capture = {
+      url: "https://ex.com/p",
+      title: "P",
+      mode: "article",
+      body: "b",
+      readableFound: true,
+    };
+    const { executeCalls } = installChromeStub({ executeResults: [{ result: capture }] });
+    await runCapture(7, "article", "readable", { interactive: false });
+    expect((executeCalls[1] as { args?: unknown[] }).args).toEqual([
+      "article",
+      "readable",
+      { interactive: false },
+    ]);
+  });
+  test("a transcript marker survives on article and is dropped on selection", async () => {
+    const capture = {
+      url: "https://ex.com/p",
+      title: "P",
+      mode: "article",
+      body: "b",
+      readableFound: true,
+      transcript: "youtube",
+    };
+    installChromeStub({ executeResults: [{ result: capture }] });
+    expect((await runCapture(7, "article")).transcript).toBe("youtube");
+    installChromeStub({ executeResults: [{ result: { ...capture, mode: "selection" } }] });
+    expect("transcript" in (await runCapture(7, "selection"))).toBe(false);
   });
   test("throws when the page returns a shape outside the closed set", async () => {
     const capture = {

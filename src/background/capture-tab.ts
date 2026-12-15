@@ -42,7 +42,13 @@ export interface CaptureTabDeps {
     tabId: number,
     mode: "article" | "selection",
     shape?: CaptureShape,
+    opts?: CaptureOptions,
   ) => Promise<CaptureResult>;
+}
+
+/** What `runCapture` hands the page beyond mode and shape; see `runCapture`. */
+export interface CaptureOptions {
+  readonly interactive?: boolean;
 }
 
 export type CaptureOutcome =
@@ -62,6 +68,10 @@ export type CaptureOutcome =
  * `shape` defaults to `"readable"`: only the panel's save reads the remembered
  * default and passes it; a research brief passes `"readable"` explicitly.
  *
+ * `opts` is forwarded to `runCapture` only when given, so every other caller
+ * keeps the page's default (`interactive: true`); a research brief passes
+ * `{ interactive: false }` so a background tab is never clicked.
+ *
  * Both refusals happen BEFORE `runCapture`, deliberately: the scheme guard is a
  * security boundary (the caller may be a content script sending an arbitrary url),
  * and injecting first would defeat it.
@@ -72,6 +82,7 @@ export async function captureTab(
   mode: "article" | "selection",
   expectedUrl?: string,
   shape: CaptureShape = "readable",
+  opts?: CaptureOptions,
 ): Promise<CaptureOutcome> {
   const live = await deps.tabUrl(tabId).catch(() => null);
   // Fail closed on an unknown url: "we could not read the tab" is not evidence
@@ -84,7 +95,10 @@ export async function captureTab(
   }
   let capture: CaptureResult;
   try {
-    capture = await deps.runCapture(tabId, mode, shape);
+    capture =
+      opts === undefined
+        ? await deps.runCapture(tabId, mode, shape)
+        : await deps.runCapture(tabId, mode, shape, opts);
   } catch {
     return { ok: false, reason: "injection-failed" };
   }
@@ -95,9 +109,10 @@ export async function captureTab(
   // DOM be filed under the old address, which is the corrupt entry this whole
   // rule exists to prevent.
   //
-  // `capture.url` is authoritative for this: capture-in-page.ts:18 reads
-  // `location.href` INSIDE the page at capture time, so it describes what was
-  // actually captured rather than what we asked for.
+  // `capture.url` is authoritative for this: capture-in-page.ts reads
+  // `location.href` INSIDE the page at capture time — and again after a
+  // transcript wait, returning the new address when it moved — so it describes
+  // what was actually captured rather than what we asked for.
   if (expectedUrl !== undefined && capture.url !== expectedUrl) {
     return { ok: false, reason: "url-changed" };
   }

@@ -989,7 +989,10 @@ describe("quick clip — context menu + shortcut routes", () => {
     await settle();
 
     expect(harness.executeScript).toHaveBeenCalledWith(
-      expect.objectContaining({ target: { tabId: 5 }, args: ["article", "full"] }),
+      expect.objectContaining({
+        target: { tabId: 5 },
+        args: ["article", "full", { interactive: true }],
+      }),
     );
     expect(harness.executeScript).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -3441,7 +3444,10 @@ describe("capture route", () => {
     seedCapture(harness);
     const res = await harness.emitMessageFromTab({ kind: "capture", pageUrl: PAGE }, 9);
     expect(harness.executeScript).toHaveBeenCalledWith(
-      expect.objectContaining({ target: { tabId: 9 }, args: ["article", "full"] }),
+      expect.objectContaining({
+        target: { tabId: 9 },
+        args: ["article", "full", { interactive: true }],
+      }),
     );
     expect(res).toMatchObject({ kind: "capture", ok: true, capture: { shape: "full" } });
     const fields = (res as { preview: { fields: { label: string; value: string }[] } }).preview

@@ -19,29 +19,41 @@ import type { CaptureResult, CaptureShape, CueState, ToastState } from "../share
  * makes `isCaptureResult` reject the whole result — so a hostile page can only
  * spoil its own clip. The popup calls this directly, so this is where the shape
  * is set for every caller.
+ *
+ * `opts.interactive` (default `true`) goes to the page as a third argument on
+ * an `article` capture: `false` lets the transcript readers use only what the
+ * page already shows — no click, no track switch, no wait (a research brief).
+ * A `transcript` marker is kept on an article result and dropped from a
+ * selection one, as `shape` is: a selection is never a transcript.
  */
 export async function runCapture(
   tabId: number,
   mode: "article" | "selection",
   shape: CaptureShape = "readable",
+  opts?: { readonly interactive?: boolean },
 ): Promise<CaptureResult> {
+  const interactive = opts?.interactive ?? true;
   await chrome.scripting.executeScript({ target: { tabId }, files: ["capture.js"] });
   const results = await chrome.scripting.executeScript({
     target: { tabId },
     // Rest-spread so a selection call passes exactly one argument, not a
-    // trailing `undefined` the page could tell apart.
-    func: (...a: string[]) =>
-      (globalThis as unknown as { __nimbusCapture: (...a: string[]) => unknown }).__nimbusCapture(
+    // trailing `undefined` the page could tell apart. The page global is async;
+    // executeScript resolves the promise it returns.
+    func: (...a: unknown[]) =>
+      (globalThis as unknown as { __nimbusCapture: (...a: unknown[]) => unknown }).__nimbusCapture(
         ...a,
       ),
-    args: mode === "article" ? [mode, shape] : [mode],
+    args: mode === "article" ? [mode, shape, { interactive }] : [mode],
   });
   const value = results[0]?.result;
   if (!isCaptureResult(value)) {
     throw new Error("capture failed");
   }
-  const { shape: _ignored, ...rest } = value;
-  return mode === "article" ? { ...rest, shape } : rest;
+  const { shape: _ignored, transcript, ...rest } = value;
+  if (mode === "selection") {
+    return rest;
+  }
+  return transcript === undefined ? { ...rest, shape } : { ...rest, shape, transcript };
 }
 
 /** Inject the bundled panel.js into a tab. The script self-toggles on re-injection. */

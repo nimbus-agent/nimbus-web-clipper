@@ -48,7 +48,7 @@ function driveExecuteScript(onFiles?: (files: string[]) => void): void {
       return [{ result: undefined }];
     }
     const fn = injection.func as ((...args: unknown[]) => unknown) | undefined;
-    return [{ result: fn === undefined ? undefined : fn(...(injection.args ?? [])) }];
+    return [{ result: fn === undefined ? undefined : await fn(...(injection.args ?? [])) }];
   });
 }
 
@@ -102,6 +102,7 @@ describe("runCapture's injected body", () => {
 
     expect(await runCapture(7, "selection")).toEqual(capture);
     expect(nimbusCapture).toHaveBeenCalledWith("selection");
+    expect(nimbusCapture.mock.calls[0]).toHaveLength(1);
     expect(injectedFiles()).toEqual(["capture.js"]);
   });
 
@@ -112,7 +113,7 @@ describe("runCapture's injected body", () => {
     driveExecuteScript();
 
     expect(await runCapture(7, "article", "full")).toEqual({ ...article, shape: "full" });
-    expect(nimbusCapture).toHaveBeenCalledWith("article", "full");
+    expect(nimbusCapture).toHaveBeenCalledWith("article", "full", { interactive: true });
   });
 
   test("a page-returned shape is stripped on selection and overwritten on article", async () => {

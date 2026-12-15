@@ -135,6 +135,14 @@ describe("isCaptureResult", () => {
   test("refuses a shape outside the closed set", () => {
     expect(isCaptureResult({ ...capture, shape: "page" })).toBe(false);
   });
+  test("accepts transcript absent or one of the two values", () => {
+    expect(isCaptureResult({ ...capture, transcript: "youtube" })).toBe(true);
+    expect(isCaptureResult({ ...capture, transcript: "track" })).toBe(true);
+  });
+  test("refuses a transcript outside the closed set", () => {
+    expect(isCaptureResult({ ...capture, transcript: "x" })).toBe(false);
+    expect(isCaptureResult({ ...capture, transcript: 1 })).toBe(false);
+  });
   test("refuses a non-object", () => {
     expect(isCaptureResult(null)).toBe(false);
     expect(isCaptureResult("capture")).toBe(false);

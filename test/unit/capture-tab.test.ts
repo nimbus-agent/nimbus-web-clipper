@@ -35,6 +35,23 @@ describe("captureTab", () => {
     ]);
   });
 
+  test("forwards the capture options only when given", async () => {
+    const seen: unknown[][] = [];
+    const deps = {
+      tabUrl: async () => PAGE,
+      runCapture: async (...args: unknown[]) => {
+        seen.push(args);
+        return result();
+      },
+    };
+    await captureTab(deps, 7, "article", PAGE, "readable", { interactive: false });
+    await captureTab(deps, 7, "article", PAGE, "readable");
+    expect(seen).toEqual([
+      [7, "article", "readable", { interactive: false }],
+      [7, "article", "readable"],
+    ]);
+  });
+
   test("refuses a restricted scheme WITHOUT injecting", async () => {
     let injected = false;
     const out = await captureTab(

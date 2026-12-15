@@ -75,6 +75,7 @@ import {
   FILE_MISS_REASONS,
   type FileResolution,
   isCaptureShape,
+  isTranscriptSource,
   LANE_RULES,
   type LaneState,
   type PairError,
@@ -827,7 +828,8 @@ export function isCaptureResult(v: unknown): v is CaptureResult {
     (v["mode"] === "article" || v["mode"] === "selection") &&
     typeof v["body"] === "string" &&
     typeof v["readableFound"] === "boolean" &&
-    (v["shape"] === undefined || isCaptureShape(v["shape"]))
+    (v["shape"] === undefined || isCaptureShape(v["shape"])) &&
+    (v["transcript"] === undefined || isTranscriptSource(v["transcript"]))
   );
 }
 

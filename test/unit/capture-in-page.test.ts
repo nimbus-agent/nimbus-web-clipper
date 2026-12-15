@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // test/unit/capture-in-page.test.ts
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "../../src/capture/capture-in-page.ts";
 import { readFullPageText } from "../../src/capture/full-page.ts";
 import type { CaptureResult } from "../../src/shared/types.ts";
 
-type CaptureFn = (mode: string) => CaptureResult;
+type CaptureFn = (mode: string) => Promise<CaptureResult>;
 
 function getCapture(): CaptureFn {
   return (globalThis as unknown as { __nimbusCapture: CaptureFn }).__nimbusCapture;
@@ -107,9 +107,9 @@ describe("__nimbusCapture registration", () => {
 });
 
 describe("article mode", () => {
-  test("extracts a readable article via Readability", () => {
+  test("extracts a readable article via Readability", async () => {
     setArticleDocument();
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.mode).toBe("article");
     expect(result.readableFound).toBe(true);
@@ -119,38 +119,38 @@ describe("article mode", () => {
     expect(result.url).toBe("http://localhost:3000/");
   });
 
-  test("a blank href does not shadow a valid declaration further down the head", () => {
+  test("a blank href does not shadow a valid declaration further down the head", async () => {
     // The bug this guards: `[href]` is satisfied by href="", so taking
     // querySelector's first hit blindly threw away the real canonical below it
     // and the page was filed under the address bar instead.
     setArticleDocument();
     addLink("canonical", "");
     addCanonicalLink("http://localhost:3000/the-real-one");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBe("http://localhost:3000/the-real-one");
   });
 
-  test("a whitespace-only href is treated as blank, not as a relative URL", () => {
+  test("a whitespace-only href is treated as blank, not as a relative URL", async () => {
     setArticleDocument();
     addLink("canonical", "   ");
     addCanonicalLink("http://localhost:3000/the-real-one");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBe("http://localhost:3000/the-real-one");
   });
 
-  test('rel="alternate canonical" is a canonical declaration', () => {
+  test('rel="alternate canonical" is a canonical declaration', async () => {
     // `rel` is a space-separated token list; an exact-match selector ignores
     // a perfectly valid declaration that carries a second keyword.
     setArticleDocument();
     addLink("alternate canonical", "http://localhost:3000/tokenised");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBe("http://localhost:3000/tokenised");
   });
 
-  test("the rel keyword is matched case-insensitively, as HTML defines it", () => {
+  test("the rel keyword is matched case-insensitively, as HTML defines it", async () => {
     // DOCUMENTS INTENT; does not guard the regression. jsdom matches `rel`
     // values case-insensitively on its own, so this passes with or without the
     // `i` flag in the selector. A real browser does NOT — CSS attribute values
@@ -158,66 +158,66 @@ describe("article mode", () => {
     // Chromium e2e, not this test. Kept because it states the contract.
     setArticleDocument();
     addLink("Canonical", "http://localhost:3000/upper");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBe("http://localhost:3000/upper");
   });
 
-  test("includes canonicalUrl when a <link rel=canonical> is present", () => {
+  test("includes canonicalUrl when a <link rel=canonical> is present", async () => {
     setArticleDocument();
     addCanonicalLink("http://localhost:3000/canonical-article");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBe("http://localhost:3000/canonical-article");
   });
 
-  test("a cross-origin canonical is rejected — canonicalUrl absent, canonicalRejected is cross-origin", () => {
+  test("a cross-origin canonical is rejected — canonicalUrl absent, canonicalRejected is cross-origin", async () => {
     setArticleDocument();
     addCanonicalLink("https://elsewhere.example/stolen");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBeUndefined();
     expect(result.canonicalRejected).toBe("cross-origin");
   });
 
-  test("a relative canonical is absolutised against the page URL", () => {
+  test("a relative canonical is absolutised against the page URL", async () => {
     setArticleDocument();
     addCanonicalLink("/article/5");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBe("http://localhost:3000/article/5");
     expect(result.canonicalRejected).toBeUndefined();
   });
 
-  test("a root-collapse canonical is rejected when the page is not at the root", () => {
+  test("a root-collapse canonical is rejected when the page is not at the root", async () => {
     window.history.pushState({}, "", "/article/5");
     setArticleDocument();
     addCanonicalLink("http://localhost:3000/");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBeUndefined();
     expect(result.canonicalRejected).toBe("root-collapse");
   });
 
-  test("omits canonicalUrl when no <link rel=canonical> is present", () => {
+  test("omits canonicalUrl when no <link rel=canonical> is present", async () => {
     setArticleDocument();
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBeUndefined();
     expect("canonicalUrl" in result).toBe(false);
   });
 
-  test("an empty href canonical link is treated as absent", () => {
+  test("an empty href canonical link is treated as absent", async () => {
     setArticleDocument();
     addCanonicalLink("");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBeUndefined();
   });
 
-  test("uses the Readability-extracted title for the article", () => {
+  test("uses the Readability-extracted title for the article", async () => {
     setArticleDocument();
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     // Readability picks the document's <title> for this fixture; pin the exact
     // extracted value rather than a bare non-empty check.
@@ -226,10 +226,10 @@ describe("article mode", () => {
 });
 
 describe("fallback (no readable article)", () => {
-  test("falls back to the meta description when Readability finds nothing", () => {
+  test("falls back to the meta description when Readability finds nothing", async () => {
     setSparseDocument();
     addMetaDescription("A short blurb about a sparse page.");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.mode).toBe("article");
     expect(result.readableFound).toBe(false);
@@ -237,36 +237,36 @@ describe("fallback (no readable article)", () => {
     expect(result.title).toBe("Sparse Page");
   });
 
-  test("falls back to the URL when there is no meta description either", () => {
+  test("falls back to the URL when there is no meta description either", async () => {
     setSparseDocument();
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.readableFound).toBe(false);
     expect(result.body).toBe("http://localhost:3000/");
   });
 
-  test("an og:description-only meta tag is not honored — falls back to the URL", () => {
+  test("an og:description-only meta tag is not honored — falls back to the URL", async () => {
     setSparseDocument();
     addOgDescription("Open Graph description, not the standard meta description.");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.readableFound).toBe(false);
     expect(result.body).toBe("http://localhost:3000/");
   });
 
-  test("a blank meta description is treated as absent", () => {
+  test("a blank meta description is treated as absent", async () => {
     setSparseDocument();
     addMetaDescription("   ");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.readableFound).toBe(false);
     expect(result.body).toBe("http://localhost:3000/");
   });
 
-  test("canonicalUrl is still surfaced on a fallback capture", () => {
+  test("canonicalUrl is still surfaced on a fallback capture", async () => {
     setSparseDocument();
     addCanonicalLink("http://localhost:3000/sparse");
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.canonicalUrl).toBe("http://localhost:3000/sparse");
     expect(result.readableFound).toBe(false);
@@ -274,7 +274,7 @@ describe("fallback (no readable article)", () => {
 });
 
 describe("selection mode", () => {
-  test("captures the highlighted text and marks readableFound true", () => {
+  test("captures the highlighted text and marks readableFound true", async () => {
     setArticleDocument();
     const heading = document.querySelector("h1");
     if (heading === null) {
@@ -282,14 +282,14 @@ describe("selection mode", () => {
     }
     selectText(heading);
 
-    const result = getCapture()("selection");
+    const result = await getCapture()("selection");
 
     expect(result.mode).toBe("selection");
     expect(result.body).toBe("How Nimbus Captures Pages");
     expect(result.readableFound).toBe(true);
   });
 
-  test("trims surrounding whitespace from the selected text", () => {
+  test("trims surrounding whitespace from the selected text", async () => {
     document.body.innerHTML = `<p id="p">   padded text   </p>`;
     const p = document.getElementById("p");
     if (p === null) {
@@ -297,23 +297,23 @@ describe("selection mode", () => {
     }
     selectText(p);
 
-    const result = getCapture()("selection");
+    const result = await getCapture()("selection");
 
     expect(result.body).toBe("padded text");
   });
 
-  test("an empty selection yields an empty body and readableFound false", () => {
+  test("an empty selection yields an empty body and readableFound false", async () => {
     setArticleDocument();
     window.getSelection()?.removeAllRanges();
 
-    const result = getCapture()("selection");
+    const result = await getCapture()("selection");
 
     expect(result.mode).toBe("selection");
     expect(result.body).toBe("");
     expect(result.readableFound).toBe(false);
   });
 
-  test("selection mode does not run Readability — body is exactly the selection", () => {
+  test("selection mode does not run Readability — body is exactly the selection", async () => {
     setArticleDocument();
     const heading = document.querySelector("h1");
     if (heading === null) {
@@ -321,12 +321,12 @@ describe("selection mode", () => {
     }
     selectText(heading);
 
-    const result = getCapture()("selection");
+    const result = await getCapture()("selection");
 
     expect(result.body).not.toContain("local-first index");
   });
 
-  test("includes canonicalUrl in selection mode as well", () => {
+  test("includes canonicalUrl in selection mode as well", async () => {
     setArticleDocument();
     addCanonicalLink("http://localhost:3000/selection-canonical");
     const heading = document.querySelector("h1");
@@ -335,7 +335,7 @@ describe("selection mode", () => {
     }
     selectText(heading);
 
-    const result = getCapture()("selection");
+    const result = await getCapture()("selection");
 
     expect(result.canonicalUrl).toBe("http://localhost:3000/selection-canonical");
   });
@@ -360,7 +360,7 @@ function addJsonLd(value: unknown): void {
 }
 
 describe("source metadata", () => {
-  test("the article path prefers Readability's reading over the meta tag", () => {
+  test("the article path prefers Readability's reading over the meta tag", async () => {
     setArticleDocument();
     addMeta("name", "author", "Meta Tag Author");
     addJsonLd({
@@ -370,21 +370,21 @@ describe("source metadata", () => {
       author: { "@type": "Person", name: "Ada Lovelace" },
     });
 
-    expect(getCapture()("article").source?.author).toBe("Ada Lovelace");
+    expect((await getCapture()("article")).source?.author).toBe("Ada Lovelace");
   });
 
-  test("the meta tag fills a gap Readability leaves", () => {
+  test("the meta tag fills a gap Readability leaves", async () => {
     setArticleDocument();
     addMeta("property", "og:site_name", "Example Journal");
     addMeta("property", "og:image", "/img/hero.jpg");
 
-    const source = getCapture()("article").source;
+    const source = (await getCapture()("article")).source;
 
     expect(source?.siteName).toBe("Example Journal");
     expect(source?.leadImage).toBe("http://localhost:3000/img/hero.jpg");
   });
 
-  test("the selection path carries page metadata", () => {
+  test("the selection path carries page metadata", async () => {
     setArticleDocument();
     addMeta("name", "author", "Ada Lovelace");
     const heading = document.querySelector("h1");
@@ -393,17 +393,17 @@ describe("source metadata", () => {
     }
     selectText(heading);
 
-    const result = getCapture()("selection");
+    const result = await getCapture()("selection");
 
     expect(result.mode).toBe("selection");
     expect(result.source?.author).toBe("Ada Lovelace");
   });
 
-  test("the fallback path carries page metadata", () => {
+  test("the fallback path carries page metadata", async () => {
     setSparseDocument();
     addMeta("name", "author", "Ada Lovelace");
 
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.readableFound).toBe(false);
     expect(result.source?.author).toBe("Ada Lovelace");
@@ -416,7 +416,7 @@ describe("source metadata", () => {
   // has this test to correct them. If an upgrade starts returning metadata for
   // unreadable pages, this failing is the signal to widen the claim — not a
   // regression.
-  test("on a page Readability cannot read at all, JSON-LD is NOT picked up", () => {
+  test("on a page Readability cannot read at all, JSON-LD is NOT picked up", async () => {
     setSparseDocument();
     addJsonLd({
       "@context": "https://schema.org",
@@ -425,7 +425,7 @@ describe("source metadata", () => {
       author: { "@type": "Person", name: "Ada Lovelace" },
     });
 
-    const result = getCapture()("article");
+    const result = await getCapture()("article");
 
     expect(result.readableFound).toBe(false);
     expect(result.source?.author).toBeUndefined();
@@ -433,17 +433,17 @@ describe("source metadata", () => {
 
   // Absent, not an empty object: `{}` on the wire is noise the gateway would
   // have to strip, and buildClipSource returns undefined for it anyway.
-  test("a page exposing nothing carries no source at all", () => {
+  test("a page exposing nothing carries no source at all", async () => {
     setSparseDocument();
     document.documentElement.removeAttribute("lang");
 
-    expect(getCapture()("article").source).toBeUndefined();
+    expect((await getCapture()("article")).source).toBeUndefined();
   });
 
   // The page's own meta tags carry no date here — only Readability's JSON-LD
   // reading does — so a publishedAt on the result can only have come through
   // the Readability arm of the merge.
-  test("the article path takes its publish date from Readability's JSON-LD reading", () => {
+  test("the article path takes its publish date from Readability's JSON-LD reading", async () => {
     setArticleDocument();
     addJsonLd({
       "@context": "https://schema.org",
@@ -452,14 +452,16 @@ describe("source metadata", () => {
       datePublished: "2024-03-01T09:30:00Z",
     });
 
-    expect(getCapture()("article").source?.publishedAt).toBe(Date.parse("2024-03-01T09:30:00Z"));
+    expect((await getCapture()("article")).source?.publishedAt).toBe(
+      Date.parse("2024-03-01T09:30:00Z"),
+    );
   });
 
-  test("the article path carries the page's language", () => {
+  test("the article path carries the page's language", async () => {
     setArticleDocument();
     document.documentElement.setAttribute("lang", "en-GB");
     try {
-      expect(getCapture()("article").source?.lang).toBe("en-GB");
+      expect((await getCapture()("article")).source?.lang).toBe("en-GB");
     } finally {
       document.documentElement.removeAttribute("lang");
     }
@@ -469,12 +471,12 @@ describe("source metadata", () => {
 describe("selection mode without a selection object", () => {
   // Some frames hand back `null` from getSelection(); that is an empty
   // selection, never a crash.
-  test("a null selection is an empty, unreadable body", () => {
+  test("a null selection is an empty, unreadable body", async () => {
     setArticleDocument();
     const original = window.getSelection;
     window.getSelection = () => null;
     try {
-      const result = getCapture()("selection");
+      const result = await getCapture()("selection");
       expect(result.body).toBe("");
       expect(result.readableFound).toBe(false);
     } finally {
@@ -484,7 +486,7 @@ describe("selection mode without a selection object", () => {
 });
 
 describe("full-page shape", () => {
-  type ShapedCaptureFn = (mode: string, shape?: string) => CaptureResult;
+  type ShapedCaptureFn = (mode: string, shape?: string) => Promise<CaptureResult>;
   const shaped = (): ShapedCaptureFn => getCapture() as ShapedCaptureFn;
 
   function setInnerText(value: string): void {
@@ -539,10 +541,10 @@ describe("full-page shape", () => {
     expect(readFullPageText(document)).toBe("hello world\n\nbye");
   });
 
-  test("full shape captures the visible text without a Readability parse", () => {
+  test("full shape captures the visible text without a Readability parse", async () => {
     setArticleDocument();
     setInnerText("Nav One Two\n\nThe whole page text\n\nCopyright");
-    const result = shaped()("article", "full");
+    const result = await shaped()("article", "full");
 
     expect(result.mode).toBe("article");
     expect(result.readableFound).toBe(true);
@@ -551,70 +553,243 @@ describe("full-page shape", () => {
     expect(result.shape).toBeUndefined();
   });
 
-  test("full shape takes source metadata from the page's own tags", () => {
+  test("full shape takes source metadata from the page's own tags", async () => {
     setArticleDocument();
     setInnerText("some text");
     const meta = document.createElement("meta");
     meta.setAttribute("property", "og:site_name");
     meta.setAttribute("content", "Example Site");
     document.head.appendChild(meta);
-    expect(shaped()("article", "full").source?.siteName).toBe("Example Site");
+    expect((await shaped()("article", "full")).source?.siteName).toBe("Example Site");
   });
 
-  test("full shape with no text falls back to the meta description, unreadable", () => {
+  test("full shape with no text falls back to the meta description, unreadable", async () => {
     setArticleDocument();
     addMetaDescription("A description");
     setInnerText("   \n  ");
-    const result = shaped()("article", "full");
+    const result = await shaped()("article", "full");
 
     expect(result.body).toBe("A description");
     expect(result.readableFound).toBe(false);
   });
 
-  test("full shape with no text and no description falls back to the URL", () => {
+  test("full shape with no text and no description falls back to the URL", async () => {
     setArticleDocument();
     setInnerText("");
-    const result = shaped()("article", "full");
+    const result = await shaped()("article", "full");
 
     expect(result.body).toBe("http://localhost:3000/");
     expect(result.readableFound).toBe(false);
   });
 
-  test("a huge page is capped, with the cut marked", () => {
+  test("a huge page is capped, with the cut marked", async () => {
     setInnerText("y".repeat(2_000_000));
-    const result = shaped()("article", "full");
+    const result = await shaped()("article", "full");
 
     expect(result.body).toHaveLength(200_001);
     expect(result.body.endsWith("…")).toBe(true);
   });
 
-  test("a non-rendered body falls back rather than leaking text", () => {
+  test("a non-rendered body falls back rather than leaking text", async () => {
     setArticleDocument();
     setInnerText("hidden script text");
     document.body.style.display = "none";
-    const result = shaped()("article", "full");
+    const result = await shaped()("article", "full");
 
     expect(result.body).toBe("http://localhost:3000/");
     expect(result.readableFound).toBe(false);
   });
 
-  test.each([[undefined], ["readable"], ["bogus"]])("shape %j behaves as readable", (shape) => {
-    setArticleDocument();
-    setInnerText("full text that must not be used");
-    const result = shaped()("article", shape);
+  test.each([[undefined], ["readable"], ["bogus"]])(
+    "shape %j behaves as readable",
+    async (shape) => {
+      setArticleDocument();
+      setInnerText("full text that must not be used");
+      const result = await shaped()("article", shape);
 
-    expect(result.readableFound).toBe(true);
-    expect(result.body).toContain("local-first index");
-    expect(result.body).not.toContain("must not be used");
-  });
+      expect(result.readableFound).toBe(true);
+      expect(result.body).toContain("local-first index");
+      expect(result.body).not.toContain("must not be used");
+    },
+  );
 
-  test("selection mode ignores shape", () => {
+  test("selection mode ignores shape", async () => {
     setArticleDocument();
     const p = document.querySelector("p");
     if (p) selectText(p);
-    const result = shaped()("selection", "full");
+    const result = await shaped()("selection", "full");
 
     expect(result.mode).toBe("selection");
     expect(result.body).toContain("local-first index");
+  });
+});
+
+describe("HTML5 caption track", () => {
+  interface FakeTrack {
+    mode: TextTrackMode;
+    cues: Array<{ text: string }> | null;
+    modeWrites: TextTrackMode[];
+    loaded: boolean;
+    element?: HTMLTrackElement;
+  }
+
+  /** A `<video>` with one captions `<track>` whose TextTrack is already loaded. */
+  function addCaptionedVideo(cues: string[], width = 640, height = 360): FakeTrack {
+    const video = document.createElement("video");
+    video.getBoundingClientRect = () => ({ width, height }) as DOMRect;
+    const el = document.createElement("track");
+    el.setAttribute("src", "captions.vtt");
+    el.setAttribute("kind", "captions");
+    const fake: FakeTrack = {
+      mode: "disabled",
+      cues: cues.map((text) => ({ text })),
+      modeWrites: [],
+      loaded: true,
+    };
+    let mode: TextTrackMode = "disabled";
+    const track = {
+      get mode(): TextTrackMode {
+        return mode;
+      },
+      set mode(m: TextTrackMode) {
+        mode = m;
+        fake.mode = m;
+        fake.modeWrites.push(m);
+      },
+      get cues(): Array<{ text: string }> | null {
+        return fake.cues;
+      },
+    };
+    Object.defineProperty(el, "track", { value: track, configurable: true });
+    Object.defineProperty(el, "readyState", {
+      get: () => (fake.loaded ? 2 : 0),
+      configurable: true,
+    });
+    fake.element = el;
+    video.append(el);
+    document.body.append(video);
+    return fake;
+  }
+
+  test("an article with a captioned video keeps its article; the track is untouched", async () => {
+    setArticleDocument();
+    const track = addCaptionedVideo(["Never read."]);
+    const result = await getCapture()("article");
+
+    expect(result.body).toContain("local-first index");
+    expect(result.body).not.toContain("Never read.");
+    expect("transcript" in result).toBe(false);
+    expect(track.modeWrites).toEqual([]);
+  });
+
+  test("no article and a captioned video: the track's cues are the clip", async () => {
+    setSparseDocument();
+    const track = addCaptionedVideo(["Hello <b>there</b>.", "General &amp; Kenobi."]);
+    const result = await getCapture()("article");
+
+    expect(result).toEqual({
+      url: "http://localhost:3000/",
+      title: "Sparse Page",
+      mode: "article",
+      body: "Hello there. General & Kenobi.",
+      readableFound: true,
+      transcript: "track",
+    });
+    // Switched to hidden to load it, then put back.
+    expect(track.modeWrites).toEqual(["hidden", "disabled"]);
+    expect(track.mode).toBe("disabled");
+  });
+
+  test("a non-interactive capture never switches a disabled track", async () => {
+    setSparseDocument();
+    const track = addCaptionedVideo(["Hidden words."]);
+    const result = await (
+      getCapture() as unknown as (
+        m: string,
+        s?: string,
+        o?: { interactive: boolean },
+      ) => Promise<CaptureResult>
+    )("article", "readable", { interactive: false });
+
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(result.readableFound).toBe(false);
+    expect("transcript" in result).toBe(false);
+    expect(track.modeWrites).toEqual([]);
+  });
+
+  test("a captioned video whose track has no cues falls back to the bookmark", async () => {
+    setSparseDocument();
+    addCaptionedVideo([]);
+    const result = await getCapture()("article");
+
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(result.readableFound).toBe(false);
+    expect("transcript" in result).toBe(false);
+  });
+
+  test("a video that is not laid out is not the main video", async () => {
+    setSparseDocument();
+    const track = addCaptionedVideo(["Offscreen."], 0, 0);
+    const result = await getCapture()("article");
+
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(track.modeWrites).toEqual([]);
+  });
+
+  test("the full shape on a non-YouTube page never reads the track", async () => {
+    setSparseDocument();
+    Object.defineProperty(document.body, "innerText", { value: "", configurable: true });
+    try {
+      const track = addCaptionedVideo(["Not in full shape."]);
+      const result = await (
+        getCapture() as unknown as (m: string, s?: string) => Promise<CaptureResult>
+      )("article", "full");
+      expect(result.body).toBe("http://localhost:3000/");
+      expect(track.modeWrites).toEqual([]);
+    } finally {
+      Reflect.deleteProperty(document.body, "innerText");
+    }
+  });
+
+  test("a URL change while the track loads: no transcript, the new URL's bookmark", async () => {
+    setSparseDocument();
+    const track = addCaptionedVideo(["Old page words."]);
+    track.loaded = false;
+    const pending = getCapture()("article");
+    window.history.pushState({}, "", "/elsewhere");
+    document.title = "Elsewhere";
+    track.loaded = true;
+    track.element?.dispatchEvent(new Event("load"));
+    const result = await pending;
+
+    expect(result.url).toBe("http://localhost:3000/elsewhere");
+    expect(result.title).toBe("Elsewhere");
+    expect(result.body).toBe("http://localhost:3000/elsewhere");
+    expect(result.readableFound).toBe(false);
+    expect("transcript" in result).toBe(false);
+  });
+
+  test("nothing at all: the bookmark", async () => {
+    setSparseDocument();
+    const result = await getCapture()("article");
+
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(result.readableFound).toBe(false);
+    expect("transcript" in result).toBe(false);
+  });
+});
+
+describe("one capture at a time", () => {
+  test("a capture that rejects does not wedge the next one", async () => {
+    setArticleDocument();
+    const spy = vi.spyOn(document, "cloneNode").mockImplementationOnce(() => {
+      throw new Error("boom");
+    });
+    try {
+      await expect(getCapture()("article")).rejects.toThrow("boom");
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await getCapture()("article")).body).toContain("local-first index");
   });
 });

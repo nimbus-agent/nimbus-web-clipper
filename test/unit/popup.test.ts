@@ -99,7 +99,7 @@ describe("clip(article)", () => {
     expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
       target: { tabId: 1 },
       func: expect.any(Function),
-      args: ["article", "readable"],
+      args: ["article", "readable", { interactive: true }],
     });
     expect(harness.sendMessage).toHaveBeenCalledWith({
       kind: "clip",
@@ -868,7 +868,7 @@ describe("capture shape control", () => {
     expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
       target: { tabId: 1 },
       func: expect.any(Function),
-      args: ["article", "readable"],
+      args: ["article", "readable", { interactive: true }],
     });
   });
 
@@ -891,7 +891,7 @@ describe("capture shape control", () => {
     expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
       target: { tabId: 1 },
       func: expect.any(Function),
-      args: ["article", "full"],
+      args: ["article", "full", { interactive: true }],
     });
   });
 
@@ -920,7 +920,7 @@ describe("capture shape control", () => {
       expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
         target: { tabId: 1 },
         func: expect.any(Function),
-        args: ["article", "full"],
+        args: ["article", "full", { interactive: true }],
       });
     } finally {
       release();
@@ -993,7 +993,7 @@ describe("capture shape control", () => {
     expect(harness.executeScript).toHaveBeenNthCalledWith(2, {
       target: { tabId: 1 },
       func: expect.any(Function),
-      args: ["article", "readable"],
+      args: ["article", "readable", { interactive: true }],
     });
   });
 });

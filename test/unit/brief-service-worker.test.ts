@@ -520,7 +520,10 @@ describe("service worker brief poll loop", () => {
       files: ["capture.js"],
     });
     expect(harness.executeScript).toHaveBeenCalledWith(
-      expect.objectContaining({ target: { tabId: 4 }, args: ["article", "readable"] }),
+      expect.objectContaining({
+        target: { tabId: 4 },
+        args: ["article", "readable", { interactive: false }],
+      }),
     );
     const feed = (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.find(
       (c) => String(c[0]) === `${ORIGIN}/v1/briefs/b1/sources`,
@@ -551,10 +554,13 @@ describe("service worker brief poll loop", () => {
     await harness.emitMessage({ ...START, picks: [{ kind: "tab", id: 4 }] });
 
     expect(harness.executeScript).toHaveBeenCalledWith(
-      expect.objectContaining({ target: { tabId: 4 }, args: ["article", "readable"] }),
+      expect.objectContaining({
+        target: { tabId: 4 },
+        args: ["article", "readable", { interactive: false }],
+      }),
     );
     expect(harness.executeScript).not.toHaveBeenCalledWith(
-      expect.objectContaining({ args: ["article", "full"] }),
+      expect.objectContaining({ args: expect.arrayContaining(["full"]) }),
     );
   });
 
