@@ -1181,6 +1181,72 @@ describe("hard pages: the readerable gate", () => {
     expect(result.body).toBe(LONG_TEXT);
   });
 
+  /** An app-shell custom element whose open root holds `main`, after the body's markup. */
+  function addShadowShell(main: HTMLElement): HTMLElement {
+    const shell = document.createElement("x-shell");
+    shell.attachShadow({ mode: "open" }).append(main);
+    document.body.append(shell);
+    return shell;
+  }
+
+  function shadowMain(markup: string): HTMLElement {
+    const main = document.createElement("main");
+    main.textContent = markup;
+    main.getBoundingClientRect = () => ({ width: 800, height: 600 }) as DOMRect;
+    return main;
+  }
+
+  test("not readerable, a rich main inside a shadow root: the main section", async () => {
+    document.title = "Console";
+    document.body.innerHTML = `<div class="feed">${shortParagraphs(18)}</div>`;
+    const main = shadowMain("Short.");
+    stubInnerText(main, LONG_TEXT);
+    addShadowShell(main);
+    expect(isProbablyReaderable(document)).toBe(false);
+    const result = await getCapture()("article", "readable", { interactive: false });
+
+    expect(result.fallback).toBe("main");
+    expect(result.body).toBe(LONG_TEXT);
+  });
+
+  test("not readerable, its only main thin inside a shadow root: waits, then the main that rendered", async () => {
+    const observers = countObservers();
+    vi.useFakeTimers();
+    document.body.innerHTML = `<header>${shortParagraphs(8)}</header>`;
+    const main = shadowMain("Loading…");
+    addShadowShell(main);
+    expect(readabilityLength()).toBeGreaterThanOrEqual(500);
+    const pending = getCapture()("article");
+    stubInnerText(main, LONG_TEXT);
+    await vi.advanceTimersByTimeAsync(SETTLE_MAX_MS);
+    const result = await pending;
+
+    expect(observers.count).toBe(1);
+    expect(result.fallback).toBe("main");
+    expect(result.body).toBe(LONG_TEXT);
+  });
+
+  test.each([["thin"], ["hidden"]])(
+    "not readerable, a %s main inside a shadow root: never Readability's text — the page text",
+    async (kind) => {
+      document.body.innerHTML = `<header>${shortParagraphs(8)}</header>`;
+      const header = document.querySelector("header");
+      if (!(header instanceof HTMLElement)) throw new Error("fixture: no <header>");
+      stubInnerText(header, LONG_TEXT);
+      const main = shadowMain("Loading…");
+      if (kind === "hidden") {
+        stubInnerText(main, LONG_TEXT);
+        main.style.display = "none";
+      }
+      addShadowShell(main);
+      expect(readabilityLength()).toBeGreaterThanOrEqual(500);
+      const result = await getCapture()("article", "readable", { interactive: false });
+
+      expect(result.fallback).toBe("page");
+      expect(result.body).toBe(LONG_TEXT);
+    },
+  );
+
   test("paragraphs a stylesheet hides do not make the page readerable", async () => {
     setArticleDocument();
     const style = document.createElement("style");

@@ -2,7 +2,7 @@
 // test/unit/main-section.test.ts
 import { afterEach, describe, expect, test } from "vitest";
 import { isRendered, readVisibleText } from "../../src/capture/full-page.ts";
-import { mainSection } from "../../src/capture/main-section.ts";
+import { gatherLandmarks, mainSection } from "../../src/capture/main-section.ts";
 import { installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
 
 const LONG = "word ".repeat(60);
@@ -193,5 +193,94 @@ describe("mainSection", () => {
     setBox(svg);
     document.body.appendChild(svg);
     expect(mainSection(document)).toBeNull();
+  });
+});
+
+/** A custom element with an open shadow root holding `children`, appended to the body. */
+function addHost(tag: string, ...children: Node[]): HTMLElement {
+  const el = document.createElement(tag);
+  el.attachShadow({ mode: "open" }).append(...children);
+  document.body.appendChild(el);
+  return el;
+}
+
+/** A laid-out element with visible text, not yet in the page. */
+function make(tag: string, text: string): HTMLElement {
+  const el = document.createElement(tag);
+  setText(el, text);
+  setBox(el);
+  return el;
+}
+
+describe("gatherLandmarks", () => {
+  test("mains and articles in composed order, light and shadow, own hosts skipped", () => {
+    const light = add("main", LONG);
+    const shadowMain = make("main", LONG);
+    const shadowArticle = make("article", LONG);
+    addHost("x-app", shadowMain, shadowArticle);
+    const panel = document.createElement("div");
+    panel.id = "nimbus-panel-host";
+    panel.append(make("main", LONG));
+    document.body.append(panel);
+    const role = add("div", LONG, { role: "main" });
+
+    const landmarks = gatherLandmarks(document);
+    expect(landmarks.mains).toEqual([light, shadowMain, role]);
+    expect(landmarks.articles).toEqual([shadowArticle]);
+  });
+});
+
+describe("mainSection through shadow roots", () => {
+  test("a main inside an open root is found, with its text", () => {
+    const main = make("main", LONG);
+    addHost("x-app", main);
+    expect(mainSection(document)).toEqual({ element: main, text: LONG.trim() });
+  });
+
+  test("the richer of a light and a shadow main wins", () => {
+    add("main", LONG);
+    const shadow = make("main", `${LONG}${LONG}`);
+    addHost("x-app", shadow);
+    expect(mainSection(document)?.element).toBe(shadow);
+  });
+
+  test("two slotted mains rank in slot order, not DOM order", () => {
+    const slotA = document.createElement("slot");
+    slotA.name = "a";
+    const slotB = document.createElement("slot");
+    slotB.name = "b";
+    const shell = addHost("x-shell", slotA, slotB);
+    const second = make("main", LONG);
+    second.slot = "b";
+    const first = make("main", LONG);
+    first.slot = "a";
+    shell.append(second, first);
+    expect(gatherLandmarks(document).mains).toEqual([first, second]);
+    expect(mainSection(document)?.element).toBe(first);
+  });
+
+  test("an unassigned light main is not a candidate", () => {
+    const shell = addHost("x-shell", make("p", "no slot here"));
+    shell.append(make("main", LONG));
+    const article = add("article", LONG);
+    expect(mainSection(document)?.element).toBe(article);
+  });
+
+  test("an own host's main is ignored", () => {
+    const panel = document.createElement("div");
+    panel.id = "nimbus-panel-host";
+    panel.append(make("main", LONG));
+    document.body.append(panel);
+    const shadowPanel = document.createElement("div");
+    shadowPanel.id = "nimbus-palette-host";
+    shadowPanel.attachShadow({ mode: "open" }).append(make("main", LONG));
+    document.body.append(shadowPanel);
+    expect(mainSection(document)).toBeNull();
+  });
+
+  test("landmarks handed in are used, not gathered again", () => {
+    const main = add("main", LONG);
+    expect(mainSection(document, { mains: [], articles: [] })).toBeNull();
+    expect(mainSection(document, { mains: [main], articles: [] })?.element).toBe(main);
   });
 });
