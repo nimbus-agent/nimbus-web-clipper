@@ -364,7 +364,8 @@ async function capture(mode: string, shape?: string, opts?: unknown): Promise<Ca
  */
 interface CaptureGlobal {
   __nimbusCapture: (mode: string, shape?: string, opts?: unknown) => Promise<CaptureResult>;
-  __nimbusCaptureInFlight: Promise<CaptureResult> | undefined;
+  /** In-flight interactive article runs, keyed `readable` / `full` / `watch`. */
+  __nimbusCaptureInFlight: Map<string, Promise<CaptureResult>> | undefined;
   /** This document's last successful YouTube transcript read (`TranscriptMemory`). */
   __nimbusYoutubeLast: TranscriptMemory | undefined;
 }
@@ -372,29 +373,37 @@ interface CaptureGlobal {
 const captureGlobal = globalThis as unknown as CaptureGlobal;
 
 /**
- * One interactive article capture at a time per page: an article call that
- * arrives while one is running gets that one's result rather than starting a
- * second, which would find the first one's opened panel or switched track and "restore" the
- * wrong state. A selection never waits and touches nothing, so it neither uses
- * nor sets the slot — it must never be handed an article result. Nor does a
- * non-interactive capture (a research brief): it only reads, so it cannot
- * disturb a run, and joining one could make it wait out that run's click. The
- * slot is cleared when the run settles, either way, so a rejection cannot wedge
- * the captures after it.
+ * One identical article capture at a time per page: an interactive article call
+ * that arrives while one of the same shape is running gets that one's result
+ * rather than starting a second, which would find the first one's opened panel
+ * or switched track and "restore" the wrong state. Off a watch page the slot is
+ * keyed by shape (`readable` / `full`, an absent shape counting as readable), so
+ * a call never gets a result made in the other shape. On a watch page both
+ * shapes take the same transcript path, open and restore the same panel, and so
+ * share one slot (`watch`) whatever the shape. A selection never waits and
+ * touches nothing, so it neither uses nor sets a slot — it must never be handed
+ * an article result. Nor does a non-interactive capture (a research brief): it
+ * only reads, so it cannot disturb a run, and joining one could make it wait out
+ * that run's click. A slot is cleared, by the run that owns it only, when that
+ * run settles, either way, so a rejection cannot wedge the captures after it.
  */
 captureGlobal.__nimbusCapture = (mode, shape, opts) => {
   if (mode !== "article" || !isInteractive(opts)) {
     return capture(mode, shape, opts);
   }
-  const pending = captureGlobal.__nimbusCaptureInFlight;
+  // A previous build's value (a lone promise) is not a slot map: start afresh.
+  if (!(captureGlobal.__nimbusCaptureInFlight instanceof Map)) {
+    captureGlobal.__nimbusCaptureInFlight = new Map();
+  }
+  const inFlight = captureGlobal.__nimbusCaptureInFlight;
+  const key = isWatchPage(location) ? "watch" : shape === "full" ? "full" : "readable";
+  const pending = inFlight.get(key);
   if (pending !== undefined) {
     return pending;
   }
   const run = capture(mode, shape, opts).finally(() => {
-    if (captureGlobal.__nimbusCaptureInFlight === run) {
-      captureGlobal.__nimbusCaptureInFlight = undefined;
-    }
+    if (inFlight.get(key) === run) inFlight.delete(key);
   });
-  captureGlobal.__nimbusCaptureInFlight = run;
+  inFlight.set(key, run);
   return run;
 };

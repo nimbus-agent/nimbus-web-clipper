@@ -1223,6 +1223,14 @@ YouTube changed its markup, the fix is the `YT_SELECTORS` table in
    URL row is the second video's address (`?v=` its own id), and so is the
    Nimbus item's — never the first video's, even if YouTube left the first
    video's `<link rel=canonical>` or `og:url` in the head.
+   With the panel left **open**: clip one video, reopen its panel by hand,
+   click through to another video with the panel still showing the first
+   video's segments, and clip: the first video's text is never saved as the
+   second's (the clip waits for the second video's segments, or saves a
+   bookmark). This holds only for segments a clip has read in this tab: a panel
+   opened by hand on the first video, never clipped, and carried open to the
+   second, cannot be told apart from the second's (a stated bound) — note what
+   YouTube does to the open panel on that navigation.
 9. Open a video's transcript panel by hand, close it, then clip (with no
    earlier clip of that video in the tab): this is a stated bound — the
    segments the panel still holds were not read by a clip, so they count as

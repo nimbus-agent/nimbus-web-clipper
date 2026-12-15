@@ -223,7 +223,7 @@ describe("readTrack", () => {
   });
 
   test("non-interactive reads a showing track that has cues", async () => {
-    const seam = fake({ mode: "showing", cues: [{ text: "a" }] });
+    const seam = fake({ mode: "showing", readyState: 2, cues: [{ text: "a" }] });
     expect(await readTrack(seam, { ...opts, interactive: false })).toEqual(["a"]);
     expect(seam.mode).toBe("showing");
   });
@@ -231,5 +231,52 @@ describe("readTrack", () => {
   test("non-interactive on a hidden track with no cues yields nothing", async () => {
     const seam = fake({ mode: "hidden", cues: null });
     expect(await readTrack(seam, { ...opts, interactive: false })).toEqual([]);
+  });
+
+  test("non-interactive never reads a track still loading: a partial transcript is not one", async () => {
+    const seam = fake({ mode: "hidden", readyState: 1, cues: [{ text: "first cue only" }] });
+    expect(await readTrack(seam, { ...opts, interactive: false })).toEqual([]);
+    expect(seam.mode).toBe("hidden");
+    expect(seam.listeners).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("non-interactive on a track already in error yields nothing", async () => {
+    const seam = fake({ mode: "showing", readyState: 3, cues: [] });
+    expect(await readTrack(seam, { ...opts, interactive: false })).toEqual([]);
+  });
+
+  test("a track already in error settles at once: no 5 s wait, mode restored", async () => {
+    const seam = fake({ mode: "disabled", readyState: 3 });
+    let done = false;
+    const p = readTrack(seam, opts).then((r) => {
+      done = true;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(true);
+    expect(await p).toEqual([]);
+    expect(seam.mode).toBe("disabled");
+    expect(seam.listeners).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("an error seen between attaching and checking ends the wait at once", async () => {
+    const seam = fake({ mode: "disabled" });
+    const attach = seam.onSettled.bind(seam);
+    seam.onSettled = (cb) => {
+      const off = attach(cb);
+      seam.readyState = 3;
+      return off;
+    };
+    let done = false;
+    const p = readTrack(seam, opts).then((r) => {
+      done = true;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(done).toBe(true);
+    expect(await p).toEqual([]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

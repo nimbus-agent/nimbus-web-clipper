@@ -337,6 +337,46 @@ describe("YouTube watch page", () => {
     expect("transcript" in result).toBe(false);
   });
 
+  test("readable and full on a watch page share one run", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Shared."] });
+    const readable = getCapture()("article", "readable");
+    const full = getCapture()("article", "full");
+    expect(full).toBe(readable);
+    const [a, b] = await settle(Promise.all([readable, full]));
+
+    expect(a).toBe(b);
+    expect(a.body).toBe("Shared.");
+    expect(pg.log.filter((e) => e === "show")).toEqual(["show"]);
+  });
+
+  test("a panel left open on the previous video's segments is not this video's transcript", async () => {
+    watchPage({ panel: "none", button: true, renders: ["Video A words."] });
+    const a = await settle(getCapture()("article"));
+    expect(a.transcript).toBe("youtube");
+    window.history.pushState({}, "", "/watch?v=other");
+    // The user reopens the panel; YouTube has not replaced A's segments yet.
+    document
+      .querySelector("ytd-engagement-panel-section-list-renderer")
+      ?.setAttribute("visibility", EXPANDED);
+
+    const result = await settle(getCapture()("article"));
+    expect(result.body).not.toContain("Video A words.");
+    expect("transcript" in result).toBe(false);
+  });
+
+  test("non-interactive: an open panel on the previous video's segments is not read", async () => {
+    watchPage({ panel: "none", button: true, renders: ["Video A words."] });
+    await settle(getCapture()("article"));
+    window.history.pushState({}, "", "/watch?v=other");
+    document
+      .querySelector("ytd-engagement-panel-section-list-renderer")
+      ?.setAttribute("visibility", EXPANDED);
+
+    const result = await getCapture()("article", "readable", { interactive: false });
+    expect(result.body).toBe("https://www.youtube.com/watch?v=other");
+    expect("transcript" in result).toBe(false);
+  });
+
   test("a canonical left over from the previous video is dropped, with its page meta", async () => {
     headTag("link", { rel: "canonical", href: "https://www.youtube.com/watch?v=previous" });
     headTag("meta", { property: "og:image", content: "https://i.ytimg.com/vi/previous/x.jpg" });

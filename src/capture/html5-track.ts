@@ -4,6 +4,11 @@
 // `mode` so the browser loads it (and puts the mode back afterwards).
 
 const READY_LOADED = 2;
+/**
+ * A track in ERROR stays there: re-hiding it starts no new load, so neither
+ * `load` nor `error` fires again. It is settled, with nothing to read.
+ */
+const READY_ERROR = 3;
 
 /** A thin view over a `<track>` element and its `TextTrack`, so tests can fake loading. */
 export interface TrackSeam {
@@ -98,6 +103,10 @@ function isLoaded(seam: TrackSeam): boolean {
   return seam.readyState === READY_LOADED && seam.cues !== null;
 }
 
+function isSettled(seam: TrackSeam): boolean {
+  return isLoaded(seam) || seam.readyState === READY_ERROR;
+}
+
 function cueTexts(cues: ArrayLike<unknown> | null, clean: (raw: string) => string): string[] {
   const out: string[] = [];
   if (cues === null) return out;
@@ -120,7 +129,7 @@ function waitForSettle(seam: TrackSeam, timeoutMs: number): Promise<void> {
     };
     detach = seam.onSettled(done);
     // The state may have changed while the listeners were being attached.
-    if (isLoaded(seam)) {
+    if (isSettled(seam)) {
       done();
       return;
     }
@@ -130,14 +139,16 @@ function waitForSettle(seam: TrackSeam, timeoutMs: number): Promise<void> {
 
 export async function readTrack(seam: TrackSeam, opts: ReadTrackOptions): Promise<string[]> {
   if (!opts.interactive) {
+    // Only a fully LOADED track: one still loading holds only the cues parsed
+    // so far, and a partial transcript must not pass for the whole one.
     const visible = seam.mode === "showing" || seam.mode === "hidden";
-    return visible && seam.cues !== null ? cueTexts(seam.cues, opts.clean) : [];
+    return visible && isLoaded(seam) ? cueTexts(seam.cues, opts.clean) : [];
   }
   const remembered = seam.mode;
   const switched = remembered === "disabled";
   try {
     if (switched) seam.mode = "hidden";
-    if (!isLoaded(seam)) await waitForSettle(seam, opts.timeoutMs);
+    if (!isSettled(seam)) await waitForSettle(seam, opts.timeoutMs);
     return isLoaded(seam) ? cueTexts(seam.cues, opts.clean) : [];
   } catch {
     return [];

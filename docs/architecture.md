@@ -490,7 +490,13 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   video id (`v`) and a fingerprint of the segment texts (the first three and the
   count) — and the reader accepts the reopened panel's segments at once when the
   address bar's `v` and the texts match. Any other video's segments are still
-  stale, as is a panel whose texts differ.
+  stale, as is a panel whose texts differ. The same memory guards a panel that
+  is **already open** at the capture: when the address bar's `v` is not the
+  remembered video's and the open panel's texts match the remembered
+  fingerprint, those segments are the previous video's, so they are not read —
+  an interactive capture clicks and waits for new segments as it would for a
+  closed panel (and leaves the panel open, as it found it), a non-interactive
+  one reads nothing.
 - **A watch page's head can describe the previous video.** YouTube need not
   refresh `<link rel=canonical>` or `og:url` on an in-app navigation. When either
   names another `v` than the address bar's, the capture drops the canonical (the
@@ -501,23 +507,31 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   `{ interactive }` (default `true`). **Only research briefs pass `false`**: a
   brief reads up to 20 tabs the user is not looking at, so it never clicks,
   switches a track or waits. It reads a transcript panel that is already open and
-  a track already `showing` or `hidden` with cues. The panel's *Ask about this
+  a track already `showing` or `hidden` and fully loaded (`readyState` 2): one
+  still loading holds only the cues parsed so far, and a partial transcript must
+  not pass for the whole. The panel's *Ask about this
   page* is interactive (`panelBriefDeps.capture` overrides `briefDeps.capture`):
   the user asked from the tab they are viewing.
 - **Capture is asynchronous.** `__nimbusCapture` returns a promise, which
   `chrome.scripting.executeScript` resolves in Chrome and Firefox MV3. A video
   page can take up to 5 s per attempt; the popup keeps its clip buttons disabled
   from the click until the capture (and, with no preview, the send) settles.
-- **One interactive article capture at a time per page.** The in-flight promise lives on the
-  isolated world's global (it outlives each re-injection of `capture.js`). An
-  `article` call that arrives during one gets **the first call's result**, even if
-  it asked for the other shape: a second run would find the first one's opened
-  panel or switched track and "restore" the wrong state. Only an interactive
-  `article` call uses the slot. A non-interactive one (a research brief) neither
-  joins nor sets it: it only reads, so it cannot disturb a run, and joining one
-  would make it wait out that run's click. A `selection` never waits, never
-  touches the page and never coalesces; `runCapture` refuses a result whose
-  `mode` differs from the one it asked for.
+- **One interactive article capture per shape at a time per page.** The
+  in-flight runs live on the isolated world's global (it outlives each
+  re-injection of `capture.js`), in a `Map` keyed by shape: `readable` (an absent
+  shape counts as readable) or `full`, and `watch` on a YouTube watch page, where
+  both shapes take the same transcript path and share one run. An `article` call
+  that arrives during a run with its key gets **that run's result**: a second run
+  would find the first one's opened panel or switched track and "restore" the
+  wrong state. A call in the other shape off a watch page runs on its own, so it
+  never gets a result made in a shape it did not ask for (the panel's *Ask*,
+  readable, beside its *Save*, full page). Only an interactive `article` call
+  uses the slot. A non-interactive one (a research brief) neither joins nor sets
+  it: it only reads, so it cannot disturb a run, and joining one would make it
+  wait out that run's click. A `selection` never waits, never touches the page
+  and never coalesces; `runCapture` refuses a result whose `mode` differs from
+  the one it asked for. A run clears only its own entry when it settles; a
+  non-`Map` value left by an older build is replaced.
 - **The address after the wait.** The capture re-reads `location.href` after
   every wait. If it moved (a YouTube SPA navigation to the next video), the
   attempt is dropped and the result is the **new** page's bookmark, so
@@ -545,12 +559,16 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   YouTube markup change silently falls back to the bookmark until the table is
   updated. A video with transcripts disabled, or captions only in the player,
   gets no transcript; a cross-origin caption file served without CORS cannot be
-  read. A transcript panel the user opened and closed by hand before any clip of
+  read — the track is in ERROR (`readyState` 3), which re-hiding it does not
+  retry, so the capture treats it as settled and saves the bookmark at once
+  rather than waiting out the 5 s. A transcript panel the user opened and closed by hand before any clip of
   that video in this document holds segments nothing remembers, so they stay
-  stale: the clip waits out the 5 s and saves the bookmark. Closing the popup
+  stale: the clip waits out the 5 s and saves the bookmark. The converse: a
+  panel opened by hand on one video, never clipped, and still open after an
+  in-app navigation to the next holds segments nothing can tie to their video,
+  so the first clip there may save them as the new video's transcript. Closing the popup
   during the wait drops that clip, as closing it
-  mid-capture always has; the page-side restore still runs. Coalesced article
-  calls share the first call's shape (above).
+  mid-capture always has; the page-side restore still runs.
 
 ## Showing what leaves (Phase 1.3 / C4.2)
 

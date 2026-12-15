@@ -785,4 +785,52 @@ describe("one capture at a time", () => {
     }
     expect((await getCapture()("article")).body).toContain("local-first index");
   });
+
+  // jsdom has no innerText; the full shape reads it.
+  function withInnerText(text: string): void {
+    Object.defineProperty(document.body, "innerText", { value: text, configurable: true });
+  }
+  afterEach(() => {
+    Reflect.deleteProperty(document.body, "innerText");
+  });
+
+  test("readable and full on an ordinary page run separately, each in its own shape", async () => {
+    setArticleDocument();
+    withInnerText("Whole page text, navigation and all.");
+    const soloReadable = await getCapture()("article", "readable");
+    const soloFull = await getCapture()("article", "full");
+    expect(soloFull).not.toEqual(soloReadable);
+
+    const [readable, full] = await Promise.all([
+      getCapture()("article", "readable"),
+      getCapture()("article", "full"),
+    ]);
+    expect(readable).toEqual(soloReadable);
+    expect(full).toEqual(soloFull);
+  });
+
+  test("an absent shape shares the readable run", async () => {
+    setArticleDocument();
+    const first = getCapture()("article");
+    const second = getCapture()("article", "readable");
+    expect(second).toBe(first);
+    await first;
+  });
+
+  test("identical calls on an ordinary page share one run", async () => {
+    setArticleDocument();
+    withInnerText("Whole page text.");
+    const first = getCapture()("article", "full");
+    const second = getCapture()("article", "full");
+    expect(second).toBe(first);
+    await first;
+  });
+
+  test("a previous build's lone in-flight promise is replaced, never returned", async () => {
+    setArticleDocument();
+    const old = Promise.resolve({ stale: true });
+    (globalThis as unknown as { __nimbusCaptureInFlight: unknown }).__nimbusCaptureInFlight = old;
+    const result = await getCapture()("article");
+    expect(result.body).toContain("local-first index");
+  });
 });

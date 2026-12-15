@@ -73,6 +73,17 @@ function matchesMemory(
   );
 }
 
+/** `pieces` are what this document last read for a video other than the current one. */
+function isOtherVideos(
+  opts: { videoId?: string | null | undefined; last?: TranscriptMemory | undefined },
+  pieces: readonly string[],
+): boolean {
+  const last = opts.last;
+  return (
+    last !== undefined && last.videoId !== opts.videoId && matchesMemory(last, last.videoId, pieces)
+  );
+}
+
 export interface ReadYoutubeOptions {
   interactive: boolean;
   timeoutMs: number;
@@ -220,7 +231,9 @@ export async function readYoutubeTranscript(
   const wasOpen = isOpen(before);
   if (wasOpen) {
     const open = texts(segments(before));
-    if (open.length > 0 || !opts.interactive) return open;
+    // An open panel still holding what this document last read for ANOTHER
+    // video is that video's transcript, not this one's: not usable as it is.
+    if (open.length > 0 && !isOtherVideos(opts, open)) return open;
   }
   if (!opts.interactive) return [];
 
