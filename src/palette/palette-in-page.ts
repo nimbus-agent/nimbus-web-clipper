@@ -14,6 +14,7 @@ import { headerFrom, laneInputsFrom, withPick } from "../panel/header-state.ts";
 import { laneContextFrom, resourceStateFrom, termStateFrom } from "../panel/lane-input.ts";
 import type { ExtensionRequest } from "../shared/messages.ts";
 import {
+  PALETTE_HOST_ID,
   PANEL_HOST_ID,
   PANEL_STATE_HOOK,
   type PaletteInit,
@@ -35,7 +36,7 @@ import {
   reducePalette,
 } from "./palette-view.ts";
 
-const HOST_ID = "nimbus-palette-host";
+const HOST_ID = PALETTE_HOST_ID;
 const LISTBOX_ID = "nimbus-palette-list";
 /** Same cadence as the panel's and the cue's: an SPA navigation fires no load
  *  event, and a palette offering lanes for the page you just left is wrong. */

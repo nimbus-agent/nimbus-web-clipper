@@ -56,7 +56,7 @@ function clobberedForm(): { form: HTMLFormElement; input: HTMLInputElement } {
 describe("on an ordinary element", () => {
   test("each reader returns the element's own value", () => {
     const div = document.createElement("div");
-    div.id = "nimbus-panel-host";
+    div.id = "nimbus-related-host";
     div.setAttribute("role", "main");
     div.append("hello");
     document.body.append(div);
@@ -82,6 +82,24 @@ describe("on an ordinary element", () => {
       expect(innerTextOf(document.createElement("p"))).toBeUndefined();
     } finally {
       if (desc !== undefined) Object.defineProperty(HTMLElement.prototype, "innerText", desc);
+    }
+  });
+
+  test("only the extension's own host ids are own hosts", () => {
+    for (const id of [
+      "nimbus-related-host",
+      "nimbus-toast-host",
+      "nimbus-cue-host",
+      "nimbus-palette-host",
+    ]) {
+      const host = document.createElement("div");
+      host.id = id;
+      expect(isOwnHost(host)).toBe(true);
+    }
+    for (const id of ["nimbus-app", "nimbus-notes", "nimbus-", "nimbus-related-host2"]) {
+      const div = document.createElement("div");
+      div.id = id;
+      expect(isOwnHost(div)).toBe(false);
     }
   });
 

@@ -62,7 +62,7 @@ added lookup.
 - **No slower common case.** Finding no shadow host costs one tree walk, and then the text
   is `innerText` as today.
 - **No other extension's UI, and none of ours.** No closed root is read. The extension's
-  own hosts (ids starting `nimbus-`: panel, toast, cue, palette) are never read and never
+  own hosts (the four ids it mints: panel, toast, cue, palette) are never read and never
   observed, even if a page re-parents one into the body.
 - **No page change.** Nothing is attached, opened, clicked or written.
 
@@ -75,13 +75,20 @@ added lookup.
   prototype getters, in one module (`src/capture/dom-read.ts`): `Element.prototype`'s
   `shadowRoot` getter (the result kept only if it is a `ShadowRoot`), `getAttribute`,
   `localName`, `matches`; `Node.prototype`'s `childNodes` and `parentNode` getters;
-  `HTMLSlotElement.prototype.assignedNodes`; `HTMLElement.prototype`'s `innerText` getter.
+  `HTMLSlotElement.prototype.assignedNodes`; `HTMLElement.prototype`'s `innerText` getter;
+  `Element.prototype.getBoundingClientRect`; `Document.prototype`'s `defaultView`,
+  `documentElement` and `body` getters (a `Document` has named properties too: an
+  `<img name="defaultView">` replaces `document.defaultView`).
   The existing `isRendered` fallback loop (`node.parentElement`) is moved onto these too: on
   such a form it loops forever today.
 - **Shadow root of an element:** the open root from the safe `shadowRoot` getter, or
   `null`. Closed roots are never looked up.
-- **Own host:** an element whose `id` attribute starts `nimbus-`. An own host, and
-  everything in it, light or shadow, contributes nothing and is never observed.
+- **Own host:** an element whose `id` attribute is exactly one of the four the extension
+  mints — `nimbus-related-host` (panel), `nimbus-toast-host`, `nimbus-cue-host`,
+  `nimbus-palette-host` (`OWN_HOST_IDS` in `src/shared/panel-host.ts`). An own host, and
+  everything in it, light or shadow, contributes nothing and is never observed. A page's
+  own element whose id merely starts `nimbus-` (Nimbus Note, a theme) is the page's: a
+  prefix rule would erase it, on pages with no shadow DOM too.
 - **Slot:** a `<slot>` whose root node is a `ShadowRoot`. A `<slot>` in the light DOM is
   an ordinary element.
 - **Composed children** of a node, the rendered (flat-tree) order:
@@ -111,17 +118,24 @@ gathered.
   or a re-parented own host): the start element's `innerText` when it is a string, as
   today, else `""`.
 - **Otherwise** the rendered text is assembled from pieces, walking composed children:
-  - **a joint** contributes nothing when its computed `display` is `none`; otherwise it
-    contributes its composed children's pieces, in order. A joint is never tested with
-    `checkVisibility`: a slot and a `display: contents` element have no box, and
-    `checkVisibility()` is `false` for both (verified 2026-12-15 in Chromium and Firefox),
-    while what they place is rendered;
-  - **an `HTMLElement` that is not a joint:** its `innerText` when it is rendered
-    (`isRendered`) and the value is a string, else nothing;
+  - **a container** — a joint, or any element whose computed `display` is `contents` —
+    contributes its composed children's pieces, in order. A **boxless** container (a slot,
+    or a `display: contents` element) contributes nothing only when its computed `display`
+    is `none`: it has no box, and `checkVisibility()` is `false` for both (verified
+    2026-12-15 in Chromium and Firefox) while what they place is rendered. Any other
+    container has a box and must be rendered (`isRendered`, so `checkVisibility` when the
+    browser has it: a closed `<details>`, a `content-visibility: hidden` subtree, a
+    `visibility: hidden` host drop out). The start element, when it is a joint, follows the
+    same rule, with `display: none` tested on it and every composed ancestor for a boxless
+    one;
+  - **an `HTMLElement` that is not a container:** its `innerText` when it is rendered
+    (`isRendered`) and the value is a string, else nothing; a rendered `<br>` is a line
+    break (its `innerText` is empty);
   - **any other element that is not a joint** (an `svg`, a `math`): its `textContent`,
     whitespace collapsed, when `checkVisibility` says it is rendered, else nothing;
-  - **a text node** among a joint's composed children: its data, each run of ASCII
-    whitespace collapsed to one space, unless the joint's computed `white-space` is `pre`,
+  - **a text node** among a container's composed children: nothing when the container's
+    computed `visibility` is not `visible`; else its data, each run of ASCII whitespace
+    collapsed to one space, unless the container's computed `white-space` is `pre`,
     `pre-wrap`, `pre-line` or `break-spaces`;
   - `script`, `style`, `template`, `noscript` and own hosts: nothing.
 
@@ -130,7 +144,8 @@ gathered.
   `inline-grid`, `inline-table`, `contents`, `ruby`); an inline piece is joined as is. With
   no `defaultView` every element counts as a block. The whole goes through the existing
   normaliser and the cap, once. Words and their order match the rendered page; the exact
-  whitespace at a joint is an approximation of `innerText`'s.
+  whitespace at a joint is an approximation of `innerText`'s. The assembly runs on an
+  explicit stack, not recursion: a page can nest deeper than the call stack.
 - `isRendered`'s fallback (a browser without `checkVisibility`, and jsdom) walks composed
   parents, so a `display: none` host hides its shadow content there too.
 
@@ -229,11 +244,16 @@ drops shadow DOM from its list. CHANGELOG `[Unreleased]` › Added.
 - Whitespace where a shadow root meets its host's light content is approximated.
 - A shadow root attached during the settle wait to an element that was already in the page
   is not watched.
-- An element with a closed root looks like an ordinary element to a script, so text nodes
-  directly in its light DOM that its closed root never renders can be read when a joint
-  sits beside them (a page's own text, never the closed root's).
-- A `visibility: visible` descendant of a `visibility: hidden` joint is kept, as `innerText`
-  keeps it.
+- An element with a closed root looks like an ordinary element to a script, so when one of
+  its light children is a joint, the text nodes directly in its light DOM are read even if
+  its closed root never renders them (a page's own text, never the closed root's). Its
+  light child elements are each tested with `checkVisibility`, which is `false` for one the
+  closed root does not slot, so those drop out.
+- A `visibility: visible` descendant of a `visibility: hidden` slot or `display: contents`
+  element is kept, as `innerText` keeps it; under a `visibility: hidden` joint that has a
+  box it is dropped with the joint, where `innerText` would keep it.
+- A shadow host whose `:host` is `display: contents` (a common Lit / Stencil idiom) has a
+  zero box, so it is never the main section; its content is still in the page text.
 
 ## Review log
 
@@ -246,3 +266,8 @@ drops shadow DOM from its list. CHANGELOG `[Unreleased]` › Added.
   text-node whitespace; composed-parent fallback; one-pass joint set; one composed walk for
   main-section candidates, shared by `pick()`; one observer with an observed-root set; the
   closed-host light-text and hidden-joint bounds stated.
+- 2026-12-15, whole-branch review: 3 Important taken. Own hosts are the four minted ids,
+  not the `nimbus-` prefix; a non-joint `display: contents` element is a container; only
+  boxless containers skip `checkVisibility`, and a container's text nodes need `visibility:
+  visible`. Minors taken: `Document` and `getBoundingClientRect` reads through the
+  prototype, `<br>` as a line break, an iterative assembly.

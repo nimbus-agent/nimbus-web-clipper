@@ -1,9 +1,11 @@
 // src/capture/settle.ts
 // Lets a still-rendering page finish before a thin first read is judged: resolves
 // once the body has been quiet for `quietMs`, or `maxMs` after the start. Watches
-// with a MutationObserver; our own `nimbus-` UI hosts never count as page change.
+// with a MutationObserver; the extension's own UI hosts (`OWN_HOST_IDS`) never
+// count as page change.
 
 import {
+  bodyOf,
   composedChildrenOf,
   composedParent,
   isOwnHost,
@@ -30,7 +32,7 @@ function elementOf(node: Node): Element | null {
 }
 
 /**
- * True when the node sits inside one of the extension's own `nimbus-` hosts,
+ * True when the node sits inside one of the extension's own hosts (`OWN_HOST_IDS`),
  * across shadow roots. Matched on the `id` attribute and walked through
  * prototype reads (`dom-read.ts`), never the `id` / `parentElement` properties:
  * on a `<form>` a control named `id` or `parentElement` replaces them, and the
@@ -77,7 +79,7 @@ function watchRoots(start: Node, observer: MutationObserver, observed: Set<Shado
  * element already in the page is not seen; `maxMs` bounds that miss.
  */
 export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void> {
-  const body = doc.body;
+  const body = bodyOf(doc);
   if (body === null) return Promise.resolve();
   return new Promise<void>((resolve) => {
     let quietTimer: ReturnType<typeof setTimeout> | undefined;

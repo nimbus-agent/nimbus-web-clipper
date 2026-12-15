@@ -7,9 +7,10 @@ import "../../src/capture/capture-in-page.ts";
 import { readFullPageText } from "../../src/capture/full-page.ts";
 import { SETTLE_MAX_MS, SETTLE_QUIET_MS } from "../../src/capture/settle.ts";
 import type { CaptureResult } from "../../src/shared/types.ts";
-import { installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
+import { installBoxes, installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
 
 const inner = installInnerText();
+const boxes = installBoxes();
 
 type CaptureFn = (
   mode: string,
@@ -129,6 +130,7 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   inner.clear();
+  boxes.clear();
 });
 
 /** Over `THIN_CHARS` once whitespace is collapsed: enough to count as real text. */
@@ -145,7 +147,7 @@ function stubInnerText(el: HTMLElement, value: string): void {
 function addMainSection(text: string, tag = "main"): HTMLElement {
   const el = document.createElement(tag);
   el.textContent = "Short.";
-  el.getBoundingClientRect = () => ({ width: 800, height: 600 }) as DOMRect;
+  boxes.setBox(el, 800, 600);
   stubInnerText(el, text);
   document.body.append(el);
   return el;
@@ -1141,7 +1143,7 @@ describe("hard pages: the readerable gate", () => {
     document.body.innerHTML = `<header>${shortParagraphs(8)}</header><main>Loading…</main>`;
     const main = document.querySelector("main");
     if (!(main instanceof HTMLElement)) throw new Error("fixture: no <main>");
-    main.getBoundingClientRect = () => ({ width: 800, height: 600 }) as DOMRect;
+    boxes.setBox(main, 800, 600);
     expect(readabilityLength()).toBeGreaterThanOrEqual(500);
     const pending = getCapture()("article");
     stubInnerText(main, LONG_TEXT);
@@ -1192,7 +1194,7 @@ describe("hard pages: the readerable gate", () => {
   function shadowMain(markup: string): HTMLElement {
     const main = document.createElement("main");
     main.textContent = markup;
-    main.getBoundingClientRect = () => ({ width: 800, height: 600 }) as DOMRect;
+    boxes.setBox(main, 800, 600);
     return main;
   }
 

@@ -3,21 +3,19 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { isRendered, readVisibleText } from "../../src/capture/full-page.ts";
 import { gatherLandmarks, mainSection } from "../../src/capture/main-section.ts";
-import { installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
+import { installBoxes, installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
 
 const LONG = "word ".repeat(60);
 
 const inner = installInnerText();
+const boxes = installBoxes();
 
 function setText(el: Element, text: string): void {
   inner.setInnerText(el, text);
 }
 
 function setBox(el: Element, width = 100, height = 100): void {
-  Object.defineProperty(el, "getBoundingClientRect", {
-    value: () => ({ width, height, top: 0, left: 0, right: width, bottom: height, x: 0, y: 0 }),
-    configurable: true,
-  });
+  boxes.setBox(el, width, height);
 }
 
 /** An element with visible text and a layout box, appended to the body. */
@@ -34,6 +32,7 @@ function add(tag: string, text: string, attrs: Record<string, string> = {}): HTM
 
 afterEach(() => {
   inner.clear();
+  boxes.clear();
   document.body.replaceChildren();
 });
 
@@ -219,7 +218,7 @@ describe("gatherLandmarks", () => {
     const shadowArticle = make("article", LONG);
     addHost("x-app", shadowMain, shadowArticle);
     const panel = document.createElement("div");
-    panel.id = "nimbus-panel-host";
+    panel.id = "nimbus-related-host";
     panel.append(make("main", LONG));
     document.body.append(panel);
     const role = add("div", LONG, { role: "main" });
@@ -268,7 +267,7 @@ describe("mainSection through shadow roots", () => {
 
   test("an own host's main is ignored", () => {
     const panel = document.createElement("div");
-    panel.id = "nimbus-panel-host";
+    panel.id = "nimbus-related-host";
     panel.append(make("main", LONG));
     document.body.append(panel);
     const shadowPanel = document.createElement("div");
@@ -282,5 +281,31 @@ describe("mainSection through shadow roots", () => {
     const main = add("main", LONG);
     expect(mainSection(document, { mains: [], articles: [] })).toBeNull();
     expect(mainSection(document, { mains: [main], articles: [] })?.element).toBe(main);
+  });
+});
+
+describe("review fixes", () => {
+  test("a main whose id starts nimbus- is a candidate", () => {
+    const main = add("main", LONG, { id: "nimbus-main" });
+    expect(mainSection(document)?.element).toBe(main);
+  });
+
+  test("a form role=main whose getBoundingClientRect a control clobbers is still measured", () => {
+    const form = add("form", LONG, { role: "main" });
+    const input = document.createElement("input");
+    form.append(input);
+    Object.defineProperty(form, "getBoundingClientRect", { get: () => input, configurable: true });
+    expect(mainSection(document)?.element).toBe(form);
+  });
+
+  test("a document whose documentElement an element clobbers: the walk starts at <html>", () => {
+    const main = add("main", LONG);
+    const img = document.createElement("img");
+    Object.defineProperty(document, "documentElement", { get: () => img, configurable: true });
+    try {
+      expect(gatherLandmarks(document).mains).toEqual([main]);
+    } finally {
+      Reflect.deleteProperty(document, "documentElement");
+    }
   });
 });

@@ -13,6 +13,7 @@ import {
   isSlot,
   localNameOf,
   openShadowRoot,
+  styleOf,
   textContentOf,
 } from "./dom-read.ts";
 
@@ -74,39 +75,41 @@ export function findJoints(start: Element): ReadonlySet<Element> {
   return joints;
 }
 
-/** The element's computed style, or `null` with no `defaultView`. */
-function styleOf(el: Element, doc: Document): CSSStyleDeclaration | null {
-  return doc.defaultView?.getComputedStyle(el) ?? null;
+/** What a container's text nodes need to know about it. */
+interface TextContext {
+  /** Its `white-space` keeps newlines and runs of spaces. */
+  readonly keepSpace: boolean;
+  /** Its computed `visibility` is `visible`: its own text nodes render. */
+  readonly visible: boolean;
 }
 
-/** A text node's data, each run of ASCII whitespace one space unless its joint keeps it. */
-function textPiece(text: Text, keepSpace: boolean): string {
-  return keepSpace ? text.data : text.data.replace(/[\t\n\f\r ]+/g, " ");
+/** One step of the assembly: a node to read, or a container to close. */
+type Step =
+  | { readonly kind: "node"; readonly node: Node; readonly parent: TextContext }
+  | { readonly kind: "close"; readonly at: number; readonly block: boolean };
+
+/**
+ * Has no box of its own, so `checkVisibility()` is `false` while what it places
+ * renders (a slot, a `display: contents` element): only `display: none` hides it.
+ */
+function isBoxless(el: Element, display: string | undefined): boolean {
+  return display === "contents" || isSlot(el);
 }
 
-/** The text an element contributes, before its own separators. */
-function bareText(el: Element, joints: ReadonlySet<Element>, doc: Document): string {
-  if (isOwnHost(el) || isSkipped(el)) {
-    return "";
-  }
-  if (joints.has(el)) {
-    const style = styleOf(el, doc);
-    if (style?.display === "none") {
-      return "";
-    }
-    const keepSpace = style !== null && PRE_LIKE.has(style.whiteSpace);
-    let out = "";
-    for (const child of composedChildrenOf(el)) {
-      if (child instanceof Element) {
-        out += piece(child, joints, doc);
-      } else if (child instanceof Text) {
-        out += textPiece(child, keepSpace);
-      }
-    }
-    return out;
-  }
-  if (!isRendered(doc, el)) {
-    return "";
+function isBlock(display: string | undefined): boolean {
+  return display === undefined || !INLINE_LEVEL.has(display);
+}
+
+/** A text node's data, each run of ASCII whitespace one space unless its container keeps it. */
+function textPiece(text: Text, parent: TextContext): string {
+  if (!parent.visible) return "";
+  return parent.keepSpace ? text.data : text.data.replace(/[\t\n\f\r ]+/g, " ");
+}
+
+/** A leaf element's text: not a joint, not boxless, already known rendered. */
+function leafText(el: Element): string {
+  if (localNameOf(el) === "br") {
+    return "\n";
   }
   if (el instanceof HTMLElement) {
     const text = innerTextOf(el);
@@ -115,24 +118,82 @@ function bareText(el: Element, joints: ReadonlySet<Element>, doc: Document): str
   return textContentOf(el).replace(/\s+/g, " ");
 }
 
-/** An element's piece: its text, set off by a newline before and after unless inline-level. */
-function piece(el: Element, joints: ReadonlySet<Element>, doc: Document): string {
-  const text = bareText(el, joints, doc);
-  if (text === "") {
-    return "";
-  }
-  const display = styleOf(el, doc)?.display;
-  return display !== undefined && INLINE_LEVEL.has(display) ? text : `\n${text}\n`;
-}
-
 /**
  * The rendered text under `start`, a joint, assembled piece by piece: raw, not
  * yet normalised or capped. The caller decides whether `start` is rendered.
+ *
+ * - A joint, or any `display: contents` element, is a container: it contributes
+ *   its composed children's pieces in order. A slot or a `display: contents`
+ *   element has no box, so only `display: none` drops it; any other container
+ *   must be rendered (`isRendered`: `checkVisibility` when the browser has it,
+ *   so a closed `<details>` or a `content-visibility: hidden` subtree drops out).
+ * - Any other element is a leaf: its `innerText` when rendered (an `svg` /
+ *   `math`, its text content, whitespace collapsed; a `<br>`, a line break).
+ * - A text node among a container's children: its data, whitespace collapsed
+ *   unless the container's `white-space` keeps it, and nothing when the
+ *   container's `visibility` is not `visible`.
+ * - `script`, `style`, `template`, `noscript` and own hosts: nothing.
+ *
+ * A piece that is not empty and not inline-level is set off by a newline before
+ * and after. Iterative, with an explicit stack: a page can nest deeper than the
+ * call stack.
  */
 export function composedRawText(
   start: Element,
   joints: ReadonlySet<Element>,
   doc: Document,
 ): string {
-  return piece(start, joints, doc);
+  const out: string[] = [];
+  const root: TextContext = { keepSpace: false, visible: true };
+  const steps: Step[] = [{ kind: "node", node: start, parent: root }];
+  for (let step = steps.pop(); step !== undefined; step = steps.pop()) {
+    if (step.kind === "close") {
+      // A container's placeholder becomes its leading separator only when
+      // something non-empty followed it.
+      if (step.block && out.length > step.at + 1) {
+        out[step.at] = "\n";
+        out.push("\n");
+      }
+      continue;
+    }
+    const { node, parent } = step;
+    if (node instanceof Text) {
+      const text = textPiece(node, parent);
+      if (text !== "") out.push(text);
+      continue;
+    }
+    if (!(node instanceof Element) || isOwnHost(node) || isSkipped(node)) {
+      continue;
+    }
+    const style = styleOf(node, doc);
+    const display = style?.display;
+    if (display === "none") {
+      continue;
+    }
+    const boxless = isBoxless(node, display);
+    if (joints.has(node) || display === "contents") {
+      if (!boxless && !isRendered(doc, node)) {
+        continue;
+      }
+      const context: TextContext = {
+        keepSpace: style !== null && PRE_LIKE.has(style.whiteSpace),
+        visible: style === null || style.visibility === "visible",
+      };
+      out.push("");
+      steps.push({ kind: "close", at: out.length - 1, block: isBlock(display) });
+      const children = composedChildrenOf(node);
+      for (let i = children.length - 1; i >= 0; i--) {
+        const child = children[i];
+        if (child !== undefined) steps.push({ kind: "node", node: child, parent: context });
+      }
+      continue;
+    }
+    if (!isRendered(doc, node)) {
+      continue;
+    }
+    const text = leafText(node);
+    if (text === "") continue;
+    out.push(text === "\n" || !isBlock(display) ? text : `\n${text}\n`);
+  }
+  return out.join("");
 }

@@ -17,6 +17,7 @@ afterEach(() => {
   inner.clear();
   document.body.replaceChildren();
   document.body.removeAttribute("style");
+  document.body.removeAttribute("id");
 });
 
 /** An element whose stubbed `innerText` (and text content) is `text`. */
@@ -101,7 +102,7 @@ describe("open shadow roots", () => {
 describe("own hosts", () => {
   test("a re-parented light own host on a page with no shadow roots is excluded", () => {
     const panel = document.createElement("div");
-    panel.id = "nimbus-panel-host";
+    panel.id = "nimbus-related-host";
     panel.append(leaf("p", "PANEL"));
     document.body.append(leaf("p", "page"), panel);
     expect(findJoints(document.body).has(document.body)).toBe(true);
@@ -117,7 +118,7 @@ describe("own hosts", () => {
 
   test("an own host as the start element reads as empty", () => {
     const panel = leaf("div", "PANEL");
-    panel.id = "nimbus-panel-host";
+    panel.id = "nimbus-related-host";
     document.body.append(panel);
     expect(readVisibleText(panel, document)).toBe("");
   });
@@ -298,5 +299,133 @@ describe("hostile DOM", () => {
     document.body.append(leaf("p", "page"), form);
     expect(findJoints(document.body).has(form)).toBe(true);
     expect(bodyText()).toBe("page\n\nFIELD");
+  });
+});
+
+describe("review fixes", () => {
+  test("a display:contents wrapper with no joint inside, beside a host, is kept though checkVisibility is false", () => {
+    const stub = installCheckVisibility();
+    try {
+      const wrapper = document.createElement("div");
+      wrapper.style.display = "contents";
+      wrapper.append(leaf("p", "WRAPPED"), " loose ");
+      stub.setVisible(wrapper, false);
+      document.body.append(wrapper, host("x-time", leaf("span", "shadow")));
+      expect(findJoints(document.body).has(wrapper)).toBe(false);
+      expect(bodyText()).toBe("WRAPPED\nloose shadow");
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("a display:none non-joint display:contents ancestor still hides", () => {
+    const wrap = document.createElement("div");
+    wrap.style.display = "none";
+    const contents = document.createElement("div");
+    contents.style.display = "contents";
+    contents.append(leaf("p", "SECRET"));
+    wrap.append(contents);
+    document.body.append(wrap, host("x-a", leaf("p", "shown")));
+    expect(bodyText()).toBe("shown");
+  });
+
+  test("a page element whose id merely starts nimbus- is the page's: the fast path, as before", () => {
+    document.body.id = "nimbus-app";
+    const notes = leaf("div", "note text");
+    notes.id = "nimbus-notes";
+    document.body.append(notes);
+    expect(findJoints(document.body).size).toBe(0);
+    expect(bodyText()).toBe(SENTINEL);
+  });
+
+  test("a nimbus- page element beside a host is read", () => {
+    const notes = leaf("div", "NOTES");
+    notes.id = "nimbus-note-content";
+    document.body.append(notes, host("x-a", leaf("p", "shadow")));
+    expect(bodyText()).toBe("NOTES\n\nshadow");
+  });
+
+  test("a closed <details> holding a host: nothing of it is read", () => {
+    const stub = installCheckVisibility();
+    try {
+      const details = document.createElement("details");
+      details.append("LOOSE TEXT ", host("x-a", "ROOT TEXT"));
+      stub.setVisible(details, false);
+      document.body.append(leaf("p", "shown"), details);
+      expect(bodyText()).toBe("shown");
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("a content-visibility:hidden host (checkVisibility false) is not read", () => {
+    const stub = installCheckVisibility();
+    try {
+      const hidden = host("x-a", leaf("p", "SKIPPED"));
+      stub.setVisible(hidden, false);
+      document.body.append(leaf("p", "shown"), hidden);
+      expect(bodyText()).toBe("shown");
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("a slot whose visibility is hidden: its placed text nodes are skipped", () => {
+    const slot = document.createElement("slot");
+    slot.style.visibility = "hidden";
+    const card = host("x-card", leaf("p", "shadow"), slot);
+    card.append("HIDDEN TEXT");
+    document.body.append(card);
+    expect(bodyText()).toBe("shadow");
+  });
+
+  test("a closed host's unslotted open-host child (checkVisibility false) is not read", () => {
+    const stub = installCheckVisibility();
+    try {
+      const closed = document.createElement("x-closed");
+      closed.attachShadow({ mode: "closed" });
+      const unslotted = host("x-open", leaf("p", "UNSLOTTED"));
+      stub.setVisible(unslotted, false);
+      closed.append(unslotted);
+      document.body.append(leaf("p", "shown"), closed);
+      expect(bodyText()).toBe("shown");
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("a <br> under a joint is a line break", () => {
+    document.body.append(host("x-a", "line one", document.createElement("br"), "line two"));
+    expect(bodyText()).toBe("line one\nline two");
+  });
+
+  test("a 10,000-deep nesting with a host at the bottom does not throw", () => {
+    const stub = installCheckVisibility();
+    try {
+      let bottom: HTMLElement = document.createElement("div");
+      const top = bottom;
+      for (let i = 0; i < 10_000; i++) {
+        const next = document.createElement("span");
+        bottom.append(next);
+        bottom = next;
+      }
+      bottom.append(host("x-deep", "DEEP"));
+      document.body.append(top);
+      expect(bodyText()).toBe("DEEP");
+    } finally {
+      stub.restore();
+    }
+    // jsdom alone takes seconds to connect a tree this deep.
+  }, 60_000);
+
+  test("a document whose defaultView an element clobbers: still read", () => {
+    const img = document.createElement("img");
+    Object.defineProperty(document, "defaultView", { get: () => img, configurable: true });
+    try {
+      document.body.append(host("x-a", leaf("p", "shadow")));
+      expect(bodyText()).toBe("shadow");
+    } finally {
+      Reflect.deleteProperty(document, "defaultView");
+    }
   });
 });

@@ -9,6 +9,8 @@
 // pure parts are tested under node, where there is no DOM, and a browser (or a
 // test) may add `innerText` / `checkVisibility` after the module loads.
 //
+import { OWN_HOST_IDS } from "../shared/panel-host.ts";
+
 // Open shadow roots only. A closed root is never looked up — see
 // docs/architecture.md § Hard pages.
 
@@ -55,9 +57,40 @@ export function matchesSelector(el: Element, selector: string): boolean {
   return Element.prototype.matches.call(el, selector);
 }
 
-/** One of the extension's own UI hosts (panel, toast, cue, palette): an `id` starting `nimbus-`. */
+/**
+ * One of the extension's own UI hosts (panel, toast, cue, palette): an `id` in
+ * `OWN_HOST_IDS`, exactly. A page's own element whose id merely starts `nimbus-`
+ * is the page's.
+ */
 export function isOwnHost(el: Element): boolean {
-  return attr(el, "id")?.startsWith("nimbus-") === true;
+  const id = attr(el, "id");
+  return id !== null && OWN_HOST_IDS.has(id);
+}
+
+/** The document's window; `null` with none. On a `Document`, `<img name="defaultView">` replaces the property. */
+export function defaultViewOf(doc: Document): Window | null {
+  const view = viaGetter(Document.prototype, "defaultView", doc);
+  return view instanceof Window ? view : null;
+}
+
+export function documentElementOf(doc: Document): Element | null {
+  const el = viaGetter(Document.prototype, "documentElement", doc);
+  return el instanceof Element ? el : null;
+}
+
+export function bodyOf(doc: Document): HTMLElement | null {
+  const body = viaGetter(Document.prototype, "body", doc);
+  return body instanceof HTMLElement ? body : null;
+}
+
+/** The element's box, through the prototype: a `<form>` control can replace the method. */
+export function boxOf(el: Element): DOMRect {
+  return Element.prototype.getBoundingClientRect.call(el);
+}
+
+/** The element's computed style, or `null` with no window. */
+export function styleOf(el: Element, doc: Document): CSSStyleDeclaration | null {
+  return defaultViewOf(doc)?.getComputedStyle(el) ?? null;
 }
 
 /** A `<slot>` inside a shadow root; one in the light DOM is an ordinary element. */
@@ -123,7 +156,7 @@ export function isRendered(doc: Document, el: Element): boolean {
   if (visible !== undefined) {
     return visible;
   }
-  const view = doc.defaultView;
+  const view = defaultViewOf(doc);
   if (view === null) {
     return true;
   }

@@ -6,12 +6,12 @@
 // only ever reuse a host THIS module created. Anything else found there is
 // removed and replaced.
 import { sendMessage } from "../browser/runtime.ts";
+import { CUE_HOST_ID, PANEL_HOST_ID } from "../shared/panel-host.ts";
 import type { CueState } from "../shared/types.ts";
 import { renderCue } from "./cue-view.ts";
 
-const HOST_ID = "nimbus-cue-host";
-/** The panel's own host. If it is mounted, the cue has nothing to add. */
-const PANEL_HOST_ID = "nimbus-related-host";
+const HOST_ID = CUE_HOST_ID;
+// The panel's own host (PANEL_HOST_ID): if it is mounted, the cue has nothing to add.
 /** How often the mounted cue checks whether the tab moved on. Matches the
  *  panel's NAV_CHECK_MS: SPA navigations fire no load event, and a cue left
  *  naming the page you just left is the defect the panel-page-context slice

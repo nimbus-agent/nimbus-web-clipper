@@ -712,28 +712,35 @@ no special rule to one.
   - **Composed walk.** A host's children are its open root's (its light children
     render only where a slot places them); a `<slot>` in a shadow root contributes
     `assignedNodes({ flatten: true })`, which is its fallback content when nothing
-    is assigned; anything else, its child nodes. The extension's own hosts (ids
-    starting `nimbus-`) are skipped, light or shadow, even when a page re-parents
-    one into the body.
+    is assigned; anything else, its child nodes. The extension's own hosts — the
+    four ids it mints, `OWN_HOST_IDS` in `src/shared/panel-host.ts`, exactly, not
+    a `nimbus-` prefix (a page's own `nimbus-app` is the page's) — are skipped,
+    light or shadow, even when a page re-parents one into the body.
   - **Joints.** A shadow host, a slot, an own host, or an element with a joint
     among its composed children — found in one bottom-up pass. With no joint at
     the start element (every page without web components) the text is its
-    `innerText`, as before. Otherwise it is assembled piece by piece: a joint
-    contributes its composed children unless its computed `display` is `none`
-    (never `checkVisibility`, which is `false` for a slot and a
-    `display: contents` wrapper whose content is rendered); any other HTML
-    element its `innerText` when rendered; an `svg` / `math` its text content,
-    whitespace collapsed, when rendered; a text node among a joint's children its
-    data, whitespace collapsed unless the joint's `white-space` keeps it;
-    `script`, `style`, `template`, `noscript` nothing. A piece that is not
-    inline-level is set off by a newline before and after; the whole goes through
-    the normaliser and the cap once.
+    `innerText`, as before. Otherwise it is assembled piece by piece, on an
+    explicit stack: a container — a joint, or any `display: contents` element —
+    contributes its composed children. A slot or a `display: contents` element
+    has no box and `checkVisibility()` is `false` for it while its content
+    renders, so only `display: none` drops it; any other container must be
+    rendered (`checkVisibility`, so a closed `<details>` or a
+    `content-visibility: hidden` subtree drops out). Any other HTML element
+    contributes its `innerText` when rendered (a `<br>`, a line break); an
+    `svg` / `math` its text content, whitespace collapsed, when rendered; a text
+    node among a container's children its data, whitespace collapsed unless the
+    container's `white-space` keeps it, and nothing when the container's
+    `visibility` is not `visible`; `script`, `style`, `template`, `noscript`
+    nothing. A piece that is not inline-level is set off by a newline before and
+    after; the whole goes through the normaliser and the cap once.
   - **Prototype-safe reads.** On a `<form>`, a control named `id`,
     `parentElement`, `shadowRoot`, `childNodes` or `innerText` replaces that
     property. Every read the walk makes goes through the prototype getters in
-    `dom-read.ts`, and `isRendered`'s fallback walks composed parents (across a
-    shadow root to its host) the same way — it used to loop forever on such a
-    form.
+    `dom-read.ts` (with the `Document`'s `defaultView`, `documentElement` and
+    `body`, which named elements can replace too, and a main candidate's
+    `getBoundingClientRect`), and `isRendered`'s fallback walks composed parents
+    (across a shadow root to its host) the same way — it used to loop forever on
+    such a form.
 - **Settling.** A `MutationObserver` on `document.body` (`childList`, `subtree`,
   `characterData`; no body → no wait). A mutation inside a shadow root is not
   delivered to an observer on the light tree, so the **same observer** also
@@ -742,7 +749,7 @@ no special rule to one.
   added own host is not walked); each root is observed once. Settled = no mutation for **500 ms**
   (`SETTLE_QUIET_MS`); the wait gives up at **3,000 ms** (`SETTLE_MAX_MS`) and the
   capture reads whatever is there. Records that only touch the extension's own
-  hosts (ids starting `nimbus-`: panel, toast, cue, palette) are ignored — those
+  hosts (the four ids in `OWN_HOST_IDS`: panel, toast, cue, palette) are ignored — those
   mount on `documentElement`, outside `body`, so the filter guards one a page
   re-parents. The observer is disconnected — the body and every root with it —
   and both timers cleared on every exit.
@@ -787,9 +794,12 @@ no special rule to one.
   approximated; a shadow root attached during the settle wait to an element
   already in the page is not watched; text nodes directly in the light DOM of an
   element with a closed root, beside a joint, can be read though the closed root
-  does not render them (the page's own text, never the closed root's); and a
-  `visibility: visible` descendant of a `visibility: hidden` joint is kept, as
-  `innerText` keeps it. A page
+  does not render them (the page's own text, never the closed root's; its light
+  child elements are tested with `checkVisibility` and drop out when unslotted);
+  a `visibility: visible` descendant of a `visibility: hidden` joint that has a
+  box is dropped, where `innerText` keeps it; and a shadow host whose `:host` is
+  `display: contents` has a zero box, so it is never the main section (its
+  content is still in the page text). A page
   that never stops changing (a clock, a ticker) costs the full 3 s, once; a thin
   page with a caption track up to 8 s (3 s settle + 5 s track wait). A page that
   is idle while it fetches — no DOM change for 500 ms, or content revealed by

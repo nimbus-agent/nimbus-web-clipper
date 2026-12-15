@@ -90,7 +90,7 @@ describe("waitForSettle", () => {
     const s = track(document);
     await vi.advanceTimersByTimeAsync(400);
     const host = document.createElement("div");
-    host.id = "nimbus-panel-host";
+    host.id = "nimbus-related-host";
     document.body.appendChild(host);
     await vi.advanceTimersByTimeAsync(100);
     expect(s.done()).toBe(true);
@@ -111,6 +111,20 @@ describe("waitForSettle", () => {
     const s = track(document);
     await vi.advanceTimersByTimeAsync(400);
     form.appendChild(document.createElement("span"));
+    await vi.advanceTimersByTimeAsync(499);
+    expect(s.done()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.done()).toBe(true);
+  });
+
+  test("mutations inside a page element whose id merely starts nimbus- count", async () => {
+    const notes = document.createElement("div");
+    notes.id = "nimbus-notes";
+    document.body.appendChild(notes);
+    await vi.advanceTimersByTimeAsync(0);
+    const s = track(document);
+    await vi.advanceTimersByTimeAsync(400);
+    notes.appendChild(document.createElement("span"));
     await vi.advanceTimersByTimeAsync(499);
     expect(s.done()).toBe(false);
     await vi.advanceTimersByTimeAsync(1);
@@ -242,7 +256,7 @@ describe("waitForSettle inside open shadow roots", () => {
     const targets = observedTargets();
     const s = track(document);
     await vi.advanceTimersByTimeAsync(100);
-    const root = addHost("div", document.body, "nimbus-panel-host");
+    const root = addHost("div", document.body, "nimbus-related-host");
     await vi.advanceTimersByTimeAsync(0);
     expect(targets).not.toContain(root);
     await vi.advanceTimersByTimeAsync(400);

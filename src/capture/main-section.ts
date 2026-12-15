@@ -1,10 +1,16 @@
 // src/capture/main-section.ts
-import { composedChildrenOf, isOwnHost, matchesSelector } from "./dom-read.ts";
+import {
+  boxOf,
+  composedChildrenOf,
+  documentElementOf,
+  isOwnHost,
+  matchesSelector,
+} from "./dom-read.ts";
 import { isThin, readVisibleText } from "./full-page.ts";
 
 /** Rendered, laid out, and carrying a real amount of visible text; `null` otherwise. */
 function candidateText(el: HTMLElement, doc: Document): string | null {
-  const box = el.getBoundingClientRect();
+  const box = boxOf(el);
   if (box.width === 0 || box.height === 0) {
     return null;
   }
@@ -49,7 +55,8 @@ export interface Landmarks {
 export function gatherLandmarks(doc: Document): Landmarks {
   const mains: HTMLElement[] = [];
   const articles: HTMLElement[] = [];
-  const stack: Node[] = [doc.documentElement];
+  const html = documentElementOf(doc);
+  const stack: Node[] = html === null ? [] : [html];
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     if (!(node instanceof Element) || isOwnHost(node)) {
       continue;

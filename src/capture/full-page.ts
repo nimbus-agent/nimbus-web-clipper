@@ -1,7 +1,16 @@
 // src/capture/full-page.ts
 import { MAX_FULL_PAGE_CHARS } from "../shared/types.ts";
 import { composedRawText, findJoints } from "./composed-text.ts";
-import { composedParent, innerTextOf, isOwnHost, isRendered } from "./dom-read.ts";
+import {
+  bodyOf,
+  composedParent,
+  defaultViewOf,
+  innerTextOf,
+  isOwnHost,
+  isRendered,
+  isSlot,
+  styleOf,
+} from "./dom-read.ts";
 
 export { isRendered } from "./dom-read.ts";
 
@@ -64,7 +73,7 @@ export function isThin(text: string): boolean {
 
 /** Whether the element or a composed ancestor has computed `display: none`. */
 function displayNone(doc: Document, el: Element): boolean {
-  const view = doc.defaultView;
+  const view = defaultViewOf(doc);
   if (view === null) {
     return false;
   }
@@ -77,6 +86,17 @@ function displayNone(doc: Document, el: Element): boolean {
 }
 
 /**
+ * Whether a joint is rendered. A slot or a `display: contents` element has no
+ * box, so `checkVisibility()` is `false` while what it places renders: only
+ * `display: none` on it or a composed ancestor hides it. Any other joint has a
+ * box, and `isRendered` is the answer.
+ */
+function jointRendered(doc: Document, el: Element): boolean {
+  const boxless = isSlot(el) || styleOf(el, doc)?.display === "contents";
+  return boxless ? !displayNone(doc, el) : isRendered(doc, el);
+}
+
+/**
  * An element's visible text, normalised and capped. `""` for one of the
  * extension's own hosts, and when it is not rendered or `innerText` is not a
  * string (jsdom has none) — the HTML standard makes `innerText` return
@@ -86,9 +106,7 @@ function displayNone(doc: Document, el: Element): boolean {
  * With no joint at the element (no shadow host, slot or own host in or under
  * it: every page without web components) that is its `innerText`, as it always
  * was. Otherwise the rendered text is assembled through the open shadow roots
- * (`composed-text.ts`); a joint has no box of its own to ask `checkVisibility`
- * about (a slot, a `display: contents` wrapper), so only `display: none` on it
- * or a composed ancestor hides it.
+ * (`composed-text.ts`).
  */
 export function readVisibleText(el: HTMLElement, doc: Document): string {
   if (isOwnHost(el)) {
@@ -96,7 +114,7 @@ export function readVisibleText(el: HTMLElement, doc: Document): string {
   }
   const joints = findJoints(el);
   if (joints.has(el)) {
-    return displayNone(doc, el) ? "" : normaliseFullPageText(composedRawText(el, joints, doc));
+    return jointRendered(doc, el) ? normaliseFullPageText(composedRawText(el, joints, doc)) : "";
   }
   if (!isRendered(doc, el)) {
     return "";
@@ -107,6 +125,6 @@ export function readVisibleText(el: HTMLElement, doc: Document): string {
 
 /** The page's visible text. `""` when there is no body (XML, SVG, frameset). */
 export function readFullPageText(doc: Document): string {
-  const body = doc.body as HTMLElement | null;
+  const body = bodyOf(doc);
   return body === null ? "" : readVisibleText(body, doc);
 }

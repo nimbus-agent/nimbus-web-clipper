@@ -11,7 +11,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 ### Added
 
 - **Pages built from web components.** Apps that draw their screens inside
-  shadow DOM — ServiceNow's Next Experience, Salesforce Lightning, Home
+  shadow DOM — ServiceNow's Next Experience, Salesforce Lightning in orgs that
+  use native shadow DOM, Home
   Assistant, many in-house design systems — used to clip as a bookmark or as
   their outer frame only, because their content was invisible to the clipper.
   Now a page clip of such an app saves its main section, or all of its visible

@@ -8,10 +8,11 @@
 // shadow root (so `host.shadowRoot` is null) or with its OWN open one (so it could
 // hide, restyle, or read the clip outcome). We therefore only ever reuse a host this
 // module created itself; anything else found at HOST_ID is removed and replaced.
+import { TOAST_HOST_ID } from "../shared/panel-host.ts";
 import type { ToastState } from "../shared/types.ts";
 import { renderToast, setToastText } from "./toast-view.ts";
 
-const HOST_ID = "nimbus-toast-host";
+const HOST_ID = TOAST_HOST_ID;
 const DISMISS_MS = 2500;
 
 const STYLES = `
