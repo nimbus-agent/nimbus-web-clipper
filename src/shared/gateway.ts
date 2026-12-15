@@ -149,6 +149,13 @@ export const GATEWAY_PATHS = {
    * Route presence is the capability signal; no version floor.
    */
   incidents: "/v1/incidents",
+  /**
+   * `POST /v1/clips/pdf` body `{ url, title?, tags?, capturedAt }` — the gateway
+   * downloads the PDF and saves its text. Its own `pdf` scope, not in
+   * `LEGACY_SCOPES`, so every browser lacks it until the owner adds it. Route
+   * presence is the capability signal (a 404 is an older gateway); no version floor.
+   */
+  clipsPdf: "/v1/clips/pdf",
 } as const;
 
 export type GatewayEndpoint = keyof typeof GATEWAY_PATHS;

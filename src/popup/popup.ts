@@ -5,6 +5,7 @@ import { sendMessage } from "../browser/runtime.ts";
 import { injectPanel, runCapture } from "../browser/scripting.ts";
 import { activeTab, openExtensionPage } from "../browser/tabs.ts";
 import { buildClipPayload, parseTags } from "../shared/clip.ts";
+import { CLIP_ERROR_TEXT, QUEUED_TEXT, RATE_LIMITED_TEXT } from "../shared/clip-messages.ts";
 import { FALLBACK_SAVED, FALLBACK_UPDATED } from "../shared/fallback-wording.ts";
 import { type ClipResponse, isClipLookupResponse, isQueueResponse } from "../shared/messages.ts";
 import { buildClipPreview } from "../shared/preview.ts";
@@ -14,17 +15,6 @@ import { type CaptureResult, type CaptureShape, isCaptureShape } from "../shared
 import { lookupLine } from "./lookup-view.ts";
 import { renderQueueList } from "./queue-view.ts";
 import { appendTag, suggestTags } from "./tag-suggestions.ts";
-
-const RATE_LIMITED_MESSAGE = "Nimbus is busy — queued, will retry shortly.";
-
-const CLIP_MESSAGES: Record<string, string> = {
-  not_paired: "Pair a browser first (Options).",
-  unauthorized: "Pairing expired — re-pair in Options.",
-  invalid_request: "Couldn't save this page.",
-  payload_too_large: "Too large for Nimbus to save.",
-  unreachable: "Can't reach Nimbus — is the gateway running?",
-  server_error: "Nimbus had an error saving this.",
-};
 
 function isClipResponse(v: unknown): v is ClipResponse {
   return typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "clip";
@@ -261,11 +251,11 @@ async function send(capture: CaptureResult, tags: string[]): Promise<void> {
     // is checked BEFORE the generic queued wording.
     let message: string;
     if (res.reason === "rate_limited") {
-      message = RATE_LIMITED_MESSAGE;
+      message = RATE_LIMITED_TEXT;
     } else if (res.queued === true) {
-      message = "Saved offline — will sync when Nimbus is back.";
+      message = QUEUED_TEXT;
     } else {
-      message = CLIP_MESSAGES[res.reason] ?? "Couldn't save this page.";
+      message = CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page.";
     }
     setStatus(message);
     await refreshQueue();

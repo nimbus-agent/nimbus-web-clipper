@@ -1,3 +1,4 @@
+import { CLIP_ERROR_TEXT, QUEUED_TEXT, RATE_LIMITED_TEXT } from "../shared/clip-messages.ts";
 import { FALLBACK_SAVED, FALLBACK_UPDATED } from "../shared/fallback-wording.ts";
 import type { ClipRequest, ClipResponse } from "../shared/messages.ts";
 import { TRANSCRIPT_SAVED, TRANSCRIPT_UPDATED } from "../shared/transcript-wording.ts";
@@ -9,25 +10,6 @@ import type {
   TranscriptSource,
 } from "../shared/types.ts";
 import { isRestrictedUrl } from "./capture-tab.ts";
-
-const RATE_LIMITED_TEXT = "Nimbus is busy — queued, will retry shortly.";
-
-// Deliberately the popup's vocabulary (src/popup/popup.ts CLIP_MESSAGES): the quick
-// clip is the same operation from a different entry point, so it must not invent a
-// second set of words for the same outcomes.
-const ERROR_TEXT: Record<string, string> = {
-  not_paired: "Pair a browser first (Options).",
-  unauthorized: "Pairing expired — re-pair in Options.",
-  invalid_request: "Couldn't save this page.",
-  payload_too_large: "Too large for Nimbus to save.",
-  // handleClip queues `unreachable` / `server_error`, so those normally surface as
-  // the offline toast below. They are kept as a defensive fallback: quickClip also
-  // synthesises a bare (un-queued) server_error when the clip call itself rejects,
-  // and a future handleClip that stops queuing would otherwise fall to the generic
-  // text with no hint of what went wrong.
-  server_error: "Nimbus had an error saving this.",
-  unreachable: "Can't reach Nimbus — is the gateway running?",
-};
 
 /**
  * Map a clip response to the toast to show. A full-page save says so — the
@@ -67,9 +49,9 @@ export function toToastState(
     return { variant: "offline", text: RATE_LIMITED_TEXT };
   }
   if (res.queued === true) {
-    return { variant: "offline", text: "Saved offline — will sync when Nimbus is back." };
+    return { variant: "offline", text: QUEUED_TEXT };
   }
-  return { variant: "error", text: ERROR_TEXT[res.reason] ?? "Couldn't save this page." };
+  return { variant: "error", text: CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page." };
 }
 
 export interface QuickClipDeps {
