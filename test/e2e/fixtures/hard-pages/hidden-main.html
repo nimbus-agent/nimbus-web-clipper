@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- A hidden main section: <main> sits in a display:none wrapper, so it is never chosen; the clip is
+     the page's visible text, without the hidden main's. -->
+  <meta charset="utf-8" />
+  <title>Hidden main fixture</title>
+  <meta name="nimbus-expect" content="page" />
+  <meta name="nimbus-expect-text" content="PAGE-MARK" />
+  <meta name="nimbus-expect-absent" content="HIDDEN-MAIN-MARK" />
+</head>
+<body>
+  <div class="status"><strong>Status</strong><p>Data refreshed two minutes ago, from the primary region, by the nightly job.</p></div>
+  <div class="summary">
+    <h2>PAGE-MARK Team summary</h2>
+    <ul>
+      <li>Open incidents: 3</li>
+      <li>Deploys today: 3</li>
+      <li>Pending reviews: 3</li>
+      <li>Failing builds: 3</li>
+      <li>Stale branches: 3</li>
+      <li>Flaky tests: 3</li>
+      <li>Expiring certs: 3</li>
+      <li>Quota alerts: 3</li>
+    </ul>
+  </div>
+  <div style="display:none">
+    <main>
+      <p>HIDDEN-MAIN-MARK Local-first software keeps the primary copy of your data on your own machine, so the network becomes an optimisation rather than a dependency. When the connection drops, the work goes on.</p>
+      <p>A sync engine reconciles copies later. Conflicts are rare in practice, because most edits touch different parts of a document, and the ones that collide can be merged by rules the user understands.</p>
+    </main>
+  </div>
+</body>
+</html>

@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- An app shell: a long link sidebar beside a <main> of short list items. Readability scores only the
+     note's paragraph (too little to count), so the clip is the main section, without the sidebar. -->
+  <meta charset="utf-8" />
+  <title>App shell fixture</title>
+  <meta name="nimbus-expect" content="main" />
+  <meta name="nimbus-expect-text" content="MAIN-MARK" />
+  <meta name="nimbus-expect-absent" content="SIDEBAR-MARK" />
+</head>
+<body style="display:flex">
+  <nav style="width:240px">
+      <ul>
+      <li><a href="#s1">SIDEBAR-MARK Runbook section 1</a></li>
+      <li><a href="#s2">SIDEBAR-MARK Runbook section 2</a></li>
+      <li><a href="#s3">SIDEBAR-MARK Runbook section 3</a></li>
+      <li><a href="#s4">SIDEBAR-MARK Runbook section 4</a></li>
+      <li><a href="#s5">SIDEBAR-MARK Runbook section 5</a></li>
+      <li><a href="#s6">SIDEBAR-MARK Runbook section 6</a></li>
+      <li><a href="#s7">SIDEBAR-MARK Runbook section 7</a></li>
+      <li><a href="#s8">SIDEBAR-MARK Runbook section 8</a></li>
+      <li><a href="#s9">SIDEBAR-MARK Runbook section 9</a></li>
+      <li><a href="#s10">SIDEBAR-MARK Runbook section 10</a></li>
+      <li><a href="#s11">SIDEBAR-MARK Runbook section 11</a></li>
+      <li><a href="#s12">SIDEBAR-MARK Runbook section 12</a></li>
+      <li><a href="#s13">SIDEBAR-MARK Runbook section 13</a></li>
+      <li><a href="#s14">SIDEBAR-MARK Runbook section 14</a></li>
+      <li><a href="#s15">SIDEBAR-MARK Runbook section 15</a></li>
+      <li><a href="#s16">SIDEBAR-MARK Runbook section 16</a></li>
+      <li><a href="#s17">SIDEBAR-MARK Runbook section 17</a></li>
+      <li><a href="#s18">SIDEBAR-MARK Runbook section 18</a></li>
+      <li><a href="#s19">SIDEBAR-MARK Runbook section 19</a></li>
+      <li><a href="#s20">SIDEBAR-MARK Runbook section 20</a></li>
+      <li><a href="#s21">SIDEBAR-MARK Runbook section 21</a></li>
+      <li><a href="#s22">SIDEBAR-MARK Runbook section 22</a></li>
+      <li><a href="#s23">SIDEBAR-MARK Runbook section 23</a></li>
+      <li><a href="#s24">SIDEBAR-MARK Runbook section 24</a></li>
+      <li><a href="#s25">SIDEBAR-MARK Runbook section 25</a></li>
+      <li><a href="#s26">SIDEBAR-MARK Runbook section 26</a></li>
+      <li><a href="#s27">SIDEBAR-MARK Runbook section 27</a></li>
+      <li><a href="#s28">SIDEBAR-MARK Runbook section 28</a></li>
+      <li><a href="#s29">SIDEBAR-MARK Runbook section 29</a></li>
+      <li><a href="#s30">SIDEBAR-MARK Runbook section 30</a></li>
+      </ul>
+  </nav>
+  <main style="flex:1">
+      <div class="notice"><strong>Note</strong><p>Last edited by the release captain, two days ago, after the March incident review.</p></div>
+      <h2>MAIN-MARK Deploy runbook</h2>
+      <ul>
+        <li>Freeze merges</li>
+        <li>Tag the release</li>
+        <li>Wait for the build</li>
+        <li>Promote to staging</li>
+        <li>Smoke-test checkout</li>
+        <li>Promote to prod</li>
+        <li>Watch error rates</li>
+        <li>Unfreeze merges</li>
+      </ul>
+      <h3>Owners</h3>
+      <ul>
+        <li>Platform on-call</li>
+        <li>Release captain</li>
+        <li>Payments lead</li>
+      </ul>
+      <h3>Rollback</h3>
+      <ul>
+        <li>Revert the tag</li>
+        <li>Redeploy previous</li>
+        <li>Page the owner</li>
+      </ul>
+  </main>
+</body>
+</html>

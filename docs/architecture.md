@@ -125,9 +125,11 @@ check that constant rather than this diagram when the two could disagree.
   `scripting`, `runtime`, `action`, `alarms`, `context-menus`, `commands`,
   `permissions`). The only module layer that imports WebExtension APIs.
 - **`src/capture/`** — page capture injected into the tab: `capture-in-page.ts`
-  (Readability / full-page text / selection → `CaptureResult`) with a pure
-  `fallback.ts` (meta-description/URL bookmark when no readable content is found),
-  `full-page.ts` (the full-page shape's text normaliser and cap) and
+  (Readability / main section / full-page text / selection → `CaptureResult`) with a pure
+  `fallback.ts` (meta-description/URL bookmark when the page has no text to save),
+  `full-page.ts` (visible text, the thin measure, the full-page normaliser and cap),
+  `main-section.ts` (the page's marked main section), `settle.ts` (the wait for a
+  still-rendering page) and
   `page-meta.ts` (the page's own author/date/site metadata), plus the injected
   `toast` (result feedback) view.
 - **`src/panel/`** — the other injected surfaces: the related-items + agent-lane
@@ -304,8 +306,8 @@ quick-clip route (context menu / `Alt+Shift+D` hotkey). Both build the same
 gesture (popup button │ context menu │ hotkey)
       │
       ▼
-capture-in-page.ts  ──►  CaptureResult { url, canonicalUrl?, canonicalRejected?, source?, title, mode, body, readableFound, shape?, transcript? }
-      │                    (a video transcript, Readability, full-page text, or fallback.ts bookmark; page-meta.ts for source)
+capture-in-page.ts  ──►  CaptureResult { url, canonicalUrl?, canonicalRejected?, source?, title, mode, body, readableFound, shape?, transcript?, fallback? }
+      │                    (a video transcript, Readability, the main section or page text, full-page text, or fallback.ts bookmark; page-meta.ts for source)
       ▼
 handleClip(deps)  ──►  clip.ts builds ClipPayload  ──►  postClip → gateway POST /v1/clips
       │
@@ -347,7 +349,7 @@ recent.
 
 An `article` capture has two shapes, `CaptureShape = "readable" | "full"`
 (`src/shared/types.ts`). **Readable** is Readability on a clone of the page, then
-the fallback chain. **Full page** is the live `document.body.innerText`, run
+the fallback chain ([Hard pages](#hard-pages)). **Full page** is the live `document.body.innerText`, run
 through the pure `normaliseFullPageText` in
 [`full-page.ts`](../src/capture/full-page.ts) (C0 controls and DEL stripped, line endings to `\n`, runs of
 spaces/tabs to one space, spaces around a newline dropped, three or more newlines
@@ -465,8 +467,10 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   YouTube watch page (`www.youtube.com`, path `/watch`) tries the transcript in
   **either** shape, and without one is the **bookmark**: a watch page's own text
   (comments, recommendations) is never what the user means. (2) After Readability,
-  readable shape only: when Readability's text is empty and the page has a main
-  video with a usable track, the track; none → today's bookmark. An article with a
+  readable shape only: when Readability's text is thin (see
+  [Hard pages](#hard-pages)) and the page has a main video with a usable track, the
+  track; no transcript → the rest of the hard-pages chain (main section, page text,
+  bookmark), unless the page moved during the track wait. An article with a
   video in it keeps its article, and the full-page shape on any other page is
   unchanged. The main video is the largest laid-out `<video>` (area > 0) with a
   usable track (`kind` captions or subtitles, absent `kind` counting as subtitles,

@@ -370,9 +370,11 @@ stitched clip. A single stitched clip was deliberately not built.*
   access to that origin; mobile YouTube (`m.youtube.com`, different markup); and
   choosing the transcript's language instead of the page's default. A long
   transcript is cut by the gateway's web-clip cap — see the upstream ask.
-- **Hard pages** — wait-for-content heuristics and a smarter fallback chain for
-  the unconnectored internal tools capture exists for. A connectored page is
-  synced, never scraped harder.
+- **Hard pages, the rest** — a page clip already waits for a still-rendering
+  page and falls back to the main section, then the visible page text, before a
+  bookmark (see architecture.md, "Hard pages"). Still to do: content that loads
+  on scroll or behind a "load more" click, text inside shadow DOM, and text
+  inside iframes. A connectored page is synced, never scraped harder.
 - **Inline figures** — deferred when source metadata shipped: `body` is plain
   `textContent` by contract, so keeping figures means redesigning extraction, with
   its own body-cap and embedding consequences.
@@ -406,7 +408,9 @@ stitched clip. A single stitched clip was deliberately not built.*
 - **Resolve rate** — recognised work pages that resolve to an indexed item
   without a targeted sync: whether the client knows where you are.
 - **Capture success** — clip attempts that produce a faithful, non-empty clip,
-  against a fixed local corpus of hard pages (never as telemetry).
+  against a fixed local corpus of hard pages (never as telemetry). The corpus is
+  `test/e2e/fixtures/hard-pages/`; the `hard-pages` e2e suite runs it in CI and
+  prints `capture success N/M`.
 - **Earned place** — a lane or palette entry nobody uses is removed, not tuned
   forever.
 - **Zero leak** — provably one destination, no telemetry. Not a metric to trade.

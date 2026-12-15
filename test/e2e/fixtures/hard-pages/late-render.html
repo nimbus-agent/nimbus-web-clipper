@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- A late render: a loading line until window.__startLateRender() adds the article 400 ms later. The
+     first read is thin; the settle wait sees the article arrive, and the clip is the article. -->
+  <meta charset="utf-8" />
+  <title>Late render fixture</title>
+  <meta name="nimbus-expect" content="article" />
+  <meta name="nimbus-expect-text" content="LATE-MARK" />
+</head>
+<body>
+  <div id="root"><p>Loading…</p></div>
+  <script>
+    // The test starts the render itself, so it can see the page still thin
+    // before it clicks Save: the content lands 400 ms later.
+    window.__startLateRender = () => {
+      setTimeout(() => {
+        document.getElementById("root").innerHTML = `
+          <article>
+            <h1>A late render</h1>
+            <p>LATE-MARK Local-first software keeps the primary copy of your data on your own machine, so the network becomes an optimisation rather than a dependency. When the connection drops, the work goes on.</p>
+            <p>A sync engine reconciles copies later. Conflicts are rare in practice, because most edits touch different parts of a document, and the ones that collide can be merged by rules the user understands.</p>
+            <p>Ownership follows from location. A file you hold can be read in twenty years without asking a vendor's permission, and a search over it never leaves the room.</p>
+            <p>Local-first software keeps the primary copy of your data on your own machine, so the network becomes an optimisation rather than a dependency. When the connection drops, the work goes on.</p>
+          </article>`;
+      }, 400);
+    };
+  </script>
+</body>
+</html>

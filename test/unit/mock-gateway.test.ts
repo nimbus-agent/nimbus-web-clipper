@@ -167,6 +167,30 @@ describe("GET /v1/incidents", () => {
   });
 });
 
+describe("GET /hard/<slug> — the hard-pages corpus", () => {
+  const get = (path: string) =>
+    handleRequest(new Request(`http://127.0.0.1:8765${path}`, { method: "GET" }));
+
+  it("serves a corpus fixture as HTML", async () => {
+    const res = await get("/hard/app-shell");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(await res.text()).toContain('<meta name="nimbus-expect" content="main" />');
+  });
+
+  it("404s a slug outside the fixed list", async () => {
+    expect((await get("/hard/not-a-fixture")).status).toBe(404);
+  });
+
+  it("404s a path that tries to leave the fixture directory", async () => {
+    // Encoded, `../` reaches the route and fails the slug pattern.
+    expect((await get("/hard/..%2F..%2Fpackage.json")).status).toBe(404);
+    expect((await get("/hard/..%2fapp-shell")).status).toBe(404);
+    // Bare, URL parsing resolves it before routing: it never names /hard/ at all.
+    expect(new URL("http://127.0.0.1:8765/hard/../../package.json").pathname).toBe("/package.json");
+  });
+});
+
 describe("the four egress-ledger reads", () => {
   const get = (path: string, scenario?: Parameters<typeof handleRequest>[1]) =>
     handleRequest(

@@ -60,8 +60,10 @@ to get a code.
 2. **Clip article:** open a news/blog article → popup → add a tag → Clip page →
    "Saved to Nimbus". Re-clip → "Updated in Nimbus".
 3. **Clip selection:** select text → Clip selection → "Saved to Nimbus".
-4. **Bookmark fallback:** open an SPA/app page Readability can't parse → Clip page
-   (with *Readable* selected) → "Saved as a bookmark".
+4. **Bookmark fallback:** open an app page that has rendered no text at all (an
+   empty shell) → Clip page (with *Readable* selected) → "Saved as a bookmark". An
+   app page that does have text saves it instead — see "Manual verification —
+   Hard pages".
 5. **Restricted page:** on chrome://extensions → Clip page → "Nimbus can't clip
    browser system or store pages."
 6. **Offline:** stop the gateway → Clip page → "Can't reach Nimbus".
@@ -1252,6 +1254,39 @@ YouTube changed its markup, the fix is the `YT_SELECTORS` table in
     CI cannot reach youtube.com)**
 12. Repeat step 2 in Firefox. **(not yet automated — the e2e harness drives
     Chromium only)**
+
+## Manual verification — Hard pages
+
+Prereq: paired. Default (Readable) capture shape.
+
+1. <!-- e2e:hard-pages --> Clip each page of the hard-pages corpus: a plain
+   article saves the article; an app shell with a long link sidebar saves its
+   `<main>` without the sidebar, and the confirm step reads "No article found on
+   this page. This is the page's main section." with the Mode row `article (main
+   section)`; a dashboard with no marked section, a page whose `<main>` is thin,
+   and one whose `<main>` is hidden each save the page's visible text ("… This is
+   all of the page's visible text, menus included.", `article (whole page)`),
+   never the hidden text; a page that renders its article a moment after the clip
+   starts saves that article; an empty app shell saves the bookmark, whose body is
+   the page's description. The wire body never carries `fallback`, and the run
+   prints `capture success N/M`. **[The e2e saves through the panel's Save a copy
+   (Playwright cannot clip from the popup) on the mock gateway's `/hard/<slug>`
+   fixtures, in Chromium only; the popup's and the shortcut toast's wording are
+   covered by unit tests.]**
+2. On a real internal tool with no article — an admin console, a homegrown wiki
+   page in an app shell, a dashboard — click **Clip page** in the popup: with
+   preview on, the confirm step names the part it is about to send (main section
+   or whole page) and the excerpt is the page's content, not its loading
+   skeleton; the result reads "Saved the page's main section to Nimbus." or
+   "Saved the page's text to Nimbus.", and clipping again reads "Updated …".
+   Reload the page and clip at once, while it is still rendering: the clip waits
+   (at most about 3 s) and saves the rendered content. Repeat in Firefox. **(human
+   — needs a real internal tool, which CI cannot reach)**
+3. On a page that keeps changing (a live clock or a ticker) with little text,
+   clip with the hotkey: the toast arrives about 3 s later, once, with the page's
+   text; on a page with an article, the toast arrives at once, as before.
+   **(not yet automated — a suite would need a fixture that mutates without end
+   and a timing assertion loose enough not to flake on a shared runner)**
 
 ## Manual verification — Research briefs
 

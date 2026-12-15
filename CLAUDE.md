@@ -9,7 +9,8 @@ zip names and the Firefox gecko id keep the old `nimbus-web-clipper` /
 `web-clipper@…` spelling **on purpose**: they are identifiers, not branding.
 
 `nimbus-web-clipper` is a Chrome + Firefox **MV3 browser extension** that clips
-web pages (readable article, full page, selection, or a video's transcript) into
+web pages (readable article — else its main section or visible text — full page,
+selection, or a video's transcript) into
 the user's local-first [Nimbus](https://github.com/nimbus-agent/Nimbus) index,
 and surfaces related indexed items in an on-demand panel. Phases C1–C10 grew it
 past clipping: it recognises the page you are on (PR / build / issue / incident
@@ -163,10 +164,13 @@ monorepo's git history.)
   `scripting`, `runtime`, `action`, `alarms`, `context-menus`, `commands`,
   `permissions`); the only place WebExtension APIs are touched directly
 - `src/capture/` — page capture: `capture-in-page.ts` (injected `capture.js`,
-  a video transcript / Mozilla Readability / full-page text / selection →
-  `CaptureResult`, async) + pure `fallback.ts`, `full-page.ts` (the full-page
-  shape's normaliser and 200,000-character cap) and `page-meta.ts` (the page's
-  own author/date/site metadata), the video transcript readers —
+  a video transcript / Mozilla Readability / main section / page text /
+  full-page text / selection → `CaptureResult`, async) + pure `fallback.ts` (the
+  bookmark, only for a page with no text), `full-page.ts` (visible text, the
+  thin measure, the full-page normaliser and 200,000-character cap),
+  `main-section.ts` (the page's marked main section), `settle.ts` (the wait for
+  a still-rendering page, only when the first read is thin) and `page-meta.ts`
+  (the page's own author/date/site metadata), the video transcript readers —
   `youtube-transcript.ts` (YouTube's own transcript panel, its selectors in one
   dated table), `html5-track.ts` (a page-declared `<track>`, switched to
   `hidden` and back) and `transcript-text.ts` (cue cleaning and paragraphs); the
@@ -202,7 +206,9 @@ monorepo's git history.)
   types, `clip.ts` tag parsing + payload builder, `gateway.ts` endpoints +
   loopback origin validation, `messages.ts` typed message envelope + guards,
   `queue.ts`, `related.ts`, `incident.ts`, `excellence.ts` (the `excellence` answer's guard), `origins.ts` + `recognise/` (page recognition —
-  one module per product behind a registry table), `tag-history.ts` (the one tag predicate + merge/parse of the remembered tags), `canonical.ts`,
+  one module per product behind a registry table), `tag-history.ts` (the one tag predicate + merge/parse of the remembered tags),
+  `transcript-wording.ts` / `fallback-wording.ts` (what a transcript or a
+  no-article clip is called, on every surface), `canonical.ts`,
   `preview.ts`, `brief.ts`, `passage.ts`, `egress.ts`, `panel-host.ts` (the panel/palette
   hand-off: `PanelIntent`, `PaletteInit`, `samePage`), …) —
   `ls src/shared` is the current list, not this parenthesis

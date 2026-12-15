@@ -10,6 +10,17 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **Hard pages.** A page with no article — an admin console, a homegrown wiki,
+  a dashboard, a runbook in an app shell — is no longer saved as a bare
+  bookmark. The clip is the page's main section when the page marks one, else
+  all of its visible text; only a page with no text at all is a bookmark. The
+  preview, the popup, the shortcut toast and the panel say which part was
+  saved. A page still rendering when you clip — little or no text yet — is
+  given a moment to finish (at most 3 seconds) and read again; a page with
+  content is captured as fast as before. Nothing on the page is clicked or
+  changed. Research briefs never wait. Not yet: content that loads as you
+  scroll, sits behind a click, or lives in shadow DOM or an iframe.
+
 - **Video transcripts.** Clipping a YouTube watch page, in either the readable
   or the full-page shape, saves what is said in the video instead of the page's
   comments or a bare bookmark. On any other page, a readable clip of a page that
@@ -19,8 +30,9 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   presses YouTube's own *Show transcript* button, or turns the page's caption
   track on out of sight, reads the text, and puts the page back as it was. The preview, the popup, the shortcut toast and the panel say the
   clip is the video's transcript, and a transcript longer than the 16,384
-  characters Nimbus keeps is flagged before you send it. A video with no
-  transcript saves a bookmark, as before. Research briefs read a transcript
+  characters Nimbus keeps is flagged before you send it. A YouTube video with
+  no transcript saves a bookmark, as before; another page's video with none
+  saves the page's text, as for any page with no article (below). Research briefs read a transcript
   only when it is already open on the page; they never click in a tab you are
   not looking at. Not yet: videos embedded from another site (Vimeo, Loom, a
   YouTube embed), mobile YouTube, and choosing the language.

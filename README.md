@@ -16,7 +16,9 @@ searchable alongside your Drive files, email, and bookmarks.
   you need; the choice is remembered. On a YouTube video the clip is the video's
   transcript. A readable clip of a page with no readable article but a captioned
   video saves the captions (a full-page clip does not). The page loads both
-  itself.
+  itself. On a page with no article — an admin console, a dashboard, an app
+  shell — the clip is the page's main section or its visible text, and says
+  which.
 - **Clip a selection** — highlight text and clip just that.
 - **Related items** — an on-demand panel surfaces related things already in your
   index, without leaving the tab.

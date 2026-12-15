@@ -1,7 +1,9 @@
 // Loopback mock of the Nimbus gateway's locked endpoints, plus a sample
 // article page to inject the related panel into. Dev/CI fixture only — never
 // bundled into dist/. Run directly: `bun run mock-gateway`.
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GATEWAY_PATHS } from "../../src/shared/gateway.ts";
 import { AGENT_LANES } from "../../src/shared/types.ts";
@@ -144,6 +146,38 @@ CUE-ONE local-first software keeps your data.
 CUE-THREE and the work stays yours.
 `;
 
+/**
+ * The hard-pages corpus (`test/e2e/hard-pages.e2e.ts`), served at
+ * `GET /hard/<slug>`. Only these slugs, matched whole, are ever read: anything
+ * else — `../`, an unknown name — is a 404, so the route cannot be walked out
+ * of the fixture directory. The directory is resolved from this module's own
+ * location, never the cwd, so the route works from any working directory.
+ */
+const HARD_PAGES: readonly string[] = [
+  "article",
+  "app-shell",
+  "dashboard",
+  "late-render",
+  "thin-main",
+  "empty-shell",
+  "hidden-main",
+];
+const HARD_PAGES_DIR = fileURLToPath(
+  new URL("../../test/e2e/fixtures/hard-pages/", import.meta.url),
+);
+const HARD_PAGE_PATH = /^\/hard\/([a-z0-9-]+)$/;
+
+async function hardPage(pathname: string): Promise<Response> {
+  const slug = HARD_PAGE_PATH.exec(pathname)?.[1];
+  if (slug === undefined || !HARD_PAGES.includes(slug)) {
+    return new Response(null, { status: 404 });
+  }
+  return new Response(await readFile(join(HARD_PAGES_DIR, `${slug}.html`), "utf8"), {
+    status: 200,
+    headers: { "content-type": "text/html; charset=utf-8" },
+  });
+}
+
 function jsonResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status: 200,
@@ -241,6 +275,9 @@ export async function handleRequest(
       status: 200,
       headers: { "content-type": "text/vtt; charset=utf-8" },
     });
+  }
+  if (req.method === "GET" && url.pathname.startsWith("/hard/")) {
+    return hardPage(url.pathname);
   }
   if (req.method === "GET" && url.pathname === "/sample-bad-canonical") {
     return new Response(SAMPLE_PAGE_BAD_CANONICAL, {
