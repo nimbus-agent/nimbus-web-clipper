@@ -1159,14 +1159,31 @@ describe("hard pages: the readerable gate", () => {
     expect(result.body).toBe(LONG_TEXT);
   });
 
-  test("not readerable, its main still thin, non-interactive: no wait, Readability's 500+ characters", async () => {
+  test("not readerable, its main still thin, non-interactive: no wait, never Readability's text — the page text", async () => {
     const observers = countObservers();
     document.body.innerHTML = `<header>${shortParagraphs(8)}</header><main>Loading…</main>`;
+    stubInnerText(document.body, LONG_TEXT);
+    expect(readabilityLength()).toBeGreaterThanOrEqual(500);
     const result = await getCapture()("article", "readable", { interactive: false });
 
     expect(observers.count).toBe(0);
-    expect(result.body).toContain("Row 8: a short status line");
-    expect("fallback" in result).toBe(false);
+    expect(result.fallback).toBe("page");
+    expect(result.body).toBe(LONG_TEXT);
+  });
+
+  test("not readerable, its main still thin when the wait ends: the page text, not Readability's", async () => {
+    const observers = countObservers();
+    vi.useFakeTimers();
+    document.body.innerHTML = `<header>${shortParagraphs(8)}</header><main>Loading…</main>`;
+    stubInnerText(document.body, LONG_TEXT);
+    expect(readabilityLength()).toBeGreaterThanOrEqual(500);
+    const pending = getCapture()("article");
+    await vi.advanceTimersByTimeAsync(SETTLE_MAX_MS);
+    const result = await pending;
+
+    expect(observers.count).toBe(1);
+    expect(result.fallback).toBe("page");
+    expect(result.body).toBe(LONG_TEXT);
   });
 
   test("paragraphs a stylesheet hides do not make the page readerable", async () => {

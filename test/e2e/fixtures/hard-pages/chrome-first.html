@@ -4,7 +4,11 @@
   <!-- An app whose chrome renders first: the top bar and the project menu are there at once, while
      the <main> shows an animated loading line until window.__startLateRender(ms) fills it with the
      issue list. The page is not an article and its main is still thin, so the capture waits; the clip
-     is the main section, without the menu. -->
+     is the main section, without the menu. Were it still thin when the wait ended, the clip would be
+     the page's text, never the menu alone as an "article".
+     The loading line is animated in JS (a DOM change every 200 ms) only so the settle wait spans the
+     test's 1,200 ms render; it is not a claim that every app's loader mutates the DOM — a CSS spinner
+     does not, and such a page may be read before its data arrives (a stated bound). -->
   <meta charset="utf-8" />
   <title>Issues · Acme Tracker</title>
   <meta name="nimbus-expect" content="main" />

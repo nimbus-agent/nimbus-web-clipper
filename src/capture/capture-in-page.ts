@@ -363,8 +363,9 @@ interface Pick {
 /**
  * The article or the main section. A readerable page keeps Readability's
  * article, unless it is thin. On a page that is not, Readability's text is the
- * whole body or a stray paragraph, so the main section wins outright; with none,
- * Readability's text counts only when it clears its own failure bar.
+ * whole body or a stray paragraph, so the main section wins outright; with no
+ * main section, Readability's text counts only when the page has no `main` /
+ * `[role="main"]` element at all and the text clears Readability's own failure bar.
  */
 function pick(): Pick {
   const readerable = isReaderable();
@@ -381,8 +382,15 @@ function pick(): Pick {
   if (main !== null) {
     return { readerable, article, found: { body: main.text, fallback: "main" } };
   }
-  const passes = text.replace(/\s+/g, " ").length >= READABILITY_FAILED_BELOW;
+  // A page that marks a main section, even one too thin or hidden to count, has
+  // said where its content is: Readability's text there is its chrome.
+  const passes = !hasMainElement() && text.replace(/\s+/g, " ").length >= READABILITY_FAILED_BELOW;
   return { readerable, article, found: passes ? { body: text, fallback: undefined } : null };
+}
+
+/** Whether the page has any `main` / `[role="main"]` element, rendered or not. */
+function hasMainElement(): boolean {
+  return document.querySelector('main, [role="main"]') !== null;
 }
 
 /**

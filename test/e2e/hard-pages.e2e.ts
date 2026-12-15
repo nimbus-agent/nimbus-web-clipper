@@ -19,6 +19,9 @@
  * worker (and this module), so each outcome is written to a file the run's
  * workers share, and the "capture success N/M" line is printed once every
  * fixture has one — naming the ones that failed.
+ * The file's read-modify-write is not atomic: fine while this suite runs in one
+ * worker at a time (no `fullyParallel`), but parallelising it could drop
+ * outcomes, and the line would then never print.
  *
  * A fixture that renders late (`window.__startLateRender(ms)`) is started only
  * once the panel is up, and records when its content landed. The worker records

@@ -82,8 +82,10 @@ transcript rule there is unchanged):
 1. **Read and pick.** `readerable` as defined above, and Readability on a clone, as today.
    - Readerable: not thin → the article, as today. Done.
    - Not readerable: a main section → its visible text, `fallback: "main"`, Readability's text
-     unused. Done. No main section: Readability's text when it is at least 500 characters (its
-     own failure bar) → the article. Done. Otherwise nothing is picked.
+     unused. Done. No main section and no `main` / `[role="main"]` element at all (rendered or
+     not, thin or not): Readability's text when it is at least 500 characters (its own failure
+     bar) → the article. Done. Otherwise nothing is picked — on a page with a thin or hidden
+     `<main>`, Readability's text is its chrome.
 2. **Wait when still rendering (interactive only):** nothing picked, **or** the page is not
    readerable and has a `main` / `[role="main"]` whose visible text is still thin (chrome rendered
    first, content loading). `waitForSettle` (below). Then:
@@ -119,7 +121,8 @@ rules), 4, 5, 6.
 **The cost.** A real article in short paragraphs (under about 140 characters each) fails the
 heuristic: inside a `<main>` it is saved as the main section (the same prose plus whatever else
 the `<main>` holds — comments, breadcrumbs, a toolbar — and labelled so); with no main section, as
-the article when Readability has 500 characters or more, else as the page text. A readerable page
+the article when Readability has 500 characters or more and the page has no `main` element,
+else as the page text. A readerable page
 is unchanged.
 
 **Coalescing.** The in-flight slot from video transcripts is keyed by `shape` and `interactive`
@@ -230,7 +233,8 @@ and the track URL-change test dispatches its `load` only after the settle wait h
 - The gate: readerable → unchanged; not readerable with a main section → main, even when
   Readability returned 1,200 characters; no main section and Readability under 500 → falls
   through; at 500 or more → the article; not readerable with a thin `<main>` → waits, then the
-  main that rendered; paragraphs a stylesheet hides do not make the page readerable.
+  main that rendered; still thin when the wait ends, or non-interactive → the page text, never
+  Readability's; paragraphs a stylesheet hides do not make the page readerable.
 - Guards, payload, preview notices and mode rows, popup/toast/panel lines.
 
 ## Docs
@@ -272,3 +276,8 @@ readerable, hold Readability to its own 500-character bar there, widen the wait 
 `<main>` on such a page, and rebuild the corpus without decoys (plus a stray-footer page, a
 chrome-first page and an article inside `<main>`), with a late render that truly exercises the
 wait and an N/M line that counts every fixture.
+
+Scoped re-review (2026-12-15), N1: a non-readerable page with a `main` element too thin to count
+fell to the "no main section" branch and saved Readability's ≥ 500 characters — its menu — as the
+article (always for research briefs; interactively when the content outlasts the wait). Ruling:
+any `main` / `[role="main"]` element on a non-readerable page rules Readability's text out.

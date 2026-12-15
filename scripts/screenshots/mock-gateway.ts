@@ -50,7 +50,8 @@ export const DEFAULT_PORT = 8765;
  *
  * The same reasoning governs `og:image` below: it is relative for the same
  * ephemeral-port reason, and it is what gives `test/e2e/metadata.e2e.ts` an
- * absolutise path to assert on in a real browser. *
+ * absolutise path to assert on in a real browser.
+ *
  * Its paragraphs are long enough for `isProbablyReaderable` to call it an
  * article, so a readable clip of it is Readability's article — two short
  * paragraphs alone would not be, and would be clipped as the page's text (see

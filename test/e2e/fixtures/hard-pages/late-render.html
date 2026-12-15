@@ -3,7 +3,10 @@
 <head>
   <!-- A late render: an animated loading line until window.__startLateRender(ms) adds the article
      that much later. The first read finds nothing, so the capture waits; the loading line keeps the
-     page busy until the article lands, the wait sees it arrive, and the clip is the article. -->
+     page busy until the article lands, the wait sees it arrive, and the clip is the article.
+     The loading line is animated in JS (a DOM change every 200 ms) only so the settle wait spans the
+     test's 1,200 ms render; it is not a claim that every app's loader mutates the DOM — a CSS spinner
+     does not, and such a page may be read before its data arrives (a stated bound). -->
   <meta charset="utf-8" />
   <title>Late render fixture</title>
   <meta name="nimbus-expect" content="article" />
