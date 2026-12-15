@@ -1,6 +1,9 @@
 // src/capture/full-page.ts
 import { MAX_FULL_PAGE_CHARS } from "../shared/types.ts";
-import { checkVisible, composedParent, innerTextOf } from "./dom-read.ts";
+import { composedRawText, findJoints } from "./composed-text.ts";
+import { composedParent, innerTextOf, isOwnHost, isRendered } from "./dom-read.ts";
+
+export { isRendered } from "./dom-read.ts";
 
 /**
  * `innerText` made ready to send: C0 control characters (bar tab, newline and
@@ -59,39 +62,42 @@ export function isThin(text: string): boolean {
   return text.replace(/\s+/g, " ").trim().length < THIN_CHARS;
 }
 
-/**
- * A hidden element has no layout box, so innerText degrades to textContent.
- * `checkVisibility({ visibilityProperty: true })` when the browser has it; else
- * the element and each composed ancestor (across a shadow root to its host) up
- * to <html> must be neither `display: none` nor `visibility: hidden`. Every read
- * goes through the prototype (`dom-read.ts`): a page's <form> can replace
- * `parentElement` with one of its controls.
- */
-export function isRendered(doc: Document, el: Element): boolean {
-  const visible = checkVisible(el);
-  if (visible !== undefined) {
-    return visible;
-  }
+/** Whether the element or a composed ancestor has computed `display: none`. */
+function displayNone(doc: Document, el: Element): boolean {
   const view = doc.defaultView;
   if (view === null) {
-    return true;
+    return false;
   }
   for (let node: Element | null = el; node !== null; node = composedParent(node)) {
-    const style = view.getComputedStyle(node);
-    if (style.display === "none" || style.visibility === "hidden") {
-      return false;
+    if (view.getComputedStyle(node).display === "none") {
+      return true;
     }
   }
-  return true;
+  return false;
 }
 
 /**
- * An element's visible text, normalised and capped. `""` when it is not rendered
- * or `innerText` is not a string (jsdom has none) — the HTML standard makes
- * `innerText` return `textContent` for an unrendered element, scripts and styles
- * included, which is not "visible text" and must not leak.
+ * An element's visible text, normalised and capped. `""` for one of the
+ * extension's own hosts, and when it is not rendered or `innerText` is not a
+ * string (jsdom has none) — the HTML standard makes `innerText` return
+ * `textContent` for an unrendered element, scripts and styles included, which is
+ * not "visible text" and must not leak.
+ *
+ * With no joint at the element (no shadow host, slot or own host in or under
+ * it: every page without web components) that is its `innerText`, as it always
+ * was. Otherwise the rendered text is assembled through the open shadow roots
+ * (`composed-text.ts`); a joint has no box of its own to ask `checkVisibility`
+ * about (a slot, a `display: contents` wrapper), so only `display: none` on it
+ * or a composed ancestor hides it.
  */
 export function readVisibleText(el: HTMLElement, doc: Document): string {
+  if (isOwnHost(el)) {
+    return "";
+  }
+  const joints = findJoints(el);
+  if (joints.has(el)) {
+    return displayNone(doc, el) ? "" : normaliseFullPageText(composedRawText(el, joints, doc));
+  }
   if (!isRendered(doc, el)) {
     return "";
   }

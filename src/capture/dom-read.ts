@@ -109,3 +109,29 @@ export function checkVisible(el: Element): boolean | undefined {
   }
   return check.call(el, { visibilityProperty: true }) === true;
 }
+
+/**
+ * A hidden element has no layout box, so innerText degrades to textContent.
+ * `checkVisibility({ visibilityProperty: true })` when the browser has it; else
+ * the element and each composed ancestor (across a shadow root to its host) up
+ * to <html> must be neither `display: none` nor `visibility: hidden`. Every read
+ * goes through the prototype: a page's <form> can replace
+ * `parentElement` with one of its controls.
+ */
+export function isRendered(doc: Document, el: Element): boolean {
+  const visible = checkVisible(el);
+  if (visible !== undefined) {
+    return visible;
+  }
+  const view = doc.defaultView;
+  if (view === null) {
+    return true;
+  }
+  for (let node: Element | null = el; node !== null; node = composedParent(node)) {
+    const style = view.getComputedStyle(node);
+    if (style.display === "none" || style.visibility === "hidden") {
+      return false;
+    }
+  }
+  return true;
+}
