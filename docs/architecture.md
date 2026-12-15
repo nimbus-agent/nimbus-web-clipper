@@ -433,7 +433,10 @@ most recent first, capped at 50; at most 8 are offered.
   keeps one `createWriteChain()`, and the chain is in-memory and per-context, so a
   second writer would lose updates. `recordTags` reads storage directly rather than
   through `readTagHistory`: a failed read must abort the write, not overwrite the
-  history with a merge onto nothing. The popup reads through the storage seam, as
+  history with a merge onto nothing. Array order is the recency (no timestamps): a
+  clip's tags go to the front in the order sent, their older copies removed.
+  `clearTagHistory` removes the key rather than setting an empty value, so it
+  works even when storage is full. The popup reads through the storage seam, as
   `getCaptureShape` does, never `sendMessage`. Unpair keeps the history; it is the
   user's vocabulary, not the gateway's data.
 - **When it records.** `handleClip` records after `created` / `updated`, and after
@@ -490,6 +493,16 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   non-empty `src`), ties to document order; its track is the first whose `srclang`
   primary subtag matches a non-empty `<html lang>`, else the `default` one, else
   the first, and only that one is tried.
+- **Loading a track.** A `disabled` track is switched to `hidden`; unless the
+  element is already settled, the capture waits for its `load` or `error` event,
+  up to 5 s, re-checking `readyState` once the listeners are attached (it may
+  have changed in between). Only a `LOADED` (2) track with non-null `cues` is
+  read, and only cues with a string `text` (a `VTTCue`; `TextTrackCue` has none)
+  count. An error, a timeout or no cues yields nothing; the chosen track is the
+  only one tried. On YouTube, the description's expander is clicked only when
+  the *Show transcript* button is not rendered and the expander itself is — a
+  hidden expander means the description is already open, and clicking it would
+  collapse the user's own view on restore.
 - **YouTube reads only an open panel's new segments.** YouTube keeps a closed
   transcript panel, with the previous video's segments, in the DOM, so the panel
   is open only when its `visibility` is `ENGAGEMENT_PANEL_VISIBILITY_EXPANDED`, and
@@ -562,6 +575,8 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   through the full-page normaliser and the 200,000-character `MAX_FULL_PAGE_CHARS`
   cap. Cue markup (`<v Speaker>`, `<c.x>`, inline timestamps) is stripped and
   entities decoded through a detached `DOMParser` document, never rendered.
+  Transcript text is page-controlled exactly as article text is: a hostile page
+  can fake a panel or a track, which only spoils its own clip.
 - **`transcript` never travels.** `CaptureResult.transcript` is
   `"youtube" | "track"`; `isCaptureResult` accepts only those, `runCapture` drops
   it from a selection, and `buildClipPayload` never copies it. It exists so the
@@ -597,7 +612,9 @@ gateway sees an ordinary `article` clip. The pieces are
 [`settle.ts`](../src/capture/settle.ts), `readVisibleText` / `isThin` in
 [`full-page.ts`](../src/capture/full-page.ts) and the chain in
 [`capture-in-page.ts`](../src/capture/capture-in-page.ts). Nothing here clicks,
-switches or writes anything on the page.
+switches or writes anything on the page. There are no site-specific extractors:
+a page a connector covers is synced, never scraped harder, so the chain applies
+no special rule to one.
 
 - **Thin.** Under **200** characters (`THIN_CHARS`) once every run of whitespace is
   collapsed to one space and the ends trimmed. One measure for Readability's text,
@@ -690,9 +707,9 @@ switches or writes anything on the page.
   page)`, plus the "Cut" row when the cap applied), the popup, the shortcut toast
   and the panel's Save line can say which part of the page was saved, from one
   wording module, [`fallback-wording.ts`](../src/shared/fallback-wording.ts).
-- **Coalescing.** The in-flight slot is keyed by shape and interactivity (see
-  *One identical article capture at a time per page*, above): only identical
-  interactive article calls share a run.
+- **Coalescing.** The in-flight slot is the one above (see *One interactive
+  article capture per shape at a time per page*): only interactive article calls
+  in the same shape share a run, and a non-interactive capture never uses it.
 - **The corpus.** `test/e2e/hard-pages.e2e.ts` runs a fixed local corpus of hard
   pages (`test/e2e/fixtures/hard-pages/`, served by the mock gateway at
   `/hard/<slug>` from a fixed slug list) through the panel's Save in a real
@@ -741,7 +758,14 @@ manifest key changed.
   on a URL with no `.pdf` (arXiv's `/pdf/<id>`): it keeps today's error, and the
   popup alone then offers **Clip as PDF**, because only the user knows the tab is
   one. The probe's answer is page-controlled, which is harmless: a hostile page can
-  only get its own URL sent, which the gateway refuses as `not_pdf`.
+  only get its own URL sent, which the gateway refuses as `not_pdf`. It is a
+  separate probe, not a field on `CaptureResult`, because a PDF must skip
+  Readability and the clip body altogether; `capture.js` knows nothing of PDFs.
+  The cost is one more `executeScript` round-trip before every clip.
+- **Where the gateway downloads from** is the gateway's rule, not the client's:
+  public `https` hosts plus the hosts the owner lists under `[clips] pdf_hosts`
+  in `nimbus.toml`. A refusal is `host_not_allowed`, whose line names that rule
+  and does not echo the `host` the body may carry (the user is on that page).
 - **The sender gate.** `clip-pdf` is routed only when `sender.isExtensionPage`
   is true; a content script's copy gets no reply. `quickClip` takes
   `allowPdf`: the hotkey and context-menu handlers pass `true`, the palette's
