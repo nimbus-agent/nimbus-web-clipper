@@ -874,7 +874,20 @@ export function isClipRequest(v: unknown): v is ClipRequest {
 }
 
 export function isClipResponse(v: unknown): v is ClipResponse {
-  return isObject(v) && v["kind"] === "clip";
+  if (!isObject(v) || v["kind"] !== "clip") {
+    return false;
+  }
+  if (v["ok"] === true) {
+    return (
+      (v["status"] === "created" || v["status"] === "updated") &&
+      typeof v["bookmarked"] === "boolean"
+    );
+  }
+  return (
+    v["ok"] === false &&
+    typeof v["reason"] === "string" &&
+    (v["queued"] === undefined || typeof v["queued"] === "boolean")
+  );
 }
 
 export function isClipPdfRequest(v: unknown): v is ClipPdfRequest {

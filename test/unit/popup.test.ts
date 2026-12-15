@@ -1394,6 +1394,34 @@ describe("PDF clips", () => {
     expect(button("clip-as-pdf").disabled).toBe(false);
   });
 
+  test("a fast double click on Clip page sends one clip-pdf, and Clip as PDF is locked too", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    replyWith(PDF_OK);
+
+    click("clip-page");
+    click("clip-page");
+    click("clip-as-pdf");
+
+    await vi.waitFor(() => expect(statusText()).toBe("Saved PDF text to Nimbus (12 pages)."));
+    expect(pdfMessages()).toHaveLength(1);
+    expect(harness.executeScript).toHaveBeenCalledTimes(1);
+  });
+
+  test("the lock is released once the first gesture settles", async () => {
+    harness.storage.set("preview-enabled", false);
+    pdfTab();
+    replyWith(PDF_OK);
+    click("clip-page");
+    await vi.waitFor(() => expect(statusText()).toBe("Saved PDF text to Nimbus (12 pages)."));
+    await vi.waitFor(() => expect(button("clip-page").disabled).toBe(false));
+
+    pdfTab();
+    click("clip-page");
+
+    await vi.waitFor(() => expect(pdfMessages()).toHaveLength(2));
+  });
+
   test("the buttons are re-enabled even when the send throws", async () => {
     harness.storage.set("preview-enabled", false);
     pdfTab();

@@ -8,6 +8,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { StoredRun } from "../../src/background/agent-run-store.ts";
 import { addNavigationListener } from "../../src/browser/tabs.ts";
+import { QUEUED_TEXT } from "../../src/shared/clip-messages.ts";
 import type { QueuedClip } from "../../src/shared/queue.ts";
 import type { CaptureResult, Connection } from "../../src/shared/types.ts";
 import { type ChromeHarness, installChromeMock } from "./helpers/chrome-mock.ts";
@@ -1272,6 +1273,11 @@ describe("quick clip — context menu + shortcut routes", () => {
       expect(harness.storage.get(QUEUE_KEY)).toHaveLength(1);
       expect(harness.setBadgeText).toHaveBeenCalledWith({ text: "1" });
       expect(harness.alarmsCreate.mock.calls).toEqual([[FLUSH_ALARM, { periodInMinutes: 1 }]]);
+      expect(harness.executeScript).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          args: [{ variant: "offline", text: expect.stringContaining(QUEUED_TEXT) }],
+        }),
+      );
     });
 
     test("the palette's quick-clip route never probes or posts the PDF route", async () => {

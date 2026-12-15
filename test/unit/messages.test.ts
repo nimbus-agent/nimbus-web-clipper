@@ -2686,6 +2686,25 @@ describe("isClipResponse", () => {
     expect(isClipResponse(null)).toBe(false);
     expect(isClipResponse("clip")).toBe(false);
   });
+  test.each([
+    ["no ok", { kind: "clip" }],
+    ["a non-boolean ok", { kind: "clip", ok: "true", status: "created", bookmarked: false }],
+    ["ok without a status", { kind: "clip", ok: true, bookmarked: false }],
+    ["ok with an unknown status", { kind: "clip", ok: true, status: "deleted", bookmarked: false }],
+    ["ok without bookmarked", { kind: "clip", ok: true, status: "created" }],
+    [
+      "ok with a non-boolean bookmarked",
+      { kind: "clip", ok: true, status: "created", bookmarked: 1 },
+    ],
+    ["failure without a reason", { kind: "clip", ok: false }],
+    ["failure with a non-string reason", { kind: "clip", ok: false, reason: 7 }],
+    [
+      "failure with a non-boolean queued",
+      { kind: "clip", ok: false, reason: "unreachable", queued: "yes" },
+    ],
+  ])("rejects %s", (_label, v) => {
+    expect(isClipResponse(v)).toBe(false);
+  });
 });
 
 describe("isClipPdfRequest", () => {

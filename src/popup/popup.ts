@@ -373,7 +373,28 @@ async function startPdf(tabId: number, tabUrl: string, tags: string[]): Promise<
   }
 }
 
+/**
+ * True from the moment a clip gesture starts until its path settles. "Clip as PDF"
+ * only disables the buttons once its request is sent, which is after `activeTab()`
+ * has resolved, and `sendPdf`'s own `finally` re-enables them before a page clip's
+ * gesture has settled — a fast double click would otherwise start two posts, and
+ * the second one's `finally` would re-enable the buttons under the first.
+ */
+let clipGestureInFlight = false;
+
 async function onClipAsPdf(): Promise<void> {
+  if (clipGestureInFlight) {
+    return;
+  }
+  clipGestureInFlight = true;
+  try {
+    await runClipAsPdf();
+  } finally {
+    clipGestureInFlight = false;
+  }
+}
+
+async function runClipAsPdf(): Promise<void> {
   resetClipStart();
   const tags = currentTags();
   let tab: Awaited<ReturnType<typeof activeTab>>;
@@ -391,15 +412,20 @@ async function onClipAsPdf(): Promise<void> {
 }
 
 async function clip(mode: "article" | "selection"): Promise<void> {
+  if (clipGestureInFlight) {
+    return;
+  }
+  clipGestureInFlight = true;
   setClipButtonsDisabled(true);
   try {
-    await clipOnce(mode);
+    await runClip(mode);
   } finally {
     setClipButtonsDisabled(false);
+    clipGestureInFlight = false;
   }
 }
 
-async function clipOnce(mode: "article" | "selection"): Promise<void> {
+async function runClip(mode: "article" | "selection"): Promise<void> {
   resetClipStart();
   setStatus("Clipping…");
   const tags = currentTags();

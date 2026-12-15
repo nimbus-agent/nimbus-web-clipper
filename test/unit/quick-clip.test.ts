@@ -434,10 +434,13 @@ describe("quickClip — PDFs", () => {
     expect(feedback).toHaveBeenCalledWith(1, expect.objectContaining({ variant: "error" }), true);
   });
 
-  test("a null tabInfo falls back to the active tab's URL when it is the target", async () => {
-    const { d } = deps({ ...pdfTab(), tabInfo: vi.fn(async () => null) });
+  test("a null tabInfo skips PDF detection even for the active tab, and captures as today", async () => {
+    const { d, clip } = deps({ ...pdfTab(), tabInfo: vi.fn(async () => null) });
     await quickClip(d, "article", undefined, true);
-    expect(d.clipPdf).toHaveBeenCalledWith(1);
+    expect(d.probe).not.toHaveBeenCalled();
+    expect(d.clipPdf).not.toHaveBeenCalled();
+    expect(d.runCapture).toHaveBeenCalled();
+    expect(clip).toHaveBeenCalled();
   });
 
   test("a null tabInfo for another tab skips detection and captures as today", async () => {

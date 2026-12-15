@@ -189,14 +189,19 @@ export async function quickClip(
   // other tab we skip the pre-check and let capture fail into the badge path —
   // unless PDFs are allowed, where the tab's own live URL is read first.
   let url = active !== null && active.id === tabId ? active.url : null;
+  // `clipPdf` re-reads the tab through `tabInfo` and answers `tab_changed` when it
+  // cannot, so a tab `tabInfo` cannot read is never sent down the PDF path.
+  let pdfDetectable = false;
   if (allowPdf) {
-    url = (await deps.tabInfo(tabId).catch(() => null))?.url ?? url;
+    const info = await deps.tabInfo(tabId).catch(() => null);
+    pdfDetectable = info !== null;
+    url = info?.url ?? url;
   }
   if (url !== null && isRestrictedUrl(url)) {
     await deps.showFeedback(tabId, CANT_CLIP, true);
     return;
   }
-  if (allowPdf && url !== null && (await quickClipPdf(deps, mode, tabId, url))) {
+  if (pdfDetectable && url !== null && (await quickClipPdf(deps, mode, tabId, url))) {
     return;
   }
   // A pref that cannot be read falls back to readable rather than costing the
