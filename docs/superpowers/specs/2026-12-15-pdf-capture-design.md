@@ -296,9 +296,11 @@ level on failure, so `wrapRespond`'s `carriesUnauthorized` also sees it.
 - Side effects: `unauthorized` marks the connection stale on the hotkey path; a 200 marks the
   clip success; a queued bookmark runs `reconcileAfterClip`.
 - The `Record` table: deleting a row fails `typecheck`.
-- e2e: one Playwright case serving a small PDF from the test server against the mock gateway's
-  new `/v1/clips/pdf` stub, clipped from the popup in Chromium; `development.md` gets its
-  `<!-- e2e:<id> -->` marker.
+- **No e2e suite.** Every surface that reaches the PDF path is one Playwright cannot drive: the
+  popup cannot clip (its active tab is the popup page itself, as `tag-memory.e2e.ts` notes), a
+  hotkey cannot be pressed, and the palette and panel are excluded by design. The
+  `development.md` checklist steps are labelled "not yet automated" with that reason, and the
+  unit tests carry the behaviour.
 
 ## What is left to the builder
 
