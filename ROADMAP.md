@@ -332,7 +332,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | Deleting a just-made clip | One-press undo from the clip toast | 8, Wave 7 (proposed) | **no** |
 | A larger body cap for a clipped video transcript | A whole talk or meeting searchable, not only its first 16,384 characters (`BODY_MAX_PROSE`, about 20 minutes of speech); the client already sends up to 200,000 | 8, Wave 7 (proposed) | **no** |
 | `huddle` over HTTP discovers its namespaces from grants, and its gaps name no peer id or raw error | Team catch-up answers for a freshly paired owner, and an offline teammate is named, not identified (see architecture.md, "Summoned lanes") | 8, Wave 7 (proposed) | **no** |
-| `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see architecture.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** — the failed-peer half is Nimbus#2278 (open) |
+| `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see architecture.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** — the failed-peer half shipped in Nimbus#2278 (merged 2026-12-03) |
 | A local-index mode for `ghost` and `conflicts` on a forge file | Who else is touching this file, without federation fan-out | 8, Wave 7 (proposed) | **no** |
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |
