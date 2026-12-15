@@ -1,0 +1,146 @@
+// src/capture/html5-track.ts
+// Reads a page-declared HTML5 caption track. Nothing here fetches: it only
+// picks the track the page already declares and, when allowed, switches its
+// `mode` so the browser loads it (and puts the mode back afterwards).
+
+const READY_LOADED = 2;
+
+/** A thin view over a `<track>` element and its `TextTrack`, so tests can fake loading. */
+export interface TrackSeam {
+  mode: TextTrackMode;
+  readonly readyState: number;
+  readonly cues: ArrayLike<unknown> | null;
+  /** Calls `cb` on the element's `load` or `error`; returns the detach function. */
+  onSettled(cb: () => void): () => void;
+}
+
+export function trackSeam(el: HTMLTrackElement): TrackSeam | null {
+  const track: TextTrack | null | undefined = el.track;
+  if (track === null || track === undefined) return null;
+  return {
+    get mode() {
+      return track.mode;
+    },
+    set mode(m: TextTrackMode) {
+      track.mode = m;
+    },
+    get readyState() {
+      return el.readyState;
+    },
+    get cues() {
+      return track.cues;
+    },
+    onSettled(cb) {
+      el.addEventListener("load", cb);
+      el.addEventListener("error", cb);
+      return () => {
+        el.removeEventListener("load", cb);
+        el.removeEventListener("error", cb);
+      };
+    },
+  };
+}
+
+export function isUsableTrack(el: HTMLTrackElement): boolean {
+  const src = el.getAttribute("src");
+  if (src === null || src === "") return false;
+  const kind = el.getAttribute("kind");
+  if (kind === null) return true;
+  const k = kind.toLowerCase();
+  return k === "subtitles" || k === "captions";
+}
+
+function usableTracks(video: HTMLVideoElement): HTMLTrackElement[] {
+  return Array.from(video.querySelectorAll("track")).filter(isUsableTrack);
+}
+
+/** The largest laid-out video that has a usable track; document order breaks ties. */
+export function mainVideo(doc: Document): HTMLVideoElement | null {
+  let best: HTMLVideoElement | null = null;
+  let bestArea = 0;
+  for (const video of doc.querySelectorAll("video")) {
+    const rect = video.getBoundingClientRect();
+    const area = rect.width * rect.height;
+    if (!(area > 0) || usableTracks(video).length === 0) continue;
+    if (area > bestArea) {
+      best = video;
+      bestArea = area;
+    }
+  }
+  return best;
+}
+
+function primarySubtag(lang: string): string {
+  return (lang.split("-")[0] ?? "").toLowerCase();
+}
+
+/** `<html lang>` match on the primary subtag, else `default`, else the first usable track. */
+export function chooseTrack(video: HTMLVideoElement, htmlLang: string): HTMLTrackElement | null {
+  const tracks = usableTracks(video);
+  const want = primarySubtag(htmlLang.trim());
+  if (want !== "") {
+    const match = tracks.find((t) => {
+      const have = primarySubtag((t.getAttribute("srclang") ?? "").trim());
+      return have !== "" && have === want;
+    });
+    if (match !== undefined) return match;
+  }
+  return tracks.find((t) => t.hasAttribute("default")) ?? tracks[0] ?? null;
+}
+
+export interface ReadTrackOptions {
+  interactive: boolean;
+  timeoutMs: number;
+  clean: (raw: string) => string;
+}
+
+function isLoaded(seam: TrackSeam): boolean {
+  return seam.readyState === READY_LOADED && seam.cues !== null;
+}
+
+function cueTexts(cues: ArrayLike<unknown> | null, clean: (raw: string) => string): string[] {
+  const out: string[] = [];
+  if (cues === null) return out;
+  for (let i = 0; i < cues.length; i++) {
+    const cue = cues[i];
+    if (typeof cue !== "object" || cue === null) continue;
+    if ("text" in cue && typeof cue.text === "string") out.push(clean(cue.text));
+  }
+  return out;
+}
+
+function waitForSettle(seam: TrackSeam, timeoutMs: number): Promise<void> {
+  return new Promise<void>((resolve) => {
+    let detach: () => void = () => undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = (): void => {
+      detach();
+      if (timer !== undefined) clearTimeout(timer);
+      resolve();
+    };
+    detach = seam.onSettled(done);
+    // The state may have changed while the listeners were being attached.
+    if (isLoaded(seam)) {
+      done();
+      return;
+    }
+    timer = setTimeout(done, timeoutMs);
+  });
+}
+
+export async function readTrack(seam: TrackSeam, opts: ReadTrackOptions): Promise<string[]> {
+  if (!opts.interactive) {
+    const visible = seam.mode === "showing" || seam.mode === "hidden";
+    return visible && seam.cues !== null ? cueTexts(seam.cues, opts.clean) : [];
+  }
+  const remembered = seam.mode;
+  try {
+    if (remembered === "disabled") seam.mode = "hidden";
+    if (!isLoaded(seam)) await waitForSettle(seam, opts.timeoutMs);
+    return isLoaded(seam) ? cueTexts(seam.cues, opts.clean) : [];
+  } catch {
+    return [];
+  } finally {
+    seam.mode = remembered;
+  }
+}
