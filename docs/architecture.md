@@ -574,6 +574,139 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   during the wait drops that clip, as closing it
   mid-capture always has; the page-side restore still runs.
 
+### Hard pages
+
+A page clip of an internal tool — a homegrown wiki, an admin console, a dashboard,
+a runbook in an app shell — saves its text, not a bookmark. Those are the pages
+Readability handles worst, and the ones no connector reaches. Client only: the
+gateway sees an ordinary `article` clip. The pieces are
+[`main-section.ts`](../src/capture/main-section.ts),
+[`settle.ts`](../src/capture/settle.ts), `readVisibleText` / `isThin` in
+[`full-page.ts`](../src/capture/full-page.ts) and the chain in
+[`capture-in-page.ts`](../src/capture/capture-in-page.ts). Nothing here clicks,
+switches or writes anything on the page.
+
+- **Thin.** Under **200** characters (`THIN_CHARS`) once every run of whitespace is
+  collapsed to one space and the ends trimmed. One measure for Readability's text,
+  a main section's and the body's.
+- **Readerable.** Whether the page reads as an article at all is Readability's
+  own `isProbablyReaderable` (the cue Firefox uses to offer Reader View: enough
+  visible `p` / `pre` / `article` text in blocks of 140 characters or more), with
+  "visible" meaning rendered, as everywhere else in the chain — a paragraph a
+  stylesheet hides does not vote. It matters because on a page that is not an
+  article, `Readability.parse()` still returns text, and that text is the wrong
+  thing: measured against 0.6.0, it is the **whole body** (menus and sidebar
+  first) when nothing scores, or the **one stray paragraph** that does (a legal
+  footer, a cookie banner) — in either case usually long enough not to be thin.
+  Readability itself counts a parse under **500** characters (its default
+  `charThreshold`, `READABILITY_FAILED_BELOW` here) as a failure and returns the
+  longest failed attempt.
+- **The pick** (`pick()` in `capture-in-page.ts`), the head of the chain:
+  - a **readerable** page: Readability's article unless thin — exactly as before
+    this feature;
+  - a page that is **not**: the **main section** (below) wins outright
+    (`fallback: "main"`) and Readability's text is not used. With no main section,
+    Readability's text only when the page has no `main` / `[role="main"]` element
+    at all — one too thin or hidden to count still says Readability's text is the
+    chrome — and that text is at least 500 characters; otherwise nothing is
+    picked.
+- **The chain, readable shape** (off a YouTube watch page, whose rule is the
+  transcript's, above):
+  1. Readability on a clone and the pick. An article or a main section → it, with
+     no wait: a page with content is captured at the old speed.
+  2. Interactive, and **still rendering** — nothing picked, or a page that is not
+     readerable whose every `main` / `[role="main"]` is still thin (the chrome
+     rendered first, the content is loading) → **wait for the page to settle**,
+     then pick again. If the address moved during the wait (fragment ignored)
+     the result is the **new** page's bookmark; otherwise the page context
+     (title, canonical, page meta, which a hydrating app often fills in late) is
+     read afresh, keeping the start URL. There is one wait at most.
+  3. Nothing picked → the **caption track** (above). A transcript → the
+     transcript; the page moved during the track wait → the new page's bookmark;
+     otherwise the chain goes on.
+  4. The **main section**'s visible text (`fallback: "main"`) — reached only on a
+     readerable page whose article is thin, since on any other page the pick
+     already tried it.
+  5. The body's visible text, when it is not empty (`fallback: "page"`).
+  6. The **bookmark** (`fallback.ts`), only for a page with no text at all.
+- **What "No article found" means.** The notice (below) appears when the page
+  does not read as an article, or its article is thin — not only when Readability
+  returned nothing.
+- **The cost.** Some real articles fail the heuristic: prose in short paragraphs
+  (each under about 140 characters). Inside a `<main>` they get the main section
+  instead of Readability's cut — the same prose plus whatever else the `<main>`
+  holds (comments, breadcrumbs, a page toolbar), labelled "main section", so the
+  label stays honest. With no `main` element at all, they keep Readability's
+  article when it is 500 characters or more, and otherwise get the page text, menus included —
+  which is also what a short real article (an outage notice, a status post) on
+  such a page now gets, where it used to be saved as the article. A readerable
+  page (news, blogs, docs) behaves as before; the gate costs one
+  `isProbablyReaderable` pass, a `querySelectorAll("p, pre, article")` walk that
+  stops early — far cheaper than the parse.
+- **Full shape.** The body's visible text; when thin and interactive, the same
+  settle wait, address re-check and context refresh, then a second read. Not empty
+  → it, with no `fallback` marker (the user asked for the whole page); empty → the
+  bookmark.
+- **Non-interactive** (research briefs): never waits; steps 1, 3 (with the
+  non-interactive track rules), 4, 5, 6.
+- **Main section.** The richest rendered `main` / `[role="main"]` — rendered
+  (`checkVisibility`, else no ancestor `display: none` / `visibility: hidden`),
+  with a non-zero box and a visible text that is not thin; the most text wins,
+  document order breaks a tie. None → the same rule over `article` elements. None
+  of either → no main section. Its visible text comes back with it, read once.
+- **Visible text.** `innerText` of a rendered element (so no `<script>`, no
+  `display: none` text) through the full-page normaliser and the 200,000-character
+  `MAX_FULL_PAGE_CHARS` cap; an element that is not rendered has none.
+- **Settling.** A `MutationObserver` on `document.body` (`childList`, `subtree`,
+  `characterData`; no body → no wait). Settled = no mutation for **500 ms**
+  (`SETTLE_QUIET_MS`); the wait gives up at **3,000 ms** (`SETTLE_MAX_MS`) and the
+  capture reads whatever is there. Records that only touch the extension's own
+  hosts (ids starting `nimbus-`: panel, toast, cue, palette) are ignored — those
+  mount on `documentElement`, outside `body`, so the filter guards one a page
+  re-parents. The observer is disconnected and both timers cleared on every exit.
+  Only interactive captures wait.
+- **Title and source.** A main-section or page-text clip takes its title and
+  `source` the way an article clip does: Readability's when the parse produced
+  metadata, the page's own otherwise.
+- **`fallback` never travels.** `CaptureResult.fallback` is `"main" | "page"`;
+  `isCaptureResult` accepts only those and refuses a result carrying both
+  `fallback` and `transcript`; `runCapture` drops it from a selection and a
+  full-shape result, and `buildClipPayload` never copies it. It exists so the
+  confirm step (a notice — "No article found on this page. This is the page's
+  main section." — and the mode row `article (main section)` / `article (whole
+  page)`, plus the "Cut" row when the cap applied), the popup, the shortcut toast
+  and the panel's Save line can say which part of the page was saved, from one
+  wording module, [`fallback-wording.ts`](../src/shared/fallback-wording.ts).
+- **Coalescing.** The in-flight slot is keyed by shape and interactivity (see
+  *One identical article capture at a time per page*, above): only identical
+  interactive article calls share a run.
+- **The corpus.** `test/e2e/hard-pages.e2e.ts` runs a fixed local corpus of hard
+  pages (`test/e2e/fixtures/hard-pages/`, served by the mock gateway at
+  `/hard/<slug>` from a fixed slug list) through the panel's Save in a real
+  Chromium. Each fixture is a realistic page of its kind — no paragraph planted to
+  steer Readability — and names its expected outcome (`nimbus-expect`: article,
+  main, page or bookmark), the marker its saved body must contain and, where it
+  matters, one it must not (a sidebar, a stray footer); its head comment says why
+  it gets that outcome. The late fixtures start rendering only once the panel is
+  up, behind an animated loading line, and the suite checks the content landed
+  well after the worker called the capture, so only the settle wait can have seen
+  it. Each fixture is its own test, so one failure does not stop the rest, and
+  the suite prints `capture success N/M` once every fixture has an outcome,
+  naming the ones that failed. That is the ROADMAP's "Capture success" measure —
+  in CI, never as telemetry.
+- **Stated bounds.** "Main section" depends on the page marking it (`main`,
+  `role="main"`, `article`); a page that marks nothing gets its whole visible
+  text, menus included, and the confirm step says so. Content that loads on
+  scroll, behind a click, in shadow DOM or in an iframe is not captured. A page
+  that never stops changing (a clock, a ticker) costs the full 3 s, once; a thin
+  page with a caption track up to 8 s (3 s settle + 5 s track wait). A page that
+  is idle while it fetches — no DOM change for 500 ms, or content revealed by
+  toggling an attribute (`hidden`, a class, `aria-busy`) on nodes already there,
+  which the observer does not watch — may be read before its data arrives. A
+  real article in short paragraphs inside a fuller `<main>` is saved as the main
+  section (see *The cost*). Closing the popup during the wait drops that clip,
+  as for transcripts.
+
 ## Showing what leaves (Phase 1.3 / C4.2)
 
 Two different outbound requests get a confirm step: the popup's clip, and the
