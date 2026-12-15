@@ -10,6 +10,16 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **Incident records on Monte Carlo alert pages.** On a Monte Carlo alert —
+  `getmontecarlo.com/alerts/<id>`, including the link a Monte Carlo
+  notification carries — the panel names the alert and shows the same Incident
+  record section it shows on a PagerDuty incident or a Sentry issue: the last
+  deployment before the data broke with its pull request and CI run, incidents
+  open at the same time, earlier ones on the same service, and what the record
+  could not see. It reads under the same `incidents` grant, and needs gateway
+  v12.9.0 or later, the first release that stores a Monte Carlo alert's page;
+  on v12.8.0 every Monte Carlo page reads as not indexed. Like a Sentry issue, a
+  Monte Carlo alert offers the issue questions, not *who's on call*.
 - **Incident records on Sentry issue pages.** On a Sentry issue your gateway
   indexed — on `<org>.sentry.io`, or on a self-hosted Sentry you add in Options —
   the panel names the issue and shows the same Incident record section it shows

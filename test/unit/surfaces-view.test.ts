@@ -59,7 +59,7 @@ describe("renderSurfaceList", () => {
     // Every product with a built-in surface row (Jenkins has none). The sentence
     // is hand-written, so this is what catches a product added without it.
     const names = [...new Set(BUILT_IN_SURFACES.map((s) => productName(s.product)))];
-    expect(names).toHaveLength(9);
+    expect(names).toHaveLength(10);
     for (const name of names) {
       expect(text).toContain(name);
     }

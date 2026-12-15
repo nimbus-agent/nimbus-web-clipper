@@ -303,6 +303,7 @@ describe("BUILT_IN_SURFACES", () => {
       gitlab: "https://gitlab.com/acme/web/-/merge_requests/9",
       jira: "https://acme.atlassian.net/browse/ABC-1",
       linear: "https://linear.app/acme/issue/ENG-123/fix-the-thing",
+      montecarlo: "https://getmontecarlo.com/alerts/f83867b6-8f25-428b-807c-08518f63384c",
       pagerduty: "https://acmeco.pagerduty.com/incidents/PT4KHLK",
       sentry: "https://acme.sentry.io/issues/4711/",
     };
@@ -1259,6 +1260,94 @@ describe("scope — the repo-level binding key (C10)", () => {
   });
 });
 
+describe("Monte Carlo", () => {
+  // The page shape Monte Carlo documents (webhook payloads, data exports) and the
+  // gateway stores since v12.9.0: `https://getmontecarlo.com/alerts/<uuid>`,
+  // lower-case, no query (spec: Monte Carlo alert pages, N8.8).
+  const UUID = "f83867b6-8f25-428b-807c-08518f63384c";
+  const UPPER = UUID.toUpperCase();
+  const PAGE = `https://getmontecarlo.com/alerts/${UUID}`;
+
+  it("recognises an alert page as an issue, labelled as Monte Carlo names it", () => {
+    expectItem(PAGE, NONE, { product: "montecarlo", kind: "issue", ref: UUID, resolveUrl: PAGE });
+    const r = recognise(PAGE, NONE);
+    expect(r.ok && r.label).toBe("Monte Carlo alert");
+    expect(surfaceLine(r)).toBe(`Monte Carlo alert · ${UUID}`);
+  });
+
+  it.each([
+    ["the webhook's tracking query", `${PAGE}?utm_source=webhook`, `${PAGE}?utm_source=webhook`],
+    ["a trailing slash", `${PAGE}/`, `${PAGE}/`],
+    ["an event query", `${PAGE}?event=0c8e06aa`, `${PAGE}?event=0c8e06aa`],
+    [
+      "an upper-case id, lower-cased because the ladder is case-sensitive",
+      `https://getmontecarlo.com/alerts/${UPPER}?utm_source=webhook`,
+      `${PAGE}?utm_source=webhook`,
+    ],
+    [
+      "a mixed-case id",
+      "https://getmontecarlo.com/alerts/F83867b6-8F25-428b-807C-08518f63384C",
+      PAGE,
+    ],
+    ["a fragment, left for the gateway to drop", `${PAGE}#tab`, `${PAGE}#tab`],
+    ["a sub-path, consumed", `${PAGE}/details`, PAGE],
+    ["a sub-path with no trailing slash and a query", `${PAGE}/x/y?event=e`, `${PAGE}?event=e`],
+    ["a deep sub-path with a query", `${PAGE}/a/b/c/d/?event=e`, `${PAGE}/?event=e`],
+    [
+      "an upper-case id under a sub-path",
+      `https://getmontecarlo.com/alerts/${UPPER}/details?utm_source=webhook`,
+      `${PAGE}?utm_source=webhook`,
+    ],
+    [
+      "an address not in normal form, with a sub-path",
+      `https://getmontecarlo.com/alerts//${UPPER}/details?x=1`,
+      `${PAGE}?x=1`,
+    ],
+  ])("sends the alert root for %s", (_name, url, resolveUrl) => {
+    expectItem(url, NONE, { product: "montecarlo", kind: "issue", ref: UUID, resolveUrl });
+  });
+
+  it("sees two spellings and a sub-page of one alert as the same item", () => {
+    const a = recognise(PAGE, NONE);
+    expect(sameItem(a, recognise(`https://getmontecarlo.com/alerts/${UPPER}`, NONE))).toBe(true);
+    expect(sameItem(a, recognise(`${PAGE}/details`, NONE))).toBe(true);
+  });
+
+  it.each([
+    "https://getmontecarlo.com/",
+    "https://getmontecarlo.com/alerts",
+    "https://getmontecarlo.com/alerts/",
+    "https://getmontecarlo.com/alerts/new",
+    "https://getmontecarlo.com/alerts/1234",
+    "https://getmontecarlo.com/alerts/f83867b6-8f25-428b-807c",
+    "https://getmontecarlo.com/alerts/f83867b6-8f25-428b-807c-08518f63384g",
+    "https://getmontecarlo.com/alerts/f83867b68f25428b807c08518f63384c",
+    `https://getmontecarlo.com/alerts/${UUID}a`,
+    `https://getmontecarlo.com/alerts/0${UUID}`,
+    `https://getmontecarlo.com/Alerts/${UUID}`,
+    `https://getmontecarlo.com/incidents/${UUID}`,
+    `https://getmontecarlo.com/monitors/${UUID}`,
+    "https://getmontecarlo.com/settings/notifications",
+  ])("%s is not an alert page", (url) => {
+    expect(recognise(url, NONE)).toEqual({ ok: false, reason: "unrecognised-path" });
+  });
+
+  it.each([
+    // Only the documented host: no subdomain, no other scheme, no port.
+    `http://getmontecarlo.com/alerts/${UUID}`,
+    `https://www.getmontecarlo.com/alerts/${UUID}`,
+    `https://app.getmontecarlo.com/alerts/${UUID}`,
+    `https://eu.getmontecarlo.com/alerts/${UUID}`,
+    `https://getmontecarlo.com:8443/alerts/${UUID}`,
+    // Lookalikes.
+    `https://getmontecarlo.com.evil.com/alerts/${UUID}`,
+    `https://evilgetmontecarlo.com/alerts/${UUID}`,
+    `https://getmontecarlo.co/alerts/${UUID}`,
+  ])("%s is not Monte Carlo", (url) => {
+    expect(recognise(url, NONE)).toEqual({ ok: false, reason: "unknown-host" });
+  });
+});
+
 describe("hasIncidentRecord — the pages the gateway builds an incident record for", () => {
   const SELF: readonly ConfiguredOrigin[] = [
     { origin: "https://sentry.corp.example", product: "sentry" },
@@ -1267,6 +1356,11 @@ describe("hasIncidentRecord — the pages the gateway builds an incident record 
   it.each([
     ["a PagerDuty incident", "https://acmeco.pagerduty.com/incidents/PT4KHLK", NONE],
     ["a sentry.io issue", "https://acme.sentry.io/issues/4711/", NONE],
+    [
+      "a Monte Carlo alert",
+      "https://getmontecarlo.com/alerts/f83867b6-8f25-428b-807c-08518f63384c",
+      NONE,
+    ],
     [
       "a self-hosted Sentry issue",
       "https://sentry.corp.example/organizations/acme/issues/4711/",
@@ -1281,6 +1375,7 @@ describe("hasIncidentRecord — the pages the gateway builds an incident record 
     ["a Jira issue", "https://acme.atlassian.net/browse/ABC-1"],
     ["a Linear issue", "https://linear.app/acme/issue/ENG-123/fix-the-thing"],
     ["a GitHub PR", "https://github.com/acme/web/pull/482"],
+    ["the Monte Carlo alerts list", "https://getmontecarlo.com/alerts"],
     ["an unrecognised page", "https://example.com/"],
   ])("%s has none", (_name, url) => {
     expect(hasIncidentRecord(recognise(url, NONE))).toBe(false);

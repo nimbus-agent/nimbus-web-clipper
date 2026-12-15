@@ -202,6 +202,7 @@ export const PRODUCT_IDS = [
   "jenkins",
   "jira",
   "linear",
+  "montecarlo",
   "pagerduty",
   "sentry",
 ] as const;

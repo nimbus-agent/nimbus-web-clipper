@@ -124,6 +124,7 @@ describe("the built-in tables are derived, not copied", () => {
       { origin: "https://github.com", product: "github" },
       { origin: "https://gitlab.com", product: "gitlab" },
       { origin: "https://linear.app", product: "linear" },
+      { origin: "https://getmontecarlo.com", product: "montecarlo" },
     ]);
   });
 
@@ -143,6 +144,11 @@ describe("the built-in tables are derived, not copied", () => {
       { label: "gitlab.com", product: "gitlab", pattern: "https://gitlab.com/*" },
       { label: "*.atlassian.net", product: "jira", pattern: "https://*.atlassian.net/*" },
       { label: "linear.app", product: "linear", pattern: "https://linear.app/*" },
+      {
+        label: "getmontecarlo.com",
+        product: "montecarlo",
+        pattern: "https://getmontecarlo.com/*",
+      },
       { label: "*.pagerduty.com", product: "pagerduty", pattern: "https://*.pagerduty.com/*" },
       { label: "*.sentry.io", product: "sentry", pattern: "https://*.sentry.io/*" },
     ]);
@@ -169,12 +175,12 @@ describe("the built-in tables are derived, not copied", () => {
     expect(BUILT_IN_SURFACES.find((s) => s.product === "jenkins")).toBeUndefined();
   });
 
-  it("derives exactly nine rows — no product invents one", () => {
-    // Jenkins has no built-in host, so ten products yield nine rows. A
+  it("derives exactly ten rows — no product invents one", () => {
+    // Jenkins has no built-in host, so eleven products yield ten rows. A
     // derivation that mapped over products instead of over their hosts would
-    // produce ten. Two of these rows share one host: Confluence and Jira both
+    // produce eleven. Two of these rows share one host: Confluence and Jira both
     // live on *.atlassian.net, distinguished by Confluence's `/wiki` prefix.
-    expect(BUILT_IN_SURFACES).toHaveLength(9);
+    expect(BUILT_IN_SURFACES).toHaveLength(10);
   });
 });
 
@@ -189,6 +195,7 @@ describe("productName", () => {
     expect(productName("linear")).toBe("Linear");
     expect(productName("confluence")).toBe("Confluence");
     expect(productName("pagerduty")).toBe("PagerDuty");
+    expect(productName("montecarlo")).toBe("Monte Carlo");
     expect(productName("sentry")).toBe("Sentry");
   });
 });
@@ -207,6 +214,7 @@ describe("PRODUCT_SERVICE_ID", () => {
       jenkins: "jenkins",
       jira: "jira",
       linear: "linear",
+      montecarlo: "montecarlo",
       pagerduty: "pagerduty",
       sentry: "sentry",
     });
@@ -241,6 +249,9 @@ describe("the self-hosted product picker is derived, not hand-written", () => {
     // configure an origin that cannot exist.
     expect(SELF_HOSTABLE_PRODUCTS.map((r) => r.product)).not.toContain("linear");
     expect(RULE_BY_PRODUCT.linear.selfHostable).toBe(false);
+    // Nor has Monte Carlo: SaaS only, on one documented host.
+    expect(SELF_HOSTABLE_PRODUCTS.map((r) => r.product)).not.toContain("montecarlo");
+    expect(RULE_BY_PRODUCT.montecarlo.selfHostable).toBe(false);
   });
 
   it("keeps PagerDuty out of the self-hosted picker", () => {

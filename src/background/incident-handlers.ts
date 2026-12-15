@@ -26,7 +26,7 @@ export interface IncidentDeps {
  *
  * The page URL is RE-RECOGNISED here rather than trusted: it arrives from a
  * content script, and only a page `hasIncidentRecord` admits (a PagerDuty
- * incident, a Sentry issue) reaches the gateway — anything else is
+ * incident, a Sentry issue, a Monte Carlo alert) reaches the gateway — anything else is
  * `not_an_incident_page` with no request. What is sent is the recogniser's
  * `resolveUrl`, never the raw page URL.
  *

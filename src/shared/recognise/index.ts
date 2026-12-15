@@ -81,6 +81,12 @@ function labelFor(product: Product, kind: SurfaceKind): string {
   if (product === "gitlab" && kind === "pr") {
     return "GitLab MR";
   }
+  // Recognised as an `issue` for its lanes (see `montecarlo.ts`), but Monte
+  // Carlo's own pages and URLs call it an alert, and the header says what the
+  // vendor says.
+  if (product === "montecarlo" && kind === "issue") {
+    return "Monte Carlo alert";
+  }
   return `${RULE_BY_PRODUCT[product].name} ${KIND_NAMES[kind]}`;
 }
 
@@ -160,8 +166,9 @@ export function recognise(url: string, origins: readonly ConfiguredOrigin[]): Re
   }
   // The URL we hand the gateway. It is the ADDRESS-BAR URL with one narrow
   // change: the matched path prefix is swapped for the matcher's normalised form
-  // (Jira upper-cases the issue key; Sentry's match consumes the issue's
-  // sub-path, so its normalised form is the issue root — see `sentry.ts`).
+  // (Jira upper-cases the issue key and Monte Carlo lower-cases its alert UUID;
+  // Sentry's and Monte Carlo's matches consume the sub-path, so their normalised
+  // form is the item root — see `sentry.ts`, `montecarlo.ts`).
   // Everything else — the query string, any sub-tab segment a matcher leaves
   // outside `matchedPath` — is preserved deliberately.
   //
@@ -173,12 +180,13 @@ export function recognise(url: string, origins: readonly ConfiguredOrigin[]): Re
   //
   // Identity normalisation is NOT canonicalisation and stays here: the ladder is
   // case-sensitive, so a lower-cased Jira key would miss rungs 1 and 2 and then
-  // trim away the key entirely on rung 3.
+  // trim away the key entirely on rung 3. A Monte Carlo UUID in upper case
+  // fails the same way, the other way round.
   //
   // An address not in normal form (`/issues//4711/…`, a host in another case)
   // fails the prefix test and falls back to the raw address — except where the
   // matcher DROPS a sub-path on purpose (Sentry's event id is page state that
-  // must not leave the browser). There the normalised path plus the query goes.
+  // must not leave the browser; Monte Carlo's alert root is all it stores). There the normalised path plus the query goes.
   const matchedPrefix = `${split.base}${split.prefix}${match.matchedPath}`;
   const dropsSubPath = match.path.split("/").length < match.matchedPath.split("/").length;
   const resolveUrl = url.startsWith(matchedPrefix)
@@ -217,11 +225,11 @@ export function surfaceLine(r: Recognition): string | null {
 }
 
 /**
- * Does the gateway build an incident record for this page (N8.2, N8.7)?
+ * Does the gateway build an incident record for this page (N8.2, N8.7, N8.8)?
  *
  * True on the surface kind a product declares as its `incidentRecordKind` — a
- * PagerDuty `incident`, a Sentry `issue` — and nowhere else. The ONE gate for
- * the incident-record section: the worker checks it before any request
+ * PagerDuty `incident`, a Sentry or Monte Carlo `issue` — and nowhere else. The
+ * ONE gate for the incident-record section: the worker checks it before any request
  * (`handleIncident`) and the panel before mounting the section, so the two
  * cannot disagree about which pages carry one.
  */

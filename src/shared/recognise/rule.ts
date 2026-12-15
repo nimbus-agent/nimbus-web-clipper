@@ -171,8 +171,8 @@ export interface ProductRule {
    * no record for: a Jira issue is not a trigger.
    *
    * A field rather than "kind === incident", because the trigger is not always
-   * an `incident`: a Sentry issue is one, and it is recognised as an `issue` so
-   * its header says what Sentry calls it and its lanes are an issue's — not the
+   * an `incident`: a Sentry issue (or a Monte Carlo alert) is one, and it is
+   * recognised as an `issue` so its lanes are an issue's — not the
    * `oncall` lane, which needs a PagerDuty incident. `hasIncidentRecord`
    * (`index.ts`) is the one reader, for the worker and the panel alike.
    */

@@ -938,8 +938,9 @@ Four decisions worth knowing before you change any of it:
 - **The gateway owns canonicalisation — the client does identity normalisation
   only.** `resolveUrl` is the address-bar URL with exactly one narrow change: the
   matched path prefix swapped for the matcher's normalised form (Jira upper-cases
-  the issue key; Sentry's match consumes an issue's sub-path, so its form is the
-  issue root — see "Incident records" for why). The query string, and every other
+  the issue key and Monte Carlo lower-cases its alert UUID; Sentry's and Monte
+  Carlo's matches consume the item's sub-path, so their form is the item root —
+  see "Incident records" for why). The query string, and every other
   product's sub-tab path segments, are sent as-is; stripping them client-side is
   exactly the duplicate canonicalisation this design removed. `GET /v1/items/resolve?url=` runs the URL
   through its own `canonicalizeUrl` (drops the fragment, `utm_*`/click-ids, a
@@ -2193,7 +2194,7 @@ Every other lane takes its answer type from `@nimbus-dev/sdk`; the SDK has no
 `OncallBrief`. (The Pre-review section's `PrereviewBrief` is the other
 hand-mirrored type, and the Incident record's `IncidentView` the third; neither is
 a lane — see [Pre-review (N8.1)](#pre-review-n81) and
-[Incident records (N8.2)](#incident-records-n82).)
+[Incident records](#incident-records-n82-n87-n88).)
 `OncallFindings` (`src/shared/findings.ts`) is therefore a *projection* of only
 what the renderer reads, validated by a guard in `findings-guards.ts` that
 checks closed unions (`status`, `reason`, `source`) against literal arrays and
@@ -3262,10 +3263,10 @@ is suppressible — a granted pre-review that then misses, times out or comes ba
 malformed still says so. Options' trust stage has
 `#prereview-hint-toggle` ("Explain when pre-review needs a separate grant") to
 bring the hint back.
-## Incident records (N8.2, N8.7)
+## Incident records (N8.2, N8.7, N8.8)
 
-On a recognised PagerDuty `incident` page, and on a Sentry issue page (N8.7),
-the panel shows an **Incident record**
+On a recognised PagerDuty `incident` page, a Sentry issue page (N8.7) and a
+Monte Carlo alert page (N8.8), the panel shows an **Incident record**
 section: the gateway's assembled record for that alert — its status, severity
 and open time, the service it is bound to (or why it is unbound), the last
 deployment before it opened with the PR and CI run behind it, incidents open at
@@ -3277,13 +3278,13 @@ pre-review. Where it lives: `src/background/incident-client.ts` /
 `src/panel/incident/` (controller, pure view, CSS) mounted into the panel's
 `incidentHost`. The gateway assembles records for five trigger types (PagerDuty
 incidents, Sentry issues, JSM alerts, Monte Carlo and Bigeye tests); this client
-recognises the first two. The other three are `ROADMAP.md` items, and they wait
-on the gateway: those connectors store no item URL, so no page can resolve to
-one.
+recognises three of them. JSM and Bigeye are `ROADMAP.md` items, and they wait
+on the gateway: those connectors store no item URL, because neither vendor
+documents a page URL for one, so no page can resolve to one.
 
 **Which pages carry a record is a registry fact.** `ProductRule.incidentRecordKind`
 names the one surface kind on which a product's pages are triggers — PagerDuty
-declares `incident`, Sentry `issue` — and `hasIncidentRecord`
+declares `incident`, Sentry and Monte Carlo `issue` — and `hasIncidentRecord`
 (`src/shared/recognise/index.ts`) is the one gate, read by the worker
 (`handleIncident`, before any request) and by the panel (before mounting the
 section). A Sentry issue is recognised as an `issue`, not an `incident`: its
@@ -3307,6 +3308,26 @@ suffix excludes Sentry's `RESERVED_ORGANIZATION_SLUGS` (mirrored from
 `src/sentry/constants.py`) plus `status`, admits a one-label tenant only, and
 declares no minimum label length, because Sentry documents none. A self-hosted Sentry is added in Options and
 granted page access there, like any self-hosted product; no manifest change.
+
+**How a Monte Carlo page reaches its record.** Since gateway v12.9.0
+(Nimbus#2436) the Monte Carlo connector stores each alert as
+`https://getmontecarlo.com/alerts/<uuid>` — lower-case, no query — the page
+Monte Carlo's own webhook payloads link (`?utm_source=webhook`) and its data
+exports name `ALERT_URL`. The recogniser (`src/shared/recognise/montecarlo.ts`)
+is an exact-origin rule on `https://getmontecarlo.com`, the only UI host Monte
+Carlo documents, so every subdomain and lookalike is refused by `matchOrigin`
+with no extra guard; it is SaaS only, so not in the self-hosted picker. It needs
+the same UUID pattern the gateway's mapper does, lower-cases it (the ladder is
+case-sensitive and the gateway stores lower case — Jira's rule in reverse), and
+consumes any sub-path, so the gateway is asked about the alert root plus the
+original query. The kind is `issue`, for Sentry's reason — the `oncall` lane
+needs a PagerDuty incident — but the header reads "Monte Carlo alert · <uuid>",
+because that is what Monte Carlo calls it (`labelFor`'s one-product noun
+override, as "GitLab MR"). On v12.8.0 the route exists but no Monte Carlo item
+has a page, so every Monte Carlo page reads `not_indexed`; the client cannot
+tell that gateway from a current one on this route and does not try, so the
+floor is stated in the README and the store listing instead. An older gateway
+is silent, as on any other incident page.
 
 **A section, not a lane** — for the reasons pre-review is one: not an `agents.*`
 method, not in the roster, answered synchronously with no run id. It renders the
@@ -3345,7 +3366,7 @@ every body read.
 
 **The worker re-recognises the page.** The panel's `incident` message carries
 only `pageUrl`; `handleIncident` re-runs `recognise` and only a recognition
-`hasIncidentRecord` admits (a PagerDuty `incident`, a Sentry `issue`) reaches
+`hasIncidentRecord` admits (a PagerDuty `incident`, a Sentry or Monte Carlo `issue`) reaches
 the gateway, sending its `resolveUrl`. Anything else answers
 `not_an_incident_page` with no request. The kinds route through their own
 `routeIncident` slice, beside `routePrereview`.
@@ -3928,7 +3949,7 @@ next repaint does not ask again. It re-asks once, when a `not_indexed` answer to
 an ask sent without an item id is followed by a header that now names one.
 `syncIncidentSection` is its twin for the Incident record section (N8.2) in
 `incidentHost`, on the pages `hasIncidentRecord` admits (a PagerDuty incident,
-a Sentry issue) only, with the same key, silent-keeps-key
+a Sentry issue, a Monte Carlo alert) only, with the same key, silent-keeps-key
 and one-shot re-ask rules — including the re-ask evaluated when a `not_indexed`
 answer lands after the header already named an item id. The rules are written
 once: `src/panel/scoped-section.ts` is the controller both sections run, and

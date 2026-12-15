@@ -25,7 +25,7 @@ searchable alongside your Drive files, email, and bookmarks.
 - **Know where you are** — the panel recognises a pull request, a build, an
   issue, an incident, a Confluence page, a product dashboard or a **source
   file** (GitHub / GitLab / Bitbucket / Jenkins / Jira / Linear / Confluence /
-  PagerDuty / Sentry / CircleCI, self-hosted included) and names the indexed item behind
+  PagerDuty / Sentry / Monte Carlo / CircleCI, self-hosted included) and names the indexed item behind
   the page you are on.
 - **Run the agents from the page** — seven of the gateway's own agents answer
   about that item as panel lanes (impact, expert, why, catchup, decisions,
@@ -42,11 +42,12 @@ searchable alongside your Drive files, email, and bookmarks.
   how its size compares with merged PRs, the files that usually change alongside
   the ones it touches but are missing from it, and your own past review notes on
   that code.
-- **What changed before this alert?** — on a PagerDuty incident or a Sentry
-  issue, an incident record section shows the gateway's assembled record: the
-  last deployment before it opened with its PR and CI run, incidents open at the
-  same time and earlier ones on the same service. Needs a gateway that offers the narrow
-  `incidents` scope (v12.8.0 or later).
+- **What changed before this alert?** — on a PagerDuty incident, a Sentry
+  issue or a Monte Carlo alert, an incident record section shows the gateway's
+  assembled record: the last deployment before it opened with its PR and CI
+  run, incidents open at the same time and earlier ones on the same service.
+  Needs a gateway that offers the narrow `incidents` scope (v12.8.0 or later;
+  Monte Carlo alerts need v12.9.0, the first that stores their page).
 - **See what was done for you** — an Activity page reads the gateway's
   append-only egress ledger back, so nothing happens on your behalf unseen.
 
@@ -71,7 +72,8 @@ no cloud calls.
 > structured lane answers (C8), evidence titles that link to the item they name
 > (C9), the deploy-readiness section (C10.1 and C10.3), the DORA metrics page
 > (C10.2), the pre-review section (N8.1), and the incident-record section (N8.2 —
-> its `incidents` scope needs gateway v12.8.0 or later). Tagging `vX.Y.Z` builds, signs and submits to both stores
+> its `incidents` scope needs gateway v12.8.0 or later, and its Monte Carlo pages
+> v12.9.0). Tagging `vX.Y.Z` builds, signs and submits to both stores
 > ([store/publishing.md](./store/publishing.md)); each store's own review then
 > gates the public rollout. See the
 > [changelog](./CHANGELOG.md) for the per-slice breakdown.

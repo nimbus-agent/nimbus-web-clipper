@@ -5831,11 +5831,21 @@ describe("the panel body's five permanent hosts (Phase 1.1, N8.1, N8.2)", () => 
     resolveUrl: "https://acme.sentry.io/issues/4711/",
     origin: "https://acme.sentry.io",
   };
+  const MONTECARLO_ALERT = {
+    ok: true,
+    product: "montecarlo",
+    kind: "issue",
+    label: "Monte Carlo alert",
+    ref: "f83867b6-8f25-428b-807c-08518f63384c",
+    resolveUrl: "https://getmontecarlo.com/alerts/f83867b6-8f25-428b-807c-08518f63384c",
+    origin: "https://getmontecarlo.com",
+  };
   const TABLE: Record<string, unknown> = {
     "/pull/482": PR482,
     "/issues/9": ISSUE,
     "/incidents/Q1ABC23": INCIDENT,
     "/issues/4711": SENTRY_ISSUE,
+    "/alerts/f83867b6": MONTECARLO_ALERT,
   };
 
   function recognitionFor(url: string): unknown {
@@ -5990,6 +6000,19 @@ describe("the panel body's five permanent hosts (Phase 1.1, N8.1, N8.2)", () => 
     expect(incidents).toBe(1);
 
     await rereadTo(root, "/acme/web/issues/9");
+    expect(body.children[3]).toBe(incidentHost);
+    expect(incidentHost.childNodes).toHaveLength(0);
+    expect(incidents).toBe(1);
+  });
+
+  it("mounts the incident host on a Monte Carlo alert, and empties it off one (N8.8)", async () => {
+    const root = await mountOn("/alerts/f83867b6-8f25-428b-807c-08518f63384c");
+    const body = bodyOf(root);
+    const incidentHost = body.children[3] as HTMLElement;
+    await vi.waitFor(() => expect(incidentHost.textContent).toContain("Incident record"));
+    expect(incidents).toBe(1);
+
+    await rereadTo(root, "/settings/notifications");
     expect(body.children[3]).toBe(incidentHost);
     expect(incidentHost.childNodes).toHaveLength(0);
     expect(incidents).toBe(1);

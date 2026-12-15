@@ -541,7 +541,7 @@ function createPanel(
    * emptied with `unmountDeploySection`, never removed. `prereviewHost` is
    * the same arrangement for prereview-section.ts, on pull-request pages only,
    * and `incidentHost` for incident-section.ts, on the pages `hasIncidentRecord`
-   * admits (a PagerDuty incident, a Sentry issue) only.
+   * admits (a PagerDuty incident, a Sentry issue, a Monte Carlo alert) only.
    */
   const shellHost = document.createElement("div");
   shellHost.className = "nimbus-related__shell";
@@ -1453,9 +1453,10 @@ function createPanel(
     unmountPrereviewSection(prereviewHost);
   }
 
-  /** `paint`'s incident-record step (N8.2, N8.7), the pre-review step's twin:
-   *  mounted on a page `hasIncidentRecord` admits (a PagerDuty incident, a Sentry
-   *  issue), unmounted anywhere else, keyed by origin/product/ref. */
+  /** `paint`'s incident-record step (N8.2, N8.7, N8.8), the pre-review step's
+   *  twin: mounted on a page `hasIncidentRecord` admits (a PagerDuty incident, a
+   *  Sentry issue, a Monte Carlo alert), unmounted anywhere else, keyed by
+   *  origin/product/ref. */
   function syncIncidentSection(shown: HeaderState): void {
     if (
       pinnedRecognition !== null &&

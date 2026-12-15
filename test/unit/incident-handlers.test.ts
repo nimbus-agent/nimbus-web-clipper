@@ -42,6 +42,8 @@ describe("handleIncident", () => {
       "https://acme.atlassian.net/browse/ABC-1",
     ],
     ["a Sentry issue list", "https://acme.sentry.io/issues/"],
+    ["the Monte Carlo alert list", "https://getmontecarlo.com/alerts"],
+    ["a non-UUID Monte Carlo alert path", "https://getmontecarlo.com/alerts/new"],
     ["a non-URL", "not a url"],
   ])("%s → not_an_incident_page, the gateway is never asked", async (_name, pageUrl) => {
     const d = deps();
@@ -93,6 +95,25 @@ describe("handleIncident", () => {
     const url = "https://sentry.corp.example/organizations/acme/issues/4711/";
     await handleIncident({ kind: "incident", pageUrl: url }, d);
     expect(d.get).toHaveBeenCalledWith(CONN.origin, CONN.token, url, d.doFetch);
+  });
+
+  test("a Monte Carlo alert sub-page asks with the lower-cased alert root (N8.8)", async () => {
+    const d = deps();
+    const res = await handleIncident(
+      {
+        kind: "incident",
+        pageUrl:
+          "https://getmontecarlo.com/alerts/F83867B6-8F25-428B-807C-08518F63384C/details?utm_source=webhook",
+      },
+      d,
+    );
+    expect(d.get).toHaveBeenCalledWith(
+      CONN.origin,
+      CONN.token,
+      "https://getmontecarlo.com/alerts/f83867b6-8f25-428b-807c-08518f63384c?utm_source=webhook",
+      d.doFetch,
+    );
+    expect(res).toEqual({ kind: "incident", ok: true, record: RECORD });
   });
 
   test("a miss passes through with its reason", async () => {

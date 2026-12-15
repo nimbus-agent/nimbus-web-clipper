@@ -783,22 +783,26 @@ presence is the capability signal.
    command, close and reopen the panel, and confirm the brief appears without
    re-pairing.
 
-## Manual verification — Incident records (N8.2, N8.7)
+## Manual verification — Incident records (N8.2, N8.7, N8.8)
 
-**Steps 1–5 run on every PR** (`test/e2e/incident-record.e2e.ts`). What they
+**Steps 1–6 run on every PR** (`test/e2e/incident-record.e2e.ts`). What they
 cannot prove is a real `GET /v1/incidents` answer — the mock returns exactly the
 status and body a scenario hands it, never a record assembled over a real index.
 
 Prereq: paired, page access granted on your PagerDuty host (and, for steps 5
-and 9, on `*.sentry.io` or your self-hosted Sentry, added in Options). The route is a
+and 10, on `*.sentry.io` or your self-hosted Sentry, added in Options; for steps
+6 and 11, on `getmontecarlo.com`). The route is a
 bearer-authed read under its own `incidents` scope — not `data` — so a browser
 paired before that scope existed gets the grant hint in step 2 until the owner
 runs `nimbus clip scopes`. There is no version floor: the route's presence is
-the capability signal.
+the capability signal. Monte Carlo pages are the exception that has a floor all
+the same: the gateway stores a Monte Carlo alert's page only from v12.9.0, so
+on v12.8.0 every Monte Carlo page reads as not indexed.
 
 1. <!-- e2e:incident-record --> On a PagerDuty incident the index holds, open
    the panel. A section headed **Incident record** appears on incident pages
-   (and Sentry issue pages, step 5) only: the incident's headline, status and service, what changed before it
+   (and Sentry issue and Monte Carlo alert pages, steps 5 and 6) only: the
+   incident's headline, status and service, what changed before it
    (deployment, pull request and CI run as links), incidents open at the same
    time, earlier incidents on the service, and any gaps the gateway reported.
 2. <!-- e2e:incident-scope-hint --> [With a device label `scopeCommand`
@@ -819,25 +823,38 @@ the capability signal.
    **Sentry issue · `<id>`**, the Incident record section appears as in
    step 1, and the lanes are an issue's: no "Who’s on call and what changed".
    The gateway is asked about the issue's own URL, never the event's.
-6. **(human — needs a real gateway with a PagerDuty incident indexed and the
+6. <!-- e2e:incident-montecarlo --> On a Monte Carlo alert —
+   `https://getmontecarlo.com/alerts/<uuid>`, or any page or query under it,
+   such as the `?utm_source=webhook` link a Monte Carlo notification carries —
+   the header reads **Monte Carlo alert · `<uuid>`** in lower case, the
+   Incident record section appears as in step 1, and there is no "Who’s on call
+   and what changed". The gateway is asked about the alert's own URL with its
+   UUID in lower case, whatever case the address bar shows.
+7. **(human — needs a real gateway with a PagerDuty incident indexed and the
    `incidents` grant.)** Add the grant with
    `nimbus clip scopes <label> --set clip,briefs,incidents` (keep the scopes the
    device already has), open a real incident and confirm the record renders as
    in step 1 — the proof the real payload passes the client's guard, which the
    e2e only proves against the mock's fixture.
-7. **(human — needs a real gateway paired without the `incidents` grant.)**
+8. **(human — needs a real gateway paired without the `incidents` grant.)**
    Confirm the real 403 body produces the hint and command of step 2; run the
    command, close and reopen the panel, and confirm the record appears without
    re-pairing.
-8. **(human — needs a real gateway older than the `incidents` scope.)** Open an
+9. **(human — needs a real gateway older than the `incidents` scope.)** Open an
    incident page and confirm the panel shows nothing for the section and never
    suggests granting `data`.
-9. **(human — needs a real gateway with Sentry synced, an issue the gateway
-   assembled a record for, and the `incidents` grant.)** Open that issue on
-   `<org>.sentry.io` (and, if you run one, on a self-hosted Sentry added in
-   Options) and confirm the record renders as in step 5 — the proof that the
-   page URL ladders onto the permalink the connector stored. An issue below the
-   gateway's qualifying severity reads as not assembled, which is correct.
+10. **(human — needs a real gateway with Sentry synced, an issue the gateway
+    assembled a record for, and the `incidents` grant.)** Open that issue on
+    `<org>.sentry.io` (and, if you run one, on a self-hosted Sentry added in
+    Options) and confirm the record renders as in step 5 — the proof that the
+    page URL ladders onto the permalink the connector stored. An issue below the
+    gateway's qualifying severity reads as not assembled, which is correct.
+11. **(human — needs a gateway at v12.9.0 or later with Monte Carlo synced, an
+    alert the gateway assembled a record for, and the `incidents` grant.)**
+    Open that alert from a Monte Carlo notification link and confirm the record
+    renders as in step 6 — the proof that the page URL ladders onto the page the
+    connector stored. On a v12.8.0 gateway the same page reads as not indexed,
+    which is expected.
 
 ## Manual verification — Delivery metrics (C10.2)
 

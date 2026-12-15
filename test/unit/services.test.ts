@@ -264,10 +264,11 @@ describe("repoUrn", () => {
     expect(repoUrn("jenkins", "folder/job")).toBe("jenkins:folder/job");
   });
 
-  test("is null for the five products that never carry a scope", () => {
+  test("is null for the six products that never carry a scope", () => {
     expect(repoUrn("confluence", "x")).toBeNull();
     expect(repoUrn("jira", "x")).toBeNull();
     expect(repoUrn("linear", "x")).toBeNull();
+    expect(repoUrn("montecarlo", "x")).toBeNull();
     expect(repoUrn("pagerduty", "x")).toBeNull();
     expect(repoUrn("sentry", "x")).toBeNull();
   });

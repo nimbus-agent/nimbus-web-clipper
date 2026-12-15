@@ -14,7 +14,9 @@
 > Re-check those three before trusting a cell below. Two changes are ahead of that
 > commit, both released in gateway v12.8.0 (2026-12-15): the narrow `incidents`
 > scope N8.2 reads under (Nimbus#2426), and the `pdf` scope and
-> `POST /v1/clips/pdf` route PDF capture reads under (Nimbus#2432).
+> `POST /v1/clips/pdf` route PDF capture reads under (Nimbus#2432). A third is
+> tagged gateway v12.9.0 (2026-12-15): the Monte Carlo connector storing each
+> alert's page URL (Nimbus#2436), which the Monte Carlo incident record reads.
 
 ## Vision
 
@@ -94,7 +96,7 @@ browser user would otherwise switch to, where one exists.
 | Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
 | Pre-review brief on a pull request | `nimbus pre-review` | `POST /v1/prereview` (`prereview`) | ✅ panel section |
 | How your services are doing, in one brief | `nimbus excellence` | `POST /v1/agents/excellence` (`agents`) | ✅ palette |
-| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`incidents`) | ✅ panel section, on PagerDuty incidents and Sentry issues; other alert pages → [N8.6, N8.8, N8.9](#n86-incident-records-on-jira-service-management-alert-pages--needs-a-gateway-change) |
+| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`incidents`) | ✅ panel section, on PagerDuty incidents, Sentry issues and Monte Carlo alerts; other alert pages → [N8.6, N8.9](#n86-incident-records-on-jira-service-management-alert-pages--needs-a-gateway-change) |
 
 ### Save
 
@@ -164,7 +166,7 @@ client already holds.*
 No item is open: every capability the gateway serves today under a scope the
 client holds is reached from the browser (the coverage map above).
 
-The recogniser items [N8.6, N8.8 and N8.9](#n86-incident-records-on-jira-service-management-alert-pages--needs-a-gateway-change),
+The recogniser items [N8.6 and N8.9](#n86-incident-records-on-jira-service-management-alert-pages--needs-a-gateway-change),
 filed under N8, are not: the route and the `incidents` scope are served today,
 but the gateway stores no page URL for those items, so no page can resolve to
 one until it does.
@@ -230,44 +232,33 @@ as N8.7 on Sentry issue pages.*
 > half already exists (`GET /v1/services/resolve`).
 
 The gateway assembles incident records for five trigger types; the browser
-shows them on two (PagerDuty incidents, N8.2, and Sentry issues). The other
-three are a recogniser each, plus the incident-record section on one more
-surface, over the route and the `incidents` scope the browser already reads —
-but each first needs a gateway change. `GET /v1/incidents?url=` finds the
-record by resolving the page URL to an indexed item, and the JSM, Monte Carlo
-and Bigeye connectors store no item URL (`url` and `canonical_url` are `null`
-in their mappings), so no page can resolve to one. Nimbus#2436 (open) stores
-Monte Carlo's; JSM and Bigeye document no page URL for an alert or issue, so
-it stores none for them. And the bundled Monte Carlo and Bigeye connectors
-(in `nimbus-mcp-servers`) index nothing against a real account today: their
-queries do not match the vendors' published APIs.
+shows them on three (PagerDuty incidents, N8.2; Sentry issues; Monte Carlo
+alerts, which need gateway v12.9.0). The other two are a recogniser each, plus
+the incident-record section on one more surface, over the route and the
+`incidents` scope the browser already reads — but each first needs a gateway
+change. `GET /v1/incidents?url=` finds the record by resolving the page URL to
+an indexed item, and the JSM and Bigeye connectors store no item URL (`url` and
+`canonical_url` are `null` in their mappings), so no page can resolve to one.
+Nimbus#2436 gave Monte Carlo its page URL and left these two out: JSM and
+Bigeye document no page URL for an alert or issue.
 
 ### N8.6 Incident records on Jira Service Management alert pages · needs a gateway change
 > **What** Recognise a JSM alert page and show its incident record, as the browser
-> does on PagerDuty and Sentry.
+> does on PagerDuty, Sentry and Monte Carlo.
 > **Depends** The JSM connector storing each alert's page URL
 > (`packages/gateway/src/connectors/jsm-alert-mapping.ts` writes `null`), which
 > first needs a first-party-documented URL shape — JSM documents none, so
-> Nimbus#2436 leaves it out. The route, the `incidents` scope and the `jira`
+> Nimbus#2436 left it out. The route, the `incidents` scope and the `jira`
 > alert trigger already exist.
-
-### N8.8 Incident records on Monte Carlo incident pages · needs a gateway change
-> **What** Recognise a Monte Carlo incident page and show its incident record.
-> **Depends** The Monte Carlo connector storing each incident's page URL
-> (`monte-carlo-dq-mapping.ts` writes `null`) — Nimbus#2436 (open) — and the
-> bundled Monte Carlo connector in `nimbus-mcp-servers` indexing real incidents,
-> which it does not yet: its queries do not match Monte Carlo's published API.
-> The route, the scope and the `montecarlo` `data_quality_test` trigger already
-> exist.
 
 ### N8.9 Incident records on Bigeye issue pages · needs a gateway change
 > **What** Recognise a Bigeye issue page and show its incident record.
 > **Depends** The Bigeye connector storing each issue's page URL
 > (`bigeye-dq-mapping.ts` writes `null`), which first needs a first-party-documented
-> URL shape — Bigeye documents none, so Nimbus#2436 leaves it out — and the bundled
-> Bigeye connector in `nimbus-mcp-servers` indexing real issues, which it does not
-> yet: its queries do not match Bigeye's published API. The route, the scope and
-> the `bigeye` `data_quality_test` trigger already exist.
+> URL shape — Bigeye documents none, so Nimbus#2436 left it out. The route, the
+> scope and the `bigeye` `data_quality_test` trigger already exist, and the
+> bundled Bigeye connector lists Bigeye's documented API since
+> `@nimbus-dev/connectors` 0.25.1 (nimbus-mcp-servers#152).
 
 ## Phase N12 — Security Engineering
 
@@ -346,7 +337,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |
 | A deep link into the desktop app for an item | "Open in Nimbus" from a lane | 9 · Desktop Distribution (proposed) | **no** |
-| JSM, Monte Carlo and Bigeye items stored with their page URL | N8.6, N8.8, N8.9 — an incident record on those alert pages | 8 | **no** — Nimbus#2436 (open) covers Monte Carlo only; JSM and Bigeye document no page URL; the bundled Monte Carlo and Bigeye connectors (`nimbus-mcp-servers`) index nothing against a real account yet |
+| JSM and Bigeye items stored with their page URL | N8.6, N8.9 — an incident record on those alert pages | 8 | **no** — neither vendor documents a page URL; Nimbus#2436 stored Monte Carlo's and left these two out |
 | A cost-series read for a service | N7.1 | 7 | the *Cost-to-change join* row exists; it names no route |
 | Feature-flag reads (state, age, staleness, owning service) | N8.3 | 8 | the flag rows exist; they name no route |
 | A service-catalog entity read (owner, on-call, repo, dashboards) | N8.4 | 8 | the *Backstage* row exists; it names no route |

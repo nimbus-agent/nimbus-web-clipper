@@ -2106,7 +2106,7 @@ export function isPrereviewDismissResponse(v: unknown): v is PrereviewDismissRes
   return isObject(v) && v["kind"] === "prereview-dismiss" && typeof v["ok"] === "boolean";
 }
 
-// ── The incident record on a PagerDuty incident or Sentry issue page (N8.2, N8.7)
+// ── The incident record on a page that carries one (N8.2, N8.7, N8.8)
 
 /**
  * Ask for the assembled incident record of the page the panel is on. Only the
