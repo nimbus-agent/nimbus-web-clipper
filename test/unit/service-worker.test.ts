@@ -902,12 +902,15 @@ describe("command route", () => {
 describe("quick clip — context menu + shortcut routes", () => {
   /** Seed the harness so a quick clip on a normal page runs end to end: a paired
    * connection, an active tab, a capture.js result, and a 200 from the gateway.
-   * The executeScript queue is: capture.js file inject → the capture func (whose
-   * result is read) → toast.js inject → the toast func. */
+   * The executeScript queue is: the content-type probe → capture.js file inject →
+   * the capture func (whose result is read) → toast.js inject → the toast func.
+   * The hotkey and menu read the target's live URL with `tabs.get` first. */
   function seedQuickClip(h: ChromeHarness, mode: "article" | "selection" = "article"): void {
     h.storage.set(CONNECTION_KEY, conn);
     h.tabsQuery.mockResolvedValue([{ id: 5, url: "https://ex.com/a", title: "A" }]);
+    h.tabsGet.mockResolvedValue({ url: "https://ex.com/a", title: "A" });
     h.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
       .mockResolvedValueOnce([{ result: undefined }])
       .mockResolvedValueOnce([
         {
@@ -1172,6 +1175,7 @@ describe("quick clip — context menu + shortcut routes", () => {
     await load();
     harness.storage.set(CONNECTION_KEY, conn);
     harness.tabsQuery.mockResolvedValue([{ id: 5, url: "chrome://extensions", title: "X" }]);
+    harness.tabsGet.mockResolvedValue({ url: "chrome://extensions", title: "X" });
     harness.executeScript.mockClear();
     harness.setBadgeText.mockClear();
     globalThis.fetch = vi.fn();
@@ -1202,6 +1206,92 @@ describe("quick clip — context menu + shortcut routes", () => {
       }),
     );
     expect((harness.storage.get(CONNECTION_KEY) as Connection).stale).toBe(true);
+  });
+
+  describe("on a PDF tab", () => {
+    const PDF = "https://ex.com/paper.pdf";
+    const pdfWire = { id: "c1", status: "created", pages: 4, truncated: false };
+
+    /** A paired browser on a PDF tab: probe says application/pdf, then toasts. */
+    function seedPdf(h: ChromeHarness): void {
+      h.storage.set(CONNECTION_KEY, conn);
+      h.tabsQuery.mockResolvedValue([{ id: 5, url: PDF, title: "Paper" }]);
+      h.tabsGet.mockResolvedValue({ url: PDF, title: "Paper" });
+      h.executeScript
+        .mockResolvedValueOnce([{ result: "application/pdf" }])
+        .mockResolvedValue([{ result: undefined }]);
+    }
+
+    test("the hotkey posts the PDF route, never captures, and toasts the result", async () => {
+      await load();
+      seedPdf(harness);
+      globalThis.fetch = vi.fn(async () => jsonRes(200, pdfWire));
+
+      harness.emitCommand("clip-page");
+      await settle();
+
+      const calls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls as [string][];
+      expect(calls.map((c) => c[0])).toEqual(["http://127.0.0.1:8765/v1/clips/pdf"]);
+      expect(harness.executeScript).not.toHaveBeenCalledWith({
+        target: { tabId: 5 },
+        files: ["capture.js"],
+      });
+      expect(harness.executeScript).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          args: [{ variant: "success", text: "Saved PDF text to Nimbus (4 pages)." }],
+        }),
+      );
+      expect((harness.storage.get(CONNECTION_KEY) as Connection).lastClipAt).toBeTypeOf("number");
+    });
+
+    test("a 401 from the PDF post on the hotkey path marks the pairing stale", async () => {
+      await load();
+      seedPdf(harness);
+      globalThis.fetch = vi.fn(async () => jsonRes(401, { error: "unauthorized" }));
+
+      harness.emitCommand("clip-page");
+      await settle();
+
+      expect((harness.storage.get(CONNECTION_KEY) as Connection).stale).toBe(true);
+    });
+
+    test("a bookmark that queued reconciles the badge and the flush alarm", async () => {
+      await load();
+      seedPdf(harness);
+      harness.alarmsCreate.mockClear();
+      globalThis.fetch = vi.fn(async (url: unknown) => {
+        if (String(url).endsWith("/v1/clips/pdf")) {
+          return jsonRes(403, { error: "insufficient_scope" });
+        }
+        throw new Error("ECONNREFUSED");
+      });
+
+      harness.emitCommand("clip-page");
+      await settle();
+
+      expect(harness.storage.get(QUEUE_KEY)).toHaveLength(1);
+      expect(harness.setBadgeText).toHaveBeenCalledWith({ text: "1" });
+      expect(harness.alarmsCreate.mock.calls).toEqual([[FLUSH_ALARM, { periodInMinutes: 1 }]]);
+    });
+
+    test("the palette's quick-clip route never probes or posts the PDF route", async () => {
+      await load();
+      seedPdf(harness);
+      globalThis.fetch = vi.fn(async () => jsonRes(200, { id: "1", status: "created" }));
+
+      await harness.emitMessageFromTab({ kind: "quick-clip", mode: "article" }, 5);
+      await settle();
+
+      const urls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
+        String(c[0]),
+      );
+      expect(urls).not.toContain("http://127.0.0.1:8765/v1/clips/pdf");
+      // The first script run is capture.js, not the probe's argument-less func.
+      expect(harness.executeScript.mock.calls[0]?.[0]).toEqual({
+        target: { tabId: 5 },
+        files: ["capture.js"],
+      });
+    });
   });
 
   test("the add-passage menu item captures the CLICKED tab's selection and stores a passage", async () => {

@@ -127,3 +127,68 @@ describe("a route whose handler is rejected by a failing store still answers", (
     expect(res).toEqual({ kind: "failed", reason: "server_error" });
   });
 });
+
+describe("the clip-pdf route", () => {
+  const PDF = "https://ex.com/paper.pdf";
+  const request = { kind: "clip-pdf", tabId: 7, expectedUrl: PDF, tags: ["a"] };
+  const wire = { id: "c1", status: "created", pages: 2, truncated: false };
+
+  function seedTab(h: ChromeHarness): void {
+    h.storage.set("connection", conn);
+    h.tabsGet.mockResolvedValue({ url: PDF, title: "Paper" });
+  }
+
+  test("a content script's clip-pdf gets no reply and does no work", async () => {
+    globalThis.fetch = vi.fn();
+    await load(seedTab);
+    const res = await harness.emitMessageFromTab(request, 7);
+    expect(res).toBeUndefined();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(harness.tabsGet).not.toHaveBeenCalled();
+  });
+
+  test("an extension page's clip-pdf posts the PDF route and answers the success", async () => {
+    globalThis.fetch = vi.fn(async () => Response.json(wire));
+    await load(seedTab);
+    const res = await harness.emitMessage(request);
+    expect(res).toEqual({
+      kind: "clip-pdf",
+      ok: true,
+      success: { status: "created", pages: 2, truncated: false },
+    });
+    const [url, init] = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls[0] as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe("http://127.0.0.1:8765/v1/clips/pdf");
+    expect(JSON.parse(String(init.body))).toEqual(
+      expect.objectContaining({ url: PDF, tags: ["a"] }),
+    );
+  });
+
+  test("a failure carries reason top-level, and a 401 marks the pairing stale", async () => {
+    globalThis.fetch = vi.fn(async () => Response.json({ error: "unauthorized" }, { status: 401 }));
+    await load(seedTab);
+    const res = await harness.emitMessage(request);
+    expect(res).toEqual({ kind: "clip-pdf", ok: false, reason: "unauthorized" });
+    await settle();
+    expect((harness.storage.get("connection") as { stale?: boolean }).stale).toBe(true);
+  });
+
+  test("a tab that moved answers tab_changed and sends nothing", async () => {
+    globalThis.fetch = vi.fn();
+    await load(seedTab);
+    harness.tabsGet.mockResolvedValue({ url: "https://ex.com/other.pdf", title: "x" });
+    const res = await harness.emitMessage(request);
+    expect(res).toEqual({ kind: "clip-pdf", ok: false, reason: "tab_changed" });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test("a failing store still answers server_error", async () => {
+    globalThis.fetch = vi.fn();
+    await load(seedTab);
+    breakStorage();
+    const res = await harness.emitMessage(request);
+    expect(res).toEqual({ kind: "clip-pdf", ok: false, reason: "server_error" });
+  });
+});

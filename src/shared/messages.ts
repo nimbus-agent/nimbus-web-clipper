@@ -585,6 +585,7 @@ export type ExtensionRequest =
   | CaptureRequest
   | PairRequest
   | ClipRequest
+  | ClipPdfRequest
   | RelatedRequest
   | ResolveRequest
   | CueOpenRequest
@@ -778,6 +779,7 @@ export type ExtensionResponse =
   | CaptureResponse
   | PairResponse
   | ClipResponse
+  | ClipPdfResponse
   | RelatedResponse
   | ResolveResponse
   | FetchResponse

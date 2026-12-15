@@ -12,6 +12,7 @@ import { addInstalledListener, addMessageListener } from "../browser/runtime.ts"
 import {
   deliverIntent,
   injectPanel,
+  probeContentType,
   runCapture,
   showCue,
   showPalette,
@@ -24,6 +25,7 @@ import {
   listCandidateTabs,
   openExtensionPage,
   type TabNavigation,
+  tabInfo,
   tabUrl,
 } from "../browser/tabs.ts";
 import { doraPagePath } from "../shared/dora.ts";
@@ -32,6 +34,7 @@ import { gapsOfBrief, laneFindingsFrom, synthesisFrom } from "../shared/findings
 import { isObject } from "../shared/is-object.ts";
 import {
   type AgentStateResponse,
+  type ClipPdfRequest,
   type ClipRequest,
   type ClipResponse,
   isAgentRunRequest,
@@ -42,6 +45,7 @@ import {
   isBriefStartRequest,
   isCaptureRequest,
   isClipLookupRequest,
+  isClipPdfRequest,
   isClipRequest,
   isConnectionStatusRequest,
   isCueOpenRequest,
@@ -185,6 +189,8 @@ import { getOrigins } from "./origin-store.ts";
 import { type OpenPaletteDeps, openPalette } from "./palette-open.ts";
 import { collectPassage, type PassageCollectDeps } from "./passage-collect.ts";
 import { getPassages, updatePassages } from "./passage-store.ts";
+import { postClipPdf } from "./pdf-client.ts";
+import { clipPdf, type PdfClipDeps } from "./pdf-clip.ts";
 import { postPrereview } from "./prereview-client.ts";
 import {
   handlePrereview,
@@ -329,6 +335,50 @@ async function reconcileAfterClip(res: ClipResponse | undefined): Promise<void> 
       await ensureAlarm(FLUSH_ALARM, 1).catch(() => undefined);
     }
   }
+}
+
+/**
+ * `postClipPdf`, noted the way `postClipPaced` notes `postClip`: a 401 marks the
+ * pairing stale on EVERY path (the hotkey's included, which never passes through
+ * `wrapRespond`) and a 200 records the success. A storage failure never fails the
+ * clip; the PDF post has no rate-limit pause and no queue to feed.
+ */
+const postClipPdfTracked: PdfClipDeps["postClipPdf"] = async (origin, token, body) => {
+  const r = await postClipPdf(origin, token, body);
+  if (r.ok) {
+    await markClipSuccess(Date.now()).catch(() => undefined);
+  } else if (r.reason === "unauthorized") {
+    await markStale().catch(() => undefined);
+  }
+  return r;
+};
+
+/**
+ * The PDF clip's deps. Its `clip` is the bookmark fallback, and takes the same
+ * steps `clipThenReply` does: note a success, then reconcile the badge and the
+ * flush alarm (a bookmark that queued needs its wakeup) — in a `finally`, as the
+ * reconcile never rejects and a rejected clip still syncs.
+ */
+function pdfClipDeps(rememberTags: boolean): PdfClipDeps {
+  return {
+    getConnection,
+    recordTags,
+    tabInfo,
+    postClipPdf: postClipPdfTracked,
+    clip: async (req) => {
+      let res: ClipResponse | undefined;
+      try {
+        res = await handleClip(clipDeps, req, rememberTags);
+        if (res.ok) {
+          markClipSuccess(Date.now()).catch(() => undefined);
+        }
+        return res;
+      } finally {
+        await reconcileAfterClip(res);
+      }
+    },
+    nowMs: () => Date.now(),
+  };
 }
 
 // The pure handlers work with a domain-shaped run (no `expiresAtMs`); this is the
@@ -1084,6 +1134,10 @@ const quickClipDeps: QuickClipDeps = {
       await reconcileAfterClip(res);
     }
   },
+  tabInfo,
+  probe: probeContentType,
+  // Tags are the popup's; a hotkey sends none and remembers none.
+  clipPdf: (tabId) => clipPdf(pdfClipDeps(false), tabId, [], false),
   showFeedback: (tabId, state, restricted) =>
     showFeedback(
       { showToast, setBadgeText, restoreBadge: syncQueueState },
@@ -1219,10 +1273,10 @@ addMenuClickListener((menuItemId, tabId, selectionText) => {
       openPanel(tabId);
       return;
     case "clip-article":
-      quickClip(quickClipDeps, "article", tabId).catch(() => undefined);
+      quickClip(quickClipDeps, "article", tabId, true).catch(() => undefined);
       return;
     case "clip-selection":
-      quickClip(quickClipDeps, "selection", tabId).catch(() => undefined);
+      quickClip(quickClipDeps, "selection", tabId, true).catch(() => undefined);
       return;
     case "define-selection":
     case "related-to-selection":
@@ -1425,7 +1479,27 @@ function routeCapturePair(message: unknown, respond: Respond, sender: SenderInfo
     clearTagHistoryThenReply(respond, sender);
     return true;
   }
+  if (isClipPdfRequest(message)) {
+    return clipPdfThenReply(message, respond, sender);
+  }
   return null;
+}
+
+/**
+ * The `clip-pdf` route, for the extension's own pages only: a content script's
+ * request gets no reply and causes no work (`false`). Otherwise the PDF path runs
+ * with the popup's tags remembered, and a rejection answers `server_error`.
+ */
+function clipPdfThenReply(message: ClipPdfRequest, respond: Respond, sender: SenderInfo): boolean {
+  if (!sender.isExtensionPage) {
+    return false;
+  }
+  clipPdf(pdfClipDeps(true), message.tabId, message.tags, true, message.expectedUrl)
+    .then(respond)
+    .catch(() => {
+      respond({ kind: "clip-pdf", ok: false, reason: "server_error" });
+    });
+  return true;
 }
 
 /**
@@ -1871,7 +1945,8 @@ function routePalette(message: unknown, sender: SenderInfo): Routed {
   if (isQuickClipRequest(message)) {
     const tabId = sender.tabId;
     if (tabId !== undefined) {
-      quickClip(quickClipDeps, message.mode, tabId).catch(() => undefined);
+      // `false`: the sender is a content script, which never reaches the PDF path.
+      quickClip(quickClipDeps, message.mode, tabId, false).catch(() => undefined);
     }
     return false;
   }
@@ -1919,11 +1994,11 @@ addCommandListener((command) => {
     return;
   }
   if (command === "clip-page") {
-    quickClip(quickClipDeps, "article").catch(() => undefined);
+    quickClip(quickClipDeps, "article", undefined, true).catch(() => undefined);
     return;
   }
   if (command === "clip-selection") {
-    quickClip(quickClipDeps, "selection").catch(() => undefined);
+    quickClip(quickClipDeps, "selection", undefined, true).catch(() => undefined);
     return;
   }
   if (command === "open_palette") {
