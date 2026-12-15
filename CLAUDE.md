@@ -191,7 +191,7 @@ monorepo's git history.)
   header) and `lane-input.ts` (`visibleLanes` — the one lane list the panel and the
   palette share), its per-lane typed-answer renderers in `findings/` (C8) and the
   deploy-readiness section in `deploy/` (C10), the Pre-review section in
-  `prereview/` (N8.1), the Incident record section in `incident/` (N8.2), the
+  `prereview/` (N8.1), the Incident record section in `incident/` (N8.2, N8.7), the
   scope hint both of those share in `scope-hint.ts`, and the "Ask about this
   page" section in `ask/` (1.1), the `excellence` answer's renderer in
   `findings/excellence-view.ts` (N8.5), plus the ambient cue

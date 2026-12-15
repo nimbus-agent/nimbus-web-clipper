@@ -994,6 +994,11 @@ describe("Sentry", () => {
     expectItem(url, NONE, { product: "sentry", kind: "issue", ref: "4711", resolveUrl });
   });
 
+  it("an address not in normal form still sends only the issue root, never the event id", () => {
+    const r = recognise("https://acme.sentry.io/issues//4711/events/abc123/?project=1", NONE);
+    expect(r.ok && r.resolveUrl).toBe("https://acme.sentry.io/issues/4711?project=1");
+  });
+
   it("recognises a self-hosted issue under /organizations/<org>/", () => {
     expectItem("https://sentry.corp.example/organizations/acme/issues/4711/", SELF, {
       product: "sentry",

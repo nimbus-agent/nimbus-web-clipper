@@ -174,10 +174,18 @@ export function recognise(url: string, origins: readonly ConfiguredOrigin[]): Re
   // Identity normalisation is NOT canonicalisation and stays here: the ladder is
   // case-sensitive, so a lower-cased Jira key would miss rungs 1 and 2 and then
   // trim away the key entirely on rung 3.
+  //
+  // An address not in normal form (`/issues//4711/…`, a host in another case)
+  // fails the prefix test and falls back to the raw address — except where the
+  // matcher DROPS a sub-path on purpose (Sentry's event id is page state that
+  // must not leave the browser). There the normalised path plus the query goes.
   const matchedPrefix = `${split.base}${split.prefix}${match.matchedPath}`;
+  const dropsSubPath = match.path.split("/").length < match.matchedPath.split("/").length;
   const resolveUrl = url.startsWith(matchedPrefix)
     ? `${split.base}${split.prefix}${match.path}${url.slice(matchedPrefix.length)}`
-    : url;
+    : dropsSubPath
+      ? `${split.base}${split.prefix}${match.path}${parsed.search}`
+      : url;
   return {
     ok: true,
     product: entry.product,
