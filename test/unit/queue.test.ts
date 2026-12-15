@@ -6,6 +6,7 @@ import {
   MAX_QUEUE,
   markAttempt,
   removeFromQueue,
+  removeSameItem,
   toView,
 } from "../../src/shared/queue.ts";
 
@@ -112,5 +113,29 @@ describe("isQueuedClip", () => {
   ])("rejects a payload with %s", (_why, over) => {
     const e = entry("a");
     expect(isQueuedClip({ ...e, payload: { ...e.payload, ...over } })).toBe(false);
+  });
+});
+
+describe("removeSameItem", () => {
+  const PDF = "https://ex.com/paper.pdf";
+  const payload = (over: Partial<QueuedClip["payload"]>): QueuedClip => {
+    const e = entry(PDF);
+    return { ...e, payload: { ...e.payload, ...over } };
+  };
+
+  test("drops an article entry keyed on the same URL, fragment or not", () => {
+    const q = [payload({}), payload({ url: `${PDF}#page=2` }), entry("https://ex.com/other")];
+    expect(removeSameItem(q, PDF).map((e) => e.payload.url)).toEqual(["https://ex.com/other"]);
+  });
+
+  test("keys on the canonical URL when the entry carries one", () => {
+    const sameItem = payload({ url: "https://ex.com/view?id=1", canonicalUrl: PDF });
+    const otherItem = payload({ canonicalUrl: "https://ex.com/landing" });
+    expect(removeSameItem([sameItem, otherItem], PDF)).toEqual([otherItem]);
+  });
+
+  test("keeps a selection clip, which is its own item", () => {
+    const sel = payload({ mode: "selection" });
+    expect(removeSameItem([sel], PDF)).toEqual([sel]);
   });
 });

@@ -114,4 +114,25 @@ describe("connection health facts", () => {
 
     expect(await getConnection()).toBeNull();
   });
+
+  test("a mark pinned to the pairing that sent the request skips a re-paired record", async () => {
+    installChromeStub();
+    const fresh: Connection = { ...conn, token: "new-tok", pairedAt: 99 };
+    await setConnection(fresh);
+    // The old pairing's request landed after the re-pair: neither mark applies.
+    await markStale({ origin: conn.origin, token: conn.token });
+    await markClipSuccess(5, { origin: conn.origin, token: conn.token });
+    expect(await getConnection()).toEqual(fresh);
+  });
+
+  test("a mark pinned to a different origin skips too, and the same pairing applies", async () => {
+    installChromeStub();
+    await setConnection(conn);
+    await markStale({ origin: "http://127.0.0.1:9999", token: conn.token });
+    expect((await getConnection())?.stale).toBeUndefined();
+    await markStale({ origin: conn.origin, token: conn.token });
+    expect((await getConnection())?.stale).toBe(true);
+    await markClipSuccess(7, { origin: conn.origin, token: conn.token });
+    expect(await getConnection()).toMatchObject({ stale: false, lastClipAt: 7 });
+  });
 });

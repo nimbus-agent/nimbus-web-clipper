@@ -112,6 +112,12 @@ describe("clipPdf", () => {
     expect(r).toMatchObject({ ok: true });
   });
 
+  test("an expectedUrl carrying a fragment is compared without it", async () => {
+    const d = makeDeps();
+    const r = await clipPdf(d, 1, [], true, `${URL_}#page=9`);
+    expect(r).toMatchObject({ ok: true });
+  });
+
   test("posts the fragment-free URL, now, tags and the clamped title", async () => {
     const d = makeDeps();
     await clipPdf(d, 1, ["a", "b"], true);

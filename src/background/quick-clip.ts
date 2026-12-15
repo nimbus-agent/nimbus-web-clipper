@@ -8,6 +8,7 @@ import {
   PDF_SELECTION_TEXT,
   pdfFailureLine,
   pdfSuccessLine,
+  stripFragment,
 } from "../shared/pdf.ts";
 import { TRANSCRIPT_SAVED, TRANSCRIPT_UPDATED } from "../shared/transcript-wording.ts";
 import type {
@@ -109,8 +110,12 @@ export interface QuickClipDeps {
   readonly tabInfo: (tabId: number) => Promise<{ url: string; title: string } | null>;
   /** The page's own content type, or null when it cannot be read. */
   readonly probe: (tabId: number) => Promise<string | null>;
-  /** The PDF path for a tab — posts, falls back to a bookmark, never queues. */
-  readonly clipPdf: (tabId: number) => Promise<ClipPdfResponse>;
+  /**
+   * The PDF path for a tab — posts, falls back to a bookmark, never queues. It is
+   * pinned to the fragment-free URL detection read, and answers `tab_changed`
+   * when the tab has moved on since.
+   */
+  readonly clipPdf: (tabId: number, expectedUrl: string) => Promise<ClipPdfResponse>;
   /** Restricted = injection is known to be impossible → go straight to the badge. */
   readonly showFeedback: (tabId: number, state: ToastState, restricted?: boolean) => Promise<void>;
 }
@@ -154,7 +159,7 @@ async function quickClipPdf(
   }
   // A rejection still shows a toast: the hotkey has no other channel.
   const res = await deps
-    .clipPdf(tabId)
+    .clipPdf(tabId, stripFragment(url))
     .catch((): ClipPdfResponse => ({ kind: "clip-pdf", ok: false, reason: "server_error" }));
   await deps.showFeedback(tabId, toPdfToastState(res));
   return true;

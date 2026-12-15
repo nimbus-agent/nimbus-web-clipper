@@ -175,6 +175,90 @@ describe("the clip-pdf route", () => {
     expect((harness.storage.get("connection") as { stale?: boolean }).stale).toBe(true);
   });
 
+  test("a PDF save drops a queued bookmark of the same URL, so a later flush cannot overwrite it", async () => {
+    const queued = (url: string): unknown => ({
+      payload: { url, title: "t", mode: "article", body: url, tags: [], capturedAt: 1 },
+      queuedAt: 1,
+      attempts: 1,
+      lastReason: "unreachable",
+    });
+    // The gateway takes PDFs but is failing ordinary clips, so the startup drain
+    // leaves both entries queued.
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) =>
+      String(url).endsWith("/v1/clips/pdf")
+        ? Response.json(wire)
+        : new Response("", { status: 503 }),
+    );
+    await load((h) => {
+      seedTab(h);
+      h.storage.set("clipQueue", [queued(PDF), queued("https://ex.com/other")]);
+    });
+    const urls = (): unknown =>
+      (harness.storage.get("clipQueue") as { payload: { url: string } }[]).map(
+        (e) => e.payload.url,
+      );
+    expect(urls()).toEqual([PDF, "https://ex.com/other"]);
+    await harness.emitMessage(request);
+    await settle();
+    expect(urls()).toEqual(["https://ex.com/other"]);
+  });
+
+  test("a 401 that lands after a re-pair leaves the new pairing unmarked", async () => {
+    const fresh = { ...conn, token: "tok-new", pairedAt: 2 };
+    globalThis.fetch = vi.fn(async () => {
+      harness.storage.set("connection", fresh);
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    });
+    await load(seedTab);
+    await harness.emitMessage(request);
+    await settle();
+    expect(harness.storage.get("connection")).toEqual(fresh);
+  });
+
+  test("a success that lands after a re-pair records nothing on the new pairing", async () => {
+    const fresh = { ...conn, token: "tok-new", pairedAt: 2, stale: true };
+    globalThis.fetch = vi.fn(async () => {
+      harness.storage.set("connection", fresh);
+      return Response.json(wire);
+    });
+    await load(seedTab);
+    await harness.emitMessage(request);
+    await settle();
+    expect(harness.storage.get("connection")).toEqual(fresh);
+  });
+
+  test("a bookmark fallback that lands after a re-pair records nothing on the new pairing", async () => {
+    const fresh = { ...conn, token: "tok-new", pairedAt: 2, stale: true };
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).endsWith("/v1/clips/pdf")) {
+        return Response.json({ error: "not_pdf" }, { status: 422 });
+      }
+      harness.storage.set("connection", fresh);
+      return Response.json({ id: "b1", status: "created" });
+    });
+    await load(seedTab);
+    const res = await harness.emitMessage(request);
+    expect(res).toMatchObject({ ok: false, bookmark: { ok: true } });
+    await settle();
+    expect(harness.storage.get("connection")).toEqual(fresh);
+  });
+
+  test("a bookmark 401 that lands after a re-pair leaves the new pairing unmarked", async () => {
+    const fresh = { ...conn, token: "tok-new", pairedAt: 2 };
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).endsWith("/v1/clips/pdf")) {
+        return Response.json({ error: "not_pdf" }, { status: 422 });
+      }
+      harness.storage.set("connection", fresh);
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    });
+    await load(seedTab);
+    const res = await harness.emitMessage(request);
+    expect(res).toMatchObject({ ok: false, bookmark: { ok: false, reason: "unauthorized" } });
+    await settle();
+    expect(harness.storage.get("connection")).toEqual(fresh);
+  });
+
   test("a tab that moved answers tab_changed and sends nothing", async () => {
     globalThis.fetch = vi.fn();
     await load(seedTab);

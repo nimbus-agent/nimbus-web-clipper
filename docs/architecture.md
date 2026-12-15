@@ -274,6 +274,16 @@ orders overlapping writes within one service-worker lifetime, and MV3 runs
 exactly one service-worker instance at a time — across an eviction there is no
 chain, and no other writer alive to race with either.
 
+The chain orders the writes; it does not say whose response a mark belongs to.
+A reply that lands after a re-pair is the OLD pairing's, so `markStale` and
+`markClipSuccess` take an optional `sentWith` (`{ origin, token }`), compared
+against the record read inside the chain: on a mismatch the mark writes
+nothing. `postClipPaced`'s 401 and every PDF-clip mark (`postClipPdfTracked`,
+the bookmark fallback, which pins one read of the pairing for its post) pass
+it, and `carriesUnauthorized` skips `clip-pdf` replies, whose 401 was already
+noted that way. The `respond` wrap and `clipThenReply`'s success marker still
+mark whatever is stored — they never see the request's token.
+
 ### Staged Options: locking is for never-configured, never for broken
 
 `stagesFrom` (`src/options/setup-view.ts`) drives four ordered Options
@@ -773,7 +783,15 @@ manifest key changed.
   PDF clip of the same URL updates that item, because both routes key it on the
   gateway's canonical URL in `article` mode. The worker wraps the post as
   `postClipPaced` wraps `postClip`: `markStale()` on `unauthorized` on every path,
-  the hotkey's included, and `markClipSuccess` on a 200.
+  the hotkey's included, and `markClipSuccess` on a 200 — both pinned to the
+  pairing the request was sent with.
+- **A PDF save drops the same page's queued bookmark.** A bookmark that failed
+  transiently sits in the offline queue, and replaying it after a later PDF save
+  of the same page would overwrite the text with the URL. So a 200 from the PDF
+  route removes every queued `article` entry whose `canonicalUrl ?? url`,
+  fragment stripped, equals the PDF's URL (`removeSameItem` in
+  [`queue.ts`](../src/shared/queue.ts)), then repaints the badge. A bookmark
+  already mid-flight in a flush is not stopped — the window is the one post.
 - **Why no queue.** The offline queue replays `/v1/clips` payloads under a backoff
   and a rate-limit pause built for them. A PDF clip costs a download (6 a minute
   per token, one at a time); replaying it unattended would spend the owner's
@@ -783,7 +801,9 @@ manifest key changed.
   shows a confirm in the 1.3 preview when it is on; its *Clip selection* refuses a
   PDF (neither viewer lets a script read a selection). The hotkeys and menu items
   read the tab through `tabInfo` so an unfocused window's context-menu click still
-  has its URL. Chrome's viewer hosts the injected toast, which cannot carry a
+  has its URL, and pass that URL, fragment-free, to `clipPdf` as `expectedUrl`, as
+  the popup does: a tab that navigated between detection and the post answers
+  `tab_changed` instead of sending another page down the PDF path. Chrome's viewer hosts the injected toast, which cannot carry a
   pasteable command, so `insufficient_scope` there reads "Nimbus needs the pdf permission — saved as a
   bookmark. Clip from the toolbar button to see how to grant it." when the
   bookmark saved, and otherwise the shared failure line. **Firefox's viewer cannot

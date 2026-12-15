@@ -48,17 +48,34 @@ function enqueue(op: () => Promise<void>): Promise<void> {
   return writes;
 }
 
+/** The pairing a request was sent with: a mark it earns applies to that pairing only. */
+export interface SentWith {
+  readonly origin: string;
+  readonly token: string;
+}
+
 /**
  * Read-modify-write the stored connection, or do nothing when there is none.
  *
  * `transform` returns a NEW object (`{ ...c, stale: true }`); it must never
  * mutate its argument in place, since callers elsewhere may hold the record it
  * was handed.
+ *
+ * `sentWith`, when given, is checked against the record read INSIDE the chain:
+ * a response that lands after a re-pair (another origin or token) belongs to the
+ * old pairing and writes nothing, so its 401 cannot flag the new token stale nor
+ * its 200 clear a flag the new one earned.
  */
-function mutate(transform: (c: Connection) => Connection): Promise<void> {
+function mutate(transform: (c: Connection) => Connection, sentWith?: SentWith): Promise<void> {
   return enqueue(async () => {
     const current = await getConnection();
     if (current === null) {
+      return;
+    }
+    if (
+      sentWith !== undefined &&
+      (current.origin !== sentWith.origin || current.token !== sentWith.token)
+    ) {
       return;
     }
     await storageSet(CONNECTION_KEY, transform(current));
@@ -66,12 +83,12 @@ function mutate(transform: (c: Connection) => Connection): Promise<void> {
 }
 
 /** A successful clip proves the token works, so it also clears `stale`. */
-export function markClipSuccess(nowMs: number): Promise<void> {
-  return mutate((c) => ({ ...c, lastClipAt: nowMs, stale: false }));
+export function markClipSuccess(nowMs: number, sentWith?: SentWith): Promise<void> {
+  return mutate((c) => ({ ...c, lastClipAt: nowMs, stale: false }), sentWith);
 }
 
-export function markStale(): Promise<void> {
-  return mutate((c) => ({ ...c, stale: true }));
+export function markStale(sentWith?: SentWith): Promise<void> {
+  return mutate((c) => ({ ...c, stale: true }), sentWith);
 }
 
 export function setConnection(c: Connection): Promise<void> {

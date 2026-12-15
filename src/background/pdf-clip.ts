@@ -98,7 +98,7 @@ export async function clipPdf(
     return refusal("tab_changed");
   }
   const bare = stripFragment(tab.url);
-  if (expectedUrl !== undefined && bare !== expectedUrl) {
+  if (expectedUrl !== undefined && bare !== stripFragment(expectedUrl)) {
     return refusal("tab_changed");
   }
   const url = pdfRequestUrl(tab.url);

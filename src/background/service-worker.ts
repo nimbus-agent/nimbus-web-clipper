@@ -84,6 +84,7 @@ import {
 } from "../shared/messages.ts";
 import type { PanelIntent, PanelSelection } from "../shared/panel-host.ts";
 import { removeGroup, removePassage } from "../shared/passage.ts";
+import { removeSameItem } from "../shared/queue.ts";
 import type { AgentError, AgentLane, LaneState, Recognition } from "../shared/types.ts";
 import {
   AGENT_RUN_CACHE_TTL_MS,
@@ -237,7 +238,9 @@ const postClipPaced: FlushDeps["postClip"] = async (origin, token, payload) => {
   } else if (r.reason === "rate_limited") {
     await setPauseUntil(Date.now() + (r.retryAfterMs ?? 60_000)).catch(() => undefined);
   } else if (r.reason === "unauthorized") {
-    await markStale().catch(() => undefined);
+    // Only the pairing that sent the clip: a 401 landing after a re-pair is the
+    // old token's, and must not flag the new one.
+    await markStale({ origin, token }).catch(() => undefined);
   }
   return r;
 };
@@ -340,15 +343,22 @@ async function reconcileAfterClip(res: ClipResponse | undefined): Promise<void> 
 /**
  * `postClipPdf`, noted the way `postClipPaced` notes `postClip`: a 401 marks the
  * pairing stale on EVERY path (the hotkey's included, which never passes through
- * `wrapRespond`) and a 200 records the success. A storage failure never fails the
- * clip; the PDF post has no rate-limit pause and no queue to feed.
+ * `wrapRespond`) and a 200 records the success — each on the pairing the request
+ * was sent with only, so a reply that lands after a re-pair marks nothing. A
+ * storage failure never fails the clip; the PDF post has no rate-limit pause and
+ * no queue to feed.
  */
 const postClipPdfTracked: PdfClipDeps["postClipPdf"] = async (origin, token, body) => {
   const r = await postClipPdf(origin, token, body);
   if (r.ok) {
-    await markClipSuccess(Date.now()).catch(() => undefined);
+    await markClipSuccess(Date.now(), { origin, token }).catch(() => undefined);
+    // A bookmark of this page still waiting in the queue would replay over the
+    // text just saved (both key the same item): drop it, then repaint the badge.
+    await updateQueue((q) => removeSameItem(q, body.url))
+      .then(syncQueueState)
+      .catch(() => undefined);
   } else if (r.reason === "unauthorized") {
-    await markStale().catch(() => undefined);
+    await markStale({ origin, token }).catch(() => undefined);
   }
   return r;
 };
@@ -368,9 +378,12 @@ function pdfClipDeps(rememberTags: boolean): PdfClipDeps {
     clip: async (req) => {
       let res: ClipResponse | undefined;
       try {
-        res = await handleClip(clipDeps, req, rememberTags);
-        if (res.ok) {
-          markClipSuccess(Date.now()).catch(() => undefined);
+        // Pinned to one read of the pairing, so the success is noted on the
+        // pairing the bookmark was sent with and never on one paired since.
+        const conn = await getConnection();
+        res = await handleClip({ ...clipDeps, getConnection: async () => conn }, req, rememberTags);
+        if (res.ok && conn !== null) {
+          markClipSuccess(Date.now(), conn).catch(() => undefined);
         }
         return res;
       } finally {
@@ -1137,7 +1150,7 @@ const quickClipDeps: QuickClipDeps = {
   tabInfo,
   probe: probeContentType,
   // Tags are the popup's; a hotkey sends none and remembers none.
-  clipPdf: (tabId) => clipPdf(pdfClipDeps(false), tabId, [], false),
+  clipPdf: (tabId, expectedUrl) => clipPdf(pdfClipDeps(false), tabId, [], false, expectedUrl),
   showFeedback: (tabId, state, restricted) =>
     showFeedback(
       { showToast, setBadgeText, restoreBadge: syncQueueState },
@@ -1353,11 +1366,16 @@ function openPanelForCue(tabId: number | undefined): void {
  * Checked in ONE place rather than hooked into each handler: every route that can
  * 401 already reports it the same way, so a single wrap around `respond` cannot
  * drift, and adding a route later gets the behaviour for free.
+ *
+ * Except `clip-pdf`: `postClipPdfTracked` has already noted its 401 against the
+ * pairing the request was sent with, and an unpinned mark here would flag a
+ * pairing made while the PDF was downloading.
  */
 function carriesUnauthorized(res: unknown): boolean {
   return (
     typeof res === "object" &&
     res !== null &&
+    (res as { kind?: unknown }).kind !== "clip-pdf" &&
     (res as { reason?: unknown }).reason === "unauthorized"
   );
 }

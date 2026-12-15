@@ -1434,8 +1434,13 @@ describe("PDF clips", () => {
 
     click("clip-page");
 
-    await vi.waitFor(() => expect(button("clip-page").disabled).toBe(false));
+    // Wait on the send and its terminal line first: the buttons start enabled, so
+    // asserting them before the gesture has run would pass without testing anything.
+    await vi.waitFor(() => expect(pdfMessages()).toHaveLength(1));
+    await vi.waitFor(() => expect(statusText()).toBe("Unexpected response."));
+    expect(button("clip-page").disabled).toBe(false);
     expect(button("clip-selection").disabled).toBe(false);
+    expect(button("clip-as-pdf").disabled).toBe(false);
   });
 
   test("an unrecognised reply reads as Unexpected response.", async () => {

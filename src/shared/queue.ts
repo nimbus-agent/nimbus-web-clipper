@@ -3,6 +3,7 @@
 // serialized updateQueue in clip-queue-store (each write applies to fresh state).
 import { type ClipPayload, isSourceShape } from "./clip.ts";
 import { isObject } from "./is-object.ts";
+import { stripFragment } from "./pdf.ts";
 import type { ClipError } from "./types.ts";
 
 export interface QueuedClip {
@@ -33,6 +34,22 @@ export function enqueue(queue: QueuedClip[], entry: QueuedClip): QueuedClip[] {
 
 export function removeFromQueue(queue: QueuedClip[], url: string): QueuedClip[] {
   return queue.filter((e) => e.payload.url !== url);
+}
+
+/**
+ * Drop every queued `article` clip the gateway would file under `url` — the item
+ * key is `canonicalUrl ?? url`, compared here fragment-free. A PDF save calls this
+ * so a bookmark of the same page, queued while the gateway was down, cannot replay
+ * later and overwrite the extracted text. A `selection` clip is its own item and
+ * stays.
+ */
+export function removeSameItem(queue: QueuedClip[], url: string): QueuedClip[] {
+  const key = stripFragment(url);
+  return queue.filter(
+    (e) =>
+      e.payload.mode !== "article" ||
+      stripFragment(e.payload.canonicalUrl ?? e.payload.url) !== key,
+  );
 }
 
 export function markAttempt(queue: QueuedClip[], url: string, reason: ClipError): QueuedClip[] {

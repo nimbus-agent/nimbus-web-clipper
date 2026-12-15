@@ -347,13 +347,23 @@ describe("quickClip — PDFs", () => {
   test("a PDF tab goes down the PDF path and never captures", async () => {
     const { d, clip, feedback } = deps(pdfTab());
     await quickClip(d, "article", undefined, true);
-    expect(d.clipPdf).toHaveBeenCalledWith(1);
+    expect(d.clipPdf).toHaveBeenCalledWith(1, PDF_URL);
     expect(d.runCapture).not.toHaveBeenCalled();
     expect(clip).not.toHaveBeenCalled();
     expect(feedback).toHaveBeenCalledWith(1, {
       variant: "success",
       text: "Updated PDF text in Nimbus (3 pages).",
     });
+  });
+
+  test("the PDF path is pinned to the fragment-free URL detection read", async () => {
+    const { d } = deps({
+      activeTab: vi.fn(async () => ({ id: 1, url: `${PDF_URL}#page=3`, title: "Paper" })),
+      tabInfo: vi.fn(async () => ({ url: `${PDF_URL}#page=3`, title: "Paper" })),
+      probe: vi.fn(async () => "application/pdf"),
+    });
+    await quickClip(d, "article", undefined, true);
+    expect(d.clipPdf).toHaveBeenCalledWith(1, PDF_URL);
   });
 
   test("a page that is not a PDF captures as today", async () => {
@@ -421,7 +431,7 @@ describe("quickClip — PDFs", () => {
     await quickClip(d, "article", 42, true);
     expect(d.tabInfo).toHaveBeenCalledWith(42);
     expect(d.probe).toHaveBeenCalledWith(42);
-    expect(d.clipPdf).toHaveBeenCalledWith(42);
+    expect(d.clipPdf).toHaveBeenCalledWith(42, PDF_URL);
     expect(feedback).toHaveBeenCalledWith(42, expect.objectContaining({ variant: "success" }));
   });
 
