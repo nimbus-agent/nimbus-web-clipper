@@ -4,6 +4,7 @@ import { hostPermissionPattern, patternMatchesUrl } from "../../src/shared/origi
 import {
   BUILT_IN_ORIGINS,
   BUILT_IN_SURFACES,
+  hasIncidentRecord,
   recognise,
   sameItem,
   surfaceLine,
@@ -303,6 +304,7 @@ describe("BUILT_IN_SURFACES", () => {
       jira: "https://acme.atlassian.net/browse/ABC-1",
       linear: "https://linear.app/acme/issue/ENG-123/fix-the-thing",
       pagerduty: "https://acmeco.pagerduty.com/incidents/PT4KHLK",
+      sentry: "https://acme.sentry.io/issues/4711/",
     };
     for (const surface of BUILT_IN_SURFACES) {
       const page = pages[surface.product];
@@ -928,6 +930,155 @@ describe("PagerDuty", () => {
   });
 });
 
+describe("Sentry", () => {
+  // Shapes from Sentry's own code (spec: Sentry issue pages, N8.7): an issue's
+  // `permalink` is `https://<org>.sentry.io/issues/<id>/` on sentry.io and
+  // `<url-prefix>/organizations/<org>/issues/<id>/` on a self-hosted install.
+  const SELF: readonly ConfiguredOrigin[] = [
+    { origin: "https://sentry.corp.example", product: "sentry" },
+  ];
+  const PREFIXED: readonly ConfiguredOrigin[] = [
+    { origin: "https://corp.example/sentry", product: "sentry" },
+  ];
+
+  it("recognises a sentry.io issue as an issue, keyed by its numeric id", () => {
+    expectItem("https://acme.sentry.io/issues/4711/", NONE, {
+      product: "sentry",
+      kind: "issue",
+      ref: "4711",
+      resolveUrl: "https://acme.sentry.io/issues/4711/",
+    });
+    const r = recognise("https://acme.sentry.io/issues/4711/", NONE);
+    expect(r.ok && r.label).toBe("Sentry issue");
+  });
+
+  it.each([
+    ["the events tab", "https://acme.sentry.io/issues/4711/events/", ""],
+    ["one event", "https://acme.sentry.io/issues/4711/events/abc123/", ""],
+    [
+      "a tab under one event, with a query",
+      "https://acme.sentry.io/issues/4711/events/abc123/replays/?project=1",
+      "?project=1",
+    ],
+    [
+      "a legacy four-segment drawer path",
+      "https://acme.sentry.io/issues/4711/events/abc/tags/browser/",
+      "",
+    ],
+    [
+      "the root with a drawer query",
+      "https://acme.sentry.io/issues/4711/?drawer=activity",
+      "?drawer=activity",
+    ],
+  ])("sends the issue root for %s, keeping only the query", (_name, url, query) => {
+    expectItem(url, NONE, {
+      product: "sentry",
+      kind: "issue",
+      ref: "4711",
+      resolveUrl: `https://acme.sentry.io/issues/4711/${query}`,
+    });
+  });
+
+  it.each([
+    [
+      "no trailing slash",
+      "https://acme.sentry.io/issues/4711",
+      "https://acme.sentry.io/issues/4711",
+    ],
+    [
+      "an event with no trailing slash and a query",
+      "https://acme.sentry.io/issues/4711/events/abc?project=1",
+      "https://acme.sentry.io/issues/4711?project=1",
+    ],
+  ])("handles %s", (_name, url, resolveUrl) => {
+    expectItem(url, NONE, { product: "sentry", kind: "issue", ref: "4711", resolveUrl });
+  });
+
+  it("recognises a self-hosted issue under /organizations/<org>/", () => {
+    expectItem("https://sentry.corp.example/organizations/acme/issues/4711/", SELF, {
+      product: "sentry",
+      kind: "issue",
+      ref: "4711",
+      resolveUrl: "https://sentry.corp.example/organizations/acme/issues/4711/",
+    });
+    expectItem("https://sentry.corp.example/organizations/acme/issues/4711/events/x/", SELF, {
+      product: "sentry",
+      kind: "issue",
+      ref: "4711",
+      resolveUrl: "https://sentry.corp.example/organizations/acme/issues/4711/",
+    });
+  });
+
+  it("keeps a self-hosted instance's path prefix in the resolveUrl", () => {
+    expectItem("https://corp.example/sentry/organizations/acme/issues/4711/events/", PREFIXED, {
+      product: "sentry",
+      kind: "issue",
+      ref: "4711",
+      resolveUrl: "https://corp.example/sentry/organizations/acme/issues/4711/",
+    });
+  });
+
+  it.each([
+    "https://acme.sentry.io/",
+    "https://acme.sentry.io/issues/",
+    "https://acme.sentry.io/issues/WEB-1A/",
+    "https://acme.sentry.io/issues/errors-outages/",
+    "https://acme.sentry.io/issues/views/5/",
+    "https://acme.sentry.io/issues/searches/3/",
+    "https://acme.sentry.io/issues/feedback/",
+    "https://acme.sentry.io/issues/alerts/rules/",
+    "https://acme.sentry.io/discover/homepage/",
+    "https://acme.sentry.io/performance/",
+    "https://acme.sentry.io/alerts/rules/",
+    "https://acme.sentry.io/projects/web/",
+    "https://acme.sentry.io/settings/projects/",
+    "https://acme.sentry.io/organizations/acme/issues/",
+    "https://acme.sentry.io/organizations/acme/projects/4711/",
+    "https://acme.sentry.io/organizations//issues/4711/",
+  ])("%s is not an issue page", (url) => {
+    expect(recognise(url, NONE)).toEqual({ ok: false, reason: "unrecognised-path" });
+  });
+
+  it.each([
+    // The apex redirects every org-scoped page to the org's subdomain, so the
+    // legacy shape is never where a tab settles — and could never resolve.
+    "https://sentry.io/organizations/acme/issues/4711/",
+    "https://sentry.io/issues/4711/",
+    // Reserved organization slugs (Sentry's RESERVED_ORGANIZATION_SLUGS) and
+    // its status page are Sentry's own hosts, never a tenant.
+    "https://www.sentry.io/issues/4711/",
+    "https://docs.sentry.io/issues/4711/",
+    "https://blog.sentry.io/issues/4711/",
+    "https://us.sentry.io/issues/4711/",
+    "https://de.sentry.io/issues/4711/",
+    "https://ingest.sentry.io/issues/4711/",
+    "https://status.sentry.io/issues/4711/",
+    // More than one label before the suffix. Sentry's org URL template has a
+    // `{slug}` placeholder and nothing else, so a tenant is exactly one label;
+    // its relay hosts (`o<n>.ingest.us.sentry.io`) and anything nested under a
+    // vendor host are deeper.
+    "https://o12345.ingest.us.sentry.io/issues/4711/",
+    "https://o12345.ingest.sentry.io/issues/4711/",
+    "https://foo.docs.sentry.io/issues/4711/",
+    "https://acme.de.sentry.io/issues/4711/",
+    // Lookalikes.
+    "https://sentry.io.evil.com/issues/4711/",
+    "https://acme.sentry.io.evil.com/issues/4711/",
+    "https://evilsentry.io/issues/4711/",
+  ])("%s is not a Sentry tenant", (url) => {
+    expect(recognise(url, NONE)).toEqual({ ok: false, reason: "unknown-host" });
+  });
+
+  it("sees two pages of one issue as the same item", () => {
+    expect(
+      sameItem(
+        recognise("https://acme.sentry.io/issues/4711/", NONE),
+        recognise("https://acme.sentry.io/issues/4711/events/abc/", NONE),
+      ),
+    ).toBe(true);
+  });
+});
+
 describe("a built-in suffix host is matched by suffix, not by origin", () => {
   it("recognises any Jira Cloud tenant", () => {
     expectItem("https://acme.atlassian.net/browse/ABC-1", NONE, {
@@ -1100,5 +1251,33 @@ describe("scope — the repo-level binding key (C10)", () => {
   });
   test("a file surface carries no scope — it is not a deploy surface", () => {
     expect(scopeOf("https://github.com/acme/web/blob/main/src/a.ts")).toBeUndefined();
+  });
+});
+
+describe("hasIncidentRecord — the pages the gateway builds an incident record for", () => {
+  const SELF: readonly ConfiguredOrigin[] = [
+    { origin: "https://sentry.corp.example", product: "sentry" },
+  ];
+
+  it.each([
+    ["a PagerDuty incident", "https://acmeco.pagerduty.com/incidents/PT4KHLK", NONE],
+    ["a sentry.io issue", "https://acme.sentry.io/issues/4711/", NONE],
+    [
+      "a self-hosted Sentry issue",
+      "https://sentry.corp.example/organizations/acme/issues/4711/",
+      SELF,
+    ],
+  ])("%s has one", (_name, url, origins) => {
+    expect(hasIncidentRecord(recognise(url, origins))).toBe(true);
+  });
+
+  it.each([
+    ["the PagerDuty incidents dashboard", "https://acmeco.pagerduty.com/incidents"],
+    ["a Jira issue", "https://acme.atlassian.net/browse/ABC-1"],
+    ["a Linear issue", "https://linear.app/acme/issue/ENG-123/fix-the-thing"],
+    ["a GitHub PR", "https://github.com/acme/web/pull/482"],
+    ["an unrecognised page", "https://example.com/"],
+  ])("%s has none", (_name, url) => {
+    expect(hasIncidentRecord(recognise(url, NONE))).toBe(false);
   });
 });

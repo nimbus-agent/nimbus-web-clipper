@@ -37,6 +37,11 @@ describe("handleIncident", () => {
     ["an unconfigured origin", "https://intranet.example/incidents/PT4KHLK"],
     ["the PagerDuty incident list", "https://acmeco.pagerduty.com/incidents"],
     ["a non-id incident segment", "https://acmeco.pagerduty.com/incidents/new"],
+    [
+      "a Jira issue, which is not an incident-record trigger",
+      "https://acme.atlassian.net/browse/ABC-1",
+    ],
+    ["a Sentry issue list", "https://acme.sentry.io/issues/"],
     ["a non-URL", "not a url"],
   ])("%s → not_an_incident_page, the gateway is never asked", async (_name, pageUrl) => {
     const d = deps();
@@ -62,6 +67,30 @@ describe("handleIncident", () => {
   test("a trailing sub-tab is kept in the resolveUrl sent", async () => {
     const d = deps();
     const url = `${INCIDENT_URL}/timeline`;
+    await handleIncident({ kind: "incident", pageUrl: url }, d);
+    expect(d.get).toHaveBeenCalledWith(CONN.origin, CONN.token, url, d.doFetch);
+  });
+
+  test("a Sentry issue sub-page asks with the issue root and passes the record through", async () => {
+    const d = deps();
+    const res = await handleIncident(
+      { kind: "incident", pageUrl: "https://acme.sentry.io/issues/4711/events/abc123/?project=1" },
+      d,
+    );
+    expect(d.get).toHaveBeenCalledWith(
+      CONN.origin,
+      CONN.token,
+      "https://acme.sentry.io/issues/4711/?project=1",
+      d.doFetch,
+    );
+    expect(res).toEqual({ kind: "incident", ok: true, record: RECORD });
+  });
+
+  test("a self-hosted Sentry issue is asked about once its origin is configured", async () => {
+    const d = deps({
+      getOrigins: async () => [{ origin: "https://sentry.corp.example", product: "sentry" }],
+    });
+    const url = "https://sentry.corp.example/organizations/acme/issues/4711/";
     await handleIncident({ kind: "incident", pageUrl: url }, d);
     expect(d.get).toHaveBeenCalledWith(CONN.origin, CONN.token, url, d.doFetch);
   });

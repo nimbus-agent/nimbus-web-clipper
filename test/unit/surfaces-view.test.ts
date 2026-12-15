@@ -6,6 +6,8 @@ import {
   type SurfaceRow,
   sharedHostNote,
 } from "../../src/options/surfaces-view.ts";
+import { BUILT_IN_SURFACES } from "../../src/shared/recognise/index.ts";
+import { productName } from "../../src/shared/recognise/registry.ts";
 
 const jira: SurfaceRow = {
   origin: "https://corp.example/jira",
@@ -51,6 +53,16 @@ function actions(el: HTMLElement): string[] {
 describe("renderSurfaceList", () => {
   test("empty state explains what the list is for", () => {
     expect(renderSurfaceList(document, []).textContent).toContain("No self-hosted surfaces");
+  });
+  test("empty state names every product with a built-in host", () => {
+    const text = renderSurfaceList(document, []).textContent ?? "";
+    // Every product with a built-in surface row (Jenkins has none). The sentence
+    // is hand-written, so this is what catches a product added without it.
+    const names = [...new Set(BUILT_IN_SURFACES.map((s) => productName(s.product)))];
+    expect(names).toHaveLength(9);
+    for (const name of names) {
+      expect(text).toContain(name);
+    }
   });
   test("one row per entry, showing origin and product", () => {
     const list = renderSurfaceList(document, [jira, jenkins]);

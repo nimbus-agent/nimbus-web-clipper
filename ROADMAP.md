@@ -59,6 +59,7 @@ Every item carries one tag:
 | **reachable** | The route exists and a token scope this client already requests covers it. Client work only. |
 | **needs a scope** | The route exists, but behind a scope this client does not request. Today that is only `data`, and the decision (2026-11-30) is to keep declining it: these become asks for narrower routes. |
 | **needs a route** | The gateway does not serve it over HTTP. Names the Nimbus phase or row it waits on. |
+| **needs a gateway change** | The route exists under a scope this client holds, but the gateway cannot answer it for these pages until a change other than a new route lands upstream. **Depends** names it. |
 | **waiting on a release** | Built here, but the gateway change it needs is proposed upstream and in no gateway release yet. It stays listed until that release ships, then moves to the changelog. |
 | **client only** | No gateway involvement. |
 
@@ -93,7 +94,7 @@ browser user would otherwise switch to, where one exists.
 | Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
 | Pre-review brief on a pull request | `nimbus pre-review` | `POST /v1/prereview` (`prereview`) | ✅ panel section |
 | How your services are doing, in one brief | `nimbus excellence` | `POST /v1/agents/excellence` (`agents`) | ✅ palette |
-| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`incidents`) | ✅ panel section, PagerDuty only; other alert pages → [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable) |
+| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`incidents`) | ✅ panel section, on PagerDuty incidents and Sentry issues; other alert pages → [N8.6, N8.8, N8.9](#n86-incident-records-on-jira-service-management-alert-pages--needs-a-gateway-change) |
 
 ### Save
 
@@ -163,10 +164,10 @@ client already holds.*
 No item is open: every capability the gateway serves today under a scope the
 client holds is reached from the browser (the coverage map above).
 
-The recogniser items [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable),
-filed under N8, are reachable in this phase's sense too: they are client work
-(one recogniser each) on a route the gateway serves today, under the `incidents`
-scope N8.2 already asks for (released in gateway v12.8.0).
+The recogniser items [N8.6, N8.8 and N8.9](#n86-incident-records-on-jira-service-management-alert-pages--needs-a-gateway-change),
+filed under N8, are not: the route and the `incidents` scope are served today,
+but the gateway stores no page URL for those items, so no page can resolve to
+one until it does.
 
 ## Phases that follow the gateway
 
@@ -209,7 +210,8 @@ Nimbus phases with nothing for the browser, and why:
 written for this extension: Wave 7, "Contextual Surfaces (HTTP reads for the
 browser extension)". Its pre-review read shipped here as N8.1 (see the
 changelog), and so did its incident-record read, as N8.2 on PagerDuty pages,
-once gateway v12.8.0 released the `incidents` scope it reads under.*
+once gateway v12.8.0 released the `incidents` scope it reads under, and then
+as N8.7 on Sentry issue pages.*
 
 ### N8.3 Feature-flag pages · needs a route
 > **What** Recognise a flag page in LaunchDarkly, Split.io, Unleash, Statsig or
@@ -227,32 +229,34 @@ once gateway v12.8.0 released the `incidents` scope it reads under.*
 > **Depends** Nimbus Phase 8's *Backstage* row and a read route. The repo-to-service
 > half already exists (`GET /v1/services/resolve`).
 
-The gateway assembles incident records for five trigger types; N8.2 recognises
-the first. The other four are client work — a recogniser each, plus N8.2's
-section on one more surface — over the route and the `incidents` scope N8.2
-already reads, so none of them waits on a gateway change:
+The gateway assembles incident records for five trigger types; the browser
+shows them on two (PagerDuty incidents, N8.2, and Sentry issues). The other
+three are a recogniser each, plus the incident-record section on one more
+surface, over the route and the `incidents` scope the browser already reads —
+but each first needs a gateway change. `GET /v1/incidents?url=` finds the
+record by resolving the page URL to an indexed item, and the JSM, Monte Carlo
+and Bigeye connectors store no item URL (`url` and `canonical_url` are `null`
+in their mappings), so no page can resolve to one. A gateway change to store
+those URLs is in progress upstream.
 
-### N8.6 Incident records on Jira Service Management alert pages · reachable
-> **What** Recognise a JSM alert page and show its incident record, as N8.2 does
-> on PagerDuty.
-> **Depends** Nothing upstream: the `incidents` scope and route N8.2 reads. The gateway
-> builds records for `jira` alerts already
-> (`packages/gateway/src/incident/trigger-sources.ts`).
+### N8.6 Incident records on Jira Service Management alert pages · needs a gateway change
+> **What** Recognise a JSM alert page and show its incident record, as the browser
+> does on PagerDuty and Sentry.
+> **Depends** The JSM connector storing each alert's page URL
+> (`packages/gateway/src/connectors/jsm-alert-mapping.ts` writes `null`). The route,
+> the `incidents` scope and the `jira` alert trigger already exist.
 
-### N8.7 Incident records on Sentry issue pages · reachable
-> **What** Recognise a Sentry issue page and show its incident record.
-> **Depends** Nothing upstream (N8.2's route and scope); the gateway's `sentry`
-> `error_issue` trigger already exists.
-
-### N8.8 Incident records on Monte Carlo incident pages · reachable
+### N8.8 Incident records on Monte Carlo incident pages · needs a gateway change
 > **What** Recognise a Monte Carlo incident page and show its incident record.
-> **Depends** Nothing upstream (N8.2's route and scope); the gateway's `montecarlo`
-> `data_quality_test` trigger already exists.
+> **Depends** The Monte Carlo connector storing each incident's page URL
+> (`monte-carlo-dq-mapping.ts` writes `null`). The route, the scope and the
+> `montecarlo` `data_quality_test` trigger already exist.
 
-### N8.9 Incident records on Bigeye issue pages · reachable
+### N8.9 Incident records on Bigeye issue pages · needs a gateway change
 > **What** Recognise a Bigeye issue page and show its incident record.
-> **Depends** Nothing upstream (N8.2's route and scope); the gateway's `bigeye`
-> `data_quality_test` trigger already exists.
+> **Depends** The Bigeye connector storing each issue's page URL
+> (`bigeye-dq-mapping.ts` writes `null`). The route, the scope and the `bigeye`
+> `data_quality_test` trigger already exist.
 
 ## Phase N12 — Security Engineering
 
@@ -331,6 +335,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |
 | A deep link into the desktop app for an item | "Open in Nimbus" from a lane | 9 · Desktop Distribution (proposed) | **no** |
+| JSM, Monte Carlo and Bigeye items stored with their page URL | N8.6, N8.8, N8.9 — an incident record on those alert pages | 8 | **no** — in progress upstream |
 | A cost-series read for a service | N7.1 | 7 | the *Cost-to-change join* row exists; it names no route |
 | Feature-flag reads (state, age, staleness, owning service) | N8.3 | 8 | the flag rows exist; they name no route |
 | A service-catalog entity read (owner, on-call, repo, dashboards) | N8.4 | 8 | the *Backstage* row exists; it names no route |

@@ -5822,10 +5822,20 @@ describe("the panel body's five permanent hosts (Phase 1.1, N8.1, N8.2)", () => 
     resolveUrl: "https://acme.pagerduty.com/incidents/Q1ABC23",
     origin: "https://acme.pagerduty.com",
   };
+  const SENTRY_ISSUE = {
+    ok: true,
+    product: "sentry",
+    kind: "issue",
+    label: "Sentry issue",
+    ref: "4711",
+    resolveUrl: "https://acme.sentry.io/issues/4711/",
+    origin: "https://acme.sentry.io",
+  };
   const TABLE: Record<string, unknown> = {
     "/pull/482": PR482,
     "/issues/9": ISSUE,
     "/incidents/Q1ABC23": INCIDENT,
+    "/issues/4711": SENTRY_ISSUE,
   };
 
   function recognitionFor(url: string): unknown {
@@ -5968,6 +5978,21 @@ describe("the panel body's five permanent hosts (Phase 1.1, N8.1, N8.2)", () => 
     await rereadTo(root, "/incidents/Q1ABC23");
     await vi.waitFor(() => expect(incidents).toBe(2));
     expect(body.children[3]).toBe(incidentHost);
+  });
+
+  it("mounts the incident host on a Sentry issue, and a GitHub issue never asks (N8.7)", async () => {
+    // Both are `issue` recognitions: only the registry's `incidentRecordKind`
+    // tells them apart, so a gate on `kind` alone would fail one side.
+    const root = await mountOn("/issues/4711");
+    const body = bodyOf(root);
+    const incidentHost = body.children[3] as HTMLElement;
+    await vi.waitFor(() => expect(incidentHost.textContent).toContain("Incident record"));
+    expect(incidents).toBe(1);
+
+    await rereadTo(root, "/acme/web/issues/9");
+    expect(body.children[3]).toBe(incidentHost);
+    expect(incidentHost.childNodes).toHaveLength(0);
+    expect(incidents).toBe(1);
   });
 
   it("a PR page never asks for an incident record", async () => {

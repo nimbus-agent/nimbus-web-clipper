@@ -112,6 +112,14 @@ function suffixEntry(url: URL): ConfiguredOrigin | null {
       if (host.excludedLabels?.includes(label) === true) {
         continue;
       }
+      // A host nested deeper than one tenant label, where the vendor's tenant is
+      // provably one label (`o1.ingest.us.sentry.io` under `.sentry.io`).
+      if (
+        host.singleLabelTenant === true &&
+        url.hostname.slice(0, -host.suffix.length).includes(".")
+      ) {
+        continue;
+      }
       // Shorter than the vendor's documented minimum subdomain length, so the
       // label cannot be a customer at all. Checked alongside the denylist rather
       // than inside it: same effect, but derived from a published rule instead of
@@ -152,8 +160,10 @@ export function recognise(url: string, origins: readonly ConfiguredOrigin[]): Re
   }
   // The URL we hand the gateway. It is the ADDRESS-BAR URL with one narrow
   // change: the matched path prefix is swapped for the matcher's normalised form
-  // (today only Jira does this, upper-casing the issue key). Everything else —
-  // sub-tab segments, query string — is preserved deliberately.
+  // (Jira upper-cases the issue key; Sentry's match consumes the issue's
+  // sub-path, so its normalised form is the issue root — see `sentry.ts`).
+  // Everything else — the query string, any sub-tab segment a matcher leaves
+  // outside `matchedPath` — is preserved deliberately.
   //
   // Canonicalisation is the GATEWAY's job: canonicalizeUrl drops the fragment,
   // utm_*/click-ids and a trailing slash, then the ladder tries the exact key, the
@@ -196,6 +206,19 @@ export function surfaceLine(r: Recognition): string | null {
     return null;
   }
   return r.ref === "" ? r.label : `${r.label} · ${r.ref}`;
+}
+
+/**
+ * Does the gateway build an incident record for this page (N8.2, N8.7)?
+ *
+ * True on the surface kind a product declares as its `incidentRecordKind` — a
+ * PagerDuty `incident`, a Sentry `issue` — and nowhere else. The ONE gate for
+ * the incident-record section: the worker checks it before any request
+ * (`handleIncident`) and the panel before mounting the section, so the two
+ * cannot disagree about which pages carry one.
+ */
+export function hasIncidentRecord(r: Recognition): r is Extract<Recognition, { ok: true }> {
+  return r.ok && RULE_BY_PRODUCT[r.product].incidentRecordKind === r.kind;
 }
 
 /**

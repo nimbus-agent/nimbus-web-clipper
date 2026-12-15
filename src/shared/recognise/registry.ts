@@ -10,6 +10,7 @@ import { jiraRule } from "./jira.ts";
 import { linearRule } from "./linear.ts";
 import { pagerdutyRule } from "./pagerduty.ts";
 import type { ProductRule } from "./rule.ts";
+import { sentryRule } from "./sentry.ts";
 
 /**
  * A `Record<Product, ProductRule>` rather than an array, so a product declared
@@ -26,6 +27,7 @@ export const RULE_BY_PRODUCT: Record<Product, ProductRule> = {
   jira: jiraRule,
   linear: linearRule,
   pagerduty: pagerdutyRule,
+  sentry: sentryRule,
 };
 
 /**

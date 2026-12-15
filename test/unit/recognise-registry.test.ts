@@ -21,6 +21,22 @@ describe("the registry covers exactly the declared products", () => {
     }
   });
 
+  it("keeps its keys in alphabetical order, which is Options' row order", () => {
+    // Not sorted before comparing: key order IS the order `BUILT_IN_SURFACES`
+    // and the Options page render in (see `PRODUCT_RULES`).
+    const keys = Object.keys(RULE_BY_PRODUCT);
+    expect(keys).toEqual([...keys].sort());
+  });
+
+  it("refuses Sentry's own reserved and status hosts as tenants", () => {
+    const sentry = RULE_BY_PRODUCT.sentry.hosts[0];
+    expect(sentry?.kind === "suffix" && sentry.singleLabelTenant).toBe(true);
+    const labels = sentry?.kind === "suffix" ? (sentry.excludedLabels ?? []) : [];
+    for (const label of ["www", "docs", "blog", "us", "de", "ingest", "api", "status"]) {
+      expect(labels).toContain(label);
+    }
+  });
+
   it("gives every rule a non-empty service id and display name", () => {
     for (const rule of PRODUCT_RULES) {
       expect(rule.serviceId).not.toBe("");
@@ -72,6 +88,14 @@ describe("the registry covers exactly the declared products", () => {
     }
   });
 
+  it("keeps PagerDuty's tenant multi-label, for its EU region", () => {
+    // `acmeco.eu.pagerduty.com` is a real tenant; a one-label rule there would
+    // silence every EU account.
+    for (const host of RULE_BY_PRODUCT.pagerduty.hosts) {
+      expect(host.kind === "suffix" && host.singleLabelTenant).not.toBe(true);
+    }
+  });
+
   it("declares every excluded label as a bare lower-case host label", () => {
     // Compared against `url.hostname.split(".")[0]`, which is always lower-case
     // and never contains a dot. "Status" or "status.pagerduty.com" here would
@@ -120,6 +144,7 @@ describe("the built-in tables are derived, not copied", () => {
       { label: "*.atlassian.net", product: "jira", pattern: "https://*.atlassian.net/*" },
       { label: "linear.app", product: "linear", pattern: "https://linear.app/*" },
       { label: "*.pagerduty.com", product: "pagerduty", pattern: "https://*.pagerduty.com/*" },
+      { label: "*.sentry.io", product: "sentry", pattern: "https://*.sentry.io/*" },
     ]);
   });
 
@@ -144,12 +169,12 @@ describe("the built-in tables are derived, not copied", () => {
     expect(BUILT_IN_SURFACES.find((s) => s.product === "jenkins")).toBeUndefined();
   });
 
-  it("derives exactly eight rows — no product invents one", () => {
-    // Jenkins has no built-in host, so nine products yield eight rows. A
+  it("derives exactly nine rows — no product invents one", () => {
+    // Jenkins has no built-in host, so ten products yield nine rows. A
     // derivation that mapped over products instead of over their hosts would
-    // produce nine. Two of these rows share one host: Confluence and Jira both
+    // produce ten. Two of these rows share one host: Confluence and Jira both
     // live on *.atlassian.net, distinguished by Confluence's `/wiki` prefix.
-    expect(BUILT_IN_SURFACES).toHaveLength(8);
+    expect(BUILT_IN_SURFACES).toHaveLength(9);
   });
 });
 
@@ -162,6 +187,9 @@ describe("productName", () => {
     expect(productName("jenkins")).toBe("Jenkins");
     expect(productName("jira")).toBe("Jira");
     expect(productName("linear")).toBe("Linear");
+    expect(productName("confluence")).toBe("Confluence");
+    expect(productName("pagerduty")).toBe("PagerDuty");
+    expect(productName("sentry")).toBe("Sentry");
   });
 });
 
@@ -180,6 +208,7 @@ describe("PRODUCT_SERVICE_ID", () => {
       jira: "jira",
       linear: "linear",
       pagerduty: "pagerduty",
+      sentry: "sentry",
     });
   });
 });
@@ -197,6 +226,7 @@ describe("the self-hosted product picker is derived, not hand-written", () => {
       "gitlab",
       "jenkins",
       "jira",
+      "sentry",
     ]);
   });
 

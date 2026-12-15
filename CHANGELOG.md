@@ -10,6 +10,17 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **Incident records on Sentry issue pages.** On a Sentry issue your gateway
+  indexed — on `<org>.sentry.io`, or on a self-hosted Sentry you add in Options —
+  the panel names the issue and shows the same Incident record section it shows
+  on a PagerDuty incident: the last deployment before the error with its pull
+  request and CI run, incidents open at the same time, earlier ones on the same
+  service, and what the record could not see. Any page under the issue works,
+  such as one event; the gateway is asked about the issue itself, never the
+  event. It reads under the same `incidents` grant (gateway v12.8.0 or later),
+  so a browser that already shows PagerDuty records needs nothing new. A Sentry
+  issue offers the issue questions (*how did we get here*, *who should I talk
+  to*, *who owns this*), not *who's on call*, which needs a PagerDuty incident.
 - **Hard pages.** A page that is not an article — an admin console, a
   homegrown wiki, a dashboard, a runbook in an app shell — used to be saved as
   whatever the readable view guessed: often the menus and sidebar run together

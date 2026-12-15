@@ -2106,12 +2106,12 @@ export function isPrereviewDismissResponse(v: unknown): v is PrereviewDismissRes
   return isObject(v) && v["kind"] === "prereview-dismiss" && typeof v["ok"] === "boolean";
 }
 
-// ── The incident record on a PagerDuty incident page (N8.2) ───────────────
+// ── The incident record on a PagerDuty incident or Sentry issue page (N8.2, N8.7)
 
 /**
  * Ask for the assembled incident record of the page the panel is on. Only the
  * URL crosses: the worker re-runs `recognise` against its own configured
- * origins and asks the gateway only for an `incident` recognition, so a
+ * origins and asks the gateway only for a recognition `hasIncidentRecord` admits, so a
  * content script cannot steer the request at an arbitrary URL.
  */
 export interface IncidentRequest {

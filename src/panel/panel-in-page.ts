@@ -25,7 +25,7 @@ import {
   samePage,
 } from "../shared/panel-host.ts";
 import type { ClipPreview } from "../shared/preview.ts";
-import { sameItem, surfaceLine } from "../shared/recognise/index.ts";
+import { hasIncidentRecord, sameItem, surfaceLine } from "../shared/recognise/index.ts";
 import { transcriptSavedInPanel } from "../shared/transcript-wording.ts";
 import {
   AGENT_LANES,
@@ -540,7 +540,8 @@ function createPanel(
    * insets live beside its own CSS rather than here. Off a deploy surface it is
    * emptied with `unmountDeploySection`, never removed. `prereviewHost` is
    * the same arrangement for prereview-section.ts, on pull-request pages only,
-   * and `incidentHost` for incident-section.ts, on incident pages only.
+   * and `incidentHost` for incident-section.ts, on the pages `hasIncidentRecord`
+   * admits (a PagerDuty incident, a Sentry issue) only.
    */
   const shellHost = document.createElement("div");
   shellHost.className = "nimbus-related__shell";
@@ -1452,13 +1453,14 @@ function createPanel(
     unmountPrereviewSection(prereviewHost);
   }
 
-  /** `paint`'s incident-record step (N8.2), the pre-review step's twin: mounted
-   *  on an incident page, unmounted anywhere else, keyed by origin/product/ref. */
+  /** `paint`'s incident-record step (N8.2, N8.7), the pre-review step's twin:
+   *  mounted on a page `hasIncidentRecord` admits (a PagerDuty incident, a Sentry
+   *  issue), unmounted anywhere else, keyed by origin/product/ref. */
   function syncIncidentSection(shown: HeaderState): void {
     if (
-      pinnedRecognition?.ok === true &&
-      pinnedRecognition.origin !== undefined &&
-      pinnedRecognition.kind === "incident"
+      pinnedRecognition !== null &&
+      hasIncidentRecord(pinnedRecognition) &&
+      pinnedRecognition.origin !== undefined
     ) {
       const itemId = shownItemId(shown);
       mountIncidentSection(

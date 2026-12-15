@@ -218,8 +218,9 @@ Unit (Vitest), test-first:
   configured self-hosted Sentry issue is asked about; a Jira issue page and the Sentry issue list
   are `not_an_incident_page` with no request.
 - `services.test.ts`: `repoUrn("sentry", …)` is null (a Sentry page carries no repo scope).
-- The panel's `syncIncidentSection` has no unit seam (it is a closure inside the injected panel);
-  the e2e below is what proves it mounts on a Sentry issue.
+- `panel-in-page.test.ts` (the jsdom panel harness): the incident host mounts on a Sentry issue
+  and stays empty on a GitHub issue — both `issue` recognitions, so only the registry fact tells
+  them apart.
 - `lane-input` / existing tests: a Sentry issue offers `why`/`expert`/`ownership`, never `oncall`.
 
 E2E (`test/e2e/incident-record.e2e.ts`, new test, new COVERS id `incident-sentry`): a configured

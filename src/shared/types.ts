@@ -203,6 +203,7 @@ export const PRODUCT_IDS = [
   "jira",
   "linear",
   "pagerduty",
+  "sentry",
 ] as const;
 
 /** A product whose pages the client can recognise. */

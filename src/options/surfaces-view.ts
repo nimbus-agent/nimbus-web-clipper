@@ -67,7 +67,7 @@ export function renderSurfaceList(doc: Document, rows: readonly SurfaceRow[]): H
     const empty = doc.createElement("p");
     empty.className = "options__status";
     empty.textContent =
-      "No self-hosted surfaces added. The built-in surfaces — Bitbucket Cloud, CircleCI, Confluence Cloud, GitHub, GitLab, Jira Cloud, Linear and PagerDuty — are recognised without setup.";
+      "No self-hosted surfaces added. The built-in surfaces — Bitbucket Cloud, CircleCI, Confluence Cloud, GitHub, GitLab, Jira Cloud, Linear, PagerDuty and Sentry — are recognised without setup.";
     return empty;
   }
   const list = doc.createElement("ul");

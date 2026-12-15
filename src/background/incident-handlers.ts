@@ -6,7 +6,7 @@ import type {
   IncidentResponse,
   IncidentsHintDismissResponse,
 } from "../shared/messages.ts";
-import { recognise } from "../shared/recognise/index.ts";
+import { hasIncidentRecord, recognise } from "../shared/recognise/index.ts";
 import type { ConfiguredOrigin, Connection } from "../shared/types.ts";
 import type { getIncidentRecord, IncidentClientResult } from "./incident-client.ts";
 import { dismissScopeHint, scopeHintRefusal } from "./scope-hint-handlers.ts";
@@ -25,9 +25,10 @@ export interface IncidentDeps {
  * Ask the gateway for the incident record of the page in `req`.
  *
  * The page URL is RE-RECOGNISED here rather than trusted: it arrives from a
- * content script, and only an `incident` recognition reaches the gateway —
- * anything else is `not_an_incident_page` with no request. What is sent is the
- * recogniser's `resolveUrl`, never the raw page URL.
+ * content script, and only a page `hasIncidentRecord` admits (a PagerDuty
+ * incident, a Sentry issue) reaches the gateway — anything else is
+ * `not_an_incident_page` with no request. What is sent is the recogniser's
+ * `resolveUrl`, never the raw page URL.
  *
  * The scope hint's dismissal does NOT skip the request: a token granted
  * `incidents` since the dismissal must start answering without the user
@@ -39,7 +40,7 @@ export async function handleIncident(
   deps: IncidentDeps,
 ): Promise<IncidentResponse> {
   const recognition = recognise(req.pageUrl, await deps.getOrigins());
-  if (!recognition.ok || recognition.kind !== "incident") {
+  if (!hasIncidentRecord(recognition)) {
     return { kind: "incident", ok: false, reason: "not_an_incident_page" };
   }
   const conn = await deps.getConnection();

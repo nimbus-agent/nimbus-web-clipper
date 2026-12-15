@@ -913,10 +913,11 @@ Four decisions worth knowing before you change any of it:
   for the same reason.
 - **The gateway owns canonicalisation — the client does identity normalisation
   only.** `resolveUrl` is the address-bar URL with exactly one narrow change: the
-  matched path prefix swapped for the matcher's normalised form (today only Jira
-  does this, upper-casing the issue key). Query string and sub-tab path segments
-  are sent as-is; stripping them client-side is exactly the duplicate
-  canonicalisation this design removed. `GET /v1/items/resolve?url=` runs the URL
+  matched path prefix swapped for the matcher's normalised form (Jira upper-cases
+  the issue key; Sentry's match consumes an issue's sub-path, so its form is the
+  issue root — see "Incident records" for why). The query string, and every other
+  product's sub-tab path segments, are sent as-is; stripping them client-side is
+  exactly the duplicate canonicalisation this design removed. `GET /v1/items/resolve?url=` runs the URL
   through its own `canonicalizeUrl` (drops the fragment, `utm_*`/click-ids, a
   trailing slash) and then a bounded match ladder — exact key, then the
   query-stripped key, then up to three trimmed trailing path segments — reporting
@@ -1883,7 +1884,7 @@ prefix; CircleCI `/pipelines` and `/home`; a Linear workspace's `/inbox` and
 `*.atlassian.net`; PagerDuty's `/incidents`, and nothing else).
 
 **A service lane makes no resolve call.** `Recognition.product` already IS the
-gateway's connector id — the nine `Product` values are exactly upstream's
+gateway's connector id — the ten `Product` values are exactly upstream's
 per-connector `SERVICE_ID` constants — so `resolveForAgent` (`handlers.ts`)
 branches on `recognition.kind === "home"` before ever calling `resolveItem`,
 and returns a `service`-scoped result straight from the recogniser. There is no
@@ -1937,7 +1938,7 @@ a compile error rather than a hand-written list that silently under-covers it.
 the `*.atlassian.net` host Jira takes the rest of — and the split is decided by
 `matchOrigin`'s longest-matching-prefix rule, the same rule that already
 settles two self-hosted products on one origin; registry key order plays no
-part. It can also carry two host-level guards, both checked in `suffixEntry`
+part. It can also carry host-level guards, all checked in `suffixEntry`
 before any matcher runs. `excludedLabels` names leftmost host labels that are
 the vendor's own subdomains, not tenants: `status.pagerduty.com/incidents`
 matches PagerDuty's suffix and a recognised dashboard path at once, so
@@ -1948,7 +1949,17 @@ documents a five-character minimum for account subdomains, so its rule declares
 anyone having had to list it. Both are per rule, not shared, because
 `www.atlassian.net` is a real Jira Cloud tenant and Atlassian publishes no
 length rule — either guard applied there would break a genuine customer's site.
-Nothing downstream backstops them: a vendor host that gets past both is handed
+Sentry's `*.sentry.io` rule is the third shape: its `excludedLabels` mirror the
+vendor's own published list (`RESERVED_ORGANIZATION_SLUGS` in Sentry's
+`src/sentry/constants.py`, plus `status`), and it declares no length floor —
+Sentry documents none, and its reserved list itself carries one-letter `a`.
+It adds a third guard, `singleLabelTenant`: Sentry's org host is a template
+with one `{slug}` placeholder, so a tenant is exactly one label before the
+suffix, and a deeper host (`o<n>.ingest.us.sentry.io`, or anything nested under
+a vendor host) is refused — otherwise `excludedLabels`, which reads only the
+leftmost label, could be walked around. PagerDuty cannot declare it: its EU
+tenants are `acmeco.eu.pagerduty.com`.
+Nothing downstream backstops them: a vendor host that gets past them is handed
 to the matcher as a tenant, so an item-id pattern is not a second line of
 defence (a vendor's own ids look like the product's own — PagerDuty's status
 page mints `PV31RQ5`), and only the matcher's narrowness stands between that
@@ -3227,9 +3238,10 @@ is suppressible — a granted pre-review that then misses, times out or comes ba
 malformed still says so. Options' trust stage has
 `#prereview-hint-toggle` ("Explain when pre-review needs a separate grant") to
 bring the hint back.
-## Incident records (N8.2)
+## Incident records (N8.2, N8.7)
 
-On a recognised PagerDuty `incident` page the panel shows an **Incident record**
+On a recognised PagerDuty `incident` page, and on a Sentry issue page (N8.7),
+the panel shows an **Incident record**
 section: the gateway's assembled record for that alert — its status, severity
 and open time, the service it is bound to (or why it is unbound), the last
 deployment before it opened with the PR and CI run behind it, incidents open at
@@ -3240,8 +3252,37 @@ pre-review. Where it lives: `src/background/incident-client.ts` /
 `incident-handlers.ts` / `incidents-hint-pref.ts`, `src/shared/incident.ts`, and
 `src/panel/incident/` (controller, pure view, CSS) mounted into the panel's
 `incidentHost`. The gateway assembles records for five trigger types (PagerDuty
-incidents, JSM alerts, Sentry issues, Monte Carlo and Bigeye tests); this client
-recognises PagerDuty incidents only, and the other four are `ROADMAP.md` items.
+incidents, Sentry issues, JSM alerts, Monte Carlo and Bigeye tests); this client
+recognises the first two. The other three are `ROADMAP.md` items, and they wait
+on the gateway: those connectors store no item URL, so no page can resolve to
+one.
+
+**Which pages carry a record is a registry fact.** `ProductRule.incidentRecordKind`
+names the one surface kind on which a product's pages are triggers — PagerDuty
+declares `incident`, Sentry `issue` — and `hasIncidentRecord`
+(`src/shared/recognise/index.ts`) is the one gate, read by the worker
+(`handleIncident`, before any request) and by the panel (before mounting the
+section). A Sentry issue is recognised as an `issue`, not an `incident`: its
+header reads "Sentry issue · 4711", and its lanes are an issue's — `why`,
+`expert`, `ownership` — never `oncall`, whose HTTP arm needs a PagerDuty
+incident id and would refuse on every Sentry page.
+
+**How a Sentry page reaches its record.** The route resolves the page through
+the resolver ladder of `/v1/items/resolve` (exact key, query stripped, up to
+three trailing segments trimmed), and a Sentry issue's key is its API
+`permalink`, which Sentry's own code mints as `https://<org>.sentry.io/issues/<id>/`
+on sentry.io (customer domains) and `<url-prefix>/organizations/<org>/issues/<id>/`
+on a self-hosted install. The recogniser (`src/shared/recognise/sentry.ts`)
+accepts both shapes, needs a numeric id (which is what refuses the issue
+stream's named views, saved searches and short ids), and sends the issue root:
+its match consumes the sub-path (`events/<eventId>/<tab>/`, legacy drawer paths
+up to four segments deep — one past the ladder's bound), so only the query
+string is left for the ladder to strip. The apex `sentry.io` is not recognised —
+it redirects every org-scoped page to the org's subdomain. The `*.sentry.io`
+suffix excludes Sentry's `RESERVED_ORGANIZATION_SLUGS` (mirrored from
+`src/sentry/constants.py`) plus `status`, admits a one-label tenant only, and
+declares no minimum label length, because Sentry documents none. A self-hosted Sentry is added in Options and
+granted page access there, like any self-hosted product; no manifest change.
 
 **A section, not a lane** — for the reasons pre-review is one: not an `agents.*`
 method, not in the roster, answered synchronously with no run id. It renders the
@@ -3279,8 +3320,9 @@ version floor, presence is the capability signal. 400 / 405 / 500 are
 every body read.
 
 **The worker re-recognises the page.** The panel's `incident` message carries
-only `pageUrl`; `handleIncident` re-runs `recognise` and only an `incident`
-recognition reaches the gateway, sending its `resolveUrl`. Anything else answers
+only `pageUrl`; `handleIncident` re-runs `recognise` and only a recognition
+`hasIncidentRecord` admits (a PagerDuty `incident`, a Sentry `issue`) reaches
+the gateway, sending its `resolveUrl`. Anything else answers
 `not_an_incident_page` with no request. The kinds route through their own
 `routeIncident` slice, beside `routePrereview`.
 
@@ -3861,7 +3903,8 @@ own recognition does not call a pull request) empties the host but keeps the key
 next repaint does not ask again. It re-asks once, when a `not_indexed` answer to
 an ask sent without an item id is followed by a header that now names one.
 `syncIncidentSection` is its twin for the Incident record section (N8.2) in
-`incidentHost`, on PagerDuty incident pages only, with the same key, silent-keeps-key
+`incidentHost`, on the pages `hasIncidentRecord` admits (a PagerDuty incident,
+a Sentry issue) only, with the same key, silent-keeps-key
 and one-shot re-ask rules — including the re-ask evaluated when a `not_indexed`
 answer lands after the header already named an item id. The rules are written
 once: `src/panel/scoped-section.ts` is the controller both sections run, and

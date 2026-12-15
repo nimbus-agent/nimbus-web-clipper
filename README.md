@@ -25,7 +25,7 @@ searchable alongside your Drive files, email, and bookmarks.
 - **Know where you are** — the panel recognises a pull request, a build, an
   issue, an incident, a Confluence page, a product dashboard or a **source
   file** (GitHub / GitLab / Bitbucket / Jenkins / Jira / Linear / Confluence /
-  PagerDuty / CircleCI, self-hosted included) and names the indexed item behind
+  PagerDuty / Sentry / CircleCI, self-hosted included) and names the indexed item behind
   the page you are on.
 - **Run the agents from the page** — seven of the gateway's own agents answer
   about that item as panel lanes (impact, expert, why, catchup, decisions,
@@ -42,10 +42,10 @@ searchable alongside your Drive files, email, and bookmarks.
   how its size compares with merged PRs, the files that usually change alongside
   the ones it touches but are missing from it, and your own past review notes on
   that code.
-- **What changed before this alert?** — on a PagerDuty incident, an incident
-  record section shows the gateway's assembled record: the last deployment
-  before it opened with its PR and CI run, incidents open at the same time and
-  earlier ones on the same service. Needs a gateway that offers the narrow
+- **What changed before this alert?** — on a PagerDuty incident or a Sentry
+  issue, an incident record section shows the gateway's assembled record: the
+  last deployment before it opened with its PR and CI run, incidents open at the
+  same time and earlier ones on the same service. Needs a gateway that offers the narrow
   `incidents` scope (v12.8.0 or later).
 - **See what was done for you** — an Activity page reads the gateway's
   append-only egress ledger back, so nothing happens on your behalf unseen.

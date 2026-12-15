@@ -373,6 +373,7 @@ describe("recognised surfaces", () => {
       "gitlab",
       "jenkins",
       "jira",
+      "sentry",
     ]);
   });
 

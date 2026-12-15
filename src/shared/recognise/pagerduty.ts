@@ -119,5 +119,7 @@ export const pagerdutyRule: ProductRule = {
   corpus: "PagerDuty incidents",
   // SaaS only — there is no PagerDuty edition a user could point Nimbus at.
   selfHostable: false,
+  // An incident is the first of the gateway's incident-record trigger types (N8.2).
+  incidentRecordKind: "incident",
   match,
 };

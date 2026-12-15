@@ -783,13 +783,14 @@ presence is the capability signal.
    command, close and reopen the panel, and confirm the brief appears without
    re-pairing.
 
-## Manual verification — Incident records (N8.2)
+## Manual verification — Incident records (N8.2, N8.7)
 
-**Steps 1–4 run on every PR** (`test/e2e/incident-record.e2e.ts`). What they
+**Steps 1–5 run on every PR** (`test/e2e/incident-record.e2e.ts`). What they
 cannot prove is a real `GET /v1/incidents` answer — the mock returns exactly the
 status and body a scenario hands it, never a record assembled over a real index.
 
-Prereq: paired, page access granted on your PagerDuty host. The route is a
+Prereq: paired, page access granted on your PagerDuty host (and, for steps 5
+and 9, on `*.sentry.io` or your self-hosted Sentry, added in Options). The route is a
 bearer-authed read under its own `incidents` scope — not `data` — so a browser
 paired before that scope existed gets the grant hint in step 2 until the owner
 runs `nimbus clip scopes`. There is no version floor: the route's presence is
@@ -797,7 +798,7 @@ the capability signal.
 
 1. <!-- e2e:incident-record --> On a PagerDuty incident the index holds, open
    the panel. A section headed **Incident record** appears on incident pages
-   only: the incident's headline, status and service, what changed before it
+   (and Sentry issue pages, step 5) only: the incident's headline, status and service, what changed before it
    (deployment, pull request and CI run as links), incidents open at the same
    time, earlier incidents on the service, and any gaps the gateway reported.
 2. <!-- e2e:incident-scope-hint --> [With a device label `scopeCommand`
@@ -813,19 +814,30 @@ the capability signal.
 4. <!-- e2e:incident-data-gate --> Against a gateway older than the `incidents`
    scope, which refuses with `required: "data"`, the panel stays silent: no
    section and no prompt to grant `data`.
-5. **(human — needs a real gateway with a PagerDuty incident indexed and the
+5. <!-- e2e:incident-sentry --> On a Sentry issue — or any page under it, such
+   as one event at `…/issues/<id>/events/<eventId>/` — the header reads
+   **Sentry issue · `<id>`**, the Incident record section appears as in
+   step 1, and the lanes are an issue's: no "Who’s on call and what changed".
+   The gateway is asked about the issue's own URL, never the event's.
+6. **(human — needs a real gateway with a PagerDuty incident indexed and the
    `incidents` grant.)** Add the grant with
    `nimbus clip scopes <label> --set clip,briefs,incidents` (keep the scopes the
    device already has), open a real incident and confirm the record renders as
    in step 1 — the proof the real payload passes the client's guard, which the
    e2e only proves against the mock's fixture.
-6. **(human — needs a real gateway paired without the `incidents` grant.)**
+7. **(human — needs a real gateway paired without the `incidents` grant.)**
    Confirm the real 403 body produces the hint and command of step 2; run the
    command, close and reopen the panel, and confirm the record appears without
    re-pairing.
-7. **(human — needs a real gateway older than the `incidents` scope.)** Open an
+8. **(human — needs a real gateway older than the `incidents` scope.)** Open an
    incident page and confirm the panel shows nothing for the section and never
    suggests granting `data`.
+9. **(human — needs a real gateway with Sentry synced, an issue the gateway
+   assembled a record for, and the `incidents` grant.)** Open that issue on
+   `<org>.sentry.io` (and, if you run one, on a self-hosted Sentry added in
+   Options) and confirm the record renders as in step 5 — the proof that the
+   page URL ladders onto the permalink the connector stored. An issue below the
+   gateway's qualifying severity reads as not assembled, which is correct.
 
 ## Manual verification — Delivery metrics (C10.2)
 

@@ -1,6 +1,7 @@
 // src/panel/incident/incident-section.ts
-// The Incident record section (N8.2). Asks the worker for the assembled record
-// of the PagerDuty incident the panel is pinned to, paints loading → record or
+// The Incident record section (N8.2, N8.7). Asks the worker for the assembled
+// record of the PagerDuty incident or Sentry issue the panel is pinned to, paints
+// loading → record or
 // failure, and sends the scope hint's dismissal. The controller itself — key,
 // re-ask latch, late-answer and dismissal rules — is ../scoped-section.ts,
 // shared with the Pre-review section; this file supplies only what is the

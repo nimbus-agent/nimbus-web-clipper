@@ -186,7 +186,7 @@ export function guessServiceId(scope: string): string {
  * `null` for a product that never carries one.
  *
  * A `Record` keyed by `Product`, NOT a switch: a switch whose arms return
- * `string | null` answers `undefined` for a tenth product and reads as "no
+ * `string | null` answers `undefined` for an eleventh product and reads as "no
  * provider" with no error anywhere, while this is a compile error until the new
  * product is spelled. It also needs no `satisfies never` backstop, whose
  * unreachable lines are permanently uncovered new code in the coverage gate.
@@ -210,6 +210,7 @@ const URN_PROVIDER: Record<Product, string | null> = {
   jira: null,
   linear: null,
   pagerduty: null,
+  sentry: null,
 };
 
 /**

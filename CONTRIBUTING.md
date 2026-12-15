@@ -22,7 +22,7 @@ Small, self-contained, and needing nothing from another repo:
   `ProductRule` carries its display name, its dashboard-scope noun (`corpus`) and
   its self-hosted-picker eligibility (`selfHostable`). For an `origin`-kind host
   (a SaaS product recognised on a fixed hostname — every shipped product except
-  Jira, Confluence and PagerDuty, which are `suffix`-kind, and Jenkins, which has
+  Jira, Confluence, PagerDuty and Sentry, which are `suffix`-kind, and Jenkins, which has
   no built-in host at all), that is not the whole cost: it also forces a conscious
   edit to **seven literal test lists**, pinned on purpose so a product cannot land
   silently under-tested: `BUILT_IN_ORIGINS`, `BUILT_IN_SURFACES`, its

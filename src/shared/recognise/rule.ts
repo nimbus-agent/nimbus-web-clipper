@@ -122,6 +122,18 @@ export type HostRule =
        * mechanism is trying to avoid in the other direction.
        */
       readonly minTenantLabelLength?: number;
+      /**
+       * The tenant is EXACTLY one label before the suffix: `acme.sentry.io`, never
+       * `o1.ingest.us.sentry.io`. `suffixEntry` refuses a deeper host before any
+       * matcher runs, so `excludedLabels` — which reads the leftmost label only —
+       * cannot be walked around by nesting under a vendor host.
+       *
+       * Declare it ONLY where the vendor's tenant host provably has one label.
+       * Sentry's does: its org URL template has a `{slug}` placeholder and no
+       * other, while its relay hosts are deeper. PagerDuty's does NOT — EU
+       * accounts are `acmeco.eu.pagerduty.com` — so it must not declare this.
+       */
+      readonly singleLabelTenant?: true;
     };
 
 /** One product, as the registry sees it. */
@@ -152,6 +164,19 @@ export interface ProductRule {
    * does not run.
    */
   readonly selfHostable: boolean;
+  /**
+   * The one surface kind on which this product's pages are incident-record
+   * triggers — pages the gateway assembles an incident record for, read from
+   * `GET /v1/incidents?url=` (N8.2). Absent for every product the gateway builds
+   * no record for: a Jira issue is not a trigger.
+   *
+   * A field rather than "kind === incident", because the trigger is not always
+   * an `incident`: a Sentry issue is one, and it is recognised as an `issue` so
+   * its header says what Sentry calls it and its lanes are an issue's — not the
+   * `oncall` lane, which needs a PagerDuty incident. `hasIncidentRecord`
+   * (`index.ts`) is the one reader, for the worker and the panel alike.
+   */
+  readonly incidentRecordKind?: SurfaceKind;
   match(segments: readonly string[]): Match | null;
 }
 

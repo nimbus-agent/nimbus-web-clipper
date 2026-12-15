@@ -264,11 +264,12 @@ describe("repoUrn", () => {
     expect(repoUrn("jenkins", "folder/job")).toBe("jenkins:folder/job");
   });
 
-  test("is null for the four products that never carry a scope", () => {
+  test("is null for the five products that never carry a scope", () => {
     expect(repoUrn("confluence", "x")).toBeNull();
     expect(repoUrn("jira", "x")).toBeNull();
     expect(repoUrn("linear", "x")).toBeNull();
     expect(repoUrn("pagerduty", "x")).toBeNull();
+    expect(repoUrn("sentry", "x")).toBeNull();
   });
 
   test("trims, and refuses a scope that could never be sent", () => {

@@ -22,7 +22,8 @@ open tabs, reads the gateway's egress ledger back as an activity page, and on a
 PR or build page asks the gateway whether the change is safe to deploy, and
 shows that service's DORA metrics with their trends; on a PR page it also shows
 the gateway's pre-review brief (N8.1), and on a PagerDuty incident page the
-gateway's incident record (N8.2); from the command palette it also asks how your
+gateway's incident record (N8.2), which it also shows on a Sentry issue page
+(N8.7); from the command palette it also asks how your
 services are doing (`excellence`, N8.5). From the popup, the hotkeys and the
 clip menu a tab showing a web PDF is clipped as the PDF's text, the gateway
 downloading it (`docs/architecture.md` § PDF capture). It is a **thin client**: it
@@ -147,8 +148,8 @@ monorepo's git history.)
   `egress-client.ts`/`egress-handlers.ts`, `deploy-client.ts`/`deploy-handlers.ts`/`dora-handlers.ts`
   (C10), `prereview-client.ts`/`prereview-handlers.ts` (N8.1 — the handler
   re-recognises the page and sends only a `pr` page's `resolveUrl`),
-  `incident-client.ts`/`incident-handlers.ts` (N8.2 — the same gate, for a
-  recognised `incident` page),
+  `incident-client.ts`/`incident-handlers.ts` (N8.2/N8.7 — the same gate, for
+  a page `hasIncidentRecord` admits: a PagerDuty `incident` or a Sentry `issue`),
   `pdf-client.ts`/`pdf-clip.ts` (PDF capture — `postClipPdf`'s single-read reply
   ladder; `clipPdf`'s post-then-bookmark fallback and `detectPdf`),
   `agents-capability.ts` (the C6 roster gate), `item-urls.ts` (C9's item
