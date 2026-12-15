@@ -236,27 +236,38 @@ surface, over the route and the `incidents` scope the browser already reads —
 but each first needs a gateway change. `GET /v1/incidents?url=` finds the
 record by resolving the page URL to an indexed item, and the JSM, Monte Carlo
 and Bigeye connectors store no item URL (`url` and `canonical_url` are `null`
-in their mappings), so no page can resolve to one. A gateway change to store
-those URLs is in progress upstream.
+in their mappings), so no page can resolve to one. Nimbus#2436 (open) stores
+Monte Carlo's; JSM and Bigeye document no page URL for an alert or issue, so
+it stores none for them. And the bundled Monte Carlo and Bigeye connectors
+(in `nimbus-mcp-servers`) index nothing against a real account today: their
+queries do not match the vendors' published APIs.
 
 ### N8.6 Incident records on Jira Service Management alert pages · needs a gateway change
 > **What** Recognise a JSM alert page and show its incident record, as the browser
 > does on PagerDuty and Sentry.
 > **Depends** The JSM connector storing each alert's page URL
-> (`packages/gateway/src/connectors/jsm-alert-mapping.ts` writes `null`). The route,
-> the `incidents` scope and the `jira` alert trigger already exist.
+> (`packages/gateway/src/connectors/jsm-alert-mapping.ts` writes `null`), which
+> first needs a first-party-documented URL shape — JSM documents none, so
+> Nimbus#2436 leaves it out. The route, the `incidents` scope and the `jira`
+> alert trigger already exist.
 
 ### N8.8 Incident records on Monte Carlo incident pages · needs a gateway change
 > **What** Recognise a Monte Carlo incident page and show its incident record.
 > **Depends** The Monte Carlo connector storing each incident's page URL
-> (`monte-carlo-dq-mapping.ts` writes `null`). The route, the scope and the
-> `montecarlo` `data_quality_test` trigger already exist.
+> (`monte-carlo-dq-mapping.ts` writes `null`) — Nimbus#2436 (open) — and the
+> bundled Monte Carlo connector in `nimbus-mcp-servers` indexing real incidents,
+> which it does not yet: its queries do not match Monte Carlo's published API.
+> The route, the scope and the `montecarlo` `data_quality_test` trigger already
+> exist.
 
 ### N8.9 Incident records on Bigeye issue pages · needs a gateway change
 > **What** Recognise a Bigeye issue page and show its incident record.
 > **Depends** The Bigeye connector storing each issue's page URL
-> (`bigeye-dq-mapping.ts` writes `null`). The route, the scope and the `bigeye`
-> `data_quality_test` trigger already exist.
+> (`bigeye-dq-mapping.ts` writes `null`), which first needs a first-party-documented
+> URL shape — Bigeye documents none, so Nimbus#2436 leaves it out — and the bundled
+> Bigeye connector in `nimbus-mcp-servers` indexing real issues, which it does not
+> yet: its queries do not match Bigeye's published API. The route, the scope and
+> the `bigeye` `data_quality_test` trigger already exist.
 
 ## Phase N12 — Security Engineering
 
@@ -335,7 +346,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |
 | A deep link into the desktop app for an item | "Open in Nimbus" from a lane | 9 · Desktop Distribution (proposed) | **no** |
-| JSM, Monte Carlo and Bigeye items stored with their page URL | N8.6, N8.8, N8.9 — an incident record on those alert pages | 8 | **no** — in progress upstream |
+| JSM, Monte Carlo and Bigeye items stored with their page URL | N8.6, N8.8, N8.9 — an incident record on those alert pages | 8 | **no** — Nimbus#2436 (open) covers Monte Carlo only; JSM and Bigeye document no page URL; the bundled Monte Carlo and Bigeye connectors (`nimbus-mcp-servers`) index nothing against a real account yet |
 | A cost-series read for a service | N7.1 | 7 | the *Cost-to-change join* row exists; it names no route |
 | Feature-flag reads (state, age, staleness, owning service) | N8.3 | 8 | the flag rows exist; they name no route |
 | A service-catalog entity read (owner, on-call, repo, dashboards) | N8.4 | 8 | the *Backstage* row exists; it names no route |
