@@ -186,7 +186,8 @@ describe("GET /hard/<slug> — the hard-pages corpus", () => {
     // Encoded, `../` reaches the route and fails the slug pattern.
     expect((await get("/hard/..%2F..%2Fpackage.json")).status).toBe(404);
     expect((await get("/hard/..%2fapp-shell")).status).toBe(404);
-    // Bare, URL parsing resolves it before routing: it never names /hard/ at all.
+    // A platform-behaviour pin, not a route test: bare, `new URL` resolves `../`
+    // before any routing, so such a request never names /hard/ at all.
     expect(new URL("http://127.0.0.1:8765/hard/../../package.json").pathname).toBe("/package.json");
   });
 });

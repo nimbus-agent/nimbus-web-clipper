@@ -64,7 +64,7 @@ export function isThin(text: string): boolean {
  * the element and each ancestor up to <html> must be neither `display: none` nor
  * `visibility: hidden`.
  */
-function isRendered(doc: Document, el: HTMLElement): boolean {
+export function isRendered(doc: Document, el: HTMLElement): boolean {
   if (typeof el.checkVisibility === "function") {
     return el.checkVisibility({ visibilityProperty: true });
   }

@@ -11,18 +11,22 @@ function candidateText(el: HTMLElement, doc: Document): string | null {
   return isThin(text) ? null : text;
 }
 
+/** A chosen main section and its visible text, read once. */
+export interface MainSection {
+  readonly element: HTMLElement;
+  readonly text: string;
+}
+
 /** The candidate with the most visible text; the first in document order on a tie. */
-function richest(candidates: Iterable<Element>, doc: Document): HTMLElement | null {
-  let best: HTMLElement | null = null;
-  let bestLength = 0;
+function richest(candidates: Iterable<Element>, doc: Document): MainSection | null {
+  let best: MainSection | null = null;
   for (const el of candidates) {
     if (!(el instanceof HTMLElement)) {
       continue;
     }
     const text = candidateText(el, doc);
-    if (text !== null && text.length > bestLength) {
-      best = el;
-      bestLength = text.length;
+    if (text !== null && text.length > (best?.text.length ?? 0)) {
+      best = { element: el, text };
     }
   }
   return best;
@@ -30,9 +34,10 @@ function richest(candidates: Iterable<Element>, doc: Document): HTMLElement | nu
 
 /**
  * The page's main section: the richest rendered `main` / `[role="main"]`, else
- * the richest rendered `article`; thin or zero-box candidates never count.
+ * the richest rendered `article`; thin or zero-box candidates never count. Its
+ * visible text comes with it, so the caller does not read it a second time.
  */
-export function mainSection(doc: Document): HTMLElement | null {
+export function mainSection(doc: Document): MainSection | null {
   return (
     richest(doc.querySelectorAll('main, [role="main"]'), doc) ??
     richest(doc.querySelectorAll("article"), doc)

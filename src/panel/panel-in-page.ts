@@ -448,13 +448,6 @@ function fetchOutcomeHeader(res: unknown, surface: string, product: Product): He
   return { kind: "fetch-blocked", surface, product, reason: "unfetchable", scopeGap: null };
 }
 
-/**
- * The line a QUEUED clip gets — busy versus offline.
- *
- * Split out of the caller's condition rather than nested inside it: a queued
- * outcome is not a failure (the clip was not dropped), so the two readings of
- * "queued" deserve to be named where they are decided.
- */
 /** The Save line: a transcript or a fallback names what was saved; else "a copy". */
 function savedInPanel(capture: CaptureResult): string {
   if (capture.transcript !== undefined) {
@@ -466,6 +459,13 @@ function savedInPanel(capture: CaptureResult): string {
   return `Saved a copy of “${capture.title}” to Nimbus.`;
 }
 
+/**
+ * The line a QUEUED clip gets — busy versus offline.
+ *
+ * Split out of the caller's condition rather than nested inside it: a queued
+ * outcome is not a failure (the clip was not dropped), so the two readings of
+ * "queued" deserve to be named where they are decided.
+ */
 function queuedClipMessage(reason: string): string {
   return reason === "rate_limited"
     ? "Nimbus is busy — queued, will retry shortly."

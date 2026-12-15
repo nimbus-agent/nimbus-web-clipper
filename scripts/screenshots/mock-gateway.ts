@@ -50,7 +50,11 @@ export const DEFAULT_PORT = 8765;
  *
  * The same reasoning governs `og:image` below: it is relative for the same
  * ephemeral-port reason, and it is what gives `test/e2e/metadata.e2e.ts` an
- * absolutise path to assert on in a real browser.
+ * absolutise path to assert on in a real browser. *
+ * Its paragraphs are long enough for `isProbablyReaderable` to call it an
+ * article, so a readable clip of it is Readability's article — two short
+ * paragraphs alone would not be, and would be clipped as the page's text (see
+ * docs/architecture.md, "Hard pages").
  */
 function samplePage(canonicalHref: string): string {
   return `<!doctype html>
@@ -71,6 +75,10 @@ function samplePage(canonicalHref: string): string {
   panel has a real article context to render against.</p>
   <p>The extension reads the page title and canonical URL, asks the local Nimbus
   gateway for related items, and shows them in an on-demand side panel.</p>
+  <p>Because the primary copy lives on the device, the network becomes an
+  optimisation rather than a dependency: reading, searching and editing all keep
+  working on a train or in a basement, and a sync engine reconciles the copies
+  later, merging the rare edits that collide by rules the user can understand.</p>
 </body>
 </html>
 `;
@@ -148,16 +156,19 @@ CUE-THREE and the work stays yours.
 
 /**
  * The hard-pages corpus (`test/e2e/hard-pages.e2e.ts`), served at
- * `GET /hard/<slug>`. Only these slugs, matched whole, are ever read: anything
- * else — `../`, an unknown name — is a 404, so the route cannot be walked out
- * of the fixture directory. The directory is resolved from this module's own
+ * `GET /hard/<slug>`; the suite runs every slug listed here. Only these slugs,
+ * matched whole, are ever read: anything else — `../`, an unknown name — is a
+ * 404, so the route cannot be walked out of the fixture directory. The directory is resolved from this module's own
  * location, never the cwd, so the route works from any working directory.
  */
-const HARD_PAGES: readonly string[] = [
+export const HARD_PAGES: readonly string[] = [
   "article",
+  "article-in-main",
   "app-shell",
+  "stray-footer",
   "dashboard",
   "late-render",
+  "chrome-first",
   "thin-main",
   "empty-shell",
   "hidden-main",

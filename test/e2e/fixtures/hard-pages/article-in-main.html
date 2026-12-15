@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- A blog post inside an app layout: <main> holds the article, a sidebar of related posts sits
+     beside it. The page reads as an article, so the chain is the plain one: the clip is Readability's
+     article, without the sidebar, and no main-section notice. -->
+  <meta charset="utf-8" />
+  <title>Local-first, in practice · Engineering blog</title>
+  <meta name="nimbus-expect" content="article" />
+  <meta name="nimbus-expect-text" content="ARTICLE-MARK" />
+  <meta name="nimbus-expect-absent" content="SIDEBAR-MARK" />
+</head>
+<body>
+  <header class="topbar"><a href="/">Engineering blog</a> <a href="/archive">Archive</a> <a href="/about">About</a></header>
+  <div style="display:flex">
+    <main style="flex:1">
+      <article>
+        <h1>Local-first, in practice</h1>
+        <p>ARTICLE-MARK Local-first software keeps the primary copy of your data on your own machine, so the network becomes an optimisation rather than a dependency. When the connection drops, the work goes on.</p>
+        <p>A sync engine reconciles copies later. Conflicts are rare in practice, because most edits touch different parts of a document, and the ones that collide can be merged by rules the user understands.</p>
+        <p>Ownership follows from location. A file you hold can be read in twenty years without asking a vendor's permission, and a search over it never leaves the room.</p>
+        <p>None of this is free. A local index has to be kept small enough to search quickly, and the code that merges two copies has to be written as carefully as the code that stores one.</p>
+      </article>
+    </main>
+    <aside class="sidebar" style="width:260px">
+      <h2>Related posts</h2>
+      <ul>
+        <li><a href="/posts/1">SIDEBAR-MARK Why we moved our index to the laptop</a></li>
+        <li><a href="/posts/2">SIDEBAR-MARK Sync engines, explained slowly</a></li>
+        <li><a href="/posts/3">SIDEBAR-MARK The cost of a round trip</a></li>
+        <li><a href="/posts/4">SIDEBAR-MARK Reading old files in twenty years</a></li>
+        <li><a href="/posts/5">SIDEBAR-MARK Search that never leaves the room</a></li>
+        <li><a href="/posts/6">SIDEBAR-MARK What a conflict really is</a></li>
+      </ul>
+    </aside>
+  </div>
+</body>
+</html>

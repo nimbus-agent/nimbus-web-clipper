@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <!-- A dashboard: no <main>, a table of short cells. Readability scores only the status line, and no
-     section is marked, so the clip is the page's visible text. -->
+  <!-- A dashboard: no <main>, a table of short cells. Not an article, no main section, and
+     Readability's text is under its own 500-character failure bar, so the clip is the page's visible
+     text. -->
   <meta charset="utf-8" />
   <title>Dashboard fixture</title>
   <meta name="nimbus-expect" content="page" />
   <meta name="nimbus-expect-text" content="TABLE-MARK" />
 </head>
 <body>
-  <div class="status"><strong>Status</strong><p>Data refreshed two minutes ago, from the primary region, by the nightly job.</p></div>
   <table>
     <thead><tr><th>TABLE-MARK service</th><th>p95</th><th>errors</th><th>state</th></tr></thead>
     <tbody>

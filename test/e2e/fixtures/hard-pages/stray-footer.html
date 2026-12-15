@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- An admin console: a top bar, a long menu, a <main> holding a filter form and the user table, and
+     a legal footer paragraph — the one real paragraph on the page, so Readability's best guess is the
+     footer. The page is not an article, so the <main> wins outright: the clip is the main section,
+     and the footer is not in it. -->
+  <meta charset="utf-8" />
+  <title>Users · Acme Console</title>
+  <meta name="nimbus-expect" content="main" />
+  <meta name="nimbus-expect-text" content="MAIN-MARK" />
+  <meta name="nimbus-expect-absent" content="FOOTER-MARK" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="/">Acme Console</a> <a href="/projects">Projects</a> <a href="/settings">Settings</a>
+    <span>alice@acme.test</span>
+  </header>
+  <div style="display:flex">
+    <nav class="sidebar" style="width:240px">
+      <ul>
+      <li><a href="/admin/overview">SIDEBAR-MARK Overview</a></li>
+      <li><a href="/admin/users">SIDEBAR-MARK Users</a></li>
+      <li><a href="/admin/groups">SIDEBAR-MARK Groups</a></li>
+      <li><a href="/admin/roles">SIDEBAR-MARK Roles</a></li>
+      <li><a href="/admin/policies">SIDEBAR-MARK Policies</a></li>
+      <li><a href="/admin/audit log">SIDEBAR-MARK Audit log</a></li>
+      <li><a href="/admin/api keys">SIDEBAR-MARK API keys</a></li>
+      <li><a href="/admin/webhooks">SIDEBAR-MARK Webhooks</a></li>
+      <li><a href="/admin/billing">SIDEBAR-MARK Billing</a></li>
+      <li><a href="/admin/usage">SIDEBAR-MARK Usage</a></li>
+      <li><a href="/admin/quotas">SIDEBAR-MARK Quotas</a></li>
+      <li><a href="/admin/regions">SIDEBAR-MARK Regions</a></li>
+      <li><a href="/admin/backups">SIDEBAR-MARK Backups</a></li>
+      <li><a href="/admin/integrations">SIDEBAR-MARK Integrations</a></li>
+      <li><a href="/admin/sso">SIDEBAR-MARK SSO</a></li>
+      <li><a href="/admin/notifications">SIDEBAR-MARK Notifications</a></li>
+      <li><a href="/admin/branding">SIDEBAR-MARK Branding</a></li>
+      <li><a href="/admin/domains">SIDEBAR-MARK Domains</a></li>
+      <li><a href="/admin/support">SIDEBAR-MARK Support</a></li>
+      <li><a href="/admin/status">SIDEBAR-MARK Status</a></li>
+      </ul>
+    </nav>
+    <main style="flex:1">
+      <h1>MAIN-MARK Users</h1>
+      <form>
+        <label>Search users <input type="search" /></label>
+        <label>Role <select><option>Any</option><option>Admin</option><option>Viewer</option></select></label>
+        <button type="button">Filter</button>
+      </form>
+      <table>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Last sign-in</th></tr></thead>
+        <tbody>
+          <tr><td>Alice Martin</td><td>alice@acme.test</td><td>Owner</td><td>2026-12-14</td></tr>
+          <tr><td>Bob Chen</td><td>bob@acme.test</td><td>Admin</td><td>2026-12-14</td></tr>
+          <tr><td>Carol Diaz</td><td>carol@acme.test</td><td>Editor</td><td>2026-12-13</td></tr>
+          <tr><td>Dan Okafor</td><td>dan@acme.test</td><td>Viewer</td><td>2026-12-12</td></tr>
+          <tr><td>Erin Walsh</td><td>erin@acme.test</td><td>Editor</td><td>2026-12-11</td></tr>
+          <tr><td>Frank Novak</td><td>frank@acme.test</td><td>Viewer</td><td>2026-12-09</td></tr>
+          <tr><td>Grace Kim</td><td>grace@acme.test</td><td>Admin</td><td>2026-12-08</td></tr>
+          <tr><td>Heidi Larsen</td><td>heidi@acme.test</td><td>Viewer</td><td>2026-12-02</td></tr>
+        </tbody>
+      </table>
+    </main>
+  </div>
+  <footer>
+    <p>FOOTER-MARK © 2026 Acme Corp. All rights reserved. Use of this console is subject to the internal acceptable use policy, the data handling standard and the incident response runbook. Report a problem with this page to the platform team in the support channel.</p>
+  </footer>
+</body>
+</html>

@@ -51,10 +51,10 @@ describe("waitForSettle", () => {
 
   test("a characterData edit of a page text node resets the quiet timer", async () => {
     const text = document.getElementById("p")?.firstChild;
-    expect(text).toBeTruthy();
+    if (!(text instanceof Text)) throw new Error("fixture: #p has no text node");
     const s = track(document);
     await vi.advanceTimersByTimeAsync(400);
-    if (text) text.textContent = "changed";
+    text.textContent = "changed";
     await vi.advanceTimersByTimeAsync(499);
     expect(s.done()).toBe(false);
     await vi.advanceTimersByTimeAsync(1);

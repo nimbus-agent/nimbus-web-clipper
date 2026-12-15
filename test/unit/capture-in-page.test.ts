@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 // test/unit/capture-in-page.test.ts
+
+import { isProbablyReaderable, Readability } from "@mozilla/readability";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "../../src/capture/capture-in-page.ts";
 import { readFullPageText } from "../../src/capture/full-page.ts";
@@ -1065,6 +1067,118 @@ describe("hard pages: the readable chain", () => {
 
     expect(result.body).toBe("Just this.");
     expect("fallback" in result).toBe(false);
+  });
+});
+
+/**
+ * `n` short paragraphs, each under the 140 characters `isProbablyReaderable`
+ * needs before a paragraph counts: Readability still joins them into text, but
+ * the page does not read as an article.
+ */
+function shortParagraphs(n: number): string {
+  return Array.from(
+    { length: n },
+    (_, i) =>
+      `<p>Row ${i + 1}: a short status line from the service, under the readerable bar.</p>`,
+  ).join("");
+}
+
+/** Readability's text on the page as it stands, whitespace collapsed: a test's premise. */
+function readabilityLength(): number {
+  const article = new Readability(document.cloneNode(true) as Document).parse();
+  return (article?.textContent ?? "").replace(/\s+/g, " ").trim().length;
+}
+
+describe("hard pages: the readerable gate", () => {
+  test("a readerable page keeps the article, even beside a main section", async () => {
+    const observers = countObservers();
+    setArticleDocument();
+    addMainSection(LONG_TEXT);
+    expect(isProbablyReaderable(document)).toBe(true);
+    const result = await getCapture()("article");
+
+    expect(result.body).toContain("local-first index");
+    expect("fallback" in result).toBe(false);
+    expect(observers.count).toBe(0);
+  });
+
+  test("not readerable, with a main section: the main section, though Readability returned 1,200 characters", async () => {
+    const observers = countObservers();
+    document.title = "Console";
+    document.body.innerHTML = `<div class="feed">${shortParagraphs(18)}</div>`;
+    addMainSection(LONG_TEXT);
+    expect(isProbablyReaderable(document)).toBe(false);
+    expect(readabilityLength()).toBeGreaterThanOrEqual(1_200);
+    const result = await getCapture()("article");
+
+    expect(result.fallback).toBe("main");
+    expect(result.body).toBe(LONG_TEXT);
+    expect(observers.count).toBe(0);
+  });
+
+  test("not readerable, no main section, Readability under 500 characters: on to the page text", async () => {
+    document.body.innerHTML = `<div class="feed">${shortParagraphs(3)}</div>`;
+    stubInnerText(document.body, LONG_TEXT);
+    const length = readabilityLength();
+    expect(length).toBeGreaterThanOrEqual(200);
+    expect(length).toBeLessThan(500);
+    const result = await getCapture()("article", "readable", { interactive: false });
+
+    expect(result.fallback).toBe("page");
+    expect(result.body).toBe(LONG_TEXT);
+  });
+
+  test("not readerable, no main section, Readability at 500 characters or more: the article", async () => {
+    const observers = countObservers();
+    document.body.innerHTML = `<div class="feed">${shortParagraphs(8)}</div>`;
+    expect(isProbablyReaderable(document)).toBe(false);
+    expect(readabilityLength()).toBeGreaterThanOrEqual(500);
+    const result = await getCapture()("article");
+
+    expect(result.body).toContain("Row 8: a short status line");
+    expect("fallback" in result).toBe(false);
+    expect(observers.count).toBe(0);
+  });
+
+  test("not readerable, its main still thin: waits, then the main section that rendered", async () => {
+    const observers = countObservers();
+    vi.useFakeTimers();
+    document.body.innerHTML = `<header>${shortParagraphs(8)}</header><main>Loading…</main>`;
+    const main = document.querySelector("main");
+    if (!(main instanceof HTMLElement)) throw new Error("fixture: no <main>");
+    main.getBoundingClientRect = () => ({ width: 800, height: 600 }) as DOMRect;
+    expect(readabilityLength()).toBeGreaterThanOrEqual(500);
+    const pending = getCapture()("article");
+    stubInnerText(main, LONG_TEXT);
+    main.append(document.createElement("table"));
+    await vi.advanceTimersByTimeAsync(SETTLE_MAX_MS);
+    const result = await pending;
+
+    expect(observers.count).toBe(1);
+    expect(result.fallback).toBe("main");
+    expect(result.body).toBe(LONG_TEXT);
+  });
+
+  test("not readerable, its main still thin, non-interactive: no wait, Readability's 500+ characters", async () => {
+    const observers = countObservers();
+    document.body.innerHTML = `<header>${shortParagraphs(8)}</header><main>Loading…</main>`;
+    const result = await getCapture()("article", "readable", { interactive: false });
+
+    expect(observers.count).toBe(0);
+    expect(result.body).toContain("Row 8: a short status line");
+    expect("fallback" in result).toBe(false);
+  });
+
+  test("paragraphs a stylesheet hides do not make the page readerable", async () => {
+    setArticleDocument();
+    const style = document.createElement("style");
+    style.textContent = "article { display: none; }";
+    document.head.append(style);
+    addMainSection(LONG_TEXT);
+    const result = await getCapture()("article", "readable", { interactive: false });
+
+    expect(result.fallback).toBe("main");
+    expect(result.body).toBe(LONG_TEXT);
   });
 });
 

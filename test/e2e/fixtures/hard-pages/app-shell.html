@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <!-- An app shell: a long link sidebar beside a <main> of short list items. Readability scores only the
-     note's paragraph (too little to count), so the clip is the main section, without the sidebar. -->
+  <!-- An app shell: a long link sidebar beside a <main> of short list items. No paragraph is long
+     enough for the page to read as an article, so the <main> wins outright: the clip is the main
+     section, without the sidebar (Readability alone would have returned the sidebar and main both). -->
   <meta charset="utf-8" />
   <title>App shell fixture</title>
   <meta name="nimbus-expect" content="main" />
@@ -45,7 +46,6 @@
       </ul>
   </nav>
   <main style="flex:1">
-      <div class="notice"><strong>Note</strong><p>Last edited by the release captain, two days ago, after the March incident review.</p></div>
       <h2>MAIN-MARK Deploy runbook</h2>
       <ul>
         <li>Freeze merges</li>

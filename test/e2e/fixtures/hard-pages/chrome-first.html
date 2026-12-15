@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- An app whose chrome renders first: the top bar and the project menu are there at once, while
+     the <main> shows an animated loading line until window.__startLateRender(ms) fills it with the
+     issue list. The page is not an article and its main is still thin, so the capture waits; the clip
+     is the main section, without the menu. -->
+  <meta charset="utf-8" />
+  <title>Issues · Acme Tracker</title>
+  <meta name="nimbus-expect" content="main" />
+  <meta name="nimbus-expect-text" content="MAIN-MARK" />
+  <meta name="nimbus-expect-absent" content="SIDEBAR-MARK" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="/">Acme Tracker</a> <a href="/projects">Projects</a> <a href="/settings">Settings</a>
+    <span>alice@acme.test</span>
+  </header>
+  <div style="display:flex">
+    <nav class="sidebar" style="width:240px">
+      <ul>
+      <li><a href="/projects/1">SIDEBAR-MARK Project Checkout</a></li>
+      <li><a href="/projects/2">SIDEBAR-MARK Project Search</a></li>
+      <li><a href="/projects/3">SIDEBAR-MARK Project Payments</a></li>
+      <li><a href="/projects/4">SIDEBAR-MARK Project Ledger</a></li>
+      <li><a href="/projects/5">SIDEBAR-MARK Project Inbox</a></li>
+      <li><a href="/projects/6">SIDEBAR-MARK Project Billing</a></li>
+      <li><a href="/projects/7">SIDEBAR-MARK Project Auth</a></li>
+      <li><a href="/projects/8">SIDEBAR-MARK Project Gateway</a></li>
+      <li><a href="/projects/9">SIDEBAR-MARK Project Mobile</a></li>
+      <li><a href="/projects/10">SIDEBAR-MARK Project Web</a></li>
+      <li><a href="/projects/11">SIDEBAR-MARK Project Data</a></li>
+      <li><a href="/projects/12">SIDEBAR-MARK Project Infra</a></li>
+      <li><a href="/projects/13">SIDEBAR-MARK Project Security</a></li>
+      <li><a href="/projects/14">SIDEBAR-MARK Project Docs</a></li>
+      <li><a href="/projects/15">SIDEBAR-MARK Project Support</a></li>
+      <li><a href="/projects/16">SIDEBAR-MARK Project Growth</a></li>
+      <li><a href="/projects/17">SIDEBAR-MARK Project Ads</a></li>
+      <li><a href="/projects/18">SIDEBAR-MARK Project Maps</a></li>
+      <li><a href="/projects/19">SIDEBAR-MARK Project Video</a></li>
+      <li><a href="/projects/20">SIDEBAR-MARK Project Labs</a></li>
+      </ul>
+    </nav>
+    <main style="flex:1"><p id="spinner">Loading issues</p></main>
+  </div>
+  <script>
+    // A loading indicator that animates, as an app's does: each tick is a DOM
+    // change, so a settle wait that starts while it runs keeps waiting.
+    const spinner = document.getElementById("spinner");
+    let dots = 0;
+    const ticker = setInterval(() => {
+      dots = (dots + 1) % 4;
+      spinner.textContent = `Loading issues${".".repeat(dots)}`;
+    }, 200);
+    // The test starts the render itself, so it can see the main still thin
+    // before it clicks Save: the issues land `ms` later, and when is recorded.
+    window.__startLateRender = (ms) => {
+      setTimeout(() => {
+        clearInterval(ticker);
+        document.querySelector("main").innerHTML = `
+          <h1>MAIN-MARK Open issues</h1>
+          <table>
+            <thead><tr><th>Key</th><th>Summary</th><th>Priority</th><th>Assignee</th></tr></thead>
+            <tbody>
+              <tr><td>CHK-412</td><td>Checkout times out on slow card networks</td><td>High</td><td>Alice</td></tr>
+              <tr><td>CHK-409</td><td>Retry double-charges a declined card</td><td>Urgent</td><td>Bob</td></tr>
+              <tr><td>SRC-88</td><td>Search drops results past page ten</td><td>Medium</td><td>Carol</td></tr>
+              <tr><td>PAY-201</td><td>Refund webhook arrives twice</td><td>High</td><td>Dan</td></tr>
+              <tr><td>LED-57</td><td>Ledger export misses the last day</td><td>Low</td><td>Erin</td></tr>
+              <tr><td>INB-130</td><td>Inbox badge count lags by a minute</td><td>Low</td><td>Frank</td></tr>
+              <tr><td>BIL-73</td><td>Invoice PDF renders the wrong currency</td><td>Medium</td><td>Grace</td></tr>
+              <tr><td>AUT-19</td><td>Session expires during checkout</td><td>High</td><td>Heidi</td></tr>
+              <tr><td>GW-311</td><td>Gateway 502s under a deploy</td><td>Urgent</td><td>Ivan</td></tr>
+              <tr><td>MOB-64</td><td>Push opens the wrong screen</td><td>Medium</td><td>Judy</td></tr>
+            </tbody>
+          </table>`;
+        window.__lateRenderedAt = Date.now();
+      }, ms);
+    };
+  </script>
+</body>
+</html>

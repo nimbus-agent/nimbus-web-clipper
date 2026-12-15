@@ -1,5 +1,5 @@
 // src/capture/capture-in-page.ts
-import { Readability } from "@mozilla/readability";
+import { isProbablyReaderable, Readability } from "@mozilla/readability";
 import {
   type CanonicalRejection,
   type CanonicalResult,
@@ -13,7 +13,7 @@ import type {
   TranscriptSource,
 } from "../shared/types.ts";
 import { fallbackBody } from "./fallback.ts";
-import { isThin, readFullPageText, readVisibleText } from "./full-page.ts";
+import { isRendered, isThin, readFullPageText, readVisibleText } from "./full-page.ts";
 import { chooseTrack, mainVideo, readTrack, trackSeam } from "./html5-track.ts";
 import { mainSection } from "./main-section.ts";
 import { parsePublishedAt, readPageMeta } from "./page-meta.ts";
@@ -244,7 +244,7 @@ function textResult(
 }
 
 /**
- * Waits for a thin page to stop rendering, then reads its context again — a
+ * Waits for a still-rendering page to settle, then reads its context again — a
  * hydrating app often fills in its title, canonical and meta late. `null` when
  * the page moved during the wait: the caller files the NEW page's bookmark.
  * Otherwise the fresh context, at the start URL.
@@ -289,10 +289,11 @@ function afterTranscriptWait(
 }
 
 /**
- * The page's main video's caption track, when the readable text is thin. `null`
- * when there is no track (a null `trackSeam` — no `TextTrack` behind the element
- * — is none) or it gave no transcript and the page did not move: the chain then
- * goes on to the main section and the page text.
+ * The page's main video's caption track, when neither an article nor a main
+ * section was found (see `pick`). `null` when there is no track (a null
+ * `trackSeam` — no `TextTrack` behind the element — is none) or it gave no
+ * transcript and the page did not move: the chain then goes on to the main
+ * section and the page text.
  */
 async function captureTrack(ctx: PageContext, interactive: boolean): Promise<CaptureResult | null> {
   const video = mainVideo(document);
@@ -313,7 +314,7 @@ async function captureTrack(ctx: PageContext, interactive: boolean): Promise<Cap
 function captureVisible(ctx: PageContext, article: ReadabilityArticle | null): CaptureResult {
   const main = mainSection(document);
   if (main !== null) {
-    return textResult(ctx, article, readVisibleText(main, document), "main");
+    return textResult(ctx, article, main.text, "main");
   }
   const page = readFullPageText(document);
   return page === "" ? fallbackFor(ctx, article) : textResult(ctx, article, page, "page");
@@ -332,27 +333,101 @@ function readableText(article: ReadabilityArticle | null): string {
 }
 
 /**
- * The readable shape: the article; else, when interactive, the article once the
- * page settles; else the caption track, the main section, the page text, and
- * the bookmark, in that order. A non-interactive capture never waits.
+ * Readability's own failure bar (its default `charThreshold`): a parse with
+ * less text than this is, by Readability's logic, the longest of its failed
+ * attempts — on a page that is not an article, usually a footer, a banner or a
+ * status line.
+ */
+const READABILITY_FAILED_BELOW = 500;
+
+/**
+ * Whether the page reads as an article: Readability's own `isProbablyReaderable`
+ * (the cue Firefox uses to offer Reader View), with "visible" meaning rendered,
+ * as everywhere else in the chain — a paragraph a stylesheet hides does not vote.
+ */
+function isReaderable(): boolean {
+  return isProbablyReaderable(document, {
+    visibilityChecker: (node) => node instanceof HTMLElement && isRendered(document, node),
+  });
+}
+
+/** What the readable shape found on the page, before the track and the page text. */
+interface Pick {
+  readonly readerable: boolean;
+  /** The parse, for its title and metadata, whichever text is saved. */
+  readonly article: ReadabilityArticle | null;
+  /** The text to save — the article's, or the main section's — or `null` for none yet. */
+  readonly found: { readonly body: string; readonly fallback: "main" | undefined } | null;
+}
+
+/**
+ * The article or the main section. A readerable page keeps Readability's
+ * article, unless it is thin. On a page that is not, Readability's text is the
+ * whole body or a stray paragraph, so the main section wins outright; with none,
+ * Readability's text counts only when it clears its own failure bar.
+ */
+function pick(): Pick {
+  const readerable = isReaderable();
+  const article = parseReadable();
+  const text = readableText(article);
+  if (readerable) {
+    return {
+      readerable,
+      article,
+      found: isThin(text) ? null : { body: text, fallback: undefined },
+    };
+  }
+  const main = mainSection(document);
+  if (main !== null) {
+    return { readerable, article, found: { body: main.text, fallback: "main" } };
+  }
+  const passes = text.replace(/\s+/g, " ").length >= READABILITY_FAILED_BELOW;
+  return { readerable, article, found: passes ? { body: text, fallback: undefined } : null };
+}
+
+/**
+ * Whether the page has a `main` / `[role="main"]` and every one of them is
+ * still thin: an app whose chrome rendered first while its content loads.
+ */
+function mainStillLoading(): boolean {
+  const mains = [...document.querySelectorAll('main, [role="main"]')].filter(
+    (el): el is HTMLElement => el instanceof HTMLElement,
+  );
+  return mains.length > 0 && mains.every((el) => isThin(readVisibleText(el, document)));
+}
+
+/**
+ * Whether an interactive capture should wait for the page to settle: nothing
+ * found yet, or a page that is not an article whose main section has not
+ * rendered its content yet.
+ */
+function stillRendering(p: Pick): boolean {
+  return p.found === null || (!p.readerable && mainStillLoading());
+}
+
+/**
+ * The readable shape: the article or, on a page that is not one, the main
+ * section (see `pick`); when interactive and the page is still rendering, the
+ * same once it settles; else the caption track, the main section, the page
+ * text, and the bookmark, in that order. A non-interactive capture never waits.
  */
 async function captureReadable(start: PageContext, interactive: boolean): Promise<CaptureResult> {
   let ctx = start;
-  let article = parseReadable();
-  if (interactive && isThin(readableText(article))) {
+  let picked = pick();
+  if (interactive && stillRendering(picked)) {
     const settled = await settledContext(start);
     if (settled === null) {
       return fallbackFor(readPageContext(), null);
     }
     ctx = settled;
-    article = parseReadable();
+    picked = pick();
   }
-  const text = readableText(article);
-  if (!isThin(text)) {
-    return textResult(ctx, article, text);
+  const { article, found } = picked;
+  if (found !== null) {
+    return textResult(ctx, article, found.body, found.fallback);
   }
-  // A page that IS an article keeps it, video or not; only a thin page has its
-  // caption track read.
+  // A page whose article or main section is found keeps it, video or not; only
+  // a page with neither has its caption track read.
   return (await captureTrack(ctx, interactive)) ?? captureVisible(ctx, article);
 }
 

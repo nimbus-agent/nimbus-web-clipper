@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <!-- A hidden main section: <main> sits in a display:none wrapper, so it is never chosen; the clip is
-     the page's visible text, without the hidden main's. -->
+  <!-- A hidden main section: <main> sits in a display:none wrapper, so it is never chosen and its
+     paragraphs do not make the page read as an article; the clip is the page's visible text, without
+     the hidden main's. -->
   <meta charset="utf-8" />
   <title>Hidden main fixture</title>
   <meta name="nimbus-expect" content="page" />
@@ -10,7 +11,6 @@
   <meta name="nimbus-expect-absent" content="HIDDEN-MAIN-MARK" />
 </head>
 <body>
-  <div class="status"><strong>Status</strong><p>Data refreshed two minutes ago, from the primary region, by the nightly job.</p></div>
   <div class="summary">
     <h2>PAGE-MARK Team summary</h2>
     <ul>

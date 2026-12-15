@@ -82,24 +82,29 @@ describe("mainSection", () => {
   test("main beats a longer article", () => {
     const main = add("main", LONG);
     add("article", `${LONG}${LONG}`);
-    expect(mainSection(document)).toBe(main);
+    expect(mainSection(document)?.element).toBe(main);
+  });
+
+  test("the winner comes with its visible text", () => {
+    add("main", LONG);
+    expect(mainSection(document)?.text).toBe(LONG.trim());
   });
 
   test("[role=main] counts", () => {
     const el = add("div", LONG, { role: "main" });
-    expect(mainSection(document)).toBe(el);
+    expect(mainSection(document)?.element).toBe(el);
   });
 
   test("two mains: the one with more text wins", () => {
     add("main", LONG);
     const longer = add("main", `${LONG}${LONG}`);
-    expect(mainSection(document)).toBe(longer);
+    expect(mainSection(document)?.element).toBe(longer);
   });
 
   test("equal text: the first in document order wins", () => {
     const first = add("main", LONG);
     add("main", LONG);
-    expect(mainSection(document)).toBe(first);
+    expect(mainSection(document)?.element).toBe(first);
   });
 
   test("a main under a hidden ancestor is ignored", () => {
@@ -111,20 +116,20 @@ describe("mainSection", () => {
     setBox(hidden);
     wrap.appendChild(hidden);
     const article = add("article", LONG);
-    expect(mainSection(document)).toBe(article);
+    expect(mainSection(document)?.element).toBe(article);
   });
 
   test("a main with a zero box is ignored", () => {
     const zero = add("main", LONG);
     setBox(zero, 0, 0);
     const article = add("article", LONG);
-    expect(mainSection(document)).toBe(article);
+    expect(mainSection(document)?.element).toBe(article);
   });
 
   test("a thin main falls to the article tier", () => {
     add("main", "too short");
     const article = add("article", LONG);
-    expect(mainSection(document)).toBe(article);
+    expect(mainSection(document)?.element).toBe(article);
   });
 
   test("an svg with role=main is ignored", () => {
