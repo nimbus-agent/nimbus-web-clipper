@@ -192,6 +192,18 @@ describe("slots", () => {
     document.body.append(card);
     expect(bodyText()).toBe("shadow");
   });
+  test("a display:none slot nested as another slot's fallback hides its text", () => {
+    const inner = document.createElement("slot");
+    inner.setAttribute("name", "nobody");
+    inner.setAttribute("style", "display: none");
+    inner.append(document.createTextNode("HIDDEN"));
+    const outer = document.createElement("slot");
+    outer.setAttribute("name", "unused");
+    outer.append(inner);
+    const card = host("x-card", leaf("p", "shadow"), outer);
+    document.body.append(card);
+    expect(bodyText()).toBe("shadow");
+  });
 });
 
 describe("pieces", () => {

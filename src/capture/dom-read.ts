@@ -98,9 +98,16 @@ export function isSlot(el: Element): el is HTMLSlotElement {
   return el instanceof HTMLSlotElement && Node.prototype.getRootNode.call(el) instanceof ShadowRoot;
 }
 
-/** What the slot places: its assigned nodes, flattened, else its fallback content. */
+/**
+ * What a slot places, one level at a time: its assigned nodes, else its own
+ * children (the fallback content). Never `flatten: true`, which would replace a
+ * nested slot by what it places and lose that slot's own style (a nested
+ * `display: none` slot must still hide its text); the composed walk visits a
+ * nested slot as a slot instead.
+ */
 export function assignedNodesOf(slot: HTMLSlotElement): readonly Node[] {
-  return HTMLSlotElement.prototype.assignedNodes.call(slot, { flatten: true });
+  const assigned = HTMLSlotElement.prototype.assignedNodes.call(slot);
+  return assigned.length > 0 ? assigned : childNodesOf(slot);
 }
 
 /**

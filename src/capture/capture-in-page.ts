@@ -310,16 +310,9 @@ async function captureTrack(ctx: PageContext, interactive: boolean): Promise<Cap
   return afterTranscriptWait(ctx, pieces, "track");
 }
 
-/**
- * No article and no transcript: the main section's visible text, the page's, or
- * the bookmark. `landmarks` are `pick`'s, when it gathered them.
- */
-function captureVisible(
-  ctx: PageContext,
-  article: ReadabilityArticle | null,
-  landmarks?: Landmarks,
-): CaptureResult {
-  const main = mainSection(document, landmarks);
+/** No article and no transcript: the main section's visible text, the page's, or the bookmark. */
+function captureVisible(ctx: PageContext, article: ReadabilityArticle | null): CaptureResult {
+  const main = mainSection(document);
   if (main !== null) {
     return textResult(ctx, article, main.text, "main");
   }
@@ -452,13 +445,15 @@ async function captureReadable(start: PageContext, interactive: boolean): Promis
     ctx = settled;
     picked = pick();
   }
-  const { article, found, landmarks } = picked;
+  const { article, found } = picked;
   if (found !== null) {
     return textResult(ctx, article, found.body, found.fallback);
   }
   // A page whose article or main section is found keeps it, video or not; only
   // a page with neither has its caption track read.
-  return (await captureTrack(ctx, interactive)) ?? captureVisible(ctx, article, landmarks);
+  // The track wait can take seconds, so the main section is looked for afresh:
+  // a `<main>` the page rendered meanwhile must count.
+  return (await captureTrack(ctx, interactive)) ?? captureVisible(ctx, article);
 }
 
 /**

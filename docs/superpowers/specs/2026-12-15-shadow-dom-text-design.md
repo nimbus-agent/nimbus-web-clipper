@@ -94,8 +94,9 @@ added lookup.
 - **Composed children** of a node, the rendered (flat-tree) order:
   - an element with a shadow root: the root's child nodes (its light children are rendered
     only where a slot places them);
-  - a slot: `assignedNodes({ flatten: true })`, which already returns the slot's fallback
-    content when nothing is assigned;
+  - a slot: `assignedNodes()`, or its own child nodes (the fallback content) when
+    nothing is assigned. One level at a time, never `flatten: true`: flattening
+    replaces a nested slot by what it places and loses that slot's own style;
   - anything else: its child nodes.
 - **Composed walk:** depth-first over composed children. Every rule that "walks the page"
   below means this walk, skipping own hosts.
@@ -271,3 +272,7 @@ drops shadow DOM from its list. CHANGELOG `[Unreleased]` › Added.
   boxless containers skip `checkVisibility`, and a container's text nodes need `visibility:
   visible`. Minors taken: `Document` and `getBoundingClientRect` reads through the
   prototype, `<br>` as a line break, an iterative assembly.
+- 2026-12-15, CodeRabbit on #175: two Minor findings, both taken. Slots are read one
+  level at a time (a nested `display: none` slot hid nothing under `flatten: true`), and
+  the main section is looked for afresh after a caption-track wait (reversing the
+  implementer's ruling to reuse `pick()`'s landmarks there).

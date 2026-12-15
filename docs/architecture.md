@@ -711,8 +711,10 @@ no special rule to one.
     page.
   - **Composed walk.** A host's children are its open root's (its light children
     render only where a slot places them); a `<slot>` in a shadow root contributes
-    `assignedNodes({ flatten: true })`, which is its fallback content when nothing
-    is assigned; anything else, its child nodes. The extension's own hosts — the
+    its `assignedNodes()`, or its own children (the fallback content) when nothing
+    is assigned — one level at a time, never `flatten: true`, so a nested slot is
+    walked as a slot and its own `display: none` still hides what it places;
+    anything else, its child nodes. The extension's own hosts — the
     four ids it mints, `OWN_HOST_IDS` in `src/shared/panel-host.ts`, exactly, not
     a `nimbus-` prefix (a page's own `nimbus-app` is the page's) — are skipped,
     light or shadow, even when a page re-parents one into the body.

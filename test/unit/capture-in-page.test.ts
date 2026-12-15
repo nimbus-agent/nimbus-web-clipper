@@ -825,6 +825,23 @@ describe("HTML5 caption track", () => {
     expect("transcript" in result).toBe(false);
   });
 
+  test("a main section that renders while the track loads is still found", async () => {
+    setSparseDocument();
+    const track = addCaptionedVideo([]);
+    track.loaded = false;
+    vi.useFakeTimers();
+    const pending = getCapture()("article");
+    // Past the settle wait, so the <main> lands while the TRACK loads.
+    await vi.advanceTimersByTimeAsync(SETTLE_QUIET_MS + 1);
+    addMainSection(LONG_TEXT);
+    track.loaded = true;
+    track.element?.dispatchEvent(new Event("load"));
+    const result = await pending;
+
+    expect(result.body).toBe(LONG_TEXT);
+    expect(result.fallback).toBe("main");
+  });
+
   test("a thin page whose captioned video has no cues falls through to the page text", async () => {
     setSparseDocument();
     addCaptionedVideo([]);
