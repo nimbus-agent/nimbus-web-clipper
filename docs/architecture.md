@@ -958,8 +958,10 @@ Four decisions worth knowing before you change any of it:
   query instead, so Sentry's event id never leaves the browser. Tab URLs are
   already browser-normalised, so in practice only a doubled slash reaches this.
   `matchOrigin` compares `url.origin`, which ignores userinfo, so
-  `https://user@<host>/…` is recognised on every product; it resolves nowhere,
-  since no stored key carries userinfo.
+  `https://user@<host>/…` is recognised on every product. Sent raw, it resolves
+  nowhere, since no stored key carries userinfo; but where the matcher consumes a
+  sub-path (a Sentry or Monte Carlo sub-page) the rebuilt item root drops the
+  userinfo with it, so that address resolves like any other.
 - **All four resolve outcomes are HTTP 200 — a miss is an answer, not a
   failure.** `found` (with `item` + `matchKind`), `not_indexed`, `unresolvable_url`
   and `ambiguous` (up to 5 candidates, `truncated` when the gateway held more back
