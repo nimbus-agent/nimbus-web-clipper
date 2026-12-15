@@ -951,7 +951,17 @@ Four decisions worth knowing before you change any of it:
   as such; `exact` and `query_stripped` are shown with equal confidence. Identity
   normalisation stays client-side because the ladder is case-sensitive — a
   lower-cased Jira key would miss rungs 1 and 2 and then get trimmed away
-  entirely on rung 3.
+  entirely on rung 3. The swap needs the address bar to start with the
+  parser-normalised base, prefix and matched path; an address not in that form
+  (a doubled slash, a host in another case) is sent raw — except where the
+  matcher consumes a sub-path, which sends the normalised item root plus the
+  query instead, so Sentry's event id never leaves the browser. Tab URLs are
+  already browser-normalised, so in practice only a doubled slash reaches this.
+  `matchOrigin` compares `url.origin`, which ignores userinfo, so
+  `https://user@<host>/…` is recognised on every product. Sent raw, it resolves
+  nowhere, since no stored key carries userinfo; but where the matcher consumes a
+  sub-path (a Sentry or Monte Carlo sub-page) the rebuilt item root drops the
+  userinfo with it, so that address resolves like any other.
 - **All four resolve outcomes are HTTP 200 — a miss is an answer, not a
   failure.** `found` (with `item` + `matchKind`), `not_indexed`, `unresolvable_url`
   and `ambiguous` (up to 5 candidates, `truncated` when the gateway held more back
@@ -3302,7 +3312,13 @@ accepts both shapes, needs a numeric id (which is what refuses the issue
 stream's named views, saved searches and short ids), and sends the issue root:
 its match consumes the sub-path (`events/<eventId>/<tab>/`, legacy drawer paths
 up to four segments deep — one past the ladder's bound), so only the query
-string is left for the ladder to strip. The apex `sentry.io` is not recognised —
+string is left for the ladder to strip. Both shapes are accepted on either kind
+of host, since the matcher sees segments, not the host; on `<org>.sentry.io` the
+`/organizations/<org>/…` form is a miss only until Sentry's front end rewrites it
+to `/issues/…`. Feedback issues (permalink `/issues/feedback/?feedbackSlug=…`,
+not told apart from the feedback list by path) and `/share/issue/…` links are
+not recognised: neither is an issue's `/issues/<id>/` permalink, so neither could
+resolve. The apex `sentry.io` is not recognised —
 it redirects every org-scoped page to the org's subdomain. The `*.sentry.io`
 suffix excludes Sentry's `RESERVED_ORGANIZATION_SLUGS` (mirrored from
 `src/sentry/constants.py`) plus `status`, admits a one-label tenant only, and
@@ -3323,8 +3339,15 @@ consumes any sub-path, so the gateway is asked about the alert root plus the
 original query. The kind is `issue`, for Sentry's reason — the `oncall` lane
 needs a PagerDuty incident — but the header reads "Monte Carlo alert · <uuid>",
 because that is what Monte Carlo calls it (`labelFor`'s one-product noun
-override, as "GitLab MR"). On v12.8.0 the route exists but no Monte Carlo item
-has a page, so every Monte Carlo page reads `not_indexed`; the client cannot
+override, as "GitLab MR"). It is not a new `alert` kind: that would add a
+`SURFACE_KINDS` member every `Record<SurfaceKind, …>` and lane map must spell,
+for a lane set identical to `issue`'s — the kinds name what the client does with
+a page, not the vendor's noun. Only `path` and `ref` are lower-cased;
+`matchedPath` keeps the address bar's case, or `recognise()`'s prefix test would
+fail on every upper-case UUID. On v12.8.0 the route exists but no Monte Carlo item
+has a page, so every Monte Carlo page reads `not_indexed` — a sync cannot help
+there, and after the upgrade the next sync gives a row stored earlier its key;
+the client cannot
 tell that gateway from a current one on this route and does not try, so the
 floor is stated in the README and the store listing instead. An older gateway
 is silent, as on any other incident page.
