@@ -96,6 +96,27 @@ describe("waitForSettle", () => {
     expect(s.done()).toBe(true);
   });
 
+  test("a form whose id and parentElement a control clobbers still counts as page change", async () => {
+    // A real <form> lets a control named "id" or "parentElement" replace those
+    // properties ([LegacyOverrideBuiltIns]); jsdom does not, so the clobber is
+    // simulated. The id attribute is untouched.
+    const form = document.createElement("form");
+    form.id = "edit";
+    const field = document.createElement("input");
+    form.appendChild(field);
+    Object.defineProperty(form, "id", { get: () => field });
+    Object.defineProperty(form, "parentElement", { get: () => field });
+    document.body.appendChild(form);
+    await vi.advanceTimersByTimeAsync(0);
+    const s = track(document);
+    await vi.advanceTimersByTimeAsync(400);
+    form.appendChild(document.createElement("span"));
+    await vi.advanceTimersByTimeAsync(499);
+    expect(s.done()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.done()).toBe(true);
+  });
+
   test("no body resolves without timers", async () => {
     const doc = document.implementation.createHTMLDocument("x");
     doc.documentElement.removeChild(doc.body);

@@ -11,16 +11,17 @@ export interface SettleOptions {
   maxMs: number;
 }
 
-const OWN_ID_PREFIX = "nimbus-";
+const OWN_HOST = '[id^="nimbus-"]';
 
-/** True when the node sits inside one of the extension's own `nimbus-` hosts. */
+/**
+ * True when the node sits inside one of the extension's own `nimbus-` hosts.
+ * Matched on the `id` attribute through `Element.prototype.closest`, never the
+ * `id` / `parentElement` properties: on a `<form>` a control named `id` or
+ * `parentElement` replaces them, and the page's DOM is not ours to trust.
+ */
 function isNimbusNode(node: Node): boolean {
-  let el: Element | null = node instanceof Element ? node : node.parentElement;
-  while (el !== null) {
-    if (el.id.startsWith(OWN_ID_PREFIX)) return true;
-    el = el.parentElement;
-  }
-  return false;
+  const el = node instanceof Element ? node : node.parentElement;
+  return el !== null && Element.prototype.closest.call(el, OWN_HOST) !== null;
 }
 
 /** A record is ours only if its target is, or it touched nodes and all are ours. */
