@@ -4,6 +4,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "../../src/capture/capture-in-page.ts";
 import type { CaptureResult } from "../../src/shared/types.ts";
+import { installInnerText } from "./helpers/dom-stubs.ts";
+
+const inner = installInnerText();
 
 type CaptureFn = (
   mode: string,
@@ -49,10 +52,7 @@ function watchPage(init: PageInit): { log: string[] } {
       ${init.button ? "<ytd-video-description-transcript-section-renderer><button>Show transcript</button></ytd-video-description-transcript-section-renderer>" : ""}
     </div>
     <article id="comments"><p>${ARTICLE_TEXT.repeat(4)}</p><p>${ARTICLE_TEXT.repeat(4)}</p></article>`;
-  Object.defineProperty(document.body, "innerText", {
-    value: "Comments and recommendations",
-    configurable: true,
-  });
+  inner.setInnerText(document.body, "Comments and recommendations");
   const expand = document.querySelector("#expand");
   const collapse = document.querySelector("#collapse");
   if (expand !== null) size(expand, 0, 0);
@@ -133,7 +133,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
-  Reflect.deleteProperty(document.body, "innerText");
+  inner.clear();
   document.body.innerHTML = "";
 });
 

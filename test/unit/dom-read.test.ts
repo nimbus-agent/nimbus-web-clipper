@@ -1,0 +1,217 @@
+// @vitest-environment jsdom
+// test/unit/dom-read.test.ts
+import { afterEach, describe, expect, test } from "vitest";
+import {
+  assignedNodesOf,
+  attr,
+  checkVisible,
+  childNodesOf,
+  composedChildrenOf,
+  composedParent,
+  innerTextOf,
+  isOwnHost,
+  isSlot,
+  localNameOf,
+  matchesSelector,
+  openShadowRoot,
+  parentNodeOf,
+  textContentOf,
+} from "../../src/capture/dom-read.ts";
+import { installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
+
+const inner = installInnerText();
+
+afterEach(() => {
+  inner.clear();
+  document.body.replaceChildren();
+});
+
+/**
+ * A `<form>` whose named controls replace its own properties, as a real browser
+ * does ([LegacyOverrideBuiltIns]); jsdom does not, so the clobber is simulated.
+ */
+function clobberedForm(): { form: HTMLFormElement; input: HTMLInputElement } {
+  const form = document.createElement("form");
+  form.id = "edit";
+  form.setAttribute("role", "main");
+  const input = document.createElement("input");
+  form.append(input, "form words");
+  for (const prop of [
+    "shadowRoot",
+    "childNodes",
+    "parentNode",
+    "parentElement",
+    "localName",
+    "innerText",
+    "textContent",
+    "id",
+    "getAttribute",
+    "matches",
+  ]) {
+    Object.defineProperty(form, prop, { get: () => input, configurable: true });
+  }
+  return { form, input };
+}
+
+describe("on an ordinary element", () => {
+  test("each reader returns the element's own value", () => {
+    const div = document.createElement("div");
+    div.id = "nimbus-panel-host";
+    div.setAttribute("role", "main");
+    div.append("hello");
+    document.body.append(div);
+    inner.setInnerText(div, "hello");
+
+    expect(openShadowRoot(div)).toBeNull();
+    expect(childNodesOf(div)).toHaveLength(1);
+    expect(parentNodeOf(div)).toBe(document.body);
+    expect(composedParent(div)).toBe(document.body);
+    expect(attr(div, "role")).toBe("main");
+    expect(attr(div, "missing")).toBeNull();
+    expect(localNameOf(div)).toBe("div");
+    expect(matchesSelector(div, '[role="main"]')).toBe(true);
+    expect(isOwnHost(div)).toBe(true);
+    expect(innerTextOf(div)).toBe("hello");
+    expect(textContentOf(div)).toBe("hello");
+  });
+
+  test("no innerText on the prototype reads as undefined", () => {
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "innerText");
+    Reflect.deleteProperty(HTMLElement.prototype, "innerText");
+    try {
+      expect(innerTextOf(document.createElement("p"))).toBeUndefined();
+    } finally {
+      if (desc !== undefined) Object.defineProperty(HTMLElement.prototype, "innerText", desc);
+    }
+  });
+
+  test("an id that does not start nimbus- is not an own host", () => {
+    const div = document.createElement("div");
+    div.id = "app-nimbus-";
+    expect(isOwnHost(div)).toBe(false);
+    expect(isOwnHost(document.createElement("div"))).toBe(false);
+  });
+
+  test("textContent of a document is empty, not null", () => {
+    expect(textContentOf(document)).toBe("");
+  });
+
+  test("a node with no parent has no composed parent", () => {
+    expect(parentNodeOf(document.createElement("div"))).toBeNull();
+    expect(composedParent(document.documentElement)).toBeNull();
+  });
+});
+
+describe("on a clobbered form", () => {
+  test("the readers return the real values, not the control", () => {
+    const { form, input } = clobberedForm();
+    document.body.append(form);
+    inner.setInnerText(form, "form words");
+
+    expect(openShadowRoot(form)).toBeNull();
+    expect(childNodesOf(form)).toEqual([input, form.lastChild]);
+    expect(parentNodeOf(form)).toBe(document.body);
+    expect(composedParent(form)).toBe(document.body);
+    expect(composedParent(input)).toBe(form);
+    expect(attr(form, "id")).toBe("edit");
+    expect(localNameOf(form)).toBe("form");
+    expect(matchesSelector(form, '[role="main"]')).toBe(true);
+    expect(isOwnHost(form)).toBe(false);
+    expect(innerTextOf(form)).toBe("form words");
+    expect(textContentOf(form)).toBe("form words");
+    expect(composedChildrenOf(form)).toEqual([input, form.lastChild]);
+  });
+});
+
+describe("shadow roots", () => {
+  test("an open root is returned; a closed one never is", () => {
+    const open = document.createElement("div");
+    const root = open.attachShadow({ mode: "open" });
+    const closed = document.createElement("div");
+    closed.attachShadow({ mode: "closed" });
+    expect(openShadowRoot(open)).toBe(root);
+    expect(openShadowRoot(closed)).toBeNull();
+  });
+
+  test("composedParent crosses a shadow root to its host", () => {
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "open" });
+    const p = document.createElement("p");
+    root.append(p);
+    expect(parentNodeOf(p)).toBe(root);
+    expect(composedParent(p)).toBe(host);
+  });
+
+  test("a host's composed children are its root's, not its light children", () => {
+    const host = document.createElement("div");
+    host.append(document.createElement("span"));
+    const root = host.attachShadow({ mode: "open" });
+    const p = document.createElement("p");
+    root.append(p);
+    expect(composedChildrenOf(host)).toEqual([p]);
+    expect(composedChildrenOf(root)).toEqual([p]);
+  });
+
+  test("a closed host's composed children are its light children", () => {
+    const host = document.createElement("div");
+    const light = document.createElement("span");
+    host.append(light);
+    host.attachShadow({ mode: "closed" });
+    expect(composedChildrenOf(host)).toEqual([light]);
+  });
+});
+
+describe("slots", () => {
+  test("a light <slot> is not a slot", () => {
+    const slot = document.createElement("slot");
+    document.body.append(slot);
+    expect(isSlot(slot)).toBe(false);
+    expect(isSlot(document.createElement("div"))).toBe(false);
+  });
+
+  test("a <slot> in a shadow root is; its composed children are what it places", () => {
+    const host = document.createElement("div");
+    const light = document.createElement("span");
+    host.append(light);
+    const root = host.attachShadow({ mode: "open" });
+    const slot = document.createElement("slot");
+    root.append(slot);
+    document.body.append(host);
+    expect(isSlot(slot)).toBe(true);
+    expect(assignedNodesOf(slot)).toEqual([light]);
+    expect(composedChildrenOf(slot)).toEqual([light]);
+  });
+
+  test("with nothing assigned, a slot's fallback content", () => {
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "open" });
+    const slot = document.createElement("slot");
+    slot.name = "none";
+    const fallback = document.createElement("em");
+    slot.append(fallback);
+    root.append(slot);
+    host.append(document.createElement("span"));
+    document.body.append(host);
+    expect(assignedNodesOf(slot)).toEqual([fallback]);
+  });
+});
+
+describe("checkVisible", () => {
+  test("undefined when the browser has no checkVisibility", () => {
+    expect("checkVisibility" in document.body).toBe(false);
+    expect(checkVisible(document.body)).toBeUndefined();
+  });
+
+  test("the method's answer, asked with visibilityProperty", () => {
+    const stub = installCheckVisibility(() => false);
+    try {
+      const p = document.createElement("p");
+      expect(checkVisible(p)).toBe(false);
+      stub.setVisible(p, true);
+      expect(checkVisible(p)).toBe(true);
+      expect(stub.spy).toHaveBeenCalledWith({ visibilityProperty: true });
+    } finally {
+      stub.restore();
+    }
+  });
+});

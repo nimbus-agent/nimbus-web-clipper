@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 // test/unit/main-section.test.ts
-import { afterEach, describe, expect, test, vi } from "vitest";
-import { readVisibleText } from "../../src/capture/full-page.ts";
+import { afterEach, describe, expect, test } from "vitest";
+import { isRendered, readVisibleText } from "../../src/capture/full-page.ts";
 import { mainSection } from "../../src/capture/main-section.ts";
+import { installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
 
 const LONG = "word ".repeat(60);
 
+const inner = installInnerText();
+
 function setText(el: Element, text: string): void {
-  Object.defineProperty(el, "innerText", { value: text, configurable: true });
+  inner.setInnerText(el, text);
 }
 
 function setBox(el: Element, width = 100, height = 100): void {
@@ -30,6 +33,7 @@ function add(tag: string, text: string, attrs: Record<string, string> = {}): HTM
 }
 
 afterEach(() => {
+  inner.clear();
   document.body.replaceChildren();
 });
 
@@ -66,10 +70,60 @@ describe("readVisibleText", () => {
     [true, "hi"],
   ])("checkVisibility %s reads %j, asked with visibilityProperty", (visible, expected) => {
     const el = add("p", "hi");
-    const check = vi.fn(() => visible);
-    Object.assign(el, { checkVisibility: check });
-    expect(readVisibleText(el, document)).toBe(expected);
-    expect(check).toHaveBeenCalledWith({ visibilityProperty: true });
+    const stub = installCheckVisibility(() => visible);
+    try {
+      expect(readVisibleText(el, document)).toBe(expected);
+      expect(stub.spy).toHaveBeenCalledWith({ visibilityProperty: true });
+    } finally {
+      stub.restore();
+    }
+  });
+});
+
+describe("isRendered without checkVisibility", () => {
+  test("a child of a shadow root whose host is display:none is not rendered", () => {
+    const host = document.createElement("div");
+    host.style.display = "none";
+    const root = host.attachShadow({ mode: "open" });
+    const p = document.createElement("p");
+    root.append(p);
+    document.body.append(host);
+    expect(isRendered(document, p)).toBe(false);
+  });
+
+  test("a child of a rendered host's shadow root is rendered", () => {
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "open" });
+    const p = document.createElement("p");
+    root.append(p);
+    document.body.append(host);
+    expect(isRendered(document, p)).toBe(true);
+  });
+
+  test("a form whose parentElement a control clobbers: terminates, and is correct", () => {
+    // jsdom does not clobber; simulate it. The getter throws once it has been
+    // asked far more often than any real walk would, so a loop fails, not hangs.
+    const wrap = document.createElement("div");
+    const form = document.createElement("form");
+    const input = document.createElement("input");
+    input.name = "parentElement";
+    form.append(input);
+    let reads = 0;
+    for (const prop of ["parentElement", "parentNode"]) {
+      Object.defineProperty(form, prop, {
+        get: () => {
+          reads++;
+          if (reads > 100) throw new Error("looped on the clobbered parentElement");
+          return input;
+        },
+        configurable: true,
+      });
+    }
+    wrap.append(form);
+    document.body.append(wrap);
+    expect(isRendered(document, input)).toBe(true);
+    wrap.style.display = "none";
+    expect(isRendered(document, input)).toBe(false);
   });
 });
 

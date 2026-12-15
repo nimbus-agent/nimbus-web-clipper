@@ -1,5 +1,6 @@
 // src/capture/full-page.ts
 import { MAX_FULL_PAGE_CHARS } from "../shared/types.ts";
+import { checkVisible, composedParent, innerTextOf } from "./dom-read.ts";
 
 /**
  * `innerText` made ready to send: C0 control characters (bar tab, newline and
@@ -61,18 +62,21 @@ export function isThin(text: string): boolean {
 /**
  * A hidden element has no layout box, so innerText degrades to textContent.
  * `checkVisibility({ visibilityProperty: true })` when the browser has it; else
- * the element and each ancestor up to <html> must be neither `display: none` nor
- * `visibility: hidden`.
+ * the element and each composed ancestor (across a shadow root to its host) up
+ * to <html> must be neither `display: none` nor `visibility: hidden`. Every read
+ * goes through the prototype (`dom-read.ts`): a page's <form> can replace
+ * `parentElement` with one of its controls.
  */
-export function isRendered(doc: Document, el: HTMLElement): boolean {
-  if (typeof el.checkVisibility === "function") {
-    return el.checkVisibility({ visibilityProperty: true });
+export function isRendered(doc: Document, el: Element): boolean {
+  const visible = checkVisible(el);
+  if (visible !== undefined) {
+    return visible;
   }
   const view = doc.defaultView;
   if (view === null) {
     return true;
   }
-  for (let node: Element | null = el; node !== null; node = node.parentElement) {
+  for (let node: Element | null = el; node !== null; node = composedParent(node)) {
     const style = view.getComputedStyle(node);
     if (style.display === "none" || style.visibility === "hidden") {
       return false;
@@ -91,8 +95,7 @@ export function readVisibleText(el: HTMLElement, doc: Document): string {
   if (!isRendered(doc, el)) {
     return "";
   }
-  // biome-ignore lint/performance/useDomNodeTextContent: innerText is the point — it is layout-aware (skips hidden nodes, scripts, styles; keeps block line breaks), which textContent is not.
-  const raw: unknown = el.innerText;
+  const raw = innerTextOf(el);
   return typeof raw === "string" ? normaliseFullPageText(raw) : "";
 }
 

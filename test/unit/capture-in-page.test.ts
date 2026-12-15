@@ -7,6 +7,9 @@ import "../../src/capture/capture-in-page.ts";
 import { readFullPageText } from "../../src/capture/full-page.ts";
 import { SETTLE_MAX_MS, SETTLE_QUIET_MS } from "../../src/capture/settle.ts";
 import type { CaptureResult } from "../../src/shared/types.ts";
+import { installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
+
+const inner = installInnerText();
 
 type CaptureFn = (
   mode: string,
@@ -125,14 +128,14 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
-  Reflect.deleteProperty(document.body, "innerText");
+  inner.clear();
 });
 
 /** Over `THIN_CHARS` once whitespace is collapsed: enough to count as real text. */
 const LONG_TEXT = "Visible words the page rendered. ".repeat(10).trim();
 
 function stubInnerText(el: HTMLElement, value: string): void {
-  Object.defineProperty(el, "innerText", { value, configurable: true });
+  inner.setInnerText(el, value);
 }
 
 /**
@@ -551,11 +554,10 @@ describe("selection mode without a selection object", () => {
 
 describe("full-page shape", () => {
   function setInnerText(value: string): void {
-    Object.defineProperty(document.body, "innerText", { value, configurable: true });
+    inner.setInnerText(document.body, value);
   }
 
   afterEach(() => {
-    Reflect.deleteProperty(document.body, "innerText");
     document.body.style.display = "";
   });
 
@@ -581,19 +583,19 @@ describe("full-page shape", () => {
     }
   });
 
-  // jsdom has no checkVisibility; set it on the body to reach the branch a real
-  // browser takes, and delete it so the other tests keep jsdom's shape.
+  // jsdom has no checkVisibility; install it to reach the branch a real browser
+  // takes, and delete it so the other tests keep jsdom's shape.
   test.each([
     [false, ""],
     [true, "hello world"],
   ])("readFullPageText: body.checkVisibility() %s reads %j", (visible, expected) => {
     setInnerText("  hello \t world  ");
     expect("checkVisibility" in document.body).toBe(false);
-    Object.assign(document.body, { checkVisibility: () => visible });
+    const stub = installCheckVisibility(() => visible);
     try {
       expect(readFullPageText(document)).toBe(expected);
     } finally {
-      Reflect.deleteProperty(document.body, "checkVisibility");
+      stub.restore();
     }
   });
 
@@ -793,15 +795,11 @@ describe("HTML5 caption track", () => {
 
   test("the full shape on a non-YouTube page never reads the track", async () => {
     setSparseDocument();
-    Object.defineProperty(document.body, "innerText", { value: "", configurable: true });
-    try {
-      const track = addCaptionedVideo(["Not in full shape."]);
-      const result = await captureSettled("article", "full");
-      expect(result.body).toBe("http://localhost:3000/");
-      expect(track.modeWrites).toEqual([]);
-    } finally {
-      Reflect.deleteProperty(document.body, "innerText");
-    }
+    inner.setInnerText(document.body, "");
+    const track = addCaptionedVideo(["Not in full shape."]);
+    const result = await captureSettled("article", "full");
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(track.modeWrites).toEqual([]);
   });
 
   test("a URL change while the track loads: no transcript, the new URL's bookmark", async () => {
@@ -873,11 +871,8 @@ describe("one capture at a time", () => {
 
   // jsdom has no innerText; the full shape reads it.
   function withInnerText(text: string): void {
-    Object.defineProperty(document.body, "innerText", { value: text, configurable: true });
+    inner.setInnerText(document.body, text);
   }
-  afterEach(() => {
-    Reflect.deleteProperty(document.body, "innerText");
-  });
 
   test("readable and full on an ordinary page run separately, each in its own shape", async () => {
     setArticleDocument();
