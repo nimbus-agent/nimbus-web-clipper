@@ -73,13 +73,13 @@ because the brief quotes the owner's own past review text; a read over POST like
 **presence is the capability signal** — a plain 404 without the `unresolved`
 body means an older gateway, never a version floor), and N8.2's
 `GET /v1/incidents?url=` (`incidents` — a narrow scope of its own, **not**
-`data`: the route shipped under `data` in v11.25.0 and moves to `incidents` in
-Nimbus#2426; a 403 whose gap names
+`data`: the route shipped under `data` in v11.25.0 and moved to `incidents` in
+Nimbus#2426, released in gateway v12.8.0; a 403 whose gap names
 `data` is a gateway in between and reads as unsupported, never a `data` prompt,
 and a plain 404 means an older gateway — presence is the capability signal), and
 `POST /v1/clips/pdf` (`pdf` — its own scope; the gateway, not the browser,
 downloads the PDF at the URL the worker reads from the tab, Nimbus#2432, invariant
-I65, not yet in a gateway release; a plain 404 means an older gateway — **presence
+I65, released in gateway v12.8.0; a plain 404 means an older gateway — **presence
 is the capability signal**, never a version floor).
 Tokenless, on the gateway's public read-only table: `GET /v1/health`,
 `GET /v1/connectors` (per-connector health), and C10's `GET /v1/preflight/deploy`.

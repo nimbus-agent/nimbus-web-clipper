@@ -12,9 +12,9 @@
 > the agents it serves over HTTP (`EXTERNAL_EXCLUDED_AGENT_METHODS` in
 > `ipc/agents-rpc.ts`) and its phase order (`docs/roadmap.md` § Build order).
 > Re-check those three before trusting a cell below. Two changes are ahead of that
-> commit: the narrow `incidents` scope N8.2 reads under, proposed in
-> Nimbus#2426, and the `pdf` scope and `POST /v1/clips/pdf` route PDF capture
-> reads under, proposed in Nimbus#2432. Neither is in a gateway release yet.
+> commit, both released in gateway v12.8.0 (2026-12-15): the narrow `incidents`
+> scope N8.2 reads under (Nimbus#2426), and the `pdf` scope and
+> `POST /v1/clips/pdf` route PDF capture reads under (Nimbus#2432).
 
 ## Vision
 
@@ -93,14 +93,14 @@ browser user would otherwise switch to, where one exists.
 | Who else is touching this file; who might conflict | `nimbus ghost` / `conflicts` | `POST /v1/agents/{ghost,conflicts}` (`agents`) | not offered: over HTTP the forge-file shape refuses federation fan-out, so both answer empty, always — a gateway bound, see [Upstream asks](#upstream-asks) |
 | Pre-review brief on a pull request | `nimbus pre-review` | `POST /v1/prereview` (`prereview`) | ✅ panel section |
 | How your services are doing, in one brief | `nimbus excellence` | `POST /v1/agents/excellence` (`agents`) | ✅ palette |
-| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`data` today; `incidents` once the companion release ships) | ✅ panel section, PagerDuty only — waiting on a release → [N8.2](#n82-incident-records-on-alert-pages--waiting-on-a-release); other alert pages → [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable) |
+| Incident record on an alert page | `nimbus incident …` | `GET /v1/incidents?url=` (`incidents`) | ✅ panel section, PagerDuty only; other alert pages → [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable) |
 
 ### Save
 
 | Capability | CLI | HTTP route | Browser |
 | --- | --- | --- | --- |
 | Save a page or a selection | `nimbus clip` | `POST /v1/clips` (`clip`) | ✅ popup, menus, hotkeys, palette |
-| Save a web PDF's text | — | `POST /v1/clips/pdf` (`pdf`) | ✅ popup, menus, hotkeys (waiting on a release) |
+| Save a web PDF's text | — | `POST /v1/clips/pdf` (`pdf`) | ✅ popup, menus, hotkeys |
 | Know you already saved it | — | `GET /v1/items/resolve` (`resolve`) | ✅ popup |
 | Sync the one item this page is, on a miss | — | `POST /v1/items/fetch` (`fetch`) | ✅ panel |
 | Collect a passage for a brief | — | `POST /v1/briefs/{id}/sources` (`briefs`) | ✅ context menu |
@@ -164,9 +164,9 @@ No item is open: every capability the gateway serves today under a scope the
 client holds is reached from the browser (the coverage map above).
 
 The recogniser items [N8.6–N8.9](#n86-incident-records-on-jira-service-management-alert-pages--reachable),
-filed under N8, also become reachable in this phase's sense once N8.2's
-`incidents` scope release ships: they are client work (one recogniser each) on a
-route the gateway serves today, under a scope no browser holds yet.
+filed under N8, are reachable in this phase's sense too: they are client work
+(one recogniser each) on a route the gateway serves today, under the `incidents`
+scope N8.2 already asks for (released in gateway v12.8.0).
 
 ## Phases that follow the gateway
 
@@ -208,21 +208,8 @@ Nimbus phases with nothing for the browser, and why:
 *Nimbus Phase 8 (complete upstream 2026-12-02) is the one gateway phase with rows
 written for this extension: Wave 7, "Contextual Surfaces (HTTP reads for the
 browser extension)". Its pre-review read shipped here as N8.1 (see the
-changelog). Its incident-record read is built here as N8.2 and waits on the
-gateway release of the `incidents` scope.*
-
-### N8.2 Incident records on alert pages · waiting on a release
-> **What** On a PagerDuty incident page, the panel's Incident record section:
-> the gateway's assembled record — the last deployment before the alert with its
-> PR and CI run, incidents open at the same time, earlier incidents on the same
-> service, gaps and stale sources. Read-only; remediation stays at the terminal.
-> **Status** Built on the client (see `docs/architecture.md` § Incident records
-> (N8.2)); it stays listed here because no released gateway serves it under a
-> scope this client asks for. The route shipped in Nimbus#2260 (gateway
-> v11.25.0) under `data`, which this client declines ([Non-goals](#non-goals));
-> until the release, such a gateway's `data` 403 leaves the section silent.
-> **Depends** The narrow `incidents` scope, proposed in Nimbus#2426. When a gateway release carries it, this item
-> leaves the roadmap and the store listing's version floor names that release.
+changelog), and so did its incident-record read, as N8.2 on PagerDuty pages,
+once gateway v12.8.0 released the `incidents` scope it reads under.*
 
 ### N8.3 Feature-flag pages · needs a route
 > **What** Recognise a flag page in LaunchDarkly, Split.io, Unleash, Statsig or
@@ -242,29 +229,29 @@ gateway release of the `incidents` scope.*
 
 The gateway assembles incident records for five trigger types; N8.2 recognises
 the first. The other four are client work — a recogniser each, plus N8.2's
-section on one more surface — over a route the gateway already serves; what they
-wait on is N8.2's scope release, not a gateway change of their own:
+section on one more surface — over the route and the `incidents` scope N8.2
+already reads, so none of them waits on a gateway change:
 
 ### N8.6 Incident records on Jira Service Management alert pages · reachable
 > **What** Recognise a JSM alert page and show its incident record, as N8.2 does
 > on PagerDuty.
-> **Depends** The `incidents` scope release (same route as N8.2). The gateway
+> **Depends** Nothing upstream: the `incidents` scope and route N8.2 reads. The gateway
 > builds records for `jira` alerts already
 > (`packages/gateway/src/incident/trigger-sources.ts`).
 
 ### N8.7 Incident records on Sentry issue pages · reachable
 > **What** Recognise a Sentry issue page and show its incident record.
-> **Depends** The `incidents` scope release (same route as N8.2); the gateway's `sentry`
+> **Depends** Nothing upstream (N8.2's route and scope); the gateway's `sentry`
 > `error_issue` trigger already exists.
 
 ### N8.8 Incident records on Monte Carlo incident pages · reachable
 > **What** Recognise a Monte Carlo incident page and show its incident record.
-> **Depends** The `incidents` scope release (same route as N8.2); the gateway's `montecarlo`
+> **Depends** Nothing upstream (N8.2's route and scope); the gateway's `montecarlo`
 > `data_quality_test` trigger already exists.
 
 ### N8.9 Incident records on Bigeye issue pages · reachable
 > **What** Recognise a Bigeye issue page and show its incident record.
-> **Depends** The `incidents` scope release (same route as N8.2); the gateway's `bigeye`
+> **Depends** Nothing upstream (N8.2's route and scope); the gateway's `bigeye`
 > `data_quality_test` trigger already exists.
 
 ## Phase N12 — Security Engineering
@@ -329,7 +316,6 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 
 | Ask | What the browser would do | Nimbus phase | Nimbus row? |
 | --- | --- | --- | --- |
-| A narrower incident read instead of `data` | N8.2 — the record behind an alert page without the `data` scope `GET /v1/incidents` sits under today | 8, Wave 7 | proposed in Nimbus#2426 — a narrow `incidents` scope; the route shipped in Nimbus#2260 under `data` |
 | An async shape for `POST /v1/clips/pdf` (202 plus a poll, as `/v1/briefs` does) | A slow PDF reports its real outcome; today the client gives up at 25 s (Chrome stops a service worker whose `fetch()` takes over 30 s) and can only say the PDF "may still be saved" | 8, Wave 7 (proposed) | **no** |
 | `nimbus ask` over HTTP | A free-form question, scoped to the page by default | 8, Wave 7 (proposed) | **no** |
 | A text search over the index | Search from the toolbar; "continue reading" resurfacing | 8, Wave 7 (proposed) | **no** |
@@ -364,10 +350,8 @@ does; ecosystem items change how the client is built or where it runs.
 collected across pages become **brief sources** ("Add to brief"), not one
 stitched clip. A single stitched clip was deliberately not built.*
 
-- **PDF capture, the rest · waiting on a release (Nimbus#2432)** — the popup,
-  hotkeys and clip menu clip a web PDF through the gateway; the route is proposed
-  upstream and in no gateway release yet, so this stays listed until it ships.
-  Still missing: the panel's
+- **PDF capture, the rest** — the popup, hotkeys and clip menu clip a web PDF
+  through the gateway (shipped; see `CHANGELOG.md`). Still missing: the panel's
   Save and the palette's clip on a PDF tab (they bookmark; the palette's message
   must stay off the PDF path), and anything but the toolbar badge as feedback in
   Firefox's viewer, which cannot host an injected script.

@@ -1297,7 +1297,7 @@ Prereq: paired. Default (Readable) capture shape.
 
 ## Manual verification — PDF capture
 
-Needs a gateway release that includes Nimbus#2432 and a browser with the `pdf`
+Needs gateway v12.8.0 or later (Nimbus#2432) and a browser with the `pdf`
 scope (`nimbus clip scopes`). Every step is "not yet automated — Playwright cannot
 clip from the popup or press a hotkey".
 

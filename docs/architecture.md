@@ -723,7 +723,7 @@ switches or writes anything on the page.
 ## PDF capture
 
 Clipping a tab that shows a web PDF asks the **gateway** to download the PDF and
-save its text (`POST /v1/clips/pdf`, scope `pdf`, Nimbus#2432). The extension never
+save its text (`POST /v1/clips/pdf`, scope `pdf`, Nimbus#2432, gateway v12.8.0). The extension never
 fetches the PDF: its one network destination stays the loopback gateway, and no
 manifest key changed.
 
@@ -3253,13 +3253,13 @@ acknowledges, resolves or remediates.
 **Its own `incidents` scope, and why not `data`.** The route shipped under
 `data`, which also opens every item's full body, `/v1/people` and `/v1/audit`;
 the 2026-11-30 decision to decline `data` stands. The owner chose (2026-12-13) a
-narrow `incidents` scope instead, proposed in Nimbus#2426: it adds `incidents` to `API_SCOPES` (not to
+narrow `incidents` scope instead, added in Nimbus#2426 (gateway v12.8.0): it adds `incidents` to `API_SCOPES` (not to
 `LEGACY_SCOPES`) and moves the route to it. Like `prereview`, no browser holds it
 until the owner runs `nimbus clip scopes <label> --set …,incidents`; the client
 never asks at pairing time, only explains a gap.
 
 **A 403 that names `data` is not a gap to explain.** A gateway between v11.25.0
-and the release of the `incidents` scope still guards the route with `data`. The
+and v12.8.0, the release of the `incidents` scope, still guards the route with `data`. The
 client reads that 403's gap after its route-specific arms, and when `required` is
 `data` the answer is `unsupported` — the section stays silent, exactly as on a
 gateway with no route at all — so the browser never prompts anyone to grant

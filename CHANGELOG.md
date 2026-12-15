@@ -54,8 +54,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   does not read PDFs yet, a missing permission) the page is saved as a bookmark
   and the line says why. On a page the browser did not identify as a PDF (Firefox's
   viewer on a URL without `.pdf`) the popup offers *Clip as PDF*. Local `file:`
-  PDFs and selections inside a PDF are not clipped. It needs a gateway release that
-  includes Nimbus#2432 (not yet released), and the browser needs the `pdf` scope:
+  PDFs and selections inside a PDF are not clipped. It needs gateway v12.8.0 or
+  later, and the browser needs the `pdf` scope:
   run `nimbus clip scopes` to add it. Nothing about where the extension sends data
   changes: your gateway does the download, the extension still talks only to it.
 
@@ -105,7 +105,7 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   what the record could not see — including sources too stale to trust. Every
   part the gateway skipped says why rather than showing an empty list. Nothing on
   the page acknowledges or resolves the incident. It needs a gateway that offers
-  the narrow `incidents` scope (proposed in Nimbus#2426) and a separate grant:
+  the narrow `incidents` scope (gateway v12.8.0 or later) and a separate grant:
   `nimbus clip scopes <label> --set …,incidents`. Until you give it, the section
   says so in one line with that command ready to copy; *Don't show this again*
   hides the line, and *Explain when the incident record needs a separate grant*
