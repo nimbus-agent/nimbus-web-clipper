@@ -184,7 +184,7 @@ describe("postClipPdf timeout", () => {
       ),
     )) as unknown as typeof fetch;
 
-  test("a body that never ends is a timeout after 90 s", async () => {
+  test("a body that never ends is a timeout after 25 s", async () => {
     vi.useFakeTimers();
     const p = post(stalling);
     await vi.advanceTimersByTimeAsync(PDF_CLIP_TIMEOUT_MS + 1);
@@ -202,7 +202,7 @@ describe("postClipPdf timeout", () => {
     expect(await p).toEqual({ ok: false, reason: "timeout" });
   });
 
-  test("the timeout is 90 s", () => {
-    expect(PDF_CLIP_TIMEOUT_MS).toBe(90_000);
+  test("the timeout is 25 s, under Chrome's 30 s worker fetch limit", () => {
+    expect(PDF_CLIP_TIMEOUT_MS).toBe(25_000);
   });
 });

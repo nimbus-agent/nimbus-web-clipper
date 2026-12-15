@@ -20,12 +20,12 @@ publishes, whenever it can say what those are, and rendering each answer's typed
 findings, with links where they carry one — asks research briefs across your
 open tabs, reads the gateway's egress ledger back as an activity page, and on a
 PR or build page asks the gateway whether the change is safe to deploy, and
-shows that service's DORA metrics with their trends; from the popup, the hotkeys
-and the clip menu a tab showing a web PDF is clipped as the PDF's text, the
-gateway downloading it (`docs/architecture.md` § PDF capture); on a PR page it
-also shows the gateway's pre-review brief (N8.1), and on a PagerDuty incident
-page the gateway's incident record (N8.2); from the command palette it also asks
-how your services are doing (`excellence`, N8.5). It is a **thin client**: it
+shows that service's DORA metrics with their trends; on a PR page it also shows
+the gateway's pre-review brief (N8.1), and on a PagerDuty incident page the
+gateway's incident record (N8.2); from the command palette it also asks how your
+services are doing (`excellence`, N8.5). From the popup, the hotkeys and the
+clip menu a tab showing a web PDF is clipped as the PDF's text, the gateway
+downloading it (`docs/architecture.md` § PDF capture). It is a **thin client**: it
 talks only to a Nimbus gateway on `127.0.0.1` over a locked HTTP contract. No
 cloud calls, no telemetry.
 
@@ -204,9 +204,9 @@ monorepo's git history.)
 - `src/dora/` — the DORA metrics page (C10.2): `dora.ts` → `dora.js` +
   `dora.html`/`dora.css`, pure `dora-view.ts`, `dora-format.ts`, `sparkline.ts`
 - `src/popup/` — toolbar popup (clip page / clip selection + tags + status) plus the
-  `pdf-view.ts` PDF confirm and scope guidance, the
   pure `queue-view.ts` (offline-queue manager rendering), `lookup-view.ts`
-  (the never-clip-twice line) and `tag-suggestions.ts` (the recent-tag chips)
+  (the never-clip-twice line) and `tag-suggestions.ts` (the recent-tag chips), and `pdf-view.ts` (the PDF confirm and
+  scope guidance)
 - `src/options/` — options page (gateway URL + 6-digit code → pairing form) plus the
   pure views it composes: `connection-view.ts` (pairing status + unpair),
   `setup-view.ts`, `surfaces-view.ts`, `shortcuts-view.ts`,

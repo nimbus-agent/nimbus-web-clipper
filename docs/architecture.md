@@ -746,10 +746,13 @@ manifest key changed.
   title is cut to 300 UTF-16 units without splitting a surrogate pair, because the
   gateway checks `title.length`.
 - **One read of the reply** ([`pdf-client.ts`](../src/background/pdf-client.ts)).
-  The body is read once, inside the 90 s timeout, and `signal.aborted` is checked
-  after the read so a stalled body reads as `timeout`. The client branches on the
-  gateway's `error` code, not on the status alone, and a 403 never goes through
-  `scopedRouteFailure`, which would read the consumed body again: `host_not_allowed`
+  The body is read once, inside the 25 s timeout (Chrome stops an extension service worker whose
+  `fetch()` response takes more than 30 s, so the client gives up first; the
+  gateway keeps working, which is why the `timeout` line says the PDF may still
+  be saved), and `signal.aborted` is checked
+  after the read so a stalled body reads as `timeout`. Where several refusals share a status, the
+  `error` code tells them apart, and a 403 never goes through
+  `scopeRefusal` (nor `scopedRouteFailure`), which would read the consumed body again: `host_not_allowed`
   is that refusal, any other 403 is `insufficient_scope` carrying the parsed gap.
   `auth_required` (the PDF's host wants a sign-in) is its own reason and never
   reads as `unauthorized` (the pairing), which keeps its wording. A plain 404 is
@@ -757,7 +760,7 @@ manifest key changed.
 - **One table.** `PDF_CLIP_ERRORS` is a `Record<PdfClipError, { bookmark, text }>`
   in `pdf.ts`, so a new code is a type error until it has a row. A row with
   `bookmark: true` is one where retrying soon would not help (sign-in, not a PDF,
-  no text, too large, a download failure, a refused host, a proxy, no sandbox, a
+  no text, an unreadable PDF, too large, a download failure, a refused host, a proxy, no sandbox, a
   missing scope, an old gateway, a URL too long); the line is its reason followed
   by the bookmark's own outcome in the wording every clip uses
   ([`clip-messages.ts`](../src/shared/clip-messages.ts)). The rows without one
@@ -781,15 +784,16 @@ manifest key changed.
   PDF (neither viewer lets a script read a selection). The hotkeys and menu items
   read the tab through `tabInfo` so an unfocused window's context-menu click still
   has its URL. Chrome's viewer hosts the injected toast, which cannot carry a
-  pasteable command, so `insufficient_scope` there reads "saved as a bookmark.
-  Clip from the toolbar button to see how to grant it". **Firefox's viewer cannot
+  pasteable command, so `insufficient_scope` there reads "Nimbus needs the pdf permission — saved as a
+  bookmark. Clip from the toolbar button to see how to grant it." when the
+  bookmark saved, and otherwise the shared failure line. **Firefox's viewer cannot
   host an injected script, so there the hotkey's only feedback is the toolbar
   badge** — a bound of that viewer the popup does not share. The panel and the
   palette cannot open in Firefox's viewer at all, and in Chrome their clip keeps
   bookmarking.
 - **No e2e.** Every surface that reaches the PDF path is one Playwright cannot
   drive (the popup's active tab is the popup page, a hotkey cannot be pressed), so
-  the unit tests carry the behaviour and the checklist is human-only.
+  the unit tests carry the behaviour and the checklist is not yet automated.
 
 ## Showing what leaves (Phase 1.3 / C4.2)
 

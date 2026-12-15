@@ -9,7 +9,11 @@ import { isObject } from "../shared/is-object.ts";
 import { isPdfClipWireSuccess, type PdfClipError, type PdfClipSuccess } from "../shared/pdf.ts";
 import { parseScopeGap, type RawScopeGap, readJson, withTimeout } from "./http-json.ts";
 
-export const PDF_CLIP_TIMEOUT_MS = 90_000;
+// Chrome stops an extension service worker whose fetch() response takes more
+// than 30 s to arrive, so the client gives up first. The `timeout` line ("the PDF
+// may still be saved; check again in a minute") stays true: the gateway keeps
+// working after the client disconnects.
+export const PDF_CLIP_TIMEOUT_MS = 25_000;
 
 export interface PdfClipBody {
   url: string;

@@ -113,8 +113,9 @@ is the same outcome as "Clip as PDF" on a non-PDF page.
   every clip.
 - `capturedAt`: epoch ms.
 
-Bearer-authed with the paired token, timeout **90 s** (the gateway can spend up to about 80 s on
-the download and extraction together). `GATEWAY_PATHS` gains `clipsPdf: "/v1/clips/pdf"`.
+Bearer-authed with the paired token, timeout **25 s**: Chrome stops an extension service worker whose `fetch()` response takes
+more than 30 s, so the client gives up first (the gateway can spend up to about 80 s on the
+download and extraction together, and keeps working after the client disconnects). `GATEWAY_PATHS` gains `clipsPdf: "/v1/clips/pdf"`.
 
 **Reading the reply.** The client reads the body **once**, inside the timeout, and checks
 `signal.aborted` after the read (a stalled body that the timer aborts must read as `timeout`,
@@ -138,7 +139,7 @@ The client branches on the `error` code; statuses only say which arm parses them
 | 401 | `unauthorized` | "Pairing expired — re-pair in Options." (existing) |
 | not paired | `not_paired` | "Pair a browser first (Options)." (existing) |
 | fetch rejects | `unreachable` | "Can't reach Nimbus — is the gateway running?" (existing) |
-| the 90 s timer fires | `timeout` | "Nimbus didn't answer in time — the PDF may still be saved; check again in a minute." |
+| the 25 s timer fires | `timeout` | "Nimbus didn't answer in time — the PDF may still be saved; check again in a minute." |
 | tab gone or navigated (see Surfaces) | `tab_changed` | "The tab changed before the clip was sent — nothing was saved." |
 | 413 with any body but `too_large`, 400, 500, any other status, an unparseable 200 | `server_error` | "Nimbus had an error saving this PDF." |
 
@@ -285,7 +286,7 @@ level on failure, so `wrapRespond`'s `carriesUnauthorized` also sees it.
 - The client: every row of both tables, including 429 `busy` vs other, 403 `host_not_allowed`
   vs a scope gap (and that the gap's command data survives — the body is read once), 502
   `auth_required` vs `fetch_failed`, 413 `too_large` vs `payload_too_large`, 404 with any body,
-  a malformed 200, a fetch rejection, and the 90 s timeout firing during the body read.
+  a malformed 200, a fetch rejection, and the 25 s timeout firing during the body read.
 - The line composer: each bookmark row against each of the four bookmark outcomes; "1 page";
   the truncated wording.
 - The clip: each bookmark row posts exactly one `/v1/clips` bookmark with the fragment-free URL

@@ -1308,8 +1308,8 @@ clip from the popup or press a hotkey".
    With the hotkey, the toast says the same.
 2. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
    open an arXiv `/pdf/<id>` URL in Chrome and in Firefox. Chrome clips as above.
-   In Firefox the popup shows the old error and a **Clip as PDF** button; click it
-   and the clip proceeds. The Firefox hotkey shows only the toolbar badge.
+   In Firefox Clip page shows the old error and a **Clip as PDF** button (click it
+   and the clip proceeds); Clip selection shows the old error only. The Firefox hotkey shows only the toolbar badge.
 3. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
    a PDF behind a sign-in: "This PDF needs a sign-in." followed by "Saved as a
    bookmark."
@@ -1327,6 +1327,13 @@ clip from the popup or press a hotkey".
    open a local `file:` PDF and clip: "Nimbus can only clip PDFs from the web, not
    ones saved on this computer." Nothing is saved. **Clip selection** on a web PDF
    says to use Clip page. The palette's clip on a PDF tab still saves a bookmark.
+8. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
+   clip a slow PDF (one that takes over 25 s to download) in Chrome and in
+   Firefox. Expect the timeout line ("Nimbus didn't answer in time — the PDF may
+   still be saved; check again in a minute.") and the item to appear in Nimbus
+   shortly after. Chrome stops a service worker whose `fetch()` takes over 30 s,
+   so the client gives up at 25 s; Firefox event pages have their own idle rules,
+   so record what happens there.
 
 ## Manual verification — Research briefs
 

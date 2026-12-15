@@ -11,9 +11,10 @@
 > (2026-12-13): its HTTP routes (`packages/gateway/src/ipc/http-route-auth.ts`),
 > the agents it serves over HTTP (`EXTERNAL_EXCLUDED_AGENT_METHODS` in
 > `ipc/agents-rpc.ts`) and its phase order (`docs/roadmap.md` § Build order).
-> Re-check those three before trusting a cell below. One change is ahead of that
+> Re-check those three before trusting a cell below. Two changes are ahead of that
 > commit: the narrow `incidents` scope N8.2 reads under, proposed in
-> Nimbus#2426 and not yet in a gateway release.
+> Nimbus#2426, and the `pdf` scope and `POST /v1/clips/pdf` route PDF capture
+> reads under, proposed in Nimbus#2432. Neither is in a gateway release yet.
 
 ## Vision
 
@@ -99,6 +100,7 @@ browser user would otherwise switch to, where one exists.
 | Capability | CLI | HTTP route | Browser |
 | --- | --- | --- | --- |
 | Save a page or a selection | `nimbus clip` | `POST /v1/clips` (`clip`) | ✅ popup, menus, hotkeys, palette |
+| Save a web PDF's text | — | `POST /v1/clips/pdf` (`pdf`) | ✅ popup, menus, hotkeys (waiting on a release) |
 | Know you already saved it | — | `GET /v1/items/resolve` (`resolve`) | ✅ popup |
 | Sync the one item this page is, on a miss | — | `POST /v1/items/fetch` (`fetch`) | ✅ panel |
 | Collect a passage for a brief | — | `POST /v1/briefs/{id}/sources` (`briefs`) | ✅ context menu |
@@ -328,6 +330,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | Ask | What the browser would do | Nimbus phase | Nimbus row? |
 | --- | --- | --- | --- |
 | A narrower incident read instead of `data` | N8.2 — the record behind an alert page without the `data` scope `GET /v1/incidents` sits under today | 8, Wave 7 | proposed in Nimbus#2426 — a narrow `incidents` scope; the route shipped in Nimbus#2260 under `data` |
+| An async shape for `POST /v1/clips/pdf` (202 plus a poll, as `/v1/briefs` does) | A slow PDF reports its real outcome; today the client gives up at 25 s (Chrome stops a service worker whose `fetch()` takes over 30 s) and can only say the PDF "may still be saved" | 8, Wave 7 (proposed) | **no** |
 | `nimbus ask` over HTTP | A free-form question, scoped to the page by default | 8, Wave 7 (proposed) | **no** |
 | A text search over the index | Search from the toolbar; "continue reading" resurfacing | 8, Wave 7 (proposed) | **no** |
 | A read of pending suggestions and approvals | Show what is waiting, approved at the terminal | 8, Wave 7 (proposed) | **no** |
@@ -361,8 +364,10 @@ does; ecosystem items change how the client is built or where it runs.
 collected across pages become **brief sources** ("Add to brief"), not one
 stitched clip. A single stitched clip was deliberately not built.*
 
-- **PDF capture, the rest** — the popup, hotkeys and clip menu clip a web PDF
-  through the gateway (shipped; see `CHANGELOG.md`). Still missing: the panel's
+- **PDF capture, the rest · waiting on a release (Nimbus#2432)** — the popup,
+  hotkeys and clip menu clip a web PDF through the gateway; the route is proposed
+  upstream and in no gateway release yet, so this stays listed until it ships.
+  Still missing: the panel's
   Save and the palette's clip on a PDF tab (they bookmark; the palette's message
   must stay off the PDF path), and anything but the toolbar badge as feedback in
   Firefox's viewer, which cannot host an injected script.
