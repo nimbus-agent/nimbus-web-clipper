@@ -17,7 +17,10 @@ import {
   isCaptureResult,
   isClipLookupRequest,
   isClipLookupResponse,
+  isClipPdfRequest,
+  isClipPdfResponse,
   isClipRequest,
+  isClipResponse,
   isConnectionResponse,
   isConnectionStatusRequest,
   isCueOpenRequest,
@@ -2666,5 +2669,68 @@ describe("N8.2 incident-record messages", () => {
     expect(isIncidentResponse({ kind: "incident", ok: "yes", reason: "timeout" })).toBe(false);
     expect(isIncidentResponse({ kind: "prereview", ok: false, reason: "timeout" })).toBe(false);
     expect(isIncidentResponse(null)).toBe(false);
+  });
+});
+
+describe("isClipResponse", () => {
+  test("accepts ok and failure shapes", () => {
+    expect(isClipResponse({ kind: "clip", ok: true, status: "created", bookmarked: false })).toBe(
+      true,
+    );
+    expect(isClipResponse({ kind: "clip", ok: false, reason: "unreachable", queued: true })).toBe(
+      true,
+    );
+  });
+  test("rejects other kinds and non-objects", () => {
+    expect(isClipResponse({ kind: "related" })).toBe(false);
+    expect(isClipResponse(null)).toBe(false);
+    expect(isClipResponse("clip")).toBe(false);
+  });
+});
+
+describe("isClipPdfRequest", () => {
+  const ok = { kind: "clip-pdf", tabId: 4, expectedUrl: "https://a.test/x.pdf", tags: ["a"] };
+  test("accepts a well-formed request", () => {
+    expect(isClipPdfRequest(ok)).toBe(true);
+  });
+  test("rejects a bad kind, tabId, expectedUrl or tags", () => {
+    expect(isClipPdfRequest({ ...ok, kind: "clip" })).toBe(false);
+    expect(isClipPdfRequest({ ...ok, tabId: 1.5 })).toBe(false);
+    expect(isClipPdfRequest({ ...ok, tabId: "4" })).toBe(false);
+    expect(isClipPdfRequest({ ...ok, expectedUrl: 1 })).toBe(false);
+    expect(isClipPdfRequest({ ...ok, tags: [1] })).toBe(false);
+    expect(isClipPdfRequest({ ...ok, tags: "a" })).toBe(false);
+    expect(isClipPdfRequest(null)).toBe(false);
+  });
+});
+
+describe("isClipPdfResponse", () => {
+  const success = { status: "created", pages: 3, truncated: false };
+  const bookmark = { kind: "clip", ok: true, status: "created", bookmarked: true };
+  test("accepts success and failures (with optional bookmark and scopeGap)", () => {
+    expect(isClipPdfResponse({ kind: "clip-pdf", ok: true, success })).toBe(true);
+    expect(isClipPdfResponse({ kind: "clip-pdf", ok: false, reason: "busy" })).toBe(true);
+    expect(
+      isClipPdfResponse({
+        kind: "clip-pdf",
+        ok: false,
+        reason: "insufficient_scope",
+        bookmark,
+        scopeGap: { label: "L", required: "pdf", granted: ["clip"] },
+      }),
+    ).toBe(true);
+  });
+  test("rejects malformed members", () => {
+    expect(isClipPdfResponse({ kind: "clip-pdf", ok: true })).toBe(false);
+    expect(isClipPdfResponse({ kind: "clip-pdf", ok: true, success: { status: "x" } })).toBe(false);
+    expect(isClipPdfResponse({ kind: "clip-pdf", ok: false, reason: "nope" })).toBe(false);
+    expect(isClipPdfResponse({ kind: "clip-pdf", ok: false, reason: "busy", bookmark: {} })).toBe(
+      false,
+    );
+    expect(
+      isClipPdfResponse({ kind: "clip-pdf", ok: false, reason: "busy", scopeGap: { label: 1 } }),
+    ).toBe(false);
+    expect(isClipPdfResponse({ kind: "clip", ok: false, reason: "busy" })).toBe(false);
+    expect(isClipPdfResponse(undefined)).toBe(false);
   });
 });

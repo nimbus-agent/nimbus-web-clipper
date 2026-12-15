@@ -56,6 +56,21 @@ export async function tabUrl(tabId: number): Promise<string | null> {
 }
 
 /**
+ * The tab's CURRENT url and title, or null when the tab is gone or its url is
+ * not visible to us. Like {@link tabUrl}, null is a normal answer.
+ */
+export async function tabInfo(tabId: number): Promise<{ url: string; title: string } | null> {
+  try {
+    const tab = await chrome.tabs.get(tabId);
+    return typeof tab.url === "string" && tab.url !== ""
+      ? { url: tab.url, title: tab.title ?? "" }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Open one of the extension's own pages (`brief.html`, `ledger.html`) in a new tab.
  * Each caller says why that page wants a tab of its own.
  *

@@ -49,6 +49,7 @@ import {
 import { isObject } from "./is-object.ts";
 import { isProduct } from "./origins.ts";
 import type { PanelIntent, PanelSelection } from "./panel-host.ts";
+import { isPdfClipError, isPdfClipSuccess, type PdfClipError, type PdfClipSuccess } from "./pdf.ts";
 import {
   isPrereviewMissReason,
   type PrereviewBrief,
@@ -140,6 +141,14 @@ export interface PairRequest {
 export interface ClipRequest {
   readonly kind: "clip";
   readonly capture: CaptureResult;
+  readonly tags: string[];
+}
+
+export interface ClipPdfRequest {
+  readonly kind: "clip-pdf";
+  readonly tabId: number;
+  /** The fragment-free URL the user confirmed; the worker refuses a tab that has moved. */
+  readonly expectedUrl: string;
   readonly tags: string[];
 }
 
@@ -637,6 +646,16 @@ export type ClipResponse =
       readonly queued?: boolean;
     };
 
+export type ClipPdfResponse =
+  | { readonly kind: "clip-pdf"; readonly ok: true; readonly success: PdfClipSuccess }
+  | {
+      readonly kind: "clip-pdf";
+      readonly ok: false;
+      readonly reason: PdfClipError;
+      readonly bookmark?: ClipResponse;
+      readonly scopeGap?: ScopeGap;
+    };
+
 export type RelatedResponse =
   | { readonly kind: "related"; readonly ok: true; readonly items: RelatedHit[] }
   | { readonly kind: "related"; readonly ok: false; readonly reason: RelatedError };
@@ -849,6 +868,37 @@ export function isClipRequest(v: unknown): v is ClipRequest {
     isCaptureResult(v["capture"]) &&
     Array.isArray(v["tags"]) &&
     v["tags"].every((t) => typeof t === "string")
+  );
+}
+
+export function isClipResponse(v: unknown): v is ClipResponse {
+  return isObject(v) && v["kind"] === "clip";
+}
+
+export function isClipPdfRequest(v: unknown): v is ClipPdfRequest {
+  return (
+    isObject(v) &&
+    v["kind"] === "clip-pdf" &&
+    typeof v["tabId"] === "number" &&
+    Number.isInteger(v["tabId"]) &&
+    typeof v["expectedUrl"] === "string" &&
+    Array.isArray(v["tags"]) &&
+    v["tags"].every((t) => typeof t === "string")
+  );
+}
+
+export function isClipPdfResponse(v: unknown): v is ClipPdfResponse {
+  if (!isObject(v) || v["kind"] !== "clip-pdf") {
+    return false;
+  }
+  if (v["ok"] === true) {
+    return isPdfClipSuccess(v["success"]);
+  }
+  return (
+    v["ok"] === false &&
+    isPdfClipError(v["reason"]) &&
+    (v["bookmark"] === undefined || isClipResponse(v["bookmark"])) &&
+    (v["scopeGap"] === undefined || isScopeGap(v["scopeGap"]))
   );
 }
 

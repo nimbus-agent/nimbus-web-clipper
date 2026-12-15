@@ -13,6 +13,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   deliverIntent,
+  probeContentType,
   runCapture,
   showCue,
   showPalette,
@@ -306,5 +307,34 @@ describe("showPalette injected body", () => {
 
     expect(injectedFiles()).toEqual(["palette.js"]);
     expect(nimbusPalette).toHaveBeenCalledWith(init);
+  });
+});
+
+describe("probeContentType", () => {
+  test("returns the page's document.contentType via a self-contained func", async () => {
+    driveExecuteScript();
+    Object.defineProperty(document, "contentType", {
+      value: "application/pdf",
+      configurable: true,
+    });
+    try {
+      await expect(probeContentType(5)).resolves.toBe("application/pdf");
+    } finally {
+      Reflect.deleteProperty(document, "contentType");
+    }
+    expect(funcInjections()).toHaveLength(1);
+    expect(funcInjections()[0]?.target).toEqual({ tabId: 5 });
+  });
+
+  test("is null when the injection throws", async () => {
+    harness.executeScript.mockRejectedValue(new Error("Cannot access"));
+    await expect(probeContentType(5)).resolves.toBeNull();
+  });
+
+  test("is null when the result is not a string", async () => {
+    harness.executeScript.mockResolvedValue([{ result: 42 }]);
+    await expect(probeContentType(5)).resolves.toBeNull();
+    harness.executeScript.mockResolvedValue([]);
+    await expect(probeContentType(5)).resolves.toBeNull();
   });
 });

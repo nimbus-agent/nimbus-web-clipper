@@ -66,6 +66,24 @@ export async function runCapture(
   };
 }
 
+/**
+ * The page's own `document.contentType`, or null when it cannot be read (a
+ * restricted page, a tab without host access, a closed tab). The `func` is
+ * serialised into the page, so it references nothing from this bundle.
+ */
+export async function probeContentType(tabId: number): Promise<string | null> {
+  try {
+    const results = await chrome.scripting.executeScript({
+      target: { tabId },
+      func: () => document.contentType,
+    });
+    const value: unknown = results[0]?.result;
+    return typeof value === "string" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 /** Inject the bundled panel.js into a tab. The script self-toggles on re-injection. */
 export async function injectPanel(tabId: number): Promise<void> {
   await chrome.scripting.executeScript({ target: { tabId }, files: ["panel.js"] });

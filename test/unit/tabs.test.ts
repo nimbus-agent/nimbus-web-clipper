@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listCandidateTabs, openExtensionPage } from "../../src/browser/tabs.ts";
+import { listCandidateTabs, openExtensionPage, tabInfo } from "../../src/browser/tabs.ts";
 
 type FakeTab = { id?: number; url?: string | undefined; title?: string | undefined };
 
@@ -151,5 +151,33 @@ describe("openExtensionPage", () => {
     } finally {
       process.off("unhandledRejection", unhandled);
     }
+  });
+});
+
+describe("tabInfo", () => {
+  function installGet(impl: () => Promise<unknown>): void {
+    (globalThis as unknown as { chrome: unknown }).chrome = { tabs: { get: vi.fn(impl) } };
+  }
+
+  it("maps the tab's url and title", async () => {
+    installGet(() => Promise.resolve({ id: 3, url: "https://a.test/x.pdf", title: "X" }));
+    await expect(tabInfo(3)).resolves.toEqual({ url: "https://a.test/x.pdf", title: "X" });
+  });
+
+  it("defaults a missing title to the empty string", async () => {
+    installGet(() => Promise.resolve({ id: 3, url: "https://a.test/x.pdf" }));
+    await expect(tabInfo(3)).resolves.toEqual({ url: "https://a.test/x.pdf", title: "" });
+  });
+
+  it("is null when the tab is gone", async () => {
+    installGet(() => Promise.reject(new Error("No tab with id")));
+    await expect(tabInfo(3)).resolves.toBeNull();
+  });
+
+  it("is null when the url is withheld or empty", async () => {
+    installGet(() => Promise.resolve({ id: 3 }));
+    await expect(tabInfo(3)).resolves.toBeNull();
+    installGet(() => Promise.resolve({ id: 3, url: "" }));
+    await expect(tabInfo(3)).resolves.toBeNull();
   });
 });

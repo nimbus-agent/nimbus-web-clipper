@@ -7,7 +7,7 @@ import { activeTab, openExtensionPage } from "../browser/tabs.ts";
 import { buildClipPayload, parseTags } from "../shared/clip.ts";
 import { CLIP_ERROR_TEXT, QUEUED_TEXT, RATE_LIMITED_TEXT } from "../shared/clip-messages.ts";
 import { FALLBACK_SAVED, FALLBACK_UPDATED } from "../shared/fallback-wording.ts";
-import { type ClipResponse, isClipLookupResponse, isQueueResponse } from "../shared/messages.ts";
+import { isClipLookupResponse, isClipResponse, isQueueResponse } from "../shared/messages.ts";
 import { buildClipPreview } from "../shared/preview.ts";
 import { renderPreview } from "../shared/preview-view.ts";
 import { TRANSCRIPT_SAVED, TRANSCRIPT_UPDATED } from "../shared/transcript-wording.ts";
@@ -15,10 +15,6 @@ import { type CaptureResult, type CaptureShape, isCaptureShape } from "../shared
 import { lookupLine } from "./lookup-view.ts";
 import { renderQueueList } from "./queue-view.ts";
 import { appendTag, suggestTags } from "./tag-suggestions.ts";
-
-function isClipResponse(v: unknown): v is ClipResponse {
-  return typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "clip";
-}
 
 function setStatus(text: string): void {
   const el = document.getElementById("status");
