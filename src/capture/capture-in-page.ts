@@ -176,12 +176,19 @@ function fallbackFor(ctx: PageContext, article: ReadabilityMeta | null): Capture
   return fallbackResult(ctx.url, ctx.title, ctx.canonicalPart, ctx.pageMeta, article);
 }
 
+/** A URL with its `#fragment` dropped: an in-page anchor is not a navigation. */
+function withoutFragment(href: string): string {
+  const hash = href.indexOf("#");
+  return hash === -1 ? href : href.slice(0, hash);
+}
+
 /**
  * The result of a transcript attempt that waited. The page is read AGAIN: an
  * SPA navigation during the wait (YouTube moving to the next video) means the
  * pieces belong to a page that is no longer there, so the result is the NEW
  * page's bookmark — its address is what `captureTab`'s url-changed check needs
- * to see. Otherwise the joined pieces, or `start`'s bookmark when there are none.
+ * to see. A fragment-only change (a chapter or timestamp link) is not a move;
+ * the result then keeps the start URL. Otherwise the joined pieces, or `start`'s bookmark when there are none.
  */
 function afterTranscriptWait(
   start: PageContext,
@@ -189,7 +196,7 @@ function afterTranscriptWait(
   source: TranscriptSource,
   article: ReadabilityMeta | null,
 ): CaptureResult {
-  if (location.href !== start.url) {
+  if (withoutFragment(location.href) !== withoutFragment(start.url)) {
     return fallbackFor(readPageContext(), null);
   }
   const body = joinTranscript(pieces);
@@ -315,13 +322,18 @@ interface CaptureGlobal {
 const captureGlobal = globalThis as unknown as CaptureGlobal;
 
 /**
- * One capture at a time per page: a call that arrives while one is running gets
- * that one's result rather than starting a second, which would find the first
- * one's opened panel or switched track and "restore" the wrong state. The slot
- * is cleared when the run settles, either way, so a rejection cannot wedge the
+ * One article capture at a time per page: an article call that arrives while
+ * one is running gets that one's result rather than starting a second, which
+ * would find the first one's opened panel or switched track and "restore" the
+ * wrong state. A selection never waits and touches nothing, so it neither uses
+ * nor sets the slot — it must never be handed an article result. The slot is
+ * cleared when the run settles, either way, so a rejection cannot wedge the
  * captures after it.
  */
 captureGlobal.__nimbusCapture = (mode, shape, opts) => {
+  if (mode !== "article") {
+    return capture(mode, shape, opts);
+  }
   const pending = captureGlobal.__nimbusCaptureInFlight;
   if (pending !== undefined) {
     return pending;

@@ -207,6 +207,43 @@ describe("YouTube watch page", () => {
     expect(pg.log.filter((e) => e === "show")).toEqual(["show"]);
   });
 
+  test("a selection during an article wait is the selection, and the article still finishes", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Spoken."] });
+    const article = getCapture()("article");
+    const p = document.querySelector("#comments p");
+    if (p !== null) {
+      const range = document.createRange();
+      range.selectNodeContents(p);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+    }
+    const selection = await getCapture()("selection");
+    window.getSelection()?.removeAllRanges();
+
+    expect(selection.mode).toBe("selection");
+    expect(selection.body).toContain("comment section");
+    expect("transcript" in selection).toBe(false);
+    const done = await settle(article);
+    expect(done.body).toBe("Spoken.");
+    expect(pg.log.filter((e) => e === "show")).toEqual(["show"]);
+  });
+
+  test("a hash-only change during the wait keeps the transcript and the start URL", async () => {
+    watchPage({
+      panel: "none",
+      button: true,
+      renders: ["Chapter words."],
+      onShow: () => {
+        window.location.hash = "t=42";
+      },
+    });
+    const result = await settle(getCapture()("article"));
+
+    expect(result.url).toBe(WATCH);
+    expect(result.body).toBe("Chapter words.");
+    expect(result.transcript).toBe("youtube");
+  });
+
   test("the in-flight slot clears once a capture settles", async () => {
     const pg = watchPage({ panel: "none", button: true, renders: ["Again."] });
     await settle(getCapture()("article"));

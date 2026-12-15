@@ -698,6 +698,16 @@ describe("service worker brief poll loop", () => {
         RequestInit,
       ];
       expect(JSON.parse(String(create[1].body)).sources).toEqual([{ url: PAGE, title: "A" }]);
+      // The panel's Ask is asked from the tab in view: interactive, unlike a brief.
+      expect(harness.executeScript).toHaveBeenCalledWith(
+        expect.objectContaining({
+          target: { tabId: 4 },
+          args: ["article", "readable", { interactive: true }],
+        }),
+      );
+      expect(harness.executeScript).not.toHaveBeenCalledWith(
+        expect.objectContaining({ args: expect.arrayContaining([{ interactive: false }]) }),
+      );
       const phases = puts.map((p) => (p["phase"] as { kind: string }).kind);
       expect(phases.slice(0, 2)).toEqual(["feeding", "running"]);
       expect(puts.every((p) => p["surface"] === "panel")).toBe(true);

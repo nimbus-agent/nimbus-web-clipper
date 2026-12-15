@@ -5,7 +5,11 @@ import "../../src/capture/capture-in-page.ts";
 import { readFullPageText } from "../../src/capture/full-page.ts";
 import type { CaptureResult } from "../../src/shared/types.ts";
 
-type CaptureFn = (mode: string) => Promise<CaptureResult>;
+type CaptureFn = (
+  mode: string,
+  shape?: string,
+  opts?: { interactive: boolean },
+) => Promise<CaptureResult>;
 
 function getCapture(): CaptureFn {
   return (globalThis as unknown as { __nimbusCapture: CaptureFn }).__nimbusCapture;
@@ -486,9 +490,6 @@ describe("selection mode without a selection object", () => {
 });
 
 describe("full-page shape", () => {
-  type ShapedCaptureFn = (mode: string, shape?: string) => Promise<CaptureResult>;
-  const shaped = (): ShapedCaptureFn => getCapture() as ShapedCaptureFn;
-
   function setInnerText(value: string): void {
     Object.defineProperty(document.body, "innerText", { value, configurable: true });
   }
@@ -544,7 +545,7 @@ describe("full-page shape", () => {
   test("full shape captures the visible text without a Readability parse", async () => {
     setArticleDocument();
     setInnerText("Nav One Two\n\nThe whole page text\n\nCopyright");
-    const result = await shaped()("article", "full");
+    const result = await getCapture()("article", "full");
 
     expect(result.mode).toBe("article");
     expect(result.readableFound).toBe(true);
@@ -560,14 +561,14 @@ describe("full-page shape", () => {
     meta.setAttribute("property", "og:site_name");
     meta.setAttribute("content", "Example Site");
     document.head.appendChild(meta);
-    expect((await shaped()("article", "full")).source?.siteName).toBe("Example Site");
+    expect((await getCapture()("article", "full")).source?.siteName).toBe("Example Site");
   });
 
   test("full shape with no text falls back to the meta description, unreadable", async () => {
     setArticleDocument();
     addMetaDescription("A description");
     setInnerText("   \n  ");
-    const result = await shaped()("article", "full");
+    const result = await getCapture()("article", "full");
 
     expect(result.body).toBe("A description");
     expect(result.readableFound).toBe(false);
@@ -576,7 +577,7 @@ describe("full-page shape", () => {
   test("full shape with no text and no description falls back to the URL", async () => {
     setArticleDocument();
     setInnerText("");
-    const result = await shaped()("article", "full");
+    const result = await getCapture()("article", "full");
 
     expect(result.body).toBe("http://localhost:3000/");
     expect(result.readableFound).toBe(false);
@@ -584,7 +585,7 @@ describe("full-page shape", () => {
 
   test("a huge page is capped, with the cut marked", async () => {
     setInnerText("y".repeat(2_000_000));
-    const result = await shaped()("article", "full");
+    const result = await getCapture()("article", "full");
 
     expect(result.body).toHaveLength(200_001);
     expect(result.body.endsWith("…")).toBe(true);
@@ -594,7 +595,7 @@ describe("full-page shape", () => {
     setArticleDocument();
     setInnerText("hidden script text");
     document.body.style.display = "none";
-    const result = await shaped()("article", "full");
+    const result = await getCapture()("article", "full");
 
     expect(result.body).toBe("http://localhost:3000/");
     expect(result.readableFound).toBe(false);
@@ -605,7 +606,7 @@ describe("full-page shape", () => {
     async (shape) => {
       setArticleDocument();
       setInnerText("full text that must not be used");
-      const result = await shaped()("article", shape);
+      const result = await getCapture()("article", shape);
 
       expect(result.readableFound).toBe(true);
       expect(result.body).toContain("local-first index");
@@ -617,7 +618,7 @@ describe("full-page shape", () => {
     setArticleDocument();
     const p = document.querySelector("p");
     if (p) selectText(p);
-    const result = await shaped()("selection", "full");
+    const result = await getCapture()("selection", "full");
 
     expect(result.mode).toBe("selection");
     expect(result.body).toContain("local-first index");
@@ -703,13 +704,7 @@ describe("HTML5 caption track", () => {
   test("a non-interactive capture never switches a disabled track", async () => {
     setSparseDocument();
     const track = addCaptionedVideo(["Hidden words."]);
-    const result = await (
-      getCapture() as unknown as (
-        m: string,
-        s?: string,
-        o?: { interactive: boolean },
-      ) => Promise<CaptureResult>
-    )("article", "readable", { interactive: false });
+    const result = await getCapture()("article", "readable", { interactive: false });
 
     expect(result.body).toBe("http://localhost:3000/");
     expect(result.readableFound).toBe(false);
@@ -741,9 +736,7 @@ describe("HTML5 caption track", () => {
     Object.defineProperty(document.body, "innerText", { value: "", configurable: true });
     try {
       const track = addCaptionedVideo(["Not in full shape."]);
-      const result = await (
-        getCapture() as unknown as (m: string, s?: string) => Promise<CaptureResult>
-      )("article", "full");
+      const result = await getCapture()("article", "full");
       expect(result.body).toBe("http://localhost:3000/");
       expect(track.modeWrites).toEqual([]);
     } finally {

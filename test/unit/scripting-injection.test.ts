@@ -138,6 +138,18 @@ describe("runCapture's injected body", () => {
 
     await expect(runCapture(7, "article")).rejects.toThrow();
   });
+
+  test("rejects a result whose mode is not the one it asked for", async () => {
+    (globalThis as unknown as Record<string, unknown>)["__nimbusCapture"] = (): unknown => ({
+      ...capture,
+      mode: "article",
+    });
+    driveExecuteScript();
+
+    await expect(runCapture(7, "selection")).rejects.toThrow("capture failed");
+    (globalThis as unknown as Record<string, unknown>)["__nimbusCapture"] = (): unknown => capture;
+    await expect(runCapture(7, "article")).rejects.toThrow("capture failed");
+  });
 });
 
 describe("deliverIntent", () => {

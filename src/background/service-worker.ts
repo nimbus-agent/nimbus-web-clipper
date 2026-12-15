@@ -693,7 +693,8 @@ const briefDeps: BriefDeps = {
   // ALWAYS readable, never the remembered clip shape: a brief (and the panel's
   // Ask, which spreads these deps) reads a page's article, not its chrome.
   // Non-interactive: a brief reads tabs the user is not looking at, so it never
-  // clicks a page's transcript button or switches a caption track.
+  // clicks a page's transcript button or switches a caption track. The panel's
+  // Ask overrides this — see `panelBriefDeps`.
   capture: (tabId, expectedUrl) =>
     captureTab({ tabUrl, runCapture }, tabId, "article", expectedUrl, "readable", {
       interactive: false,
@@ -737,8 +738,8 @@ const briefDeps: BriefDeps = {
 /**
  * The brief engine as the in-page panel drives it (Phase 1.1).
  *
- * Two differences from `briefDeps`, both load-bearing. Every write is stamped
- * `surface: "panel"`, so the tick and the alarm's resume know the run is the
+ * Three differences from `briefDeps`, all load-bearing. Its capture is
+ * interactive (see there). Every write is stamped `surface: "panel"`, so the tick and the alarm's resume know the run is the
  * panel's. And `onState` NEVER broadcasts: a `brief-state` broadcast lands on
  * an open brief page, which would replace what it shows with the panel's run.
  * It only starts the poll loop — the one thing `broadcastBriefState` did that
@@ -746,6 +747,10 @@ const briefDeps: BriefDeps = {
  */
 const panelBriefDeps: BriefDeps = {
   ...briefDeps,
+  // Interactive, unlike a brief: the user asked from the tab they are looking
+  // at, so its transcript may be opened (and closed again) for the answer.
+  capture: (tabId, expectedUrl) =>
+    captureTab({ tabUrl, runCapture }, tabId, "article", expectedUrl, "readable"),
   store: {
     get: getBriefRun,
     put: (run, nowMs) => putBriefRun({ ...run, surface: "panel" }, nowMs),
