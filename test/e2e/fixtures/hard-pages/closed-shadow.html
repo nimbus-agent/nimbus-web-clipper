@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- A page whose widget renders in a CLOSED shadow root, the way another extension's injected UI
+     (a password manager's inline menu) does. The light DOM is a short status list: not an article,
+     no main section, under Readability's 500-character bar, so the clip is the page's visible text.
+     A closed root is never read, so its text is never in the clip. -->
+  <meta charset="utf-8" />
+  <title>Closed shadow fixture</title>
+  <meta name="nimbus-expect" content="page" />
+  <meta name="nimbus-expect-text" content="LIGHT-MARK" />
+  <meta name="nimbus-expect-absent" content="CLOSED-MARK" />
+</head>
+<body>
+  <h1>LIGHT-MARK Build status</h1>
+  <ul>
+    <li>web: green</li>
+    <li>api: green</li>
+    <li>worker: red, flaky test quarantined</li>
+    <li>mobile: green</li>
+  </ul>
+  <login-menu></login-menu>
+  <script>
+    customElements.define(
+      "login-menu",
+      class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: "closed" }).innerHTML =
+            "<ul><li>CLOSED-MARK alice@example.com</li><li>CLOSED-MARK bob@example.com</li></ul>";
+        }
+      },
+    );
+  </script>
+</body>
+</html>

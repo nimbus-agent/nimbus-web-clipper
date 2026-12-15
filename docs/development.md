@@ -1302,7 +1302,12 @@ Prereq: paired. Default (Readable) capture shape.
    an app whose menu renders first and whose `<main>` fills in late saves the
    `<main>` once it has — in both, the content lands well after the capture was
    called, so only the settle wait saw it; an empty app shell saves the bookmark,
-   whose body is the page's description. The wire body never carries `fallback`,
+   whose body is the page's description. Three pages built from web components:
+   a console whose `<main>` sits in an open shadow root saves that `<main>`,
+   without its nav; an app with no `<main>` saves the page's visible text, its
+   shadow text and the paragraph its slot places included and the light child no
+   slot renders left out; a page with a widget in a closed shadow root saves its
+   light text, never the closed root's. The wire body never carries `fallback`,
    and the run prints `capture success N/M`, naming any fixture that failed.
    **[The e2e saves through the panel's Save a copy (Playwright cannot clip from
    the popup) on the mock gateway's `/hard/<slug>` fixtures, in Chromium only;

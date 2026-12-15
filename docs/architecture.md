@@ -359,7 +359,8 @@ recent.
 
 An `article` capture has two shapes, `CaptureShape = "readable" | "full"`
 (`src/shared/types.ts`). **Readable** is Readability on a clone of the page, then
-the fallback chain ([Hard pages](#hard-pages)). **Full page** is the live `document.body.innerText`, run
+the fallback chain ([Hard pages](#hard-pages)). **Full page** is the live `document.body.innerText`
+(read through open shadow roots when the page has any — see [Hard pages](#hard-pages)), run
 through the pure `normaliseFullPageText` in
 [`full-page.ts`](../src/capture/full-page.ts) (C0 controls and DEL stripped, line endings to `\n`, runs of
 spaces/tabs to one space, spaces around a newline dropped, three or more newlines
@@ -610,7 +611,9 @@ Readability handles worst, and the ones no connector reaches. Client only: the
 gateway sees an ordinary `article` clip. The pieces are
 [`main-section.ts`](../src/capture/main-section.ts),
 [`settle.ts`](../src/capture/settle.ts), `readVisibleText` / `isThin` in
-[`full-page.ts`](../src/capture/full-page.ts) and the chain in
+[`full-page.ts`](../src/capture/full-page.ts), the shadow-DOM reader in
+[`composed-text.ts`](../src/capture/composed-text.ts) over the prototype-safe reads in
+[`dom-read.ts`](../src/capture/dom-read.ts), and the chain in
 [`capture-in-page.ts`](../src/capture/capture-in-page.ts). Nothing here clicks,
 switches or writes anything on the page. There are no site-specific extractors:
 a page a connector covers is synced, never scraped harder, so the chain applies
@@ -680,20 +683,69 @@ no special rule to one.
 - **Non-interactive** (research briefs): never waits; steps 1, 3 (with the
   non-interactive track rules), 4, 5, 6.
 - **Main section.** The richest rendered `main` / `[role="main"]` — rendered
-  (`checkVisibility`, else no ancestor `display: none` / `visibility: hidden`),
-  with a non-zero box and a visible text that is not thin; the most text wins,
-  document order breaks a tie. None → the same rule over `article` elements. None
-  of either → no main section. Its visible text comes back with it, read once.
+  (`checkVisibility`, else no composed ancestor `display: none` /
+  `visibility: hidden`), with a non-zero box and a visible text that is not thin;
+  the most text wins, composed order breaks a tie. None → the same rule over
+  `article` elements. None of either → no main section. Its visible text comes
+  back with it, read once. The candidates come from **one composed walk** from
+  `<html>` (`gatherLandmarks`, below), so a `<main>` inside an open shadow root
+  counts, slotted `<main>`s rank where their slots put them, and a light `<main>`
+  no slot renders is not a candidate. `pick()` gathers once and hands the list
+  to the main section, the "marks a main" test and the "main still loading" test.
 - **Visible text.** `innerText` of a rendered element (so no `<script>`, no
   `display: none` text) through the full-page normaliser and the 200,000-character
-  `MAX_FULL_PAGE_CHARS` cap; an element that is not rendered has none.
+  `MAX_FULL_PAGE_CHARS` cap; an element that is not rendered has none, and one of
+  the extension's own hosts has none either. Below a **joint** (next) the text is
+  assembled instead.
+- **Shadow DOM.** Apps built from web components (ServiceNow's Next Experience,
+  Salesforce Lightning, Home Assistant, Lit / Stencil / Shoelace design systems)
+  render almost everything inside shadow roots, and `innerText` and
+  `querySelectorAll` do not see into a shadow root. The main-section and
+  page-text fallbacks, the full shape and the still-rendering test read the page
+  as it is **rendered**:
+  - **Open shadow roots only.** A closed root is never looked up, though a
+    content script could open one: the main page-level users of closed roots are
+    other extensions' injected UI (a password manager's inline menu, which shows
+    the user's usernames), and a closed root is its owner's explicit choice to
+    hide its internals. An open root is already readable by any script on the
+    page.
+  - **Composed walk.** A host's children are its open root's (its light children
+    render only where a slot places them); a `<slot>` in a shadow root contributes
+    `assignedNodes({ flatten: true })`, which is its fallback content when nothing
+    is assigned; anything else, its child nodes. The extension's own hosts (ids
+    starting `nimbus-`) are skipped, light or shadow, even when a page re-parents
+    one into the body.
+  - **Joints.** A shadow host, a slot, an own host, or an element with a joint
+    among its composed children — found in one bottom-up pass. With no joint at
+    the start element (every page without web components) the text is its
+    `innerText`, as before. Otherwise it is assembled piece by piece: a joint
+    contributes its composed children unless its computed `display` is `none`
+    (never `checkVisibility`, which is `false` for a slot and a
+    `display: contents` wrapper whose content is rendered); any other HTML
+    element its `innerText` when rendered; an `svg` / `math` its text content,
+    whitespace collapsed, when rendered; a text node among a joint's children its
+    data, whitespace collapsed unless the joint's `white-space` keeps it;
+    `script`, `style`, `template`, `noscript` nothing. A piece that is not
+    inline-level is set off by a newline before and after; the whole goes through
+    the normaliser and the cap once.
+  - **Prototype-safe reads.** On a `<form>`, a control named `id`,
+    `parentElement`, `shadowRoot`, `childNodes` or `innerText` replaces that
+    property. Every read the walk makes goes through the prototype getters in
+    `dom-read.ts`, and `isRendered`'s fallback walks composed parents (across a
+    shadow root to its host) the same way — it used to loop forever on such a
+    form.
 - **Settling.** A `MutationObserver` on `document.body` (`childList`, `subtree`,
-  `characterData`; no body → no wait). Settled = no mutation for **500 ms**
+  `characterData`; no body → no wait). A mutation inside a shadow root is not
+  delivered to an observer on the light tree, so the **same observer** also
+  watches every open shadow root reachable by a composed walk from the body when
+  the wait starts, and every one under an element added during the wait (an
+  added own host is not walked); each root is observed once. Settled = no mutation for **500 ms**
   (`SETTLE_QUIET_MS`); the wait gives up at **3,000 ms** (`SETTLE_MAX_MS`) and the
   capture reads whatever is there. Records that only touch the extension's own
   hosts (ids starting `nimbus-`: panel, toast, cue, palette) are ignored — those
   mount on `documentElement`, outside `body`, so the filter guards one a page
-  re-parents. The observer is disconnected and both timers cleared on every exit.
+  re-parents. The observer is disconnected — the body and every root with it —
+  and both timers cleared on every exit.
   Only interactive captures wait.
 - **Title and source.** A main-section or page-text clip takes its title and
   `source` the way an article clip does: Readability's when the parse produced
@@ -727,7 +779,17 @@ no special rule to one.
 - **Stated bounds.** "Main section" depends on the page marking it (`main`,
   `role="main"`, `article`); a page that marks nothing gets its whole visible
   text, menus included, and the confirm step says so. Content that loads on
-  scroll, behind a click, in shadow DOM or in an iframe is not captured. A page
+  scroll, behind a click or in an iframe is not captured, nor is the content of a
+  closed shadow root. An article inside a shadow root is captured as a main
+  section or page text, never by Readability (which parses a clone, and a clone
+  carries no shadow roots); text selected inside a shadow root is not a selection
+  clip; whitespace where a shadow root meets its host's light content is
+  approximated; a shadow root attached during the settle wait to an element
+  already in the page is not watched; text nodes directly in the light DOM of an
+  element with a closed root, beside a joint, can be read though the closed root
+  does not render them (the page's own text, never the closed root's); and a
+  `visibility: visible` descendant of a `visibility: hidden` joint is kept, as
+  `innerText` keeps it. A page
   that never stops changing (a clock, a ticker) costs the full 3 s, once; a thin
   page with a caption track up to 8 s (3 s settle + 5 s track wait). A page that
   is idle while it fetches — no DOM change for 500 ms, or content revealed by

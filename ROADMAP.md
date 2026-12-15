@@ -371,9 +371,10 @@ stitched clip. A single stitched clip was deliberately not built.*
   transcript is cut by the gateway's web-clip cap — see the upstream ask.
 - **Hard pages, the rest** — a page clip already waits for a still-rendering
   page and falls back to the main section, then the visible page text, before a
-  bookmark (see architecture.md, "Hard pages"). Still to do: content that loads
-  on scroll or behind a "load more" click, text inside shadow DOM, and text
-  inside iframes. A connectored page is synced, never scraped harder.
+  bookmark, reading through open shadow roots (see architecture.md, "Hard
+  pages"). Still to do: content that loads on scroll or behind a "load more"
+  click, and text inside iframes. A connectored page is synced, never scraped
+  harder.
 - **Inline figures** — deferred when source metadata shipped: `body` is plain
   `textContent` by contract, so keeping figures means redesigning extraction, with
   its own body-cap and embedding consequences.

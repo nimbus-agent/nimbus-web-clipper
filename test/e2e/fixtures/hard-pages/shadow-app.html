@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- A web-component app with no <main>, the shape of a Home Assistant panel: an <app-frame> whose
+     open root holds a header, a <status-card> with its own open root, and a slot wrapped in a
+     `display: contents` element that places the app's light paragraph. A second light child is
+     assigned to a slot the frame does not have, so the browser never renders it. The light DOM is
+     too short for Readability's 500-character bar and there is no main section, so the clip is the
+     page's visible text: the shadow text and the slotted paragraph, never the unslotted one. (Before
+     shadow roots were read, the clip was the slotted paragraph alone: `innerText` does not see the
+     shadow text.) -->
+  <meta charset="utf-8" />
+  <title>Shadow app fixture</title>
+  <meta name="nimbus-expect" content="page" />
+  <meta name="nimbus-expect-text" content="SHADOW-MARK" />
+  <meta name="nimbus-expect-text" content="SLOTTED-MARK" />
+  <meta name="nimbus-expect-absent" content="UNSLOTTED-MARK" />
+</head>
+<body>
+  <app-frame>
+    <p>SLOTTED-MARK The living-room thermostat is holding 21 degrees.</p>
+    <p slot="drawer">UNSLOTTED-MARK A drawer this frame never renders.</p>
+  </app-frame>
+  <script>
+    customElements.define(
+      "status-card",
+      class extends HTMLElement {
+        constructor() {
+          super();
+          const rooms = ["Kitchen", "Hall", "Office", "Bedroom", "Garage", "Porch"];
+          this.attachShadow({ mode: "open" }).innerHTML = `
+            <h3>SHADOW-MARK Rooms</h3>
+            <ul>${rooms.map((r, i) => `<li>${r}: ${18 + i} degrees, lights off</li>`).join("")}</ul>`;
+        }
+      },
+    );
+    customElements.define(
+      "app-frame",
+      class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: "open" }).innerHTML = `
+            <header><h1>Home overview</h1></header>
+            <section>
+              <div style="display: contents"><slot></slot></div>
+              <status-card></status-card>
+            </section>`;
+        }
+      },
+    );
+  </script>
+</body>
+</html>

@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- A web-component console, built the way ServiceNow's Next Experience or a Lit design system
+     builds one: the page's light DOM is a single <ops-shell>, whose open shadow root holds the nav
+     and the <main>, and the <main> holds an <incident-table> with its own open root. The light DOM
+     carries no text, so the page is not an article and Readability finds nothing; the <main> is
+     found by the composed walk through the shell's root, and its text read through the table's.
+     The clip is the main section, without the nav. -->
+  <meta charset="utf-8" />
+  <title>Shadow console fixture</title>
+  <meta name="nimbus-expect" content="main" />
+  <meta name="nimbus-expect-text" content="MAIN-MARK" />
+  <meta name="nimbus-expect-absent" content="SIDEBAR-MARK" />
+</head>
+<body>
+  <ops-shell></ops-shell>
+  <script>
+    const services = ["checkout", "search", "payments", "ledger", "inbox", "billing", "auth", "gateway"];
+    customElements.define(
+      "incident-table",
+      class extends HTMLElement {
+        constructor() {
+          super();
+          const rows = services
+            .map((s, i) => `<tr><td>INC00${41 + i}</td><td>${s}</td><td>P${(i % 3) + 1}</td><td>investigating</td></tr>`)
+            .join("");
+          this.attachShadow({ mode: "open" }).innerHTML = `
+            <style>td, th { padding: 2px 8px; }</style>
+            <table>
+              <thead><tr><th>Number</th><th>Service</th><th>Priority</th><th>State</th></tr></thead>
+              <tbody>${rows}</tbody>
+            </table>`;
+        }
+      },
+    );
+    customElements.define(
+      "ops-shell",
+      class extends HTMLElement {
+        constructor() {
+          super();
+          const links = Array.from(
+            { length: 30 },
+            (_, i) => `<li><a href="#q${i + 1}">SIDEBAR-MARK Saved queue ${i + 1}</a></li>`,
+          ).join("");
+          this.attachShadow({ mode: "open" }).innerHTML = `
+            <style>:host { display: flex; } nav { width: 240px; } main { flex: 1; }</style>
+            <nav><ul>${links}</ul></nav>
+            <main>
+              <h2>MAIN-MARK Open incidents assigned to Platform</h2>
+              <incident-table></incident-table>
+              <h3>Shift notes</h3>
+              <ul>
+                <li>Checkout latency alert is flapping</li>
+                <li>Search reindex runs at 02:00</li>
+                <li>Payments vendor maintenance on Friday</li>
+              </ul>
+            </main>`;
+        }
+      },
+    );
+  </script>
+</body>
+</html>

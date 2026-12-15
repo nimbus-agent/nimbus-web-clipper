@@ -8,6 +8,19 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+### Added
+
+- **Pages built from web components.** Apps that draw their screens inside
+  shadow DOM — ServiceNow's Next Experience, Salesforce Lightning, Home
+  Assistant, many in-house design systems — used to clip as a bookmark or as
+  their outer frame only, because their content was invisible to the clipper.
+  Now a page clip of such an app saves its main section, or all of its visible
+  text, as it does on any other page that is not an article, and the full-page
+  shape saves the same text in the order you see it. A page still drawing its
+  content when you clip is given its moment to finish there too. Parts another
+  extension or the page has deliberately sealed off (a password manager's
+  inline menu) are never read, and neither is the clipper's own panel.
+
 ## [0.14.0] - 2026-12-15
 
 ### Added

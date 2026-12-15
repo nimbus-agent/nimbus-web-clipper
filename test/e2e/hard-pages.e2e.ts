@@ -6,8 +6,9 @@
  * served by the mock gateway at `/hard/<slug>` from
  * `test/e2e/fixtures/hard-pages/`. Each fixture names its own expected outcome
  * in `<meta name="nimbus-expect">` (article | main | page | bookmark), a marker
- * the saved body must contain (`nimbus-expect-text`) and, optionally, one it
- * must not (`nimbus-expect-absent`). The unit tests stub `innerText` and
+ * the saved body must contain (`nimbus-expect-text`; a fixture may give more than
+ * one, and the body must contain each) and, optionally, one it must not
+ * (`nimbus-expect-absent`). The unit tests stub `innerText` and
  * layout, which jsdom lacks; what only a real Chromium gives is real
  * visibility, real bounding boxes and a real late render to settle on.
  *
@@ -120,6 +121,14 @@ async function meta(page: Page, name: string): Promise<string | null> {
   return (await el.count()) === 0 ? null : el.getAttribute("content");
 }
 
+/** Every `<meta name>` of that name's content, in document order. */
+async function metas(page: Page, name: string): Promise<string[]> {
+  const contents = await page
+    .locator(`meta[name="${name}"]`)
+    .evaluateAll((els) => els.map((el) => el.getAttribute("content")));
+  return contents.filter((c): c is string => c !== null);
+}
+
 /** The visible text of the page's body, whitespace collapsed — what the capture measures. */
 function bodyText(page: Page): Promise<string> {
   return page.evaluate(() =>
@@ -142,7 +151,8 @@ for (const slug of HARD_PAGES) {
       await page.goto(url);
       await page.bringToFront();
       const expected = await meta(page, "nimbus-expect");
-      const text = await meta(page, "nimbus-expect-text");
+      const texts = await metas(page, "nimbus-expect-text");
+      const text = texts[0] ?? null;
       const absent = await meta(page, "nimbus-expect-absent");
       if (!isOutcome(expected) || text === null) {
         throw new Error(`fixture ${slug} names no outcome or no marker`);
@@ -202,7 +212,9 @@ for (const slug of HARD_PAGES) {
       if (expected === "bookmark") {
         expect(body).toBe(text);
       } else {
-        expect(body).toContain(text);
+        for (const marker of texts) {
+          expect(body).toContain(marker);
+        }
       }
       if (absent !== null) {
         expect(body).not.toContain(absent);

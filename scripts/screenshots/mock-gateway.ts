@@ -173,6 +173,9 @@ export const HARD_PAGES: readonly string[] = [
   "thin-main",
   "empty-shell",
   "hidden-main",
+  "shadow-console",
+  "shadow-app",
+  "closed-shadow",
 ];
 const HARD_PAGES_DIR = fileURLToPath(
   new URL("../../test/e2e/fixtures/hard-pages/", import.meta.url),
