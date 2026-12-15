@@ -698,7 +698,7 @@ no special rule to one.
   the extension's own hosts has none either. Below a **joint** (next) the text is
   assembled instead.
 - **Shadow DOM.** Apps built from web components (ServiceNow's Next Experience,
-  Salesforce Lightning, Home Assistant, Lit / Stencil / Shoelace design systems)
+  Salesforce Lightning on native shadow DOM, Home Assistant, Lit / Stencil / Shoelace design systems)
   render almost everything inside shadow roots, and `innerText` and
   `querySelectorAll` do not see into a shadow root. The main-section and
   page-text fallbacks, the full shape and the still-rendering test read the page
@@ -725,7 +725,7 @@ no special rule to one.
     explicit stack: a container — a joint, or any `display: contents` element —
     contributes its composed children. A slot or a `display: contents` element
     has no box and `checkVisibility()` is `false` for it while its content
-    renders, so only `display: none` drops it; any other container must be
+    renders (measured 2026-12-15 in Chromium and Firefox), so only `display: none` drops it; any other container must be
     rendered (`checkVisibility`, so a closed `<details>` or a
     `content-visibility: hidden` subtree drops out). Any other HTML element
     contributes its `innerText` when rendered (a `<br>`, a line break); an
