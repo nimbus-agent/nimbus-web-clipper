@@ -79,6 +79,39 @@ async function load(seed?: (h: ChromeHarness) => void): Promise<ChromeHarness> {
   return harness;
 }
 
+// Every REAL timer a test schedules, so afterEach can cancel the ones still
+// pending. vi.resetModules() gives each test a fresh worker module, but the
+// previous one is not torn down: its timers keep running, and they reach
+// `chrome.*` through the global — which by then is the NEXT test's mock. The
+// quick-clip toast's 1.5 s badge restore (feedback.ts) is the one that bit: it
+// fired mid-way through a later rate-limit test and ran the old module's
+// syncQueueState against that test's queue and pause, adding a delayed alarm
+// write the test (rightly) says must not happen. Whether it landed inside that
+// test depended only on how long the tests between took, so it failed under
+// full-suite load and passed alone. Fake timers need no tracking: uninstalling
+// them drops whatever they still hold.
+const realSetTimeout = globalThis.setTimeout;
+const pendingRealTimers = new Set<ReturnType<typeof setTimeout>>();
+
+beforeEach(() => {
+  globalThis.setTimeout = ((
+    handler: (...args: unknown[]) => void,
+    ms?: number,
+    ...args: unknown[]
+  ) => {
+    const id = realSetTimeout(
+      (...a: unknown[]) => {
+        pendingRealTimers.delete(id);
+        handler(...a);
+      },
+      ms,
+      ...args,
+    );
+    pendingRealTimers.add(id);
+    return id;
+  }) as typeof setTimeout;
+});
+
 afterEach(() => {
   harness.restore();
   globalThis.fetch = originalFetch;
@@ -88,6 +121,11 @@ afterEach(() => {
   // exits before reaching that statement) does not leave Date/setTimeout faked
   // for every test that runs after it.
   vi.useRealTimers();
+  for (const id of pendingRealTimers) {
+    clearTimeout(id);
+  }
+  pendingRealTimers.clear();
+  globalThis.setTimeout = realSetTimeout;
 });
 
 describe("message routing — success shapes", () => {
