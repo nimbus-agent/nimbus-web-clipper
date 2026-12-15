@@ -8,6 +8,7 @@ import { buildClipPayload, parseTags } from "../shared/clip.ts";
 import { type ClipResponse, isClipLookupResponse, isQueueResponse } from "../shared/messages.ts";
 import { buildClipPreview } from "../shared/preview.ts";
 import { renderPreview } from "../shared/preview-view.ts";
+import { TRANSCRIPT_SAVED, TRANSCRIPT_UPDATED } from "../shared/transcript-wording.ts";
 import { type CaptureResult, type CaptureShape, isCaptureShape } from "../shared/types.ts";
 import { lookupLine } from "./lookup-view.ts";
 import { renderQueueList } from "./queue-view.ts";
@@ -178,6 +179,7 @@ function showPreview(capture: CaptureResult, tags: string[]): void {
         buildClipPayload(capture, tags, Date.now()),
         capture.canonicalRejected,
         capture.shape,
+        capture.transcript,
       ),
     ),
   );
@@ -217,6 +219,19 @@ async function showLookup(): Promise<void> {
   if (res.state === "clipped") markClipped();
 }
 
+/**
+ * The clip buttons, held off from the click until the capture (a video page can
+ * take several seconds) and — with no preview to decide on — the send settle.
+ */
+function setClipButtonsDisabled(disabled: boolean): void {
+  for (const id of ["clip-page", "clip-selection"]) {
+    const button = document.getElementById(id);
+    if (button instanceof HTMLButtonElement) {
+      button.disabled = disabled;
+    }
+  }
+}
+
 async function send(capture: CaptureResult, tags: string[]): Promise<void> {
   const res = await sendMessage({ kind: "clip", capture, tags });
   if (!isClipResponse(res)) {
@@ -225,12 +240,13 @@ async function send(capture: CaptureResult, tags: string[]): Promise<void> {
   }
   if (res.ok) {
     let savedMessage: string;
+    const transcript = capture.transcript !== undefined;
     if (res.bookmarked) {
       savedMessage = "Saved as a bookmark.";
     } else if (res.status === "updated") {
-      savedMessage = "Updated in Nimbus.";
+      savedMessage = transcript ? TRANSCRIPT_UPDATED : "Updated in Nimbus.";
     } else {
-      savedMessage = "Saved to Nimbus.";
+      savedMessage = transcript ? TRANSCRIPT_SAVED : "Saved to Nimbus.";
     }
     setStatus(savedMessage);
     markClipped();
@@ -251,6 +267,15 @@ async function send(capture: CaptureResult, tags: string[]): Promise<void> {
 }
 
 async function clip(mode: "article" | "selection"): Promise<void> {
+  setClipButtonsDisabled(true);
+  try {
+    await clipOnce(mode);
+  } finally {
+    setClipButtonsDisabled(false);
+  }
+}
+
+async function clipOnce(mode: "article" | "selection"): Promise<void> {
   setStatus("Clipping…");
   const tagsInput = document.getElementById("tags");
   const tags = tagsInput instanceof HTMLInputElement ? parseTags(tagsInput.value) : [];

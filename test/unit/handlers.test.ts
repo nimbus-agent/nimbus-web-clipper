@@ -67,6 +67,20 @@ describe("handleCapture", () => {
     }
   });
 
+  test("a transcript capture's preview says so", async () => {
+    const res = await handleCapture(
+      {
+        captureTab: async () => ({ ok: true, capture: { ...capture, transcript: "youtube" } }),
+        captureShape: async () => "readable",
+        previewEnabled: async () => true,
+        now: () => 1_700_000_000_000,
+      },
+      { kind: "capture", pageUrl: PAGE },
+      7,
+    );
+    expect(res.ok && res.preview?.notices).toEqual(["This is the video's transcript."]);
+  });
+
   test("preview off → preview is null so the panel sends immediately", async () => {
     const res = await handleCapture(
       {

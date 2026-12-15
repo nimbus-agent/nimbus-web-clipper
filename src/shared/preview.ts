@@ -7,10 +7,17 @@ import type { CanonicalRejection } from "./canonical.ts";
 import type { ClipPayload } from "./clip.ts";
 import { joinPassages } from "./passage.ts";
 import {
+  TRANSCRIPT_CAP_NOTICE,
+  TRANSCRIPT_KEPT_CHARS,
+  TRANSCRIPT_MODE,
+  TRANSCRIPT_NOTICE,
+} from "./transcript-wording.ts";
+import {
   type CaptureShape,
   type ClipSource,
   type FetchTarget,
   MAX_FULL_PAGE_CHARS,
+  type TranscriptSource,
 } from "./types.ts";
 
 /** How much body text the preview shows. The FULL body is still what is sent. */
@@ -27,6 +34,13 @@ export interface ClipPreview {
   /** Length of the WHOLE body, not the excerpt — see buildClipPreview. */
   readonly bodyLength: number;
   readonly truncated: boolean;
+  /** Plain sentences shown above the excerpt, one paragraph each. */
+  readonly notices?: readonly string[];
+  /**
+   * Set only for a transcript longer than Nimbus keeps: how many characters of
+   * the (fully sent) body Nimbus keeps.
+   */
+  readonly keepsChars?: number;
 }
 
 export interface FetchPreview {
@@ -67,7 +81,14 @@ const CANONICAL_NOTICE: Record<CanonicalRejection, string> = {
  * `mode: "article"` — so this row is the only place the user sees which one
  * they are about to send.
  */
-function modeValue(mode: ClipPayload["mode"], shape: CaptureShape | undefined): string {
+function modeValue(
+  mode: ClipPayload["mode"],
+  shape: CaptureShape | undefined,
+  transcript: TranscriptSource | undefined,
+): string {
+  if (mode === "article" && transcript !== undefined) {
+    return TRANSCRIPT_MODE;
+  }
   if (mode !== "article" || shape === undefined) {
     return mode;
   }
@@ -83,8 +104,18 @@ const CUT_NOTICE = `The page's text was cut at ${MAX_FULL_PAGE_CHARS.toLocaleStr
  * always longer than the cap; an uncapped body never is — even one that ends in
  * a literal "…".
  */
-function wasCut(body: string, shape: CaptureShape | undefined): boolean {
-  return shape === "full" && body.length > MAX_FULL_PAGE_CHARS && body.endsWith("…");
+function wasCut(
+  body: string,
+  shape: CaptureShape | undefined,
+  transcript: TranscriptSource | undefined,
+): boolean {
+  // A transcript is never "the page's text": its cap is Nimbus's, said in a notice.
+  return (
+    transcript === undefined &&
+    shape === "full" &&
+    body.length > MAX_FULL_PAGE_CHARS &&
+    body.endsWith("…")
+  );
 }
 
 /**
@@ -147,6 +178,7 @@ export function buildClipPreview(
   payload: ClipPayload,
   canonicalRejected?: CanonicalRejection,
   shape?: CaptureShape,
+  transcript?: TranscriptSource,
 ): ClipPreview {
   // Built as ONE literal rather than a sequence of pushes, because every comment
   // below is about POSITION — "directly beneath URL", "after Tags" — and row order
@@ -167,8 +199,8 @@ export function buildClipPreview(
     ...(canonicalRejected !== undefined && payload.canonicalUrl === undefined
       ? [{ label: "Note", value: CANONICAL_NOTICE[canonicalRejected] }]
       : []),
-    { label: "Mode", value: modeValue(payload.mode, shape) },
-    ...(wasCut(payload.body, shape) ? [{ label: "Cut", value: CUT_NOTICE }] : []),
+    { label: "Mode", value: modeValue(payload.mode, shape, transcript) },
+    ...(wasCut(payload.body, shape, transcript) ? [{ label: "Cut", value: CUT_NOTICE }] : []),
     // The word "none", not an empty string: a blank cell reads as a rendering bug,
     // and the same reasoning already governs the shortcuts readout's "Not set".
     { label: "Tags", value: payload.tags.length === 0 ? "none" : payload.tags.join(", ") },
@@ -177,11 +209,16 @@ export function buildClipPreview(
     ...sourceFields(payload.source),
   ];
   const truncated = payload.body.length > EXCERPT_CHARS;
+  const overKept = transcript !== undefined && payload.body.length > TRANSCRIPT_KEPT_CHARS;
   return {
     fields,
     excerpt: truncated ? payload.body.slice(0, EXCERPT_CHARS) : payload.body,
     bodyLength: payload.body.length,
     truncated,
+    ...(transcript !== undefined
+      ? { notices: overKept ? [TRANSCRIPT_NOTICE, TRANSCRIPT_CAP_NOTICE] : [TRANSCRIPT_NOTICE] }
+      : {}),
+    ...(overKept ? { keepsChars: TRANSCRIPT_KEPT_CHARS } : {}),
   };
 }
 

@@ -108,6 +108,7 @@ export async function handleCapture(
     buildClipPayload(out.capture, [], deps.now()),
     out.capture.canonicalRejected,
     shape,
+    out.capture.transcript,
   );
   return { kind: "capture", ok: true, capture: out.capture, preview };
 }

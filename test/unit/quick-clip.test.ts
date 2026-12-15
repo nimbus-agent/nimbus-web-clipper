@@ -123,6 +123,31 @@ describe("quickClip", () => {
     expect(feedback).toHaveBeenCalledWith(1, { variant: "success", text: "Saved to Nimbus." });
   });
 
+  test("a transcript capture gets the transcript lines, never (full page)", async () => {
+    const { d, feedback } = deps({
+      captureShape: vi.fn(async () => "full" as const),
+      runCapture: vi.fn(async () => ({ ...CAPTURE, transcript: "youtube" as const })),
+    });
+    await quickClip(d, "article");
+    expect(feedback).toHaveBeenCalledWith(1, {
+      variant: "success",
+      text: "Saved the video's transcript to Nimbus.",
+    });
+  });
+
+  test("toToastState: transcript wording for created and updated, bookmark unchanged", () => {
+    const created: ClipResponse = { kind: "clip", ok: true, status: "created", bookmarked: false };
+    expect(toToastState(created, "full", "track").text).toBe(
+      "Saved the video's transcript to Nimbus.",
+    );
+    expect(toToastState({ ...created, status: "updated" }, "full", "track").text).toBe(
+      "Updated the video's transcript in Nimbus.",
+    );
+    expect(toToastState({ ...created, bookmarked: true }, "full", "track").text).toBe(
+      "Saved as a bookmark.",
+    );
+  });
+
   // Review focus: a hotkey user whose remembered default is full page.
   test("a page clip with the stored default full captures full and the toast says so", async () => {
     const { d, feedback } = deps({ captureShape: vi.fn(async () => "full" as const) });

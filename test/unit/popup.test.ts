@@ -1177,3 +1177,50 @@ describe("tag suggestion chips", () => {
     expect(document.getElementById("tag-suggestions")).toBeNull();
   });
 });
+
+describe("transcript clips and the clip buttons", () => {
+  const TRANSCRIPT_CAPTURE: CaptureResult = { ...ARTICLE_CAPTURE, transcript: "youtube" };
+  const disabled = (id: string) => (document.getElementById(id) as HTMLButtonElement).disabled;
+
+  test("the preview and the result line say it is the transcript", async () => {
+    harness.executeScript
+      .mockResolvedValueOnce([{ result: undefined }])
+      .mockResolvedValueOnce([{ result: TRANSCRIPT_CAPTURE }]);
+    harness.sendMessage.mockResolvedValueOnce({
+      kind: "clip",
+      ok: true,
+      status: "updated",
+      bookmarked: false,
+    });
+    click("clip-page");
+    await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
+    expect(previewSection().textContent).toContain("This is the video's transcript.");
+    expect(previewSection().textContent).toContain("article (transcript)");
+    click("preview-confirm");
+    await vi.waitFor(() => expect(statusText()).toBe("Updated the video's transcript in Nimbus."));
+  });
+
+  test("both buttons are disabled during a pending capture and back after", async () => {
+    let release: (v: unknown) => void = () => undefined;
+    harness.executeScript
+      .mockResolvedValueOnce([{ result: undefined }])
+      .mockReturnValueOnce(new Promise((r) => (release = r)));
+    click("clip-page");
+    await vi.waitFor(() => expect(disabled("clip-page")).toBe(true));
+    expect(disabled("clip-selection")).toBe(true);
+    release([{ result: ARTICLE_CAPTURE }]);
+    await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
+    expect(disabled("clip-page")).toBe(false);
+    expect(disabled("clip-selection")).toBe(false);
+  });
+
+  test("a rejected capture re-enables the buttons", async () => {
+    harness.executeScript.mockRejectedValue(new Error("boom"));
+    click("clip-page");
+    await vi.waitFor(() =>
+      expect(statusText()).toBe("Nimbus can't clip browser system or store pages."),
+    );
+    expect(disabled("clip-page")).toBe(false);
+    expect(disabled("clip-selection")).toBe(false);
+  });
+});

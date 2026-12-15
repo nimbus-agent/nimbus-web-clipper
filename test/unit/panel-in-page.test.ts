@@ -1661,6 +1661,26 @@ describe("panel-in-page capture state machine", () => {
     expect(panel.querySelector(".nimbus-related__capture")).toBeNull();
   });
 
+  it("a transcript save says so instead of 'Saved a copy'", async () => {
+    const sent: string[] = [];
+    const panel = await mountPanelWithScript(sent, {
+      resolve: [UNRECOGNISED_RESOLVE, UNRECOGNISED_RESOLVE],
+      capture: [
+        {
+          kind: "capture",
+          ok: true,
+          capture: { ...CAPTURE, transcript: "youtube" },
+          preview: null,
+        },
+      ],
+      clip: [{ kind: "clip", ok: true, status: "created", bookmarked: false }],
+    });
+    clickCapture(panel);
+    await flush();
+    expect(headerText()).toContain("Saved the video's transcript for “Runbook” to Nimbus.");
+    expect(headerText()).not.toContain("Saved a copy");
+  });
+
   // A summon the roster refused is not a pending request: when a later reload of the
   // same view (here, the re-resolve after a save) learns the gateway serves huddle,
   // the lane must not appear unasked.

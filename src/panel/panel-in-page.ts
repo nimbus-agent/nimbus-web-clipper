@@ -25,6 +25,7 @@ import {
 } from "../shared/panel-host.ts";
 import type { ClipPreview } from "../shared/preview.ts";
 import { sameItem, surfaceLine } from "../shared/recognise/index.ts";
+import { transcriptSavedInPanel } from "../shared/transcript-wording.ts";
 import {
   AGENT_LANES,
   type AgentLane,
@@ -1947,7 +1948,10 @@ function createPanel(
     captureState = {
       kind: "error",
       surface,
-      message: `Saved a copy of “${capture.title}” to Nimbus.`,
+      message:
+        capture.transcript === undefined
+          ? `Saved a copy of “${capture.title}” to Nimbus.`
+          : transcriptSavedInPanel(capture.title),
     };
     pendingCapture = null;
     capturePreview = null;

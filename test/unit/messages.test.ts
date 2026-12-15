@@ -114,6 +114,26 @@ describe("isCaptureResponse", () => {
     expect(isCaptureResponse({ kind: "capture", ok: false, reason: "url-changed" })).toBe(true);
   });
 
+  test("isCaptureResponse validates a preview's notices and keepsChars", () => {
+    const capture = {
+      url: "https://x.test/a",
+      title: "T",
+      mode: "article",
+      body: "b",
+      readableFound: true,
+    };
+    const base = { fields: [], excerpt: "b", bodyLength: 1, truncated: false };
+    const ok = (preview: unknown) =>
+      isCaptureResponse({ kind: "capture", ok: true, capture, preview });
+    expect(ok({ ...base, notices: ["a", "b"], keepsChars: 16384 })).toBe(true);
+    expect(ok({ ...base, notices: [] })).toBe(true);
+    expect(ok({ ...base, notices: ["a", 1] })).toBe(false);
+    expect(ok({ ...base, notices: "a" })).toBe(false);
+    expect(ok({ ...base, keepsChars: 0 })).toBe(false);
+    expect(ok({ ...base, keepsChars: 1.5 })).toBe(false);
+    expect(ok({ ...base, keepsChars: "16384" })).toBe(false);
+  });
+
   test("isCaptureResponse rejects a success arm with no capture", () => {
     expect(isCaptureResponse({ kind: "capture", ok: true, preview: null })).toBe(false);
   });

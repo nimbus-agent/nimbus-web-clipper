@@ -1,5 +1,6 @@
 import type { ClipRequest, ClipResponse } from "../shared/messages.ts";
-import type { CaptureResult, CaptureShape, ToastState } from "../shared/types.ts";
+import { TRANSCRIPT_SAVED, TRANSCRIPT_UPDATED } from "../shared/transcript-wording.ts";
+import type { CaptureResult, CaptureShape, ToastState, TranscriptSource } from "../shared/types.ts";
 import { isRestrictedUrl } from "./capture-tab.ts";
 
 const RATE_LIMITED_TEXT = "Nimbus is busy — queued, will retry shortly.";
@@ -26,10 +27,20 @@ const ERROR_TEXT: Record<string, string> = {
  * shape is a remembered default the hotkey user cannot see — and every other
  * outcome reads the same whatever the shape.
  */
-export function toToastState(res: ClipResponse, shape?: CaptureShape): ToastState {
+export function toToastState(
+  res: ClipResponse,
+  shape?: CaptureShape,
+  transcript?: TranscriptSource,
+): ToastState {
   if (res.ok) {
     if (res.bookmarked === true) {
       return { variant: "success", text: "Saved as a bookmark." };
+    }
+    if (transcript !== undefined) {
+      return {
+        variant: "success",
+        text: res.status === "updated" ? TRANSCRIPT_UPDATED : TRANSCRIPT_SAVED,
+      };
     }
     const suffix = shape === "full" ? " (full page)" : "";
     return {
@@ -129,5 +140,5 @@ export async function quickClip(
   } catch {
     res = { kind: "clip", ok: false, reason: "server_error" };
   }
-  await deps.showFeedback(tabId, toToastState(res, shape));
+  await deps.showFeedback(tabId, toToastState(res, shape, capture.transcript));
 }

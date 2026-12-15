@@ -440,3 +440,48 @@ describe("buildClipPreview — the source metadata rows", () => {
     expect(labels.indexOf("Note")).toBe(labels.indexOf("URL") + 1);
   });
 });
+
+describe("buildClipPreview — a video transcript", () => {
+  const long = (n: number) => "w".repeat(n);
+  const modeOf = (p: ReturnType<typeof buildClipPreview>) =>
+    p.fields.find((f) => f.label === "Mode")?.value;
+
+  it("says it is the transcript and names the mode", () => {
+    const p = buildClipPreview(payload, undefined, "readable", "youtube");
+    expect(p.notices).toEqual(["This is the video's transcript."]);
+    expect(modeOf(p)).toBe("article (transcript)");
+    expect(p.keepsChars).toBeUndefined();
+  });
+
+  it("adds the cap notice and keepsChars only over 16,384 characters", () => {
+    const at = buildClipPreview({ ...payload, body: long(16_384) }, undefined, "readable", "track");
+    expect(at.notices).toEqual(["This is the video's transcript."]);
+    expect(at.keepsChars).toBeUndefined();
+    const over = buildClipPreview(
+      { ...payload, body: long(16_385) },
+      undefined,
+      "readable",
+      "track",
+    );
+    expect(over.notices).toEqual([
+      "This is the video's transcript.",
+      "Nimbus keeps the first 16,384 characters (about the first 20 minutes).",
+    ]);
+    expect(over.keepsChars).toBe(16_384);
+  });
+
+  it("never shows a Cut row, even for a capped body under shape full", () => {
+    const body = `${long(MAX_FULL_PAGE_CHARS + 1)}…`;
+    const p = buildClipPreview({ ...payload, body }, undefined, "full", "youtube");
+    expect(p.fields.some((f) => f.label === "Cut")).toBe(false);
+    expect(modeOf(p)).toBe("article (transcript)");
+  });
+
+  it("leaves a non-transcript preview exactly as before", () => {
+    const p = buildClipPreview({ ...payload, body: long(20_000) }, undefined, "readable");
+    expect(p.notices).toBeUndefined();
+    expect(p.keepsChars).toBeUndefined();
+    expect("notices" in p).toBe(false);
+    expect("keepsChars" in p).toBe(false);
+  });
+});

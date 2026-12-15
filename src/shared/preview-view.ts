@@ -78,6 +78,12 @@ export function renderPreview(doc: Document, preview: AnyPreview): DocumentFragm
     // would imply content the request does not carry.
     return frag;
   }
+  for (const notice of preview.notices ?? []) {
+    const p = doc.createElement("p");
+    p.className = "preview__note";
+    p.textContent = notice;
+    frag.append(p);
+  }
   const body = doc.createElement("div");
   body.className = "preview__body";
   body.textContent = preview.excerpt;
@@ -87,7 +93,11 @@ export function renderPreview(doc: Document, preview: AnyPreview): DocumentFragm
     note.className = "preview__note";
     // Names the FULL length: the user is agreeing to send all of it, not the
     // part shown.
-    note.textContent = `Showing the first ${preview.excerpt.length} characters of ${preview.bodyLength}. All of it is sent.`;
+    const sent =
+      preview.keepsChars === undefined
+        ? "All of it is sent."
+        : `All of it is sent; Nimbus keeps the first ${preview.keepsChars.toLocaleString("en-US")}.`;
+    note.textContent = `Showing the first ${preview.excerpt.length} characters of ${preview.bodyLength}. ${sent}`;
     frag.append(note);
   }
   return frag;

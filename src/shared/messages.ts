@@ -779,7 +779,13 @@ function isClipPreview(v: unknown): v is ClipPreview {
     v["fields"].every(isPreviewField) &&
     typeof v["excerpt"] === "string" &&
     typeof v["bodyLength"] === "number" &&
-    typeof v["truncated"] === "boolean"
+    typeof v["truncated"] === "boolean" &&
+    (v["notices"] === undefined ||
+      (Array.isArray(v["notices"]) && v["notices"].every((n) => typeof n === "string"))) &&
+    (v["keepsChars"] === undefined ||
+      (typeof v["keepsChars"] === "number" &&
+        Number.isInteger(v["keepsChars"]) &&
+        v["keepsChars"] > 0))
   );
 }
 

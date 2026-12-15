@@ -159,3 +159,37 @@ describe("renderPreview — index notice", () => {
     expect(without.textContent).not.toContain("up to 8 items");
   });
 });
+
+describe("renderPreview — transcript notices", () => {
+  test("renders each notice as a paragraph above the excerpt, as text", () => {
+    const frag = renderPreview(document, {
+      ...clip,
+      notices: ["This is the video's transcript.", "<b>x</b>"],
+    });
+    const children = Array.from(frag.children);
+    const notes = children.filter((c) => c.tagName === "P");
+    expect(notes.map((n) => n.textContent)).toEqual([
+      "This is the video's transcript.",
+      "<b>x</b>",
+    ]);
+    expect(frag.querySelector("b")).toBeNull();
+    const body = children.findIndex((c) => c.classList.contains("preview__body"));
+    expect(children.indexOf(notes[1] as Element)).toBeLessThan(body);
+  });
+
+  test("keepsChars changes the excerpt line; absent keeps the old one", () => {
+    const long = { ...clip, excerpt: "x".repeat(300), bodyLength: 20000, truncated: true };
+    const plain = renderPreview(document, long).querySelector("p")?.textContent;
+    expect(plain).toBe("Showing the first 300 characters of 20000. All of it is sent.");
+    const kept = renderPreview(document, { ...long, keepsChars: 16_384 }).querySelector(
+      "p",
+    )?.textContent;
+    expect(kept).toBe(
+      "Showing the first 300 characters of 20000. All of it is sent; Nimbus keeps the first 16,384.",
+    );
+  });
+
+  test("no notices renders no extra paragraph", () => {
+    expect(renderPreview(document, clip).querySelector("p")).toBeNull();
+  });
+});
