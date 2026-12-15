@@ -81,6 +81,22 @@ describe("handleCapture", () => {
     expect(res.ok && res.preview?.notices).toEqual(["This is the video's transcript."]);
   });
 
+  test("a fallback capture's preview says which part was saved", async () => {
+    const res = await handleCapture(
+      {
+        captureTab: async () => ({ ok: true, capture: { ...capture, fallback: "page" } }),
+        captureShape: async () => "readable",
+        previewEnabled: async () => true,
+        now: () => 1_700_000_000_000,
+      },
+      { kind: "capture", pageUrl: PAGE },
+      7,
+    );
+    expect(res.ok && res.preview?.notices).toEqual([
+      "No article found on this page. This is all of the page's visible text, menus included.",
+    ]);
+  });
+
   test("preview off → preview is null so the panel sends immediately", async () => {
     const res = await handleCapture(
       {

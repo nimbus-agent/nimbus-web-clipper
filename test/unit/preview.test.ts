@@ -485,3 +485,40 @@ describe("buildClipPreview — a video transcript", () => {
     expect("keepsChars" in p).toBe(false);
   });
 });
+
+describe("buildClipPreview — a hard page's fallback", () => {
+  const modeOf = (p: ReturnType<typeof buildClipPreview>) =>
+    p.fields.find((f) => f.label === "Mode")?.value;
+
+  it("says which part of the page was saved, for main", () => {
+    const p = buildClipPreview(payload, undefined, "readable", undefined, "main");
+    expect(p.notices).toEqual(["No article found on this page. This is the page's main section."]);
+    expect(modeOf(p)).toBe("article (main section)");
+  });
+
+  it("says which part of the page was saved, for page", () => {
+    const p = buildClipPreview(payload, undefined, "readable", undefined, "page");
+    expect(p.notices).toEqual([
+      "No article found on this page. This is all of the page's visible text, menus included.",
+    ]);
+    expect(modeOf(p)).toBe("article (whole page)");
+  });
+
+  it("shows a Cut row for a capped fallback clip even under shape readable", () => {
+    const body = `${"x".repeat(MAX_FULL_PAGE_CHARS)}…`;
+    const p = buildClipPreview({ ...payload, body }, undefined, "readable", undefined, "page");
+    expect(p.fields.some((f) => f.label === "Cut")).toBe(true);
+  });
+
+  it("transcript wording wins when both are given", () => {
+    const p = buildClipPreview(payload, undefined, "readable", "youtube", "main");
+    expect(p.notices).toEqual(["This is the video's transcript."]);
+    expect(modeOf(p)).toBe("article (transcript)");
+  });
+
+  it("adds nothing without a fallback", () => {
+    const p = buildClipPreview(payload, undefined, "readable");
+    expect("notices" in p).toBe(false);
+    expect(modeOf(p)).toBe("article (readable)");
+  });
+});

@@ -5,6 +5,7 @@
 import { sendMessage } from "../browser/runtime.ts";
 import { pageQuestions } from "../shared/brief.ts";
 import { declaredCanonicalHref, resolveCanonical } from "../shared/canonical.ts";
+import { fallbackSavedInPanel } from "../shared/fallback-wording.ts";
 import {
   type ClipResponse,
   type ExtensionRequest,
@@ -454,6 +455,17 @@ function fetchOutcomeHeader(res: unknown, surface: string, product: Product): He
  * outcome is not a failure (the clip was not dropped), so the two readings of
  * "queued" deserve to be named where they are decided.
  */
+/** The Save line: a transcript or a fallback names what was saved; else "a copy". */
+function savedInPanel(capture: CaptureResult): string {
+  if (capture.transcript !== undefined) {
+    return transcriptSavedInPanel(capture.title);
+  }
+  if (capture.fallback !== undefined) {
+    return fallbackSavedInPanel(capture.fallback, capture.title);
+  }
+  return `Saved a copy of “${capture.title}” to Nimbus.`;
+}
+
 function queuedClipMessage(reason: string): string {
   return reason === "rate_limited"
     ? "Nimbus is busy — queued, will retry shortly."
@@ -1948,10 +1960,7 @@ function createPanel(
     captureState = {
       kind: "error",
       surface,
-      message:
-        capture.transcript === undefined
-          ? `Saved a copy of “${capture.title}” to Nimbus.`
-          : transcriptSavedInPanel(capture.title),
+      message: savedInPanel(capture),
     };
     pendingCapture = null;
     capturePreview = null;

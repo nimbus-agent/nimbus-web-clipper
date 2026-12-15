@@ -1200,6 +1200,42 @@ describe("transcript clips and the clip buttons", () => {
     await vi.waitFor(() => expect(statusText()).toBe("Updated the video's transcript in Nimbus."));
   });
 
+  test("a fallback clip's preview and result line say which part was saved", async () => {
+    harness.executeScript
+      .mockResolvedValueOnce([{ result: undefined }])
+      .mockResolvedValueOnce([{ result: { ...ARTICLE_CAPTURE, fallback: "main" } }]);
+    harness.sendMessage.mockResolvedValueOnce({
+      kind: "clip",
+      ok: true,
+      status: "created",
+      bookmarked: false,
+    });
+    click("clip-page");
+    await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
+    expect(previewSection().textContent).toContain(
+      "No article found on this page. This is the page's main section.",
+    );
+    expect(previewSection().textContent).toContain("article (main section)");
+    click("preview-confirm");
+    await vi.waitFor(() => expect(statusText()).toBe("Saved the page's main section to Nimbus."));
+  });
+
+  test("a whole-page fallback update says the page's text", async () => {
+    harness.executeScript
+      .mockResolvedValueOnce([{ result: undefined }])
+      .mockResolvedValueOnce([{ result: { ...ARTICLE_CAPTURE, fallback: "page" } }]);
+    harness.sendMessage.mockResolvedValueOnce({
+      kind: "clip",
+      ok: true,
+      status: "updated",
+      bookmarked: false,
+    });
+    click("clip-page");
+    await vi.waitFor(() => expect(previewSection().hidden).toBe(false));
+    click("preview-confirm");
+    await vi.waitFor(() => expect(statusText()).toBe("Updated the page's text in Nimbus."));
+  });
+
   test("both buttons are disabled during a pending capture and back after", async () => {
     let release: (v: unknown) => void = () => undefined;
     harness.executeScript

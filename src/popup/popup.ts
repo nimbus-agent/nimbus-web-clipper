@@ -5,6 +5,7 @@ import { sendMessage } from "../browser/runtime.ts";
 import { injectPanel, runCapture } from "../browser/scripting.ts";
 import { activeTab, openExtensionPage } from "../browser/tabs.ts";
 import { buildClipPayload, parseTags } from "../shared/clip.ts";
+import { FALLBACK_SAVED, FALLBACK_UPDATED } from "../shared/fallback-wording.ts";
 import { type ClipResponse, isClipLookupResponse, isQueueResponse } from "../shared/messages.ts";
 import { buildClipPreview } from "../shared/preview.ts";
 import { renderPreview } from "../shared/preview-view.ts";
@@ -180,6 +181,7 @@ function showPreview(capture: CaptureResult, tags: string[]): void {
         capture.canonicalRejected,
         capture.shape,
         capture.transcript,
+        capture.fallback,
       ),
     ),
   );
@@ -241,12 +243,16 @@ async function send(capture: CaptureResult, tags: string[]): Promise<void> {
   if (res.ok) {
     let savedMessage: string;
     const transcript = capture.transcript !== undefined;
+    const fallback = capture.fallback;
+    const updated = res.status === "updated";
     if (res.bookmarked) {
       savedMessage = "Saved as a bookmark.";
-    } else if (res.status === "updated") {
-      savedMessage = transcript ? TRANSCRIPT_UPDATED : "Updated in Nimbus.";
+    } else if (transcript) {
+      savedMessage = updated ? TRANSCRIPT_UPDATED : TRANSCRIPT_SAVED;
+    } else if (fallback !== undefined) {
+      savedMessage = updated ? FALLBACK_UPDATED[fallback] : FALLBACK_SAVED[fallback];
     } else {
-      savedMessage = transcript ? TRANSCRIPT_SAVED : "Saved to Nimbus.";
+      savedMessage = updated ? "Updated in Nimbus." : "Saved to Nimbus.";
     }
     setStatus(savedMessage);
     markClipped();

@@ -1,6 +1,13 @@
+import { FALLBACK_SAVED, FALLBACK_UPDATED } from "../shared/fallback-wording.ts";
 import type { ClipRequest, ClipResponse } from "../shared/messages.ts";
 import { TRANSCRIPT_SAVED, TRANSCRIPT_UPDATED } from "../shared/transcript-wording.ts";
-import type { CaptureResult, CaptureShape, ToastState, TranscriptSource } from "../shared/types.ts";
+import type {
+  CaptureFallback,
+  CaptureResult,
+  CaptureShape,
+  ToastState,
+  TranscriptSource,
+} from "../shared/types.ts";
 import { isRestrictedUrl } from "./capture-tab.ts";
 
 const RATE_LIMITED_TEXT = "Nimbus is busy — queued, will retry shortly.";
@@ -31,6 +38,7 @@ export function toToastState(
   res: ClipResponse,
   shape?: CaptureShape,
   transcript?: TranscriptSource,
+  fallback?: CaptureFallback,
 ): ToastState {
   if (res.ok) {
     if (res.bookmarked === true) {
@@ -40,6 +48,12 @@ export function toToastState(
       return {
         variant: "success",
         text: res.status === "updated" ? TRANSCRIPT_UPDATED : TRANSCRIPT_SAVED,
+      };
+    }
+    if (fallback !== undefined) {
+      return {
+        variant: "success",
+        text: res.status === "updated" ? FALLBACK_UPDATED[fallback] : FALLBACK_SAVED[fallback],
       };
     }
     const suffix = shape === "full" ? " (full page)" : "";
@@ -140,5 +154,5 @@ export async function quickClip(
   } catch {
     res = { kind: "clip", ok: false, reason: "server_error" };
   }
-  await deps.showFeedback(tabId, toToastState(res, shape, capture.transcript));
+  await deps.showFeedback(tabId, toToastState(res, shape, capture.transcript, capture.fallback));
 }

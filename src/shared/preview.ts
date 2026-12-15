@@ -5,6 +5,7 @@
 // about to send, not from a second description of it.
 import type { CanonicalRejection } from "./canonical.ts";
 import type { ClipPayload } from "./clip.ts";
+import { FALLBACK_MODE, FALLBACK_NOTICE } from "./fallback-wording.ts";
 import { joinPassages } from "./passage.ts";
 import {
   TRANSCRIPT_CAP_NOTICE,
@@ -13,6 +14,7 @@ import {
   TRANSCRIPT_NOTICE,
 } from "./transcript-wording.ts";
 import {
+  type CaptureFallback,
   type CaptureShape,
   type ClipSource,
   type FetchTarget,
@@ -85,9 +87,13 @@ function modeValue(
   mode: ClipPayload["mode"],
   shape: CaptureShape | undefined,
   transcript: TranscriptSource | undefined,
+  fallback: CaptureFallback | undefined,
 ): string {
   if (mode === "article" && transcript !== undefined) {
     return TRANSCRIPT_MODE;
+  }
+  if (mode === "article" && fallback !== undefined) {
+    return FALLBACK_MODE[fallback];
   }
   if (mode !== "article" || shape === undefined) {
     return mode;
@@ -108,11 +114,12 @@ function wasCut(
   body: string,
   shape: CaptureShape | undefined,
   transcript: TranscriptSource | undefined,
+  fallback: CaptureFallback | undefined,
 ): boolean {
   // A transcript is never "the page's text": its cap is Nimbus's, said in a notice.
   return (
     transcript === undefined &&
-    shape === "full" &&
+    (shape === "full" || fallback !== undefined) &&
     body.length > MAX_FULL_PAGE_CHARS &&
     body.endsWith("…")
   );
@@ -179,6 +186,7 @@ export function buildClipPreview(
   canonicalRejected?: CanonicalRejection,
   shape?: CaptureShape,
   transcript?: TranscriptSource,
+  fallback?: CaptureFallback,
 ): ClipPreview {
   // Built as ONE literal rather than a sequence of pushes, because every comment
   // below is about POSITION — "directly beneath URL", "after Tags" — and row order
@@ -199,8 +207,10 @@ export function buildClipPreview(
     ...(canonicalRejected !== undefined && payload.canonicalUrl === undefined
       ? [{ label: "Note", value: CANONICAL_NOTICE[canonicalRejected] }]
       : []),
-    { label: "Mode", value: modeValue(payload.mode, shape, transcript) },
-    ...(wasCut(payload.body, shape, transcript) ? [{ label: "Cut", value: CUT_NOTICE }] : []),
+    { label: "Mode", value: modeValue(payload.mode, shape, transcript, fallback) },
+    ...(wasCut(payload.body, shape, transcript, fallback)
+      ? [{ label: "Cut", value: CUT_NOTICE }]
+      : []),
     // The word "none", not an empty string: a blank cell reads as a rendering bug,
     // and the same reasoning already governs the shortcuts readout's "Not set".
     { label: "Tags", value: payload.tags.length === 0 ? "none" : payload.tags.join(", ") },
@@ -217,7 +227,9 @@ export function buildClipPreview(
     truncated,
     ...(transcript !== undefined
       ? { notices: overKept ? [TRANSCRIPT_NOTICE, TRANSCRIPT_CAP_NOTICE] : [TRANSCRIPT_NOTICE] }
-      : {}),
+      : fallback !== undefined
+        ? { notices: [FALLBACK_NOTICE[fallback]] }
+        : {}),
     ...(overKept ? { keepsChars: TRANSCRIPT_KEPT_CHARS } : {}),
   };
 }

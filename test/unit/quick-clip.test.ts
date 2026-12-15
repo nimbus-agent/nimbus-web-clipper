@@ -135,6 +135,40 @@ describe("quickClip", () => {
     });
   });
 
+  test("a fallback capture gets the fallback lines, never (full page)", async () => {
+    const { d, feedback } = deps({
+      captureShape: vi.fn(async () => "full" as const),
+      runCapture: vi.fn(async () => ({ ...CAPTURE, fallback: "main" as const })),
+    });
+    await quickClip(d, "article");
+    expect(feedback).toHaveBeenCalledWith(1, {
+      variant: "success",
+      text: "Saved the page's main section to Nimbus.",
+    });
+  });
+
+  test("toToastState: fallback wording for created and updated, bookmark unchanged", () => {
+    const created: ClipResponse = { kind: "clip", ok: true, status: "created", bookmarked: false };
+    expect(toToastState(created, "full", undefined, "main").text).toBe(
+      "Saved the page's main section to Nimbus.",
+    );
+    expect(toToastState({ ...created, status: "updated" }, "full", undefined, "main").text).toBe(
+      "Updated the page's main section in Nimbus.",
+    );
+    expect(toToastState(created, "readable", undefined, "page").text).toBe(
+      "Saved the page's text to Nimbus.",
+    );
+    expect(toToastState({ ...created, status: "updated" }, "full", undefined, "page").text).toBe(
+      "Updated the page's text in Nimbus.",
+    );
+    expect(toToastState({ ...created, bookmarked: true }, "full", undefined, "main").text).toBe(
+      "Saved as a bookmark.",
+    );
+    expect(toToastState(created, "full", "track", "main").text).toBe(
+      "Saved the video's transcript to Nimbus.",
+    );
+  });
+
   test("toToastState: transcript wording for created and updated, bookmark unchanged", () => {
     const created: ClipResponse = { kind: "clip", ok: true, status: "created", bookmarked: false };
     expect(toToastState(created, "full", "track").text).toBe(

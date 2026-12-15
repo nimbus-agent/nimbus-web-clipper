@@ -109,6 +109,7 @@ export async function handleCapture(
     out.capture.canonicalRejected,
     shape,
     out.capture.transcript,
+    out.capture.fallback,
   );
   return { kind: "capture", ok: true, capture: out.capture, preview };
 }

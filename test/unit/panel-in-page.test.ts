@@ -1681,6 +1681,25 @@ describe("panel-in-page capture state machine", () => {
     expect(headerText()).not.toContain("Saved a copy");
   });
 
+  it.each([
+    ["main", "Saved the main section of “Runbook” to Nimbus."],
+    ["page", "Saved the text of “Runbook” to Nimbus."],
+  ] as const)(
+    "a %s fallback save names the part instead of 'Saved a copy'",
+    async (fallback, line) => {
+      const sent: string[] = [];
+      const panel = await mountPanelWithScript(sent, {
+        resolve: [UNRECOGNISED_RESOLVE, UNRECOGNISED_RESOLVE],
+        capture: [{ kind: "capture", ok: true, capture: { ...CAPTURE, fallback }, preview: null }],
+        clip: [{ kind: "clip", ok: true, status: "created", bookmarked: false }],
+      });
+      clickCapture(panel);
+      await flush();
+      expect(headerText()).toContain(line);
+      expect(headerText()).not.toContain("Saved a copy");
+    },
+  );
+
   // A summon the roster refused is not a pending request: when a later reload of the
   // same view (here, the re-resolve after a save) learns the gateway serves huddle,
   // the lane must not appear unasked.
