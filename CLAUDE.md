@@ -169,7 +169,8 @@ monorepo's git history.)
   bookmark, only for a page with no text), `full-page.ts` (visible text, the
   thin measure, the full-page normaliser and 200,000-character cap),
   `main-section.ts` (the page's marked main section), `settle.ts` (the wait for
-  a still-rendering page, only when the first read is thin) and `page-meta.ts`
+  a still-rendering page, only when the first read finds nothing or a page that
+  is not an article still has a thin `<main>`) and `page-meta.ts`
   (the page's own author/date/site metadata), the video transcript readers —
   `youtube-transcript.ts` (YouTube's own transcript panel, its selectors in one
   dated table), `html5-track.ts` (a page-declared `<track>`, switched to

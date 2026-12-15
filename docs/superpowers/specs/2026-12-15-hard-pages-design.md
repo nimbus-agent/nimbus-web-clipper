@@ -63,7 +63,11 @@ page a connector covers.
   (`normaliseFullPageText`). It lives in `full-page.ts` as `readVisibleText(el: HTMLElement,
   doc: Document): string`, and `readFullPageText(doc)` becomes `readVisibleText(doc.body, doc)`
   (with today's `null` body → `""`).
-- **Main section** (`mainSection(doc): HTMLElement | null`, in a new
+- **Readerable:** `isProbablyReaderable(document, { visibilityChecker })` from
+  `@mozilla/readability` (the heuristic Firefox uses to offer Reader View), its visibility checker
+  being "rendered" above. **Readability's failure bar** is **500** characters (its default
+  `charThreshold`): a parse with less text is the longest of its failed attempts.
+- **Main section** (`mainSection(doc): { element, text } | null`, in a new
   `src/capture/main-section.ts`): tier 1 is the `HTMLElement`s matching `main, [role="main"]`;
   tier 2 the `article` elements. In each tier keep the candidates that are rendered, have a
   non-zero bounding box, and whose visible text is not thin; pick the one with the most visible
@@ -75,21 +79,33 @@ page a connector covers.
 `capture()` in `capture-in-page.ts`, an `article`-mode capture, not a YouTube watch page (the
 transcript rule there is unchanged):
 
-1. **Read.** Readability on a clone, as today. Not thin → the article, as today. Done.
-2. **Wait when thin (interactive only).** `waitForSettle` (below). Then:
+1. **Read and pick.** `readerable` as defined above, and Readability on a clone, as today.
+   - Readerable: not thin → the article, as today. Done.
+   - Not readerable: a main section → its visible text, `fallback: "main"`, Readability's text
+     unused. Done. No main section: Readability's text when it is at least 500 characters (its
+     own failure bar) → the article. Done. Otherwise nothing is picked.
+2. **Wait when still rendering (interactive only):** nothing picked, **or** the page is not
+   readerable and has a `main` / `[role="main"]` whose visible text is still thin (chrome rendered
+   first, content loading). `waitForSettle` (below). Then:
    - URL changed (fragment ignored, as for transcripts) → the bookmark of the new page, built from
      a fresh `readPageContext()`.
    - Otherwise refresh the page context (`readPageContext()`: title, canonical, page meta, which a
-     hydrating app often fills in late), keeping the start URL, and run Readability again on a
-     fresh clone. Not thin → the article.
-3. **Caption track.** When the readable text is still thin and the page has a main video with a
-   usable track → the transcript rules of video transcripts (today this step runs only when the
-   text is empty; it now runs when thin). A transcript → the transcript. The URL changed during
-   the track wait → the new page's bookmark, as today. No transcript → **fall through** to step 4
+     hydrating app often fills in late), keeping the start URL, and pick again (step 1) on a
+     fresh clone. Picked → it. One wait at most.
+3. **Caption track.** When nothing is picked and the page has a main video with a usable track →
+   the transcript rules of video transcripts (today this step runs only when the text is empty;
+   it now runs when nothing is picked). A transcript → the transcript. The URL changed during the
+   track wait → the new page's bookmark, as today. No transcript → **fall through** to step 4
    (today it returned the bookmark).
-4. **Main section.** `mainSection(document)` → its visible text, `fallback: "main"`.
+4. **Main section.** `mainSection(document)` → its visible text, `fallback: "main"` (reached only
+   on a readerable page whose article is thin).
 5. **Whole page.** The body's visible text, not empty → it, `fallback: "page"`.
 6. **Bookmark**, as today.
+
+**Why the gate.** On a page that is not an article, Readability's `parse()` still returns text:
+the whole body (menus and sidebar first) when nothing scores, or the one stray paragraph that
+does (a legal footer, a cookie banner) — usually long enough not to be thin. A thin test on that
+text alone rarely fired on the pages this feature exists for (final review, measured under jsdom).
 
 Worst case on a thin page with a caption track: 3 s settle + 5 s track wait = **8 s**.
 
@@ -99,6 +115,12 @@ marker — the user asked for the whole page); empty → bookmark.
 
 **Non-interactive** (multi-tab research briefs): no wait; steps 1, 3 (non-interactive track
 rules), 4, 5, 6.
+
+**The cost.** A real article in short paragraphs (under about 140 characters each) fails the
+heuristic: inside a `<main>` it is saved as the main section (the same prose plus whatever else
+the `<main>` holds — comments, breadcrumbs, a toolbar — and labelled so); with no main section, as
+the article when Readability has 500 characters or more, else as the page text. A readerable page
+is unchanged.
 
 **Coalescing.** The in-flight slot from video transcripts is keyed by `shape` and `interactive`
 (`"readable|true"`, …): only identical article calls share a run. This also retires the
@@ -159,20 +181,32 @@ A fixed local corpus of hard pages, run in CI by Playwright (real layout, real `
   page|bookmark">`, a marker the saved body must contain (`nimbus-expect-text`; for a bookmark,
   the page's `<meta name="description">` text) and optionally one it must not contain
   (`nimbus-expect-absent`).
-- Fixtures: a plain article (article); an app shell with `<main>` and a long sidebar (main,
-  sidebar absent); a dashboard with no `<main>` but table text (page); a late-rendering page
-  (article, after the wait); a page whose `<main>` is thin but body is not (page); an empty shell
-  (bookmark); a page whose `<main>` sits in a `display:none` wrapper (not chosen → page).
-- **Late render, deterministically:** the fixture exposes `window.__startLateRender()`, which
-  adds its content 400 ms later; the test calls it via `page.evaluate`, asserts the body is still
-  thin, then clicks Save.
+- Every fixture reads like a realistic page of its kind — no paragraph planted to steer
+  Readability — and its head comment says why it gets its outcome.
+- Fixtures: a plain article (article, aside absent); a blog post inside `<main>` beside a
+  related-posts sidebar (article, sidebar absent); an app shell with `<main>` and a long sidebar
+  (main, sidebar absent); an admin console whose only real paragraph is a legal footer beside a
+  `<main>` of form and table (main, footer absent); a dashboard with no `<main>` but table text
+  (page); a late-rendering page (article, after the wait); an app whose menu renders first and
+  whose `<main>` fills in late (main, after the wait, sidebar absent); a page whose `<main>` is
+  thin but body is not (page); an empty shell (bookmark); a page whose `<main>` sits in a
+  `display:none` wrapper (not chosen → page).
+- **Late render, deterministically:** the fixture shows an animated loading line (a DOM change
+  every 200 ms, so a wait that starts keeps waiting) and exposes `window.__startLateRender(ms)`,
+  which adds its content `ms` later (the test passes 1,200) and records when. The test calls it
+  via `page.evaluate`, asserts the marker is not on the page, clicks Save, and asserts the
+  content landed at least 300 ms after the worker called the in-page capture (it wraps
+  `chrome.scripting.executeScript` to record that), so only the settle wait can have seen it.
 - **Verifying the outcome:** the ingested body (from the mock gateway's `onClipIngest`) contains
   `nimbus-expect-text` and not `nimbus-expect-absent`; the confirm step's mode row and notice
   distinguish `main` / `page` from `article`; a bookmark's body is the description; the wire
   never carries `fallback`.
-- One `test(...)` per fixture over a shared harness (`beforeAll`/`afterAll`), so no test nears
-  the 30 s Playwright timeout. An `afterAll` prints "capture success N/M". `COVERS` + a
-  `development.md` marker as for other suites.
+- One independent `test(...)` per fixture over a shared harness (`beforeAll`/`afterAll`), so no
+  test nears the 30 s Playwright timeout and one failure does not stop the rest. Outcomes go to a
+  file the run's workers share (a failure restarts the worker); an `afterAll` prints "capture
+  success N/M" once every fixture has one, naming the failures. The slug list is the mock
+  gateway's `HARD_PAGES`, one list for the route and the suite. `COVERS` + a `development.md`
+  marker as for other suites.
 
 ## Testing (unit, jsdom)
 
@@ -193,6 +227,10 @@ and the track URL-change test dispatches its `load` only after the settle wait h
   bookmark of the new page; full shape thin → wait → URL re-check → text; context refreshed after
   the wait (late title); track tried when thin, and no transcript falls through to main/page;
   coalescing keyed by shape and interactive; non-interactive bypasses the slot.
+- The gate: readerable → unchanged; not readerable with a main section → main, even when
+  Readability returned 1,200 characters; no main section and Readability under 500 → falls
+  through; at 500 or more → the article; not readerable with a thin `<main>` → waits, then the
+  main that rendered; paragraphs a stylesheet hides do not make the page readerable.
 - Guards, payload, preview notices and mode rows, popup/toast/panel lines.
 
 ## Docs
@@ -208,6 +246,11 @@ shadow DOM, iframes; the "Capture success" measure now has its corpus), `CHANGEL
   marks nothing gets its whole visible text, menus included.
 - Content that loads on scroll, behind a click, in shadow DOM or in an iframe is not captured.
 - A page that keeps changing costs 3 s; a thin page with a caption track up to 8 s.
+- A page idle while it fetches (no DOM change for 500 ms, or content revealed by toggling an
+  attribute, which the observer does not watch) may be read before its data arrives.
+- A real article in short paragraphs inside a fuller `<main>` is saved as the main section (see
+  *The cost*); a short post on a page that is not an article is saved as the main section or the
+  page text.
 - Closing the popup during the wait drops that clip, as for transcripts.
 
 ## Review log
@@ -220,3 +263,12 @@ falling through, the 8 s worst case and Ask's interactivity; coalescing keyed by
 interactive; the `fallback`/`transcript` guard and full-shape strip; `wasCut` for fallback clips;
 how the corpus verifies outcomes, its timeout and route; thin measured on collapsed whitespace,
 tier fall-through, and the wording module and call sites.
+
+Final whole-branch review (2026-12-15): the thin test on Readability's text rarely fired on
+decoy-free app shells — Readability returns the whole body or a stray footer/banner paragraph —
+and the corpus passed only because its fixtures planted short scored paragraphs. Ruling: gate on
+`isProbablyReaderable` (rendered-only), let a main section win outright on a page that is not
+readerable, hold Readability to its own 500-character bar there, widen the wait to a thin
+`<main>` on such a page, and rebuild the corpus without decoys (plus a stray-footer page, a
+chrome-first page and an article inside `<main>`), with a late render that truly exercises the
+wait and an N/M line that counts every fixture.

@@ -10,16 +10,27 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
-- **Hard pages.** A page with no article — an admin console, a homegrown wiki,
-  a dashboard, a runbook in an app shell — is no longer saved as a bare
-  bookmark. The clip is the page's main section when the page marks one, else
-  all of its visible text; only a page with no text at all is a bookmark. The
+- **Hard pages.** A page that is not an article — an admin console, a
+  homegrown wiki, a dashboard, a runbook in an app shell — used to be saved as
+  whatever the readable view guessed: often the menus and sidebar run together
+  with the content, sometimes just a footer or a cookie banner, and a bookmark
+  when it found nothing. Now the clip is the page's main section when the page
+  marks one, else the readable text when there is enough of it, else all of the
+  page's visible text; only a page with no text at all is a bookmark. Whether a
+  page is an article is the readable view's own test, the one Firefox uses to
+  offer Reader View; news, blogs and docs are clipped exactly as before. The
   preview, the popup, the shortcut toast and the panel say which part was
-  saved. A page still rendering when you clip — little or no text yet — is
-  given a moment to finish (at most 3 seconds) and read again; a page with
-  content is captured as fast as before. Nothing on the page is clicked or
-  changed. Research briefs never wait. Not yet: content that loads as you
-  scroll, sits behind a click, or lives in shadow DOM or an iframe.
+  saved. A page still rendering when you clip — nothing found yet, or a menu
+  drawn while the main content loads — is given a moment to finish (at most 3
+  seconds) and read again; a page with content is captured as fast as before.
+  Nothing on the page is clicked or changed. Research briefs never wait. Two
+  changes you may notice: an article written in short paragraphs inside a
+  page's main section is saved as that main section, with whatever else it holds
+  (comments, breadcrumbs); and a short post on a page that is not an article (an
+  outage notice, a status update) is saved as the main section or the page's
+  text, menus included, where it used to be saved as the article. Not yet:
+  content that loads as you scroll, sits behind a click, or lives in shadow DOM
+  or an iframe.
 
 - **Video transcripts.** Clipping a YouTube watch page, in either the readable
   or the full-page shape, saves what is said in the video instead of the page's

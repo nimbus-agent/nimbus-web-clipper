@@ -467,7 +467,7 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   YouTube watch page (`www.youtube.com`, path `/watch`) tries the transcript in
   **either** shape, and without one is the **bookmark**: a watch page's own text
   (comments, recommendations) is never what the user means. (2) After Readability,
-  readable shape only: when Readability's text is thin (see
+  readable shape only: when neither an article nor a main section was found (see
   [Hard pages](#hard-pages)) and the page has a main video with a usable track, the
   track; no transcript → the rest of the hard-pages chain (main section, page text,
   bookmark), unless the page moved during the track wait. An article with a
