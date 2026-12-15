@@ -67,7 +67,7 @@ Features:
 - Activity — what your gateway did on your behalf: what it fetched, posted or asked a model, when, and how each one ended, with every kind of entry named — read from the gateway's own tamper-evident record.
 - Offline retry queue — clips made while the gateway is down are saved and retried automatically.
 
-Requires a running Nimbus gateway with the web-clipper surface, version 12.8.0 or later to get all of the features listed above; Monte Carlo incident records need 12.9.0. An older gateway still works with most of them: most surfaces tell you what that gateway cannot do rather than failing silently. See https://nimbus-agent.dev/user-guide/install/.
+Requires a running Nimbus gateway with the web-clipper surface, version 12.9.0 or later to get all of the features listed above (12.8.0 has every one but Monte Carlo incident records). An older gateway still works with most of them: most surfaces tell you what that gateway cannot do rather than failing silently. See https://nimbus-agent.dev/user-guide/install/.
 
 ## URLs
 
