@@ -27,10 +27,60 @@ export function isWatchPage(loc: { hostname: string; pathname: string }): boolea
   return loc.hostname === "www.youtube.com" && loc.pathname === "/watch";
 }
 
+/** A watch URL's video id (its `v` search parameter), or `null`. */
+export function videoIdOf(href: string, base?: string): string | null {
+  try {
+    return new URL(href, base).searchParams.get("v");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What a document remembers of its last successful transcript read: the video
+ * and a fingerprint of the segment texts (the first few, and how many). Our own
+ * restore closes the panel, and YouTube keeps the closed panel's segment
+ * elements, so a re-clip of the same video reopens a panel holding only
+ * elements that were there before the click. This lets the reader tell "this
+ * video's transcript, read before" from "the previous video's".
+ */
+export interface TranscriptMemory {
+  readonly videoId: string;
+  readonly head: readonly string[];
+  readonly count: number;
+}
+
+const FINGERPRINT_HEAD = 3;
+
+export function rememberTranscript(
+  videoId: string | null,
+  pieces: readonly string[],
+): TranscriptMemory | undefined {
+  if (videoId === null || pieces.length === 0) return undefined;
+  return { videoId, head: pieces.slice(0, FINGERPRINT_HEAD), count: pieces.length };
+}
+
+function matchesMemory(
+  memory: TranscriptMemory | undefined,
+  videoId: string | null | undefined,
+  pieces: readonly string[],
+): boolean {
+  return (
+    memory !== undefined &&
+    videoId === memory.videoId &&
+    pieces.length === memory.count &&
+    memory.head.every((t, i) => pieces[i] === t)
+  );
+}
+
 export interface ReadYoutubeOptions {
   interactive: boolean;
   timeoutMs: number;
   settleMs: number;
+  /** The current page's video id (`videoIdOf(location.href)`). */
+  videoId?: string | null | undefined;
+  /** This document's last successful read; see `TranscriptMemory`. */
+  last?: TranscriptMemory | undefined;
 }
 
 function findPanel(doc: Document): Element | null {
@@ -90,14 +140,15 @@ const OBSERVE: MutationObserverInit = {
 /**
  * Resolves once the panel is open and holds a segment outside `stale` whose
  * count then stays unchanged for `settleMs`, or when `timeoutMs` runs out
- * (the settle runs inside that budget). Watches with a MutationObserver, not
- * a timer poll: a background tab's timers are throttled.
+ * (the settle runs inside that budget) — or at once when the open panel holds
+ * only stale segments that `reusable` accepts. Watches with a
+ * MutationObserver, not a timer poll: a background tab's timers are throttled.
  */
 function waitForSegments(
   doc: Document,
   stale: ReadonlySet<Element>,
-  timeoutMs: number,
-  settleMs: number,
+  reusable: (panel: Element) => boolean,
+  timing: { timeoutMs: number; settleMs: number },
 ): Promise<void> {
   return new Promise<void>((resolve) => {
     let target: Node | null = null;
@@ -117,17 +168,24 @@ function waitForSegments(
       if (want !== target) {
         observer.disconnect();
         observer.observe(want, OBSERVE);
+        // A panel YouTube swaps for a new element leaves the watched one
+        // detached; its parent sees the swap, and the next check retargets.
+        if (panel?.parentNode) observer.observe(panel.parentNode, { childList: true });
         target = want;
       }
       if (!isOpen(panel)) return;
       const count = fresh(panel, stale).length;
+      if (count === 0 && reusable(panel)) {
+        finish();
+        return;
+      }
       if (count === 0 || count === lastCount) return;
       lastCount = count;
       clearTimeout(settle);
-      settle = setTimeout(finish, settleMs);
+      settle = setTimeout(finish, timing.settleMs);
     };
     const observer = new MutationObserver(check);
-    deadline = setTimeout(finish, timeoutMs);
+    deadline = setTimeout(finish, timing.timeoutMs);
     check();
   });
 }
@@ -168,11 +226,17 @@ export async function readYoutubeTranscript(
     }
     if (button === null) return [];
     const stale = new Set(segments(findPanel(doc)));
+    // Stale segments are this video's when they are what this document last
+    // read for this same `v`: accept them rather than wait for new ones.
+    const reusable = (panel: Element): boolean =>
+      matchesMemory(opts.last, opts.videoId, texts(segments(panel)));
     clicked = true;
     button.click();
-    await waitForSegments(doc, stale, opts.timeoutMs, opts.settleMs);
+    await waitForSegments(doc, stale, reusable, opts);
     const panel = findPanel(doc);
-    return isOpen(panel) ? texts(fresh(panel, stale)) : [];
+    if (!isOpen(panel)) return [];
+    const read = texts(fresh(panel, stale));
+    return read.length === 0 && reusable(panel) ? texts(segments(panel)) : read;
   } catch {
     return [];
   } finally {

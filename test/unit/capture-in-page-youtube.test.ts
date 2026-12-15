@@ -78,12 +78,17 @@ function watchPage(init: PageInit): { log: string[] } {
   };
   if (init.panel === "open") makePanel(EXPANDED);
 
+  // What YouTube renders on the FIRST click only: a later click reopens the
+  // panel with the segment elements it already holds.
+  let renders = init.renders ?? [];
   const button = document.querySelector("ytd-video-description-transcript-section-renderer button");
   if (button !== null) {
     size(button, 80, 20);
     button.addEventListener("click", () => {
       log.push("show");
       init.onShow?.();
+      const batch = renders;
+      renders = [];
       setTimeout(() => {
         const panel =
           document.querySelector("ytd-engagement-panel-section-list-renderer") ??
@@ -93,7 +98,7 @@ function watchPage(init: PageInit): { log: string[] } {
           .querySelector("#segments")
           ?.insertAdjacentHTML(
             "beforeend",
-            (init.renders ?? [])
+            batch
               .map(
                 (t) =>
                   `<ytd-transcript-segment-renderer><div class="segment-text">${t}</div></ytd-transcript-segment-renderer>`,
@@ -106,6 +111,12 @@ function watchPage(init: PageInit): { log: string[] } {
   return { log };
 }
 
+function headTag(tag: "link" | "meta", attrs: Record<string, string>): void {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  document.head.append(el);
+}
+
 async function settle<T>(p: Promise<T>): Promise<T> {
   await vi.advanceTimersByTimeAsync(6000);
   return p;
@@ -113,6 +124,9 @@ async function settle<T>(p: Promise<T>): Promise<T> {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // A failed test can leave a run in flight or a read remembered: start clean.
+  Reflect.deleteProperty(globalThis, "__nimbusCaptureInFlight");
+  Reflect.deleteProperty(globalThis, "__nimbusYoutubeLast");
   document.head.innerHTML = "";
   window.history.pushState({}, "", WATCH);
 });
@@ -268,6 +282,80 @@ describe("YouTube watch page", () => {
     expect(result.body).toBe("Open already.");
     expect(result.transcript).toBe("youtube");
     expect(pg.log).toEqual([]);
+  });
+
+  test("a re-clip of the same video reads the transcript it read before, without waiting", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: ["Hello there.", "Bye."] });
+    const first = await settle(getCapture()("article"));
+    expect(first.transcript).toBe("youtube");
+
+    let done = false;
+    const again = getCapture()("article").then((r) => {
+      done = true;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(done).toBe(true);
+    const result = await again;
+    expect(result.body).toBe("Hello there. Bye.");
+    expect(result.transcript).toBe("youtube");
+    expect(pg.log).toEqual(["show", "close", "show", "close"]);
+  });
+
+  test("after moving to another video, the previous video's segments are not its transcript", async () => {
+    watchPage({ panel: "none", button: true, renders: ["First video."] });
+    await settle(getCapture()("article"));
+    window.history.pushState({}, "", "/watch?v=other");
+
+    const result = await settle(getCapture()("article"));
+    expect(result.url).toBe("https://www.youtube.com/watch?v=other");
+    expect(result.body).toBe("https://www.youtube.com/watch?v=other");
+    expect("transcript" in result).toBe(false);
+  });
+
+  test("a canonical left over from the previous video is dropped, with its page meta", async () => {
+    headTag("link", { rel: "canonical", href: "https://www.youtube.com/watch?v=previous" });
+    headTag("meta", { property: "og:image", content: "https://i.ytimg.com/vi/previous/x.jpg" });
+    headTag("meta", { name: "author", content: "Previous Channel" });
+    headTag("meta", { property: "og:site_name", content: "YouTube" });
+    watchPage({ panel: "open", segments: ["This video."], button: true });
+    const result = await settle(getCapture()("article"));
+
+    expect(result.url).toBe(WATCH);
+    expect("canonicalUrl" in result).toBe(false);
+    expect("canonicalRejected" in result).toBe(false);
+    expect(result.source).toEqual({ siteName: "YouTube" });
+    expect(result.body).toBe("This video.");
+  });
+
+  test("an og:url left over from the previous video drops the page meta too", async () => {
+    headTag("meta", { property: "og:url", content: "https://www.youtube.com/watch?v=previous" });
+    headTag("meta", { name: "author", content: "Previous Channel" });
+    watchPage({ panel: "open", segments: ["This video."], button: true });
+    const result = await settle(getCapture()("article"));
+
+    expect("source" in result).toBe(false);
+  });
+
+  test("a stale head's description is not the bookmark's", async () => {
+    headTag("link", { rel: "canonical", href: "https://www.youtube.com/watch?v=previous" });
+    headTag("meta", { name: "description", content: "The previous video, described." });
+    watchPage({ panel: "none", button: false });
+    const result = await settle(getCapture()("article"));
+
+    expect(result.body).toBe(WATCH);
+    expect("canonicalUrl" in result).toBe(false);
+  });
+
+  test("a canonical for this video is kept", async () => {
+    headTag("link", { rel: "canonical", href: "https://www.youtube.com/watch?v=test" });
+    headTag("meta", { property: "og:url", content: "https://www.youtube.com/watch?v=test" });
+    headTag("meta", { name: "author", content: "This Channel" });
+    watchPage({ panel: "open", segments: ["This video."], button: true });
+    const result = await settle(getCapture()("article"));
+
+    expect(result.canonicalUrl).toBe(WATCH);
+    expect(result.source?.author).toBe("This Channel");
   });
 
   test("selection mode on a watch page is the selection, no transcript attempt", async () => {

@@ -388,8 +388,9 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
   default), `quickClip(…, "article")` — shortcut, context menu and palette — and
   the panel's "Save a copy" / "Update this copy". **Never** the pref: `selection`
   clips, research briefs and the panel's Ask (`briefDeps.capture` and
-  `panelBriefDeps.capture` are always `readable`) — a brief source is research text, and the toggle is about what a
-  *clip* stores. The preview's Mode row reads `article (full page)` /
+  `panelBriefDeps.capture` are always `readable`) — a brief source is research
+  text, and the toggle is about what a *clip* stores. The preview's Mode row reads
+  `article (full page)` /
   `article (readable)`, and the quick-clip toast adds "(full page)" to a created or
   updated result.
 
@@ -476,9 +477,24 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   is open only when its `visibility` is `ENGAGEMENT_PANEL_VISIBILITY_EXPANDED`, and
   after the click only segments not present before it count. The wait watches the
   panel with a `MutationObserver` (a background tab's timers are throttled, so no
-  timer poll) and reads once the segment count has held for 300 ms. The selectors
-  are YouTube's, not a contract: they live in one table, `YT_SELECTORS`, with the
-  date they were checked.
+  timer poll), and the panel's parent too, so a panel YouTube swaps for a new
+  element is followed rather than waited out; it reads once the segment count has
+  held for 300 ms. The selectors are YouTube's, not a contract: they live in one
+  table, `YT_SELECTORS`, with the date they were checked.
+- **A re-clip of the same video is not stale.** Our own restore closes the panel,
+  and YouTube keeps the closed panel's segment elements, so reopening it for the
+  same video may show only elements that were there before the click. The
+  isolated world's global remembers this document's last successful read — the
+  video id (`v`) and a fingerprint of the segment texts (the first three and the
+  count) — and the reader accepts the reopened panel's segments at once when the
+  address bar's `v` and the texts match. Any other video's segments are still
+  stale, as is a panel whose texts differ.
+- **A watch page's head can describe the previous video.** YouTube need not
+  refresh `<link rel=canonical>` or `og:url` on an in-app navigation. When either
+  names another `v` than the address bar's, the capture drops the canonical (the
+  clip is filed under the address bar) and the video-specific page meta (author,
+  date, lead image, the bookmark's description), keeping only the site name and
+  language. Both the first page read and the re-read after a wait apply it.
 - **Interactive or not.** `__nimbusCapture(mode, shape, opts)` takes
   `{ interactive }` (default `true`). **Only research briefs pass `false`**: a
   brief reads up to 20 tabs the user is not looking at, so it never clicks,
@@ -524,7 +540,10 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   YouTube markup change silently falls back to the bookmark until the table is
   updated. A video with transcripts disabled, or captions only in the player,
   gets no transcript; a cross-origin caption file served without CORS cannot be
-  read. Closing the popup during the wait drops that clip, as closing it
+  read. A transcript panel the user opened and closed by hand before any clip of
+  that video in this document holds segments nothing remembers, so they stay
+  stale: the clip waits out the 5 s and saves the bookmark. Closing the popup
+  during the wait drops that clip, as closing it
   mid-capture always has; the page-side restore still runs. Coalesced article
   calls share the first call's shape (above).
 

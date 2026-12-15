@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 // test/unit/youtube-transcript.test.ts
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { isWatchPage, readYoutubeTranscript } from "../../src/capture/youtube-transcript.ts";
+import {
+  isWatchPage,
+  type ReadYoutubeOptions,
+  readYoutubeTranscript,
+  rememberTranscript,
+  videoIdOf,
+} from "../../src/capture/youtube-transcript.ts";
 
 const EXPANDED = "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED";
 const HIDDEN = "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN";
@@ -125,7 +131,7 @@ class TrackedObserver extends MutationObserver {
 
 const opts = { interactive: true, timeoutMs: 5000, settleMs: 300 };
 
-async function run(o: typeof opts = opts): Promise<string[]> {
+async function run(o: ReadYoutubeOptions = opts): Promise<string[]> {
   const p = readYoutubeTranscript(document, o);
   await vi.advanceTimersByTimeAsync(o.timeoutMs + 1000);
   return p;
@@ -294,6 +300,70 @@ describe("readYoutubeTranscript", () => {
   test("non-interactive reads an open panel", async () => {
     page({ panel: "open", segments: ["a"], button: "visible" });
     expect(await readYoutubeTranscript(document, { ...opts, interactive: false })).toEqual(["a"]);
+  });
+
+  test("a re-clip of the same video accepts the stale segments it read last, without waiting", async () => {
+    const pg = page({ panel: "closed", segments: ["one", "two"], button: "visible" });
+    const last = rememberTranscript("abc", ["one", "two"]);
+    let done = false;
+    const p = readYoutubeTranscript(document, { ...opts, videoId: "abc", last }).then((r) => {
+      done = true;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    expect(done).toBe(true);
+    expect(await p).toEqual(["one", "two"]);
+    expect(pg.log).toEqual(["show", "close"]);
+    expectNoLeaks();
+  });
+
+  test("after moving to another video, the remembered segments are still stale", async () => {
+    const pg = page({ panel: "closed", segments: ["one", "two"], button: "visible" });
+    const last = rememberTranscript("abc", ["one", "two"]);
+    expect(await run({ ...opts, videoId: "xyz", last })).toEqual([]);
+    expect(pg.log).toEqual(["show", "close"]);
+    expectNoLeaks();
+  });
+
+  test("the same video with other segment texts is still stale", async () => {
+    page({ panel: "closed", segments: ["one", "changed"], button: "visible" });
+    const last = rememberTranscript("abc", ["one", "two"]);
+    expect(await run({ ...opts, videoId: "abc", last })).toEqual([]);
+    expectNoLeaks();
+  });
+
+  test("a panel element replaced during the wait is followed, not waited out", async () => {
+    page({ panel: "none", button: "visible" });
+    setTimeout(() => {
+      const next = document.createElement("ytd-engagement-panel-section-list-renderer");
+      next.setAttribute("target-id", "engagement-panel-searchable-transcript");
+      next.setAttribute("visibility", EXPANDED);
+      next.innerHTML = `<div id="visibility-button"><button>close</button></div><div id="segments">${segmentHtml("swapped", "old")}</div>`;
+      document.querySelector("ytd-engagement-panel-section-list-renderer")?.replaceWith(next);
+    }, 100);
+    let done = false;
+    const p = readYoutubeTranscript(document, opts).then((r) => {
+      done = true;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(done).toBe(true);
+    expect(await p).toEqual(["swapped"]);
+    expectNoLeaks();
+  });
+});
+
+describe("videoIdOf / rememberTranscript", () => {
+  test("the v parameter, or null", () => {
+    expect(videoIdOf("https://www.youtube.com/watch?v=abc&t=4")).toBe("abc");
+    expect(videoIdOf("https://www.youtube.com/watch")).toBeNull();
+    expect(videoIdOf("/watch?v=rel", "https://www.youtube.com/watch?v=x")).toBe("rel");
+    expect(videoIdOf("http://[bad")).toBeNull();
+  });
+
+  test("nothing is remembered without a video id or a read", () => {
+    expect(rememberTranscript(null, ["a"])).toBeUndefined();
+    expect(rememberTranscript("abc", [])).toBeUndefined();
   });
 });
 

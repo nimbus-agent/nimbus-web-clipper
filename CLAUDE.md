@@ -10,9 +10,8 @@ zip names and the Firefox gecko id keep the old `nimbus-web-clipper` /
 
 `nimbus-web-clipper` is a Chrome + Firefox **MV3 browser extension** that clips
 web pages (readable article, full page, selection, or a video's transcript)
-into the user's local-first
-[Nimbus](https://github.com/nimbus-agent/Nimbus) index, and surfaces related
-indexed items in an on-demand panel. Phases C1–C10 grew it past clipping: it
+into the user's local-first [Nimbus](https://github.com/nimbus-agent/Nimbus)
+index, and surfaces related indexed items in an on-demand panel. Phases C1–C10 grew it past clipping: it
 recognises the page you are on (PR / build / issue / incident / source file /
 Confluence page / product dashboard), runs the gateway's agents against it as
 panel lanes — offering only the lanes the paired gateway publishes, whenever it
@@ -165,14 +164,13 @@ monorepo's git history.)
   `permissions`); the only place WebExtension APIs are touched directly
 - `src/capture/` — page capture: `capture-in-page.ts` (injected `capture.js`,
   a video transcript / Mozilla Readability / full-page text / selection →
-  `CaptureResult`, async) + pure
-  `fallback.ts`, `full-page.ts` (the full-page shape's normaliser and 200,000-character
-  cap) and `page-meta.ts` (the page's own author/date/site metadata), the video
-  transcript readers — `youtube-transcript.ts` (YouTube's own transcript panel,
-  its selectors in one dated table), `html5-track.ts` (a page-declared `<track>`,
-  switched to `hidden` and back) and `transcript-text.ts` (cue cleaning and
-  paragraphs); the page loads its own captions, the extension fetches nothing —
-  plus the injected
+  `CaptureResult`, async) + pure `fallback.ts`, `full-page.ts` (the full-page
+  shape's normaliser and 200,000-character cap) and `page-meta.ts` (the page's
+  own author/date/site metadata), the video transcript readers —
+  `youtube-transcript.ts` (YouTube's own transcript panel, its selectors in one
+  dated table), `html5-track.ts` (a page-declared `<track>`, switched to
+  `hidden` and back) and `transcript-text.ts` (cue cleaning and paragraphs); the
+  page loads its own captions, the extension fetches nothing — plus the injected
   result toast (`toast-in-page.ts` → `toast.js`, pure `toast-view.ts`)
 - `src/panel/` — the injected related-items + agent-lane panel (`panel-in-page.ts`
   → `panel.js`, pure `panel-view.ts`), the pure `header-state.ts` (resolve response →

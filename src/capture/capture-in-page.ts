@@ -12,12 +12,48 @@ import { readFullPageText } from "./full-page.ts";
 import { chooseTrack, mainVideo, readTrack, trackSeam } from "./html5-track.ts";
 import { parsePublishedAt, readPageMeta } from "./page-meta.ts";
 import { cleanCueText, joinTranscript } from "./transcript-text.ts";
-import { isWatchPage, readYoutubeTranscript } from "./youtube-transcript.ts";
+import {
+  isWatchPage,
+  readYoutubeTranscript,
+  rememberTranscript,
+  type TranscriptMemory,
+  videoIdOf,
+} from "./youtube-transcript.ts";
 
 /** The most one transcript attempt may wait, in ms. */
 const TRANSCRIPT_WAIT_MS = 5_000;
 /** How long YouTube's segment count must hold still before it is read, in ms. */
 const YOUTUBE_SETTLE_MS = 300;
+
+/**
+ * Whether a watch page's head still describes the previous video: YouTube is a
+ * single-page app and need not refresh `<link rel=canonical>` or `og:url` on an
+ * in-app navigation. Either one naming another `v` than the address bar's means
+ * the canonical and the video-specific page meta are someone else's, and a clip
+ * filed under them would overwrite the previous video's.
+ */
+function staleWatchHead(doc: Document, pageUrl: string): boolean {
+  let page: URL;
+  try {
+    page = new URL(pageUrl);
+  } catch {
+    return false;
+  }
+  if (!isWatchPage(page)) return false;
+  const v = page.searchParams.get("v");
+  const ogUrl = doc.querySelector('meta[property="og:url" i]')?.getAttribute("content")?.trim();
+  return [declaredCanonicalHref(doc), ogUrl].some(
+    (href) => href !== undefined && href !== "" && videoIdOf(href, pageUrl) !== v,
+  );
+}
+
+/** Of a stale watch head's meta, only what is true of the whole site survives. */
+function siteWide(meta: ClipSource): ClipSource {
+  return {
+    ...(meta.siteName === undefined ? {} : { siteName: meta.siteName }),
+    ...(meta.lang === undefined ? {} : { lang: meta.lang }),
+  };
+}
 
 function metaDescription(doc: Document): string | undefined {
   const el = doc.querySelector('meta[name="description"]');
@@ -112,7 +148,7 @@ function fallbackResult(
   pageMeta: ClipSource,
   article: ReadabilityMeta | null,
 ): CaptureResult {
-  const desc = metaDescription(document);
+  const desc = staleWatchHead(document, url) ? undefined : metaDescription(document);
   return {
     url,
     ...canonicalPart,
@@ -164,11 +200,16 @@ interface PageContext {
 
 function readPageContext(): PageContext {
   const url = location.href;
+  const pageMeta = readPageMeta(document, url);
+  if (staleWatchHead(document, url)) {
+    // No canonical at all: the clip falls back to the address bar.
+    return { url, title: document.title, canonicalPart: {}, pageMeta: siteWide(pageMeta) };
+  }
   return {
     url,
     title: document.title,
     canonicalPart: canonicalPartOf(resolveCanonical(declaredCanonicalHref(document), url)),
-    pageMeta: readPageMeta(document, url),
+    pageMeta,
   };
 }
 
@@ -276,12 +317,19 @@ async function capture(mode: string, shape?: string, opts?: unknown): Promise<Ca
   // A watch page's own text (comments, recommendations) is never what the user
   // means, in either shape: the transcript, or the bookmark.
   if (isWatchPage(location)) {
+    const videoId = videoIdOf(url);
     const pieces = await readYoutubeTranscript(document, {
       interactive,
       timeoutMs: TRANSCRIPT_WAIT_MS,
       settleMs: YOUTUBE_SETTLE_MS,
+      videoId,
+      last: captureGlobal.__nimbusYoutubeLast,
     });
-    return afterTranscriptWait(ctx, pieces, "youtube", null);
+    const result = afterTranscriptWait(ctx, pieces, "youtube", null);
+    if (result.transcript === "youtube") {
+      captureGlobal.__nimbusYoutubeLast = rememberTranscript(videoId, pieces);
+    }
+    return result;
   }
 
   if (shape === "full") {
@@ -317,6 +365,8 @@ async function capture(mode: string, shape?: string, opts?: unknown): Promise<Ca
 interface CaptureGlobal {
   __nimbusCapture: (mode: string, shape?: string, opts?: unknown) => Promise<CaptureResult>;
   __nimbusCaptureInFlight: Promise<CaptureResult> | undefined;
+  /** This document's last successful YouTube transcript read (`TranscriptMemory`). */
+  __nimbusYoutubeLast: TranscriptMemory | undefined;
 }
 
 const captureGlobal = globalThis as unknown as CaptureGlobal;

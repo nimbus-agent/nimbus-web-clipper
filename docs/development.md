@@ -1173,7 +1173,7 @@ bundle, and the real extension plumbing.
 
 ## Manual verification — Video transcripts
 
-Prereq: paired. The YouTube steps (2–9) are **(not yet automated — CI cannot
+Prereq: paired. The YouTube steps (2–10) are **(not yet automated — CI cannot
 reach youtube.com; a suite would need a recorded copy of YouTube's watch-page
 markup, which goes stale as fast as the selectors do)**. When one fails because
 YouTube changed its markup, the fix is the `YT_SELECTORS` table in
@@ -1194,7 +1194,8 @@ YouTube changed its markup, the fix is the `YT_SELECTORS` table in
    collapses again by itself; the result reads "Saved the video's transcript to
    Nimbus." and the item's text in Nimbus is what is said in the video, in
    paragraphs, with no timestamps. Clip again: "Updated the video's transcript
-   in Nimbus." With preview on, the preview says "This is the video's
+   in Nimbus.", with no 5 s wait — a re-clip of the same video in the same tab
+   accepts the panel's segments it read last time. With preview on, the preview says "This is the video's
    transcript." and the Mode row reads `article (transcript)`.
 3. Collapsed description: before clipping, check in DevTools that
    `#description #expand` has a non-zero size; right after it is clicked, the
@@ -1218,21 +1219,30 @@ YouTube changed its markup, the fix is the `YT_SELECTORS` table in
    clip again: the second clip is the **second** video's transcript, not the
    first one's and not a bookmark. YouTube may reuse the panel's segment
    elements between videos; if it does, the capture sees no new segments and
-   saves a bookmark.
-9. Watch whether YouTube **replaces** the transcript panel element while it
-   loads (in DevTools, keep a reference to the panel and check `isConnected`
-   after the segments appear). If it does, a clip must still finish within
-   about 5 s and save the transcript — the wait watches the old element, so a
-   replaced panel is read only at the deadline. Separately, click through to
-   the next video while a clip waits: nothing is saved under the first video's
-   address — the result is the new page's bookmark (or, from the panel's Save,
-   "You've moved on — this panel is still about the page you opened it on.")
-10. Open three YouTube videos in tabs, none with the transcript panel open, and
+   saves a bookmark. Check the address too: with preview on, the second clip's
+   URL row is the second video's address (`?v=` its own id), and so is the
+   Nimbus item's — never the first video's, even if YouTube left the first
+   video's `<link rel=canonical>` or `og:url` in the head.
+9. Open a video's transcript panel by hand, close it, then clip (with no
+   earlier clip of that video in the tab): this is a stated bound — the
+   segments the panel still holds were not read by a clip, so they count as
+   stale, and the clip may wait about 5 s and save a bookmark. Note whether it
+   does; if YouTube re-renders the segments on reopening, the clip is the
+   transcript.
+10. Watch whether YouTube **replaces** the transcript panel element while it
+    loads (in DevTools, keep a reference to the panel and check `isConnected`
+    after the segments appear). If it does, a clip must still finish well within
+    5 s and save the transcript — the wait watches the panel's parent too, so a
+    swapped panel is followed. Separately, click through to the next video
+    while a clip waits: nothing is saved under the first video's address — the
+    result is the new page's bookmark (or, from the panel's Save, "You've moved
+    on — this panel is still about the page you opened it on.")
+11. Open three YouTube videos in tabs, none with the transcript panel open, and
     ask a research brief over them from **Brief from open tabs…**: no tab's
     transcript panel opens and nothing in those tabs is clicked; a tab whose
     panel you had opened by hand before asking is read. **(not yet automated —
     CI cannot reach youtube.com)**
-11. Repeat step 2 in Firefox. **(not yet automated — the e2e harness drives
+12. Repeat step 2 in Firefox. **(not yet automated — the e2e harness drives
     Chromium only)**
 
 ## Manual verification — Research briefs
