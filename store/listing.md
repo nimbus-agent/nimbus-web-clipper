@@ -45,6 +45,9 @@ and is revocable from the gateway with `nimbus clip revoke`.
 
 Features:
 - Clip an article — extract the readable content of the current page, with the byline, date and publication kept so a clip is a record you can cite. Switch to Full page when the readable view misses what you need; the choice is remembered.
+- Pages that are not articles — an admin console, a homegrown wiki, a dashboard: the clip is the page's main section, or its visible text, never a bare bookmark, and the result says which part was saved. A page still loading is given up to 3 seconds to finish.
+- Video transcripts — clipping a YouTube video saves what is said in it, using YouTube's own transcript; another page's captioned video saves its captions when the page has no article. The page is put back as it was.
+- PDF clips — clip a web PDF and your gateway downloads it and saves its text (gateway 12.8.0 or later). The extension still talks only to your gateway.
 - Clip a selection — highlight text and clip just that. Page and selection clips both take optional tags, and the popup's Tags field suggests the ones you used before, kept only in your browser.
 - Never clip twice — open the popup on a page you already saved and it says when you clipped it, and offers to update that copy instead of adding a second one.
 - Quick clip — clip the page or a selection without opening the popup: right-click → "Clip page / Clip selection to Nimbus", or press Alt+Shift+D / Alt+Shift+S. A small in-page toast confirms the result.

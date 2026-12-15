@@ -8,6 +8,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-15
+
 ### Added
 
 - **Incident records on Monte Carlo alert pages.** On a Monte Carlo alert —
@@ -1037,7 +1039,8 @@ silently or showing an empty result.
   extension storage; never logged, never placed in the page or popup/options
   DOM, and never returned to the UI. The pairing code is likewise never logged.
 
-[Unreleased]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.11.0...v0.12.0
