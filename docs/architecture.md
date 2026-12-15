@@ -383,7 +383,10 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
 - **Known bounds.** Top frame only (no `allFrames`), so iframe content is not
   captured; only the DOM as currently rendered (a virtualised list yields what is
   on screen); rendered `aria-hidden` text such as icon ligatures is kept; a browser
-  PDF viewer has no text body and falls back to the URL.
+  PDF viewer has no text body, so a PDF is routed away from capture to the
+  gateway's PDF route ([PDF capture](#pdf-capture)) and only reaches the URL
+  bookmark when that route cannot help; the panel's and the palette's clip on a
+  PDF tab still bookmark.
 - **Who reads the remembered default** ([`capture-shape-pref.ts`](../src/background/capture-shape-pref.ts),
   key `capture-shape`, any other stored value reads `readable`, as does a failed
   read): the popup's "Clip page" (its Readable / Full page control writes the
@@ -706,6 +709,87 @@ switches or writes anything on the page.
   real article in short paragraphs inside a fuller `<main>` is saved as the main
   section (see *The cost*). Closing the popup during the wait drops that clip,
   as for transcripts.
+
+## PDF capture
+
+Clipping a tab that shows a web PDF asks the **gateway** to download the PDF and
+save its text (`POST /v1/clips/pdf`, scope `pdf`, Nimbus#2432). The extension never
+fetches the PDF: its one network destination stays the loopback gateway, and no
+manifest key changed.
+
+- **Detection** ([`pdf.ts`](../src/shared/pdf.ts) `classifyPdf`,
+  [`pdf-clip.ts`](../src/background/pdf-clip.ts) `detectPdf`). A one-line injected
+  probe returns `document.contentType`; it needs no permission beyond the
+  `activeTab` grant capture already uses. Answers: `pdf`, `local-pdf`, `not-pdf`,
+  `unknown`. On `http:`/`https:` a probe of `application/pdf` is `pdf`, any other
+  answer is `not-pdf` (an HTML page at `…/report.pdf` is clipped as HTML), and a
+  probe that cannot run falls back to the URL's path (`isPdfPath`: last segment,
+  percent-decoded, ends in `.pdf`) — `pdf` on a match, else `unknown`. On `file:` the
+  same probe says `local-pdf` (or the path test does when it cannot run), refused
+  with a line and nothing sent, because the gateway downloads only from the web.
+  Restricted schemes are refused before the probe. `unknown` is Firefox's viewer
+  on a URL with no `.pdf` (arXiv's `/pdf/<id>`): it keeps today's error, and the
+  popup alone then offers **Clip as PDF**, because only the user knows the tab is
+  one. The probe's answer is page-controlled, which is harmless: a hostile page can
+  only get its own URL sent, which the gateway refuses as `not_pdf`.
+- **The sender gate.** `clip-pdf` is routed only when `sender.isExtensionPage`
+  is true; a content script's copy gets no reply. `quickClip` takes
+  `allowPdf`: the hotkey and context-menu handlers pass `true`, the palette's
+  `quick-clip` route (a content-script sender) passes `false`, and that path never
+  probes or calls the PDF route. A web page must never be able to make the
+  gateway download a URL from the owner's network.
+- **The URL is read from the tab, never from a message.** The worker's
+  `tabInfo(tabId)` supplies it, scheme-checked, fragment removed
+  (`pdfRequestUrl`, at most 2,048 UTF-16 units; longer is `url_too_long`, a
+  bookmark). The popup's `expectedUrl` is only compared with the live tab, so a
+  tab that changed under the confirm answers `tab_changed` and sends nothing. The
+  title is cut to 300 UTF-16 units without splitting a surrogate pair, because the
+  gateway checks `title.length`.
+- **One read of the reply** ([`pdf-client.ts`](../src/background/pdf-client.ts)).
+  The body is read once, inside the 90 s timeout, and `signal.aborted` is checked
+  after the read so a stalled body reads as `timeout`. The client branches on the
+  gateway's `error` code, not on the status alone, and a 403 never goes through
+  `scopedRouteFailure`, which would read the consumed body again: `host_not_allowed`
+  is that refusal, any other 403 is `insufficient_scope` carrying the parsed gap.
+  `auth_required` (the PDF's host wants a sign-in) is its own reason and never
+  reads as `unauthorized` (the pairing), which keeps its wording. A plain 404 is
+  `unsupported`: an older gateway.
+- **One table.** `PDF_CLIP_ERRORS` is a `Record<PdfClipError, { bookmark, text }>`
+  in `pdf.ts`, so a new code is a type error until it has a row. A row with
+  `bookmark: true` is one where retrying soon would not help (sign-in, not a PDF,
+  no text, too large, a download failure, a refused host, a proxy, no sandbox, a
+  missing scope, an old gateway, a URL too long); the line is its reason followed
+  by the bookmark's own outcome in the wording every clip uses
+  ([`clip-messages.ts`](../src/shared/clip-messages.ts)). The rows without one
+  (`busy`, `rate_limited`, `unauthorized`, `not_paired`, `unreachable`, `timeout`,
+  `tab_changed`, `server_error`) save nothing and say so.
+- **The bookmark is an ordinary clip.** `clipPdf` sends the fragment-free URL as a
+  `CaptureResult` (`mode: "article"`, `body` the URL, `readableFound: false`)
+  through the worker's existing clip path with all its side effects:
+  `markClipSuccess`, `reconcileAfterClip` and tag memory (the popup only). A later
+  PDF clip of the same URL updates that item, because both routes key it on the
+  gateway's canonical URL in `article` mode. The worker wraps the post as
+  `postClipPaced` wraps `postClip`: `markStale()` on `unauthorized` on every path,
+  the hotkey's included, and `markClipSuccess` on a 200.
+- **Why no queue.** The offline queue replays `/v1/clips` payloads under a backoff
+  and a rate-limit pause built for them. A PDF clip costs a download (6 a minute
+  per token, one at a time); replaying it unattended would spend the owner's
+  download budget and egress without them watching. An unreachable gateway sends
+  nothing, says so, and the user clips again.
+- **Surfaces and their bounds.** The popup's *Clip page* runs detection and
+  shows a confirm in the 1.3 preview when it is on; its *Clip selection* refuses a
+  PDF (neither viewer lets a script read a selection). The hotkeys and menu items
+  read the tab through `tabInfo` so an unfocused window's context-menu click still
+  has its URL. Chrome's viewer hosts the injected toast, which cannot carry a
+  pasteable command, so `insufficient_scope` there reads "saved as a bookmark.
+  Clip from the toolbar button to see how to grant it". **Firefox's viewer cannot
+  host an injected script, so there the hotkey's only feedback is the toolbar
+  badge** — a bound of that viewer the popup does not share. The panel and the
+  palette cannot open in Firefox's viewer at all, and in Chrome their clip keeps
+  bookmarking.
+- **No e2e.** Every surface that reaches the PDF path is one Playwright cannot
+  drive (the popup's active tab is the popup page, a hotkey cannot be pressed), so
+  the unit tests carry the behaviour and the checklist is human-only.
 
 ## Showing what leaves (Phase 1.3 / C4.2)
 

@@ -1295,6 +1295,39 @@ Prereq: paired. Default (Readable) capture shape.
    **(not yet automated — a suite would need a fixture that mutates without end
    and a timing assertion loose enough not to flake on a shared runner)**
 
+## Manual verification — PDF capture
+
+Needs a gateway release that includes Nimbus#2432 and a browser with the `pdf`
+scope (`nimbus clip scopes`). Every step is "not yet automated — Playwright cannot
+clip from the popup or press a hotkey".
+
+1. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
+   open a public PDF in Chrome and click **Clip page**: the status reads "Saved
+   PDF text to Nimbus (N pages)." and the button becomes **Update clip**. Clip it
+   again: "Updated PDF text…". With the preview on, a confirm shows the URL first.
+   With the hotkey, the toast says the same.
+2. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
+   open an arXiv `/pdf/<id>` URL in Chrome and in Firefox. Chrome clips as above.
+   In Firefox the popup shows the old error and a **Clip as PDF** button; click it
+   and the clip proceeds. The Firefox hotkey shows only the toolbar badge.
+3. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
+   a PDF behind a sign-in: "This PDF needs a sign-in." followed by "Saved as a
+   bookmark."
+4. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
+   a scanned PDF: "This PDF has no text to read (it may be a scan)." plus the
+   bookmark line.
+5. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
+   against an older gateway (no route): "Your Nimbus doesn't read PDFs yet —
+   updating it adds PDF text." and a bookmark.
+6. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
+   without the `pdf` scope: the line says Nimbus needs the pdf permission and the
+   popup shows the `nimbus clip scopes` command; the hotkey toast tells you to use
+   the toolbar button. A bookmark is saved either way.
+7. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
+   open a local `file:` PDF and clip: "Nimbus can only clip PDFs from the web, not
+   ones saved on this computer." Nothing is saved. **Clip selection** on a web PDF
+   says to use Clip page. The palette's clip on a PDF tab still saves a bookmark.
+
 ## Manual verification — Research briefs
 
 **Needs a REAL gateway, and this checklist is mostly unverifiable without one.**

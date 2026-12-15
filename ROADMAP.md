@@ -361,8 +361,11 @@ does; ecosystem items change how the client is built or where it runs.
 collected across pages become **brief sources** ("Add to brief"), not one
 stitched clip. A single stitched clip was deliberately not built.*
 
-- **PDF capture** — clip a PDF open in the browser as readable text, with a
-  graceful fallback for scanned PDFs (bundle a small extractor; no runtime deps).
+- **PDF capture, the rest** — the popup, hotkeys and clip menu clip a web PDF
+  through the gateway (shipped; see `CHANGELOG.md`). Still missing: the panel's
+  Save and the palette's clip on a PDF tab (they bookmark; the palette's message
+  must stay off the PDF path), and anything but the toolbar badge as feedback in
+  Firefox's viewer, which cannot host an injected script.
 - **Video transcripts, the rest** — a page clip already saves a desktop YouTube
   watch page's transcript and a page `<video>`'s caption track (see
   architecture.md, "Video transcripts"). Still to do: players inside another

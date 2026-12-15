@@ -1,6 +1,6 @@
 # Privacy Policy — Nimbus Companion
 
-_Last updated: 2026-12-14_
+_Last updated: 2026-12-15_
 
 Nimbus Companion is a local-first browser extension. It does not collect,
 transmit, sell, or share any personal data, and it contains no analytics or
@@ -18,6 +18,11 @@ Nimbus gateway running on your own
 machine at `127.0.0.1` (loopback). **That is
 the only network destination the extension ever contacts.** Every request it
 makes goes there; it has no code path that sends anything anywhere else.
+
+When you clip a PDF, the extension sends only that page's address to your gateway,
+and **your gateway** downloads the PDF from its site and saves the text. The
+download is the gateway's request, made from your machine under your gateway's own
+settings; the extension itself still contacts only your gateway.
 
 The extension declares host access to `http://127.0.0.1` and `http://localhost`
 only. It separately declares *optional* page-access patterns (`http://*/*`,

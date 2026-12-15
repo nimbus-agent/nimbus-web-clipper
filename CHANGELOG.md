@@ -48,6 +48,17 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   not looking at. Not yet: videos embedded from another site (Vimeo, Loom, a
   YouTube embed), mobile YouTube, and choosing the language.
 
+- **PDF clips.** Clipping a tab that shows a web PDF (popup, hotkeys, right-click
+  menu) now asks your gateway to download the PDF and save its text, and reports
+  the page count. When it cannot (a sign-in wall, a scanned PDF, a gateway that
+  does not read PDFs yet, a missing permission) the page is saved as a bookmark
+  and the line says why. On a page the browser did not identify as a PDF (Firefox's
+  viewer on a URL without `.pdf`) the popup offers *Clip as PDF*. Local `file:`
+  PDFs and selections inside a PDF are not clipped. It needs a gateway release that
+  includes Nimbus#2432 (not yet released), and the browser needs the `pdf` scope:
+  run `nimbus clip scopes` to add it. Nothing about where the extension sends data
+  changes: your gateway does the download, the extension still talks only to it.
+
 - **Tag memory.** The popup's Tags field offers the tags you have used before as
   chips, most recent first, narrowing as you type. Click one to add it. The
   history is the last 50 tags you sent from the popup, kept only in this browser

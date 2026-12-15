@@ -20,12 +20,14 @@ publishes, whenever it can say what those are, and rendering each answer's typed
 findings, with links where they carry one — asks research briefs across your
 open tabs, reads the gateway's egress ledger back as an activity page, and on a
 PR or build page asks the gateway whether the change is safe to deploy, and
-shows that service's DORA metrics with their trends; on a PR page it also shows
-the gateway's pre-review brief (N8.1), and on a PagerDuty incident page the
-gateway's incident record (N8.2); from the command palette it also asks how your
-services are doing (`excellence`, N8.5). It is a **thin client**: it talks only
-to a Nimbus gateway on `127.0.0.1` over a locked HTTP contract. No cloud calls,
-no telemetry.
+shows that service's DORA metrics with their trends; from the popup, the hotkeys
+and the clip menu a tab showing a web PDF is clipped as the PDF's text, the
+gateway downloading it (`docs/architecture.md` § PDF capture); on a PR page it
+also shows the gateway's pre-review brief (N8.1), and on a PagerDuty incident
+page the gateway's incident record (N8.2); from the command palette it also asks
+how your services are doing (`excellence`, N8.5). It is a **thin client**: it
+talks only to a Nimbus gateway on `127.0.0.1` over a locked HTTP contract. No
+cloud calls, no telemetry.
 
 It mirrors the `nimbus-vscode` satellite-repo template (own CI, Biome, esbuild,
 Sonar, MIT) and is the browser-side **Plan B** of the web clipper; the gateway
@@ -74,7 +76,11 @@ body means an older gateway, never a version floor), and N8.2's
 `data`: the route shipped under `data` in v11.25.0 and moves to `incidents` in
 Nimbus#2426; a 403 whose gap names
 `data` is a gateway in between and reads as unsupported, never a `data` prompt,
-and a plain 404 means an older gateway — presence is the capability signal).
+and a plain 404 means an older gateway — presence is the capability signal), and
+`POST /v1/clips/pdf` (`pdf` — its own scope; the gateway, not the browser,
+downloads the PDF at the URL the worker reads from the tab, Nimbus#2432, invariant
+I65, not yet in a gateway release; a plain 404 means an older gateway — **presence
+is the capability signal**, never a version floor).
 Tokenless, on the gateway's public read-only table: `GET /v1/health`,
 `GET /v1/connectors` (per-connector health), and C10's `GET /v1/preflight/deploy`.
 `GET /v1/metrics/dora` and `GET /v1/metrics/stats` (C10.2's DORA page — the
@@ -85,8 +91,8 @@ single list — read it rather than an enumeration in a doc.** Upstream,
 `clips/api-scopes.ts` sets `LEGACY_SCOPES = ["clip", "briefs"]`, so a browser
 paired before scopes existed lacks `resolve` / `fetch` / `agents` / `egress` and
 gets a 403 the owner clears with `nimbus clip scopes`, without re-pairing.
-`prereview` and `incidents` are not in `LEGACY_SCOPES` either, so every browser
-lacks them until the owner adds them.
+`prereview`, `incidents` and `pdf` are not in `LEGACY_SCOPES` either, so every
+browser lacks them until the owner adds them.
 
 Pairing: the owner runs `nimbus clip pair` on the gateway to open a short
 in-memory window (TTL ~120s, attempt-capped, single-use); the extension POSTs the
@@ -143,6 +149,8 @@ monorepo's git history.)
   re-recognises the page and sends only a `pr` page's `resolveUrl`),
   `incident-client.ts`/`incident-handlers.ts` (N8.2 — the same gate, for a
   recognised `incident` page),
+  `pdf-client.ts`/`pdf-clip.ts` (PDF capture — `postClipPdf`'s single-read reply
+  ladder; `clipPdf`'s post-then-bookmark fallback and `detectPdf`),
   `agents-capability.ts` (the C6 roster gate), `item-urls.ts` (C9's item
   id → URL resolution), the `*-store.ts` persistence set (`agent-run`,
   `brief-run`, `brief-log`, `passage`, `origin`, `connector-health`,
@@ -196,6 +204,7 @@ monorepo's git history.)
 - `src/dora/` — the DORA metrics page (C10.2): `dora.ts` → `dora.js` +
   `dora.html`/`dora.css`, pure `dora-view.ts`, `dora-format.ts`, `sparkline.ts`
 - `src/popup/` — toolbar popup (clip page / clip selection + tags + status) plus the
+  `pdf-view.ts` PDF confirm and scope guidance, the
   pure `queue-view.ts` (offline-queue manager rendering), `lookup-view.ts`
   (the never-clip-twice line) and `tag-suggestions.ts` (the recent-tag chips)
 - `src/options/` — options page (gateway URL + 6-digit code → pairing form) plus the
@@ -206,7 +215,9 @@ monorepo's git history.)
 - `src/shared/` — pure modules shared across entries (`types.ts` cross-module
   types, `clip.ts` tag parsing + payload builder, `gateway.ts` endpoints +
   loopback origin validation, `messages.ts` typed message envelope + guards,
-  `queue.ts`, `related.ts`, `incident.ts`, `excellence.ts` (the `excellence` answer's guard), `origins.ts` + `recognise/` (page recognition —
+  `queue.ts`, `pdf.ts` (PDF detection table, the closed `PdfClipError` →
+  `{ bookmark, text }` record and the line composer), `clip-messages.ts` (the
+  clip outcome wording the popup, toast and PDF lines share), `related.ts`, `incident.ts`, `excellence.ts` (the `excellence` answer's guard), `origins.ts` + `recognise/` (page recognition —
   one module per product behind a registry table), `tag-history.ts` (the one tag predicate + merge/parse of the remembered tags),
   `transcript-wording.ts` / `fallback-wording.ts` (what a transcript or a
   no-article clip is called, on every surface), `canonical.ts`,
