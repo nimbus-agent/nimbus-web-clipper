@@ -30,13 +30,20 @@ Carlo item had no resolve key and every page answered `404 { error: "not_found",
   `?utm_source=webhook`, `?event=<uuid>` (rung 2) and a trailing `/details` (rung 3) to the
   record, and shows a row stored before the change answering `not_indexed` until its next sync.
 
-**Floor:** Monte Carlo incident records need gateway **12.9.0** or later. On an older gateway the
-route still exists (it shipped in v11.25.0; the `incidents` scope in v12.8.0) and answers
-`404 not_indexed` for every Monte Carlo page. That is already handled: the section's `not_indexed`
-arm shows its sync line (`incident-view.ts`), the same answer a not-yet-synced PagerDuty incident
-gets, and after upgrading, the next sync gives the stored row its key (the upstream test above), so
-the line's advice is right once the gateway is current. No new client arm, no version probe — the
-client never floors on version; the floor is stated in the docs and listing.
+**Floor:** Monte Carlo incident records need gateway **12.9.0** or later. What an older gateway
+does with a Monte Carlo page, by release — all of it already handled, no new client arm:
+
+- **No route** (before v11.25.0): a plain 404 → `unsupported` → the section stays silent.
+- **v11.25.0 – v12.7.x**: the route is `data`-guarded, so a `403 { required: "data" }` →
+  `unsupported` → silent (`incident-client.ts`), never a `data` prompt.
+- **v12.8.0**: the route is under `incidents`, but the mapper stores no URL, so every Monte Carlo
+  page answers `404 not_indexed` and the section shows its `not_indexed` line ("This incident
+  isn't in your index yet. Sync it…"). On 12.8.0 a sync cannot help; the remedy is the upgrade.
+  Accepted, not fixed: the client cannot tell 12.8.0 from 12.9.0 on this route (it has no
+  version signal for it, and N8.2 deliberately keeps none — presence is the capability signal),
+  and 12.8.0 is one release behind the floor. The docs and the store listing state the floor.
+  After the upgrade the line is right: the next sync gives a row stored before the change its key
+  (`incident-read-montecarlo.test.ts`, "a row stored before this change gains its key").
 
 ## Monte Carlo's page shape, from first-party sources
 
@@ -89,17 +96,31 @@ A new product `montecarlo` in `PRODUCT_IDS` and a `montecarloRule` in
     `https://getmontecarlo.com/alerts/f83867b6-8f25-428b-807c-08518f63384c?utm_source=webhook` →
     canonicalised to the stored key → rung 1.
   - `…/alerts/<uuid>/` → `…/alerts/<uuid>/` (trailing slash is the canonicaliser's) → rung 1.
-  - `…/alerts/<uuid>/x/y?event=e` → `…/alerts/<uuid>/?event=e` → rung 2.
-  - Accepted bound, the one N8.7 accepted: `recognise()` swaps the prefix only when the raw URL
-    starts with the parser-normalised matched prefix; a doubled slash (`/alerts//<UUID>`) with no
-    sub-path falls back to the raw URL, upper case and all. Tab URLs are browser-normalised, the
-    gateway only ever links single-slash pages, and changing the shared fallback for every product
-    is out of scope.
+  - `…/alerts/<uuid>/x/y?event=e` → `…/alerts/<uuid>?event=e`, and `…/alerts/<uuid>/x/y/?event=e`
+    → `…/alerts/<uuid>/?event=e` (what follows the matched path is kept verbatim) → rung 2.
+  - `matchedPath` keeps the address bar's case (`/${segments.join("/")}`) and only `path` is
+    lower-cased, or `recognise()`'s prefix test would fail on every upper-case UUID.
+  - Accepted bounds, the ones N8.7 accepted for the shared `recognise()` rule: it swaps the prefix
+    only when the raw URL starts with the parser-normalised matched prefix. A doubled slash inside
+    the path with no sub-path (`/alerts//<uuid>`, any case) falls back to the raw URL, and a doubled
+    trailing slash (`/alerts/<uuid>//`) is kept verbatim; the gateway's canonicaliser collapses
+    neither, so both miss. A non-normal origin (upper-case host, explicit `:443`) would do the same,
+    but tab URLs are browser-normalised, so it never reaches the recogniser. Monte Carlo links only
+    single-slash pages, and changing the shared fallback for every product is out of scope.
+  - Shared, pre-existing, not N8.8's: `matchOrigin` compares `url.origin`, which ignores userinfo,
+    so `https://user@getmontecarlo.com/alerts/<uuid>` is recognised as on every built-in host. It
+    resolves nowhere (the stored key has no userinfo) and the request goes only to the loopback
+    gateway; refusing userinfo for every product is a separate change.
 
 ### Kind: `issue`, header "Monte Carlo alert"
 
 The existing kinds are `pr`, `build`, `issue`, `home`, `doc`, `incident`, `file`. The kind decides
-two things: the lanes (`LANE_RULES`) and the header noun.
+the lanes (`LANE_RULES`) and the header noun, and through them: the lanes' item arm (`why`,
+`expert`, `ownership` on `issue` are `item-required`, sending `itemUrl` and floored at gateway
+7.5.0 by `ITEM_ARM_POLICY` in `agents-capability.ts`), their titles (`ITEM_SURFACE_TITLES`, shared
+by `issue` and `incident`), and the research-brief prompts (`brief.ts` treats `issue` tabs as
+questions being asked, and suggests "What is the common thread?" across two or more). Each of those
+fits a Monte Carlo alert exactly as it fits a Sentry issue or a PagerDuty incident.
 
 - **Not `incident`.** `incident` carries the `oncall` lane, whose HTTP arm needs a PagerDuty
   incident (`selectIncidentById` requires `type = 'incident'`, `agents/_lib/oncall-queries.ts`), so
@@ -146,19 +167,25 @@ JSM and Bigeye), `CHANGELOG`, `README`, `store/listing.md` (floor wording), `CLA
 Unit (Vitest), test-first:
 
 - `recognise.test.ts` (Monte Carlo block): the bare page → `montecarlo`/`issue`, ref the UUID,
-  label "Monte Carlo alert", resolveUrl unchanged; upper-case UUID → lower-cased ref and resolveUrl;
-  `?utm_source=webhook` and `?event=` kept; trailing slash kept; sub-paths → alert root plus query;
-  `sameItem` across case and sub-path. Not an alert page: `/`, `/alerts`, `/alerts/`,
-  `/alerts/new`, `/alerts/1234`, a UUID short one group, a UUID with a non-hex char,
-  `/incidents/<uuid>`, `/monitors/<uuid>`, `/settings/notifications`. Not Monte Carlo:
+  label "Monte Carlo alert", resolveUrl unchanged; upper- and mixed-case UUID → lower-cased ref and
+  resolveUrl; `?utm_source=webhook`, `?event=` and a fragment kept (the gateway drops them);
+  trailing slash kept; sub-paths with and without a trailing slash → alert root plus what follows;
+  a doubled slash with a sub-path → the normalised root; `sameItem` across case and sub-path. Not
+  an alert page: `/`, `/alerts`, `/alerts/`, `/Alerts/<uuid>`, `/alerts/new`, `/alerts/1234`, a
+  UUID short one group, a UUID with a non-hex char, unanchored lookalikes (`<uuid>a`, `0<uuid>`),
+  an unhyphenated UUID, `/incidents/<uuid>`, `/monitors/<uuid>`, `/settings/notifications`. The
+  "every surface pattern matches a real page" table gains a Monte Carlo page. Not Monte Carlo:
   `http://getmontecarlo.com/…`, `www.`, `app.`, `eu.`, `getmontecarlo.com.evil.com`,
   `evilgetmontecarlo.com`, `getmontecarlo.co`, port 8443. `hasIncidentRecord` true on an alert.
-- `recognise-registry.test.ts`: `BUILT_IN_SURFACES` (ten rows, `getmontecarlo.com` /
+- `recognise-registry.test.ts`: `BUILT_IN_ORIGINS` gains `https://getmontecarlo.com`;
+  `BUILT_IN_SURFACES` (ten rows, `getmontecarlo.com` /
   `https://getmontecarlo.com/*`), `PRODUCT_SERVICE_ID`, `productName`, alphabetical keys; not
   self-hostable.
-- `incident-handlers.test.ts`: an upper-case alert sub-page sends the lower-cased root plus query.
+- `incident-handlers.test.ts`: an upper-case alert sub-page sends the lower-cased root plus query;
+  the alerts list and a non-UUID alert path are `not_an_incident_page` with no request.
 - `services.test.ts`: `repoUrn("montecarlo", …)` is null. `surfaces-view.test.ts`: ten names.
-- `panel-in-page.test.ts`: the incident host mounts on a Monte Carlo alert.
+- `panel-in-page.test.ts`: the incident host mounts on a Monte Carlo alert, and stays empty on a
+  Monte Carlo page that is not one.
 
 E2E (`test/e2e/incident-record.e2e.ts`, new COVERS id `incident-montecarlo`): a `montecarlo`
 origin seeded on the mock's loopback host under a prefix (as the PagerDuty and Sentry tests seed
