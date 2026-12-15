@@ -30,6 +30,8 @@ interface PageInit {
   /** Whether a click on the button opens the panel at all. */
   opens?: boolean;
   layout?: Layout;
+  /** The description is already expanded by the user (its expander is hidden). */
+  descriptionOpen?: boolean;
 }
 
 interface Page {
@@ -83,12 +85,21 @@ function page(init: PageInit): Page {
       }
     });
   }
-  document.querySelector("#expand")?.addEventListener("click", () => {
+  const expand = document.querySelector("#expand");
+  const collapse = document.querySelector("#collapse");
+  const setDescription = (open: boolean): void => {
+    if (expand !== null) size(expand, open ? 0 : 40, open ? 0 : 20);
+    if (collapse !== null) size(collapse, open ? 40 : 0, open ? 20 : 0);
+  };
+  setDescription(init.descriptionOpen === true);
+  expand?.addEventListener("click", () => {
     log.push("expand");
+    setDescription(true);
     if (button !== null) size(button, 80, 20);
   });
-  document.querySelector("#collapse")?.addEventListener("click", () => {
+  collapse?.addEventListener("click", () => {
     log.push("collapse");
+    setDescription(false);
     if (button !== null) size(button, 0, 0);
   });
   return { log, panel };
@@ -161,6 +172,7 @@ describe("readYoutubeTranscript", () => {
     });
     expect(await run()).toEqual(["new one", "new two"]);
     expect(pg.log).toEqual(["show", "close"]);
+    expect(observers.length).toBeGreaterThan(0);
     expect(pg.panel()?.getAttribute("visibility")).toBe(HIDDEN);
     expectNoLeaks();
   });
@@ -207,6 +219,13 @@ describe("readYoutubeTranscript", () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(await p).toEqual(["s0", "s1", "s2", "s3", "s4"]);
     await vi.advanceTimersByTimeAsync(5000);
+    expectNoLeaks();
+  });
+
+  test("an already expanded description with no button is left alone", async () => {
+    const pg = page({ panel: "none", button: "none", descriptionOpen: true });
+    expect(await run()).toEqual([]);
+    expect(pg.log).toEqual([]);
     expectNoLeaks();
   });
 

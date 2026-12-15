@@ -64,11 +64,18 @@ function clickable(el: Element | null): HTMLElement | null {
   return el instanceof HTMLElement ? el : null;
 }
 
+/** A clickable element that is laid out (non-zero size); `null` otherwise. */
+function rendered(el: Element | null): HTMLElement | null {
+  const target = clickable(el);
+  if (target === null) return null;
+  const rect = target.getBoundingClientRect();
+  return rect.width > 0 && rect.height > 0 ? target : null;
+}
+
 function visibleShowButton(doc: Document): HTMLElement | null {
   for (const el of doc.querySelectorAll(YT_SELECTORS.showButton)) {
-    const rect = el.getBoundingClientRect();
-    const button = clickable(el);
-    if (button !== null && rect.width > 0 && rect.height > 0) return button;
+    const button = rendered(el);
+    if (button !== null) return button;
   }
   return null;
 }
@@ -150,7 +157,9 @@ export async function readYoutubeTranscript(
   try {
     let button = visibleShowButton(doc);
     if (button === null) {
-      const expander = clickable(doc.querySelector(YT_SELECTORS.expand));
+      // A hidden expander means the description is already open (or absent):
+      // clicking it would record an expansion and collapse the user's own view.
+      const expander = rendered(doc.querySelector(YT_SELECTORS.expand));
       if (expander !== null) {
         expander.click();
         expanded = true;
