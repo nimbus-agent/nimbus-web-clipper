@@ -44,7 +44,7 @@ describe("stripFragment / pdfRequestUrl", () => {
   it("keeps 2,048 units and refuses 2,049", () => {
     const base = "https://x.test/a.pdf?q=";
     const ok = base + "a".repeat(2048 - base.length);
-    expect(ok.length).toBe(2048);
+    expect(ok).toHaveLength(2048);
     expect(pdfRequestUrl(ok)).toBe(ok);
     expect(pdfRequestUrl(`${ok}a`)).toBeNull();
   });

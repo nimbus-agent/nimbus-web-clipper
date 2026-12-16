@@ -65,14 +65,27 @@ export function clampPdfTitle(title: string): string | undefined {
   if (t.length <= MAX_TITLE_UNITS) {
     return t;
   }
-  const last = t.charCodeAt(MAX_TITLE_UNITS - 1);
-  const isHighSurrogate = last >= 0xd800 && last <= 0xdbff;
+  const last = t.codePointAt(MAX_TITLE_UNITS - 1);
+  const isHighSurrogate =
+    last !== undefined && (last > 0xffff || (last >= 0xd800 && last <= 0xdbff));
   return t.slice(0, isHighSurrogate ? MAX_TITLE_UNITS - 1 : MAX_TITLE_UNITS);
 }
 
 export type PdfDetection = "pdf" | "local-pdf" | "not-pdf" | "unknown";
 
 const PDF_CONTENT_TYPE = "application/pdf";
+
+function classifyHttpPdf(url: string, probe: string | null): PdfDetection {
+  if (probe === null) {
+    return isPdfPath(url) ? "pdf" : "unknown";
+  }
+  return probe === PDF_CONTENT_TYPE ? "pdf" : "not-pdf";
+}
+
+function classifyFilePdf(url: string, probe: string | null): PdfDetection {
+  const isPdf = probe === null ? isPdfPath(url) : probe === PDF_CONTENT_TYPE;
+  return isPdf ? "local-pdf" : "not-pdf";
+}
 
 /** The spec's detection table. The caller has already refused restricted schemes. */
 export function classifyPdf(url: string, probe: string | null): PdfDetection {
@@ -83,16 +96,10 @@ export function classifyPdf(url: string, probe: string | null): PdfDetection {
     return "not-pdf";
   }
   if (protocol === "http:" || protocol === "https:") {
-    if (probe === null) {
-      return isPdfPath(url) ? "pdf" : "unknown";
-    }
-    return probe === PDF_CONTENT_TYPE ? "pdf" : "not-pdf";
+    return classifyHttpPdf(url, probe);
   }
   if (protocol === "file:") {
-    if (probe === null) {
-      return isPdfPath(url) ? "local-pdf" : "not-pdf";
-    }
-    return probe === PDF_CONTENT_TYPE ? "local-pdf" : "not-pdf";
+    return classifyFilePdf(url, probe);
   }
   return "not-pdf";
 }

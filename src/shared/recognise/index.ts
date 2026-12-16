@@ -90,6 +90,32 @@ function labelFor(product: Product, kind: SurfaceKind): string {
   return `${RULE_BY_PRODUCT[product].name} ${KIND_NAMES[kind]}`;
 }
 
+function suffixOriginForHost(
+  host: (typeof PRODUCT_RULES)[number]["hosts"][number],
+  url: URL,
+  label: string,
+): string | null {
+  if (host.kind !== "suffix" || !url.hostname.endsWith(host.suffix)) {
+    return null;
+  }
+  if (host.excludedLabels?.includes(label) === true) {
+    return null;
+  }
+  // A host nested deeper than one tenant label, where the vendor's tenant is
+  // provably one label (`o1.ingest.us.sentry.io` under `.sentry.io`).
+  if (host.singleLabelTenant === true && url.hostname.slice(0, -host.suffix.length).includes(".")) {
+    return null;
+  }
+  // Shorter than the vendor's documented minimum subdomain length, so the
+  // label cannot be a customer at all. Checked alongside the denylist rather
+  // than inside it: same effect, but derived from a published rule instead of
+  // from somebody having heard of the name.
+  if (host.minTenantLabelLength !== undefined && label.length < host.minTenantLabelLength) {
+    return null;
+  }
+  return `${url.origin}${host.pathPrefix ?? ""}`;
+}
+
 /**
  * A built-in host whose tenant is a subdomain.
  *
@@ -112,28 +138,10 @@ function suffixEntry(url: URL): ConfiguredOrigin | null {
   const candidates: ConfiguredOrigin[] = [];
   for (const rule of PRODUCT_RULES) {
     for (const host of rule.hosts) {
-      if (host.kind !== "suffix" || !url.hostname.endsWith(host.suffix)) {
-        continue;
+      const origin = suffixOriginForHost(host, url, label);
+      if (origin !== null) {
+        candidates.push({ origin, product: rule.product });
       }
-      if (host.excludedLabels?.includes(label) === true) {
-        continue;
-      }
-      // A host nested deeper than one tenant label, where the vendor's tenant is
-      // provably one label (`o1.ingest.us.sentry.io` under `.sentry.io`).
-      if (
-        host.singleLabelTenant === true &&
-        url.hostname.slice(0, -host.suffix.length).includes(".")
-      ) {
-        continue;
-      }
-      // Shorter than the vendor's documented minimum subdomain length, so the
-      // label cannot be a customer at all. Checked alongside the denylist rather
-      // than inside it: same effect, but derived from a published rule instead of
-      // from somebody having heard of the name.
-      if (host.minTenantLabelLength !== undefined && label.length < host.minTenantLabelLength) {
-        continue;
-      }
-      candidates.push({ origin: `${url.origin}${host.pathPrefix ?? ""}`, product: rule.product });
     }
   }
   return matchOrigin(candidates, url);
@@ -189,11 +197,14 @@ export function recognise(url: string, origins: readonly ConfiguredOrigin[]): Re
   // must not leave the browser; Monte Carlo's alert root is all it stores). There the normalised path plus the query goes.
   const matchedPrefix = `${split.base}${split.prefix}${match.matchedPath}`;
   const dropsSubPath = match.path.split("/").length < match.matchedPath.split("/").length;
-  const resolveUrl = url.startsWith(matchedPrefix)
-    ? `${split.base}${split.prefix}${match.path}${url.slice(matchedPrefix.length)}`
-    : dropsSubPath
-      ? `${split.base}${split.prefix}${match.path}${parsed.search}`
-      : url;
+  let resolveUrl: string;
+  if (url.startsWith(matchedPrefix)) {
+    resolveUrl = `${split.base}${split.prefix}${match.path}${url.slice(matchedPrefix.length)}`;
+  } else if (dropsSubPath) {
+    resolveUrl = `${split.base}${split.prefix}${match.path}${parsed.search}`;
+  } else {
+    resolveUrl = url;
+  }
   return {
     ok: true,
     product: entry.product,

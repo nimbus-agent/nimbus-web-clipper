@@ -118,6 +118,81 @@ function leafText(el: Element): string {
   return textContentOf(el).replace(/\s+/g, " ");
 }
 
+function handleCloseStep(step: Extract<Step, { kind: "close" }>, out: string[]): void {
+  // A container's placeholder becomes its leading separator only when
+  // something non-empty followed it.
+  if (step.block && out.length > step.at + 1) {
+    out[step.at] = "\n";
+    out.push("\n");
+  }
+}
+
+function pushContainerSteps(
+  node: Element,
+  style: CSSStyleDeclaration | null,
+  display: string | undefined,
+  out: string[],
+  steps: Step[],
+): void {
+  const context: TextContext = {
+    keepSpace: style !== null && PRE_LIKE.has(style.whiteSpace),
+    visible: style === null || style.visibility === "visible",
+  };
+  out.push("");
+  steps.push({ kind: "close", at: out.length - 1, block: isBlock(display) });
+  const children = composedChildrenOf(node);
+  for (let i = children.length - 1; i >= 0; i--) {
+    const child = children[i];
+    if (child !== undefined) steps.push({ kind: "node", node: child, parent: context });
+  }
+}
+
+function processElementNode(
+  node: Element,
+  joints: ReadonlySet<Element>,
+  doc: Document,
+  out: string[],
+  steps: Step[],
+): void {
+  const style = styleOf(node, doc);
+  const display = style?.display;
+  if (display === "none") {
+    return;
+  }
+  if (joints.has(node) || display === "contents") {
+    if (!isBoxless(node, display) && !isRendered(doc, node)) {
+      return;
+    }
+    pushContainerSteps(node, style, display, out, steps);
+    return;
+  }
+  if (!isRendered(doc, node)) {
+    return;
+  }
+  const text = leafText(node);
+  if (text === "") return;
+  out.push(text === "\n" || !isBlock(display) ? text : `\n${text}\n`);
+}
+
+function processNodeStep(
+  step: Extract<Step, { kind: "node" }>,
+  joints: ReadonlySet<Element>,
+  doc: Document,
+  out: string[],
+  steps: Step[],
+): void {
+  const { node, parent } = step;
+  if (node instanceof Text) {
+    const text = textPiece(node, parent);
+    if (text !== "") out.push(text);
+    return;
+  }
+  if (!(node instanceof Element) || isOwnHost(node) || isSkipped(node)) {
+    return;
+  }
+  processElementNode(node, joints, doc, out, steps);
+}
+
 /**
  * The rendered text under `start`, a joint, assembled piece by piece: raw, not
  * yet normalised or capped. The caller decides whether `start` is rendered.
@@ -148,52 +223,10 @@ export function composedRawText(
   const steps: Step[] = [{ kind: "node", node: start, parent: root }];
   for (let step = steps.pop(); step !== undefined; step = steps.pop()) {
     if (step.kind === "close") {
-      // A container's placeholder becomes its leading separator only when
-      // something non-empty followed it.
-      if (step.block && out.length > step.at + 1) {
-        out[step.at] = "\n";
-        out.push("\n");
-      }
-      continue;
+      handleCloseStep(step, out);
+    } else {
+      processNodeStep(step, joints, doc, out, steps);
     }
-    const { node, parent } = step;
-    if (node instanceof Text) {
-      const text = textPiece(node, parent);
-      if (text !== "") out.push(text);
-      continue;
-    }
-    if (!(node instanceof Element) || isOwnHost(node) || isSkipped(node)) {
-      continue;
-    }
-    const style = styleOf(node, doc);
-    const display = style?.display;
-    if (display === "none") {
-      continue;
-    }
-    const boxless = isBoxless(node, display);
-    if (joints.has(node) || display === "contents") {
-      if (!boxless && !isRendered(doc, node)) {
-        continue;
-      }
-      const context: TextContext = {
-        keepSpace: style !== null && PRE_LIKE.has(style.whiteSpace),
-        visible: style === null || style.visibility === "visible",
-      };
-      out.push("");
-      steps.push({ kind: "close", at: out.length - 1, block: isBlock(display) });
-      const children = composedChildrenOf(node);
-      for (let i = children.length - 1; i >= 0; i--) {
-        const child = children[i];
-        if (child !== undefined) steps.push({ kind: "node", node: child, parent: context });
-      }
-      continue;
-    }
-    if (!isRendered(doc, node)) {
-      continue;
-    }
-    const text = leafText(node);
-    if (text === "") continue;
-    out.push(text === "\n" || !isBlock(display) ? text : `\n${text}\n`);
   }
   return out.join("");
 }

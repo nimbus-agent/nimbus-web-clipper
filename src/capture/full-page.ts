@@ -58,8 +58,8 @@ export function capFullPageText(text: string): string {
  * tell them apart by length alone.
  */
 function cutAtCap(text: string): string {
-  const last = text.charCodeAt(MAX_FULL_PAGE_CHARS - 1);
-  const splitsPair = last >= 0xd800 && last <= 0xdbff;
+  const last = text.codePointAt(MAX_FULL_PAGE_CHARS - 1);
+  const splitsPair = last !== undefined && (last > 0xffff || (last >= 0xd800 && last <= 0xdbff));
   return text.slice(0, splitsPair ? MAX_FULL_PAGE_CHARS + 1 : MAX_FULL_PAGE_CHARS);
 }
 

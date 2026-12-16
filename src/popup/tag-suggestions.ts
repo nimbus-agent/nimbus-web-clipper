@@ -41,5 +41,6 @@ export function suggestTags(
 export function appendTag(input: string, tag: string): string {
   const { before, fragment } = splitInput(input);
   const kept = matches(fragment, tag) ? "" : fragment;
-  return `${parseTags(`${before},${kept},${tag}`).join(", ")}, `;
+  const joined = parseTags(`${before},${kept},${tag}`).join(", ");
+  return `${joined}, `;
 }

@@ -569,7 +569,8 @@ captureGlobal.__nimbusCapture = (mode, shape, opts) => {
     captureGlobal.__nimbusCaptureInFlight = new Map();
   }
   const inFlight = captureGlobal.__nimbusCaptureInFlight;
-  const key = isWatchPage(location) ? "watch" : shape === "full" ? "full" : "readable";
+  const shapeKey = shape === "full" ? "full" : "readable";
+  const key = isWatchPage(location) ? "watch" : shapeKey;
   const pending = inFlight.get(key);
   if (pending !== undefined) {
     return pending;

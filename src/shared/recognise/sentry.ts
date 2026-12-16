@@ -27,7 +27,12 @@ import { isNumber, type Match, type ProductRule } from "./rule.ts";
  * rung, as on every other product.
  */
 function match(s: readonly string[]): Match | null {
-  const issueAt = s[0] === "issues" ? 0 : s[0] === "organizations" && s[2] === "issues" ? 2 : -1;
+  let issueAt = -1;
+  if (s[0] === "issues") {
+    issueAt = 0;
+  } else if (s[0] === "organizations" && s[2] === "issues") {
+    issueAt = 2;
+  }
   if (issueAt < 0) {
     return null;
   }

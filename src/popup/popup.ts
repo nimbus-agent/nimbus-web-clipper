@@ -9,6 +9,7 @@ import { buildClipPayload, parseTags } from "../shared/clip.ts";
 import { CLIP_ERROR_TEXT, QUEUED_TEXT, RATE_LIMITED_TEXT } from "../shared/clip-messages.ts";
 import { FALLBACK_SAVED, FALLBACK_UPDATED } from "../shared/fallback-wording.ts";
 import {
+  type ClipResponse,
   isClipLookupResponse,
   isClipPdfResponse,
   isClipResponse,
@@ -19,6 +20,7 @@ import {
   PDF_DOWNLOADING_TEXT,
   PDF_LOCAL_TEXT,
   PDF_SELECTION_TEXT,
+  type PdfDetection,
   pdfFailureLine,
   pdfSuccessLine,
   stripFragment,
@@ -260,6 +262,35 @@ function setClipButtonsDisabled(disabled: boolean): void {
   }
 }
 
+function savedStatusMessage(
+  res: Extract<ClipResponse, { ok: true }>,
+  capture: CaptureResult,
+): string {
+  const updated = res.status === "updated";
+  if (res.bookmarked) {
+    return "Saved as a bookmark.";
+  }
+  if (capture.transcript !== undefined) {
+    return updated ? TRANSCRIPT_UPDATED : TRANSCRIPT_SAVED;
+  }
+  if (capture.fallback !== undefined) {
+    return updated ? FALLBACK_UPDATED[capture.fallback] : FALLBACK_SAVED[capture.fallback];
+  }
+  return updated ? "Updated in Nimbus." : "Saved to Nimbus.";
+}
+
+function failedStatusMessage(res: Extract<ClipResponse, { ok: false }>): string {
+  // rate_limited is queued too, but it must not read as "Nimbus is down" — so it
+  // is checked BEFORE the generic queued wording.
+  if (res.reason === "rate_limited") {
+    return RATE_LIMITED_TEXT;
+  }
+  if (res.queued === true) {
+    return QUEUED_TEXT;
+  }
+  return CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page.";
+}
+
 async function send(capture: CaptureResult, tags: string[]): Promise<void> {
   const res = await sendMessage({ kind: "clip", capture, tags });
   if (!isClipResponse(res)) {
@@ -267,33 +298,10 @@ async function send(capture: CaptureResult, tags: string[]): Promise<void> {
     return;
   }
   if (res.ok) {
-    let savedMessage: string;
-    const transcript = capture.transcript !== undefined;
-    const fallback = capture.fallback;
-    const updated = res.status === "updated";
-    if (res.bookmarked) {
-      savedMessage = "Saved as a bookmark.";
-    } else if (transcript) {
-      savedMessage = updated ? TRANSCRIPT_UPDATED : TRANSCRIPT_SAVED;
-    } else if (fallback !== undefined) {
-      savedMessage = updated ? FALLBACK_UPDATED[fallback] : FALLBACK_SAVED[fallback];
-    } else {
-      savedMessage = updated ? "Updated in Nimbus." : "Saved to Nimbus.";
-    }
-    setStatus(savedMessage);
+    setStatus(savedStatusMessage(res, capture));
     markClipped();
   } else {
-    // rate_limited is queued too, but it must not read as "Nimbus is down" — so it
-    // is checked BEFORE the generic queued wording.
-    let message: string;
-    if (res.reason === "rate_limited") {
-      message = RATE_LIMITED_TEXT;
-    } else if (res.queued === true) {
-      message = QUEUED_TEXT;
-    } else {
-      message = CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page.";
-    }
-    setStatus(message);
+    setStatus(failedStatusMessage(res));
     await refreshQueue();
   }
 }
@@ -425,6 +433,35 @@ async function clip(mode: "article" | "selection"): Promise<void> {
   }
 }
 
+async function handlePdfDetection(
+  detection: PdfDetection,
+  mode: "article" | "selection",
+  tab: { id: number; url: string },
+  tags: string[],
+): Promise<boolean> {
+  if (detection === "local-pdf") {
+    setStatus(PDF_LOCAL_TEXT);
+    return true;
+  }
+  if (detection === "pdf") {
+    if (mode === "selection") {
+      setStatus(PDF_SELECTION_TEXT);
+    } else {
+      await startPdf(tab.id, tab.url, tags);
+    }
+    return true;
+  }
+  if (detection === "unknown") {
+    setStatus(CANNOT_CLIP_TEXT);
+    // Only the user knows the tab is a PDF; offer it on a page clip, over http(s) only.
+    if (mode === "article" && /^https?:/i.test(tab.url)) {
+      setHidden("clip-as-pdf", false);
+    }
+    return true;
+  }
+  return false;
+}
+
 async function runClip(mode: "article" | "selection"): Promise<void> {
   resetClipStart();
   setStatus("Clipping…");
@@ -444,24 +481,7 @@ async function runClip(mode: "article" | "selection"): Promise<void> {
     return;
   }
   const detection = classifyPdf(tab.url, await probeContentType(tab.id));
-  if (detection === "local-pdf") {
-    setStatus(PDF_LOCAL_TEXT);
-    return;
-  }
-  if (detection === "pdf") {
-    if (mode === "selection") {
-      setStatus(PDF_SELECTION_TEXT);
-    } else {
-      await startPdf(tab.id, tab.url, tags);
-    }
-    return;
-  }
-  if (detection === "unknown") {
-    setStatus(CANNOT_CLIP_TEXT);
-    // Only the user knows the tab is a PDF; offer it on a page clip, over http(s) only.
-    if (mode === "article" && /^https?:/i.test(tab.url)) {
-      setHidden("clip-as-pdf", false);
-    }
+  if (await handlePdfDetection(detection, mode, tab, tags)) {
     return;
   }
   let capture: Awaited<ReturnType<typeof runCapture>>;

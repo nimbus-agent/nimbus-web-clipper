@@ -21,6 +21,26 @@ import type {
 import { isRestrictedUrl } from "./capture-tab.ts";
 import { detectPdf } from "./pdf-clip.ts";
 
+function successToastText(
+  res: Extract<ClipResponse, { ok: true }>,
+  shape?: CaptureShape,
+  transcript?: TranscriptSource,
+  fallback?: CaptureFallback,
+): string {
+  const updated = res.status === "updated";
+  if (res.bookmarked === true) {
+    return "Saved as a bookmark.";
+  }
+  if (transcript !== undefined) {
+    return updated ? TRANSCRIPT_UPDATED : TRANSCRIPT_SAVED;
+  }
+  if (fallback !== undefined) {
+    return updated ? FALLBACK_UPDATED[fallback] : FALLBACK_SAVED[fallback];
+  }
+  const suffix = shape === "full" ? " (full page)" : "";
+  return updated ? `Updated in Nimbus${suffix}.` : `Saved to Nimbus${suffix}.`;
+}
+
 /**
  * Map a clip response to the toast to show. A full-page save says so — the
  * shape is a remembered default the hotkey user cannot see — and every other
@@ -33,26 +53,7 @@ export function toToastState(
   fallback?: CaptureFallback,
 ): ToastState {
   if (res.ok) {
-    if (res.bookmarked === true) {
-      return { variant: "success", text: "Saved as a bookmark." };
-    }
-    if (transcript !== undefined) {
-      return {
-        variant: "success",
-        text: res.status === "updated" ? TRANSCRIPT_UPDATED : TRANSCRIPT_SAVED,
-      };
-    }
-    if (fallback !== undefined) {
-      return {
-        variant: "success",
-        text: res.status === "updated" ? FALLBACK_UPDATED[fallback] : FALLBACK_SAVED[fallback],
-      };
-    }
-    const suffix = shape === "full" ? " (full page)" : "";
-    return {
-      variant: "success",
-      text: res.status === "updated" ? `Updated in Nimbus${suffix}.` : `Saved to Nimbus${suffix}.`,
-    };
+    return { variant: "success", text: successToastText(res, shape, transcript, fallback) };
   }
   // Queued like the offline case, but the gateway is up — say so.
   if (res.reason === "rate_limited") {

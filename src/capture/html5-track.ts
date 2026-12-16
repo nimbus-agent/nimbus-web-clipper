@@ -66,7 +66,7 @@ export function mainVideo(doc: Document): HTMLVideoElement | null {
   for (const video of doc.querySelectorAll("video")) {
     const rect = video.getBoundingClientRect();
     const area = rect.width * rect.height;
-    if (!(area > 0) || usableTracks(video).length === 0) continue;
+    if (area <= 0 || usableTracks(video).length === 0) continue;
     if (area > bestArea) {
       best = video;
       bestArea = area;
@@ -110,8 +110,7 @@ function isSettled(seam: TrackSeam): boolean {
 function cueTexts(cues: ArrayLike<unknown> | null, clean: (raw: string) => string): string[] {
   const out: string[] = [];
   if (cues === null) return out;
-  for (let i = 0; i < cues.length; i++) {
-    const cue = cues[i];
+  for (const cue of Array.from(cues)) {
     if (typeof cue !== "object" || cue === null) continue;
     if ("text" in cue && typeof cue.text === "string") out.push(clean(cue.text));
   }

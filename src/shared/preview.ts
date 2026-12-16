@@ -220,16 +220,18 @@ export function buildClipPreview(
   ];
   const truncated = payload.body.length > EXCERPT_CHARS;
   const overKept = transcript !== undefined && payload.body.length > TRANSCRIPT_KEPT_CHARS;
+  let notices: readonly string[] | undefined;
+  if (transcript !== undefined) {
+    notices = overKept ? [TRANSCRIPT_NOTICE, TRANSCRIPT_CAP_NOTICE] : [TRANSCRIPT_NOTICE];
+  } else if (fallback !== undefined) {
+    notices = [FALLBACK_NOTICE[fallback]];
+  }
   return {
     fields,
     excerpt: truncated ? payload.body.slice(0, EXCERPT_CHARS) : payload.body,
     bodyLength: payload.body.length,
     truncated,
-    ...(transcript !== undefined
-      ? { notices: overKept ? [TRANSCRIPT_NOTICE, TRANSCRIPT_CAP_NOTICE] : [TRANSCRIPT_NOTICE] }
-      : fallback !== undefined
-        ? { notices: [FALLBACK_NOTICE[fallback]] }
-        : {}),
+    ...(notices === undefined ? {} : { notices }),
     ...(overKept ? { keepsChars: TRANSCRIPT_KEPT_CHARS } : {}),
   };
 }

@@ -38,5 +38,5 @@ body { margin: 0; font-family: system-ui, sans-serif; }
 .preview__note { font-size: 0.85rem; opacity: 0.75; }
 .preview__actions { display: flex; gap: 0.5em; margin-top: 0.6em; }
 .popup__actions button[hidden], #scope-guidance[hidden] { display: none; }
-.popup__scope-guidance { margin: 8px 0 0; font-size: 12px; opacity: 0.85; word-break: break-word; }
+.popup__scope-guidance { margin: 8px 0 0; font-size: 12px; opacity: 0.85; overflow-wrap: break-word; }
 .popup__scope-guidance code { user-select: all; }

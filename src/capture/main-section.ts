@@ -47,6 +47,22 @@ export interface Landmarks {
   readonly articles: readonly HTMLElement[];
 }
 
+function recordLandmark(node: Element, mains: HTMLElement[], articles: HTMLElement[]): void {
+  if (!(node instanceof HTMLElement)) {
+    return;
+  }
+  if (matchesSelector(node, MAIN)) mains.push(node);
+  if (matchesSelector(node, ARTICLE)) articles.push(node);
+}
+
+function pushComposedChildren(node: Element, stack: Node[]): void {
+  const kids = composedChildrenOf(node);
+  for (let i = kids.length - 1; i >= 0; i--) {
+    const kid = kids[i];
+    if (kid !== undefined) stack.push(kid);
+  }
+}
+
 /**
  * One composed walk from `<html>`: through open shadow roots, light children
  * where their slots place them (one no slot renders is not a candidate), the
@@ -61,15 +77,8 @@ export function gatherLandmarks(doc: Document): Landmarks {
     if (!(node instanceof Element) || isOwnHost(node)) {
       continue;
     }
-    if (node instanceof HTMLElement) {
-      if (matchesSelector(node, MAIN)) mains.push(node);
-      if (matchesSelector(node, ARTICLE)) articles.push(node);
-    }
-    const kids = composedChildrenOf(node);
-    for (let i = kids.length - 1; i >= 0; i--) {
-      const kid = kids[i];
-      if (kid !== undefined) stack.push(kid);
-    }
+    recordLandmark(node, mains, articles);
+    pushComposedChildren(node, stack);
   }
   return { mains, articles };
 }
