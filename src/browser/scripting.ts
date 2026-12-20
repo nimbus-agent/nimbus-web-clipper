@@ -5,7 +5,20 @@ import {
   type PaletteInit,
   type PanelIntent,
 } from "../shared/panel-host.ts";
+import {
+  readTranscriptLangPref,
+  TRANSCRIPT_LANG_KEY,
+  type TranscriptLangPref,
+} from "../shared/transcript-lang.ts";
 import type { CaptureResult, CaptureShape, CueState, ToastState } from "../shared/types.ts";
+import { storageGet } from "./storage.ts";
+
+/** The owner's transcript language; an unreadable store reads as the default. */
+async function readTranscriptLang(): Promise<TranscriptLangPref> {
+  return storageGet(TRANSCRIPT_LANG_KEY)
+    .then(readTranscriptLangPref)
+    .catch(() => "browser");
+}
 
 /**
  * Inject the bundled capture.js (which sets globalThis.__nimbusCapture), then call it
@@ -24,6 +37,8 @@ import type { CaptureResult, CaptureShape, CueState, ToastState } from "../share
  * `opts.interactive` (default `true`) goes to the page as a third argument on
  * an `article` capture: `false` lets the transcript readers use only what the
  * page already shows — no click, no track switch, no wait (a research brief).
+ * An interactive capture also carries `transcriptLang`, the stored setting
+ * (`"browser"` when unset or unreadable); a non-interactive one reads no storage.
  * A `transcript` marker is kept on an article result and dropped from a
  * selection one, as `shape` is: a selection is never a transcript.
  *
@@ -37,6 +52,10 @@ export async function runCapture(
   opts?: { readonly interactive?: boolean },
 ): Promise<CaptureResult> {
   const interactive = opts?.interactive ?? true;
+  const pageOpts =
+    mode === "article" && interactive
+      ? { interactive, transcriptLang: await readTranscriptLang() }
+      : { interactive };
   await chrome.scripting.executeScript({ target: { tabId }, files: ["capture.js"] });
   const results = await chrome.scripting.executeScript({
     target: { tabId },
@@ -47,7 +66,7 @@ export async function runCapture(
       (globalThis as unknown as { __nimbusCapture: (...a: unknown[]) => unknown }).__nimbusCapture(
         ...a,
       ),
-    args: mode === "article" ? [mode, shape, { interactive }] : [mode],
+    args: mode === "article" ? [mode, shape, pageOpts] : [mode],
   });
   const value = results[0]?.result;
   if (!isCaptureResult(value) || value.mode !== mode) {

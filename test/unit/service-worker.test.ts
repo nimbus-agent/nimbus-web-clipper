@@ -1033,7 +1033,7 @@ describe("quick clip — context menu + shortcut routes", () => {
     expect(harness.executeScript).toHaveBeenCalledWith(
       expect.objectContaining({
         target: { tabId: 5 },
-        args: ["article", "full", { interactive: true }],
+        args: ["article", "full", { interactive: true, transcriptLang: "browser" }],
       }),
     );
     expect(harness.executeScript).toHaveBeenLastCalledWith(
@@ -3596,7 +3596,7 @@ describe("capture route", () => {
     expect(harness.executeScript).toHaveBeenCalledWith(
       expect.objectContaining({
         target: { tabId: 9 },
-        args: ["article", "full", { interactive: true }],
+        args: ["article", "full", { interactive: true, transcriptLang: "browser" }],
       }),
     );
     expect(res).toMatchObject({ kind: "capture", ok: true, capture: { shape: "full" } });
