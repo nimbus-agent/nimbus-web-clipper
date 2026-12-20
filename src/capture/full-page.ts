@@ -4,7 +4,6 @@ import { composedRawText, findJoints } from "./composed-text.ts";
 import {
   bodyOf,
   composedParent,
-  defaultViewOf,
   innerTextOf,
   isOwnHost,
   isRendered,
@@ -72,13 +71,10 @@ export function isThin(text: string): boolean {
 }
 
 /** Whether the element or a composed ancestor has computed `display: none`. */
-function displayNone(doc: Document, el: Element): boolean {
-  const view = defaultViewOf(doc);
-  if (view === null) {
-    return false;
-  }
+function displayNone(el: Element): boolean {
   for (let node: Element | null = el; node !== null; node = composedParent(node)) {
-    if (view.getComputedStyle(node).display === "none") {
+    // Each ancestor is styled by its own window (past an <iframe>: the parent's).
+    if (styleOf(node)?.display === "none") {
       return true;
     }
   }
@@ -91,9 +87,9 @@ function displayNone(doc: Document, el: Element): boolean {
  * `display: none` on it or a composed ancestor hides it. Any other joint has a
  * box, and `isRendered` is the answer.
  */
-function jointRendered(doc: Document, el: Element): boolean {
-  const boxless = isSlot(el) || styleOf(el, doc)?.display === "contents";
-  return boxless ? !displayNone(doc, el) : isRendered(doc, el);
+function jointRendered(el: Element): boolean {
+  const boxless = isSlot(el) || styleOf(el)?.display === "contents";
+  return boxless ? !displayNone(el) : isRendered(el);
 }
 
 /**
@@ -108,15 +104,15 @@ function jointRendered(doc: Document, el: Element): boolean {
  * was. Otherwise the rendered text is assembled through the open shadow roots
  * (`composed-text.ts`).
  */
-export function readVisibleText(el: HTMLElement, doc: Document): string {
+export function readVisibleText(el: HTMLElement): string {
   if (isOwnHost(el)) {
     return "";
   }
   const joints = findJoints(el);
   if (joints.has(el)) {
-    return jointRendered(doc, el) ? normaliseFullPageText(composedRawText(el, joints, doc)) : "";
+    return jointRendered(el) ? normaliseFullPageText(composedRawText(el, joints)) : "";
   }
-  if (!isRendered(doc, el)) {
+  if (!isRendered(el)) {
     return "";
   }
   const raw = innerTextOf(el);
@@ -126,5 +122,5 @@ export function readVisibleText(el: HTMLElement, doc: Document): string {
 /** The page's visible text. `""` when there is no body (XML, SVG, frameset). */
 export function readFullPageText(doc: Document): string {
   const body = bodyOf(doc);
-  return body === null ? "" : readVisibleText(body, doc);
+  return body === null ? "" : readVisibleText(body);
 }

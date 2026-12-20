@@ -347,7 +347,7 @@ const READABILITY_FAILED_BELOW = 500;
  */
 function isReaderable(): boolean {
   return isProbablyReaderable(document, {
-    visibilityChecker: (node) => node instanceof HTMLElement && isRendered(document, node),
+    visibilityChecker: (node) => node instanceof HTMLElement && isRendered(node),
   });
 }
 
@@ -413,7 +413,7 @@ function hasMainElement(landmarks: Landmarks): boolean {
  */
 function mainStillLoading(landmarks: Landmarks): boolean {
   const { mains } = landmarks;
-  return mains.length > 0 && mains.every((el) => isThin(readVisibleText(el, document)));
+  return mains.length > 0 && mains.every((el) => isThin(readVisibleText(el)));
 }
 
 /**

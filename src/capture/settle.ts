@@ -8,7 +8,10 @@ import {
   bodyOf,
   composedChildrenOf,
   composedParent,
+  hostOf,
+  isElementNode,
   isOwnHost,
+  isShadowRootNode,
   openShadowRoot,
   parentNodeOf,
 } from "./dom-read.ts";
@@ -25,10 +28,10 @@ const WATCH: MutationObserverInit = { childList: true, subtree: true, characterD
 
 /** The element a node sits in: itself, a shadow root's host, or its parent element. */
 function elementOf(node: Node): Element | null {
-  if (node instanceof Element) return node;
-  const at = node instanceof ShadowRoot ? node : parentNodeOf(node);
-  if (at instanceof ShadowRoot) return at.host;
-  return at instanceof Element ? at : null;
+  if (isElementNode(node)) return node;
+  const at = isShadowRootNode(node) ? node : parentNodeOf(node);
+  if (isShadowRootNode(at)) return hostOf(at);
+  return isElementNode(at) ? at : null;
 }
 
 /**
@@ -61,7 +64,7 @@ function isIrrelevant(record: MutationRecord): boolean {
 function watchRoots(start: Node, observer: MutationObserver, observed: Set<ShadowRoot>): void {
   const stack: Node[] = [start];
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
-    if (!(node instanceof Element) || isOwnHost(node)) continue;
+    if (!isElementNode(node) || isOwnHost(node)) continue;
     const root = openShadowRoot(node);
     if (root !== null && !observed.has(root)) {
       observed.add(root);
@@ -88,7 +91,7 @@ export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void>
     const observer = new MutationObserver((records) => {
       for (const record of records) {
         for (const added of record.addedNodes) {
-          if (added instanceof Element && !isNimbusNode(added)) {
+          if (isElementNode(added) && !isNimbusNode(added)) {
             watchRoots(added, observer, observed);
           }
         }

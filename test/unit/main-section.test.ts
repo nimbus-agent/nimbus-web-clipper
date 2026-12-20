@@ -40,7 +40,7 @@ describe("readVisibleText", () => {
   test("no innerText reads as empty", () => {
     const el = document.createElement("div");
     document.body.appendChild(el);
-    expect(readVisibleText(el, document)).toBe("");
+    expect(readVisibleText(el)).toBe("");
   });
 
   test("a hidden ancestor reads as empty", () => {
@@ -50,18 +50,18 @@ describe("readVisibleText", () => {
     setText(el, "secret");
     wrap.appendChild(el);
     document.body.appendChild(wrap);
-    expect(readVisibleText(el, document)).toBe("");
+    expect(readVisibleText(el)).toBe("");
   });
 
   test("visibility:hidden reads as empty", () => {
     const el = add("p", "secret");
     el.style.visibility = "hidden";
-    expect(readVisibleText(el, document)).toBe("");
+    expect(readVisibleText(el)).toBe("");
   });
 
   test("a rendered element reads normalised", () => {
     const el = add("p", "  hello \t world \r\n\r\n\r\n\r\nbye  ");
-    expect(readVisibleText(el, document)).toBe("hello world\n\nbye");
+    expect(readVisibleText(el)).toBe("hello world\n\nbye");
   });
 
   test.each([
@@ -71,7 +71,7 @@ describe("readVisibleText", () => {
     const el = add("p", "hi");
     const stub = installCheckVisibility(() => visible);
     try {
-      expect(readVisibleText(el, document)).toBe(expected);
+      expect(readVisibleText(el)).toBe(expected);
       expect(stub.spy).toHaveBeenCalledWith({ visibilityProperty: true });
     } finally {
       stub.restore();
@@ -87,7 +87,7 @@ describe("isRendered without checkVisibility", () => {
     const p = document.createElement("p");
     root.append(p);
     document.body.append(host);
-    expect(isRendered(document, p)).toBe(false);
+    expect(isRendered(p)).toBe(false);
   });
 
   test("a child of a rendered host's shadow root is rendered", () => {
@@ -96,7 +96,7 @@ describe("isRendered without checkVisibility", () => {
     const p = document.createElement("p");
     root.append(p);
     document.body.append(host);
-    expect(isRendered(document, p)).toBe(true);
+    expect(isRendered(p)).toBe(true);
   });
 
   test("a form whose parentElement a control clobbers: terminates, and is correct", () => {
@@ -120,9 +120,9 @@ describe("isRendered without checkVisibility", () => {
     }
     wrap.append(form);
     document.body.append(wrap);
-    expect(isRendered(document, input)).toBe(true);
+    expect(isRendered(input)).toBe(true);
     wrap.style.display = "none";
-    expect(isRendered(document, input)).toBe(false);
+    expect(isRendered(input)).toBe(false);
   });
 });
 

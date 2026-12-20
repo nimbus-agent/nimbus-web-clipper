@@ -8,9 +8,12 @@
 import {
   composedChildrenOf,
   innerTextOf,
+  isElementNode,
+  isHTMLElement,
   isOwnHost,
   isRendered,
   isSlot,
+  isTextNode,
   localNameOf,
   openShadowRoot,
   styleOf,
@@ -50,10 +53,7 @@ export function findJoints(start: Element): ReadonlySet<Element> {
   const children: (readonly Element[])[] = [];
   const stack: Element[] = [start];
   for (let el = stack.pop(); el !== undefined; el = stack.pop()) {
-    const kids =
-      isOwnHost(el) || isSkipped(el)
-        ? []
-        : composedChildrenOf(el).filter((n): n is Element => n instanceof Element);
+    const kids = isOwnHost(el) || isSkipped(el) ? [] : composedChildrenOf(el).filter(isElementNode);
     order.push(el);
     children.push(kids);
     for (let i = kids.length - 1; i >= 0; i--) {
@@ -111,7 +111,7 @@ function leafText(el: Element): string {
   if (localNameOf(el) === "br") {
     return "\n";
   }
-  if (el instanceof HTMLElement) {
+  if (isHTMLElement(el)) {
     const text = innerTextOf(el);
     return typeof text === "string" ? text : "";
   }
@@ -150,23 +150,22 @@ function pushContainerSteps(
 function processElementNode(
   node: Element,
   joints: ReadonlySet<Element>,
-  doc: Document,
   out: string[],
   steps: Step[],
 ): void {
-  const style = styleOf(node, doc);
+  const style = styleOf(node);
   const display = style?.display;
   if (display === "none") {
     return;
   }
   if (joints.has(node) || display === "contents") {
-    if (!isBoxless(node, display) && !isRendered(doc, node)) {
+    if (!isBoxless(node, display) && !isRendered(node)) {
       return;
     }
     pushContainerSteps(node, style, display, out, steps);
     return;
   }
-  if (!isRendered(doc, node)) {
+  if (!isRendered(node)) {
     return;
   }
   const text = leafText(node);
@@ -177,20 +176,19 @@ function processElementNode(
 function processNodeStep(
   step: Extract<Step, { kind: "node" }>,
   joints: ReadonlySet<Element>,
-  doc: Document,
   out: string[],
   steps: Step[],
 ): void {
   const { node, parent } = step;
-  if (node instanceof Text) {
+  if (isTextNode(node)) {
     const text = textPiece(node, parent);
     if (text !== "") out.push(text);
     return;
   }
-  if (!(node instanceof Element) || isOwnHost(node) || isSkipped(node)) {
+  if (!isElementNode(node) || isOwnHost(node) || isSkipped(node)) {
     return;
   }
-  processElementNode(node, joints, doc, out, steps);
+  processElementNode(node, joints, out, steps);
 }
 
 /**
@@ -213,11 +211,7 @@ function processNodeStep(
  * and after. Iterative, with an explicit stack: a page can nest deeper than the
  * call stack.
  */
-export function composedRawText(
-  start: Element,
-  joints: ReadonlySet<Element>,
-  doc: Document,
-): string {
+export function composedRawText(start: Element, joints: ReadonlySet<Element>): string {
   const out: string[] = [];
   const root: TextContext = { keepSpace: false, visible: true };
   const steps: Step[] = [{ kind: "node", node: start, parent: root }];
@@ -225,7 +219,7 @@ export function composedRawText(
     if (step.kind === "close") {
       handleCloseStep(step, out);
     } else {
-      processNodeStep(step, joints, doc, out, steps);
+      processNodeStep(step, joints, out, steps);
     }
   }
   return out.join("");

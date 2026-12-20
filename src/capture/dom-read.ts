@@ -20,28 +20,105 @@ function viaGetter(proto: object, name: string, target: object): unknown {
   return get === undefined ? undefined : get.call(target);
 }
 
+const HTML_NS = "http://www.w3.org/1999/xhtml";
+
+/** `nodeType` through the `Node.prototype` getter; `undefined` for anything that is not a node. */
+function nodeTypeOf(v: unknown): number | undefined {
+  if (typeof v !== "object" || v === null) {
+    return undefined;
+  }
+  try {
+    const type = viaGetter(Node.prototype, "nodeType", v);
+    return typeof type === "number" ? type : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+// Realm-independent node tests. A node of a same-origin frame is another
+// realm's: `instanceof Element` is false for it, so every test reads `nodeType`
+// (and `namespaceURI` / `localName`) through the prototype getters instead. Every
+// predicate takes `unknown` and starts with `isNode`, because `viaGetter` returns
+// `unknown`.
+
+/** A non-null object on which the `Node.prototype` `nodeType` getter does not throw. */
+export function isNode(v: unknown): v is Node {
+  return nodeTypeOf(v) !== undefined;
+}
+
+export function isDocumentNode(v: unknown): v is Document {
+  return nodeTypeOf(v) === 9;
+}
+
+export function isElementNode(node: unknown): node is Element {
+  return nodeTypeOf(node) === 1;
+}
+
+export function isTextNode(node: unknown): node is Text {
+  return nodeTypeOf(node) === 3;
+}
+
+/** A shadow root, not a plain fragment: the `ShadowRoot.prototype` `host` getter throws on the latter. */
+export function isShadowRootNode(node: unknown): node is ShadowRoot {
+  if (nodeTypeOf(node) !== 11 || typeof node !== "object" || node === null) {
+    return false;
+  }
+  try {
+    return isElementNode(viaGetter(ShadowRoot.prototype, "host", node));
+  } catch {
+    return false;
+  }
+}
+
+/** A shadow root's host element, through the `ShadowRoot.prototype` getter. */
+export function hostOf(root: ShadowRoot): Element | null {
+  const host = viaGetter(ShadowRoot.prototype, "host", root);
+  return isElementNode(host) ? host : null;
+}
+
+/** An element in the HTML namespace (an SVG `<a>` is not one). */
+export function isHTMLElement(node: unknown): node is HTMLElement {
+  return isElementNode(node) && viaGetter(Element.prototype, "namespaceURI", node) === HTML_NS;
+}
+
 /** The element's open shadow root, or `null` (none, or a closed one). */
 export function openShadowRoot(el: Element): ShadowRoot | null {
   const root = viaGetter(Element.prototype, "shadowRoot", el);
-  return root instanceof ShadowRoot ? root : null;
+  return isShadowRootNode(root) ? root : null;
+}
+
+/** A list of nodes of any realm: an object with a numeric `length`. */
+function isNodeList(v: unknown): v is ArrayLike<Node> {
+  return typeof v === "object" && v !== null && typeof Reflect.get(v, "length") === "number";
 }
 
 /** The node's DOM children, copied out of the live list. */
 export function childNodesOf(node: Node): readonly Node[] {
   const list = viaGetter(Node.prototype, "childNodes", node);
-  return list instanceof NodeList ? Array.from(list) : [];
+  return isNodeList(list) ? Array.from(list) : [];
 }
 
 export function parentNodeOf(node: Node): Node | null {
   const parent = viaGetter(Node.prototype, "parentNode", node);
-  return parent instanceof Node ? parent : null;
+  return isNode(parent) ? parent : null;
+}
+
+/** The document the node belongs to; `null` for a document itself. */
+export function ownerDocumentOf(node: Node): Document | null {
+  const doc = viaGetter(Node.prototype, "ownerDocument", node);
+  return isDocumentNode(doc) ? doc : null;
+}
+
+/** The element's own window (a frame's element: the frame's), or `null`. */
+export function windowOf(el: Element): Window | null {
+  const doc = ownerDocumentOf(el);
+  return doc === null ? null : defaultViewOf(doc);
 }
 
 /** The parent in the rendered tree: the DOM parent, or a shadow root's host; `null` past an element. */
 export function composedParent(el: Element): Element | null {
   const parent = parentNodeOf(el);
-  const up = parent instanceof ShadowRoot ? parent.host : parent;
-  return up instanceof Element ? up : null;
+  return isShadowRootNode(parent) ? hostOf(parent) : isElementNode(parent) ? parent : null;
 }
 
 export function attr(el: Element, name: string): string | null {
@@ -70,17 +147,21 @@ export function isOwnHost(el: Element): boolean {
 /** The document's window; `null` with none. On a `Document`, `<img name="defaultView">` replaces the property. */
 export function defaultViewOf(doc: Document): Window | null {
   const view = viaGetter(Document.prototype, "defaultView", doc);
-  return view instanceof Window ? view : null;
+  const isWindow =
+    typeof view === "object" &&
+    view !== null &&
+    typeof Reflect.get(view, "getComputedStyle") === "function";
+  return isWindow ? (view as Window) : null;
 }
 
 export function documentElementOf(doc: Document): Element | null {
   const el = viaGetter(Document.prototype, "documentElement", doc);
-  return el instanceof Element ? el : null;
+  return isElementNode(el) ? el : null;
 }
 
 export function bodyOf(doc: Document): HTMLElement | null {
   const body = viaGetter(Document.prototype, "body", doc);
-  return body instanceof HTMLElement ? body : null;
+  return isHTMLElement(body) ? body : null;
 }
 
 /** The element's box, through the prototype: a `<form>` control can replace the method. */
@@ -88,14 +169,18 @@ export function boxOf(el: Element): DOMRect {
   return Element.prototype.getBoundingClientRect.call(el);
 }
 
-/** The element's computed style, or `null` with no window. */
-export function styleOf(el: Element, doc: Document): CSSStyleDeclaration | null {
-  return defaultViewOf(doc)?.getComputedStyle(el) ?? null;
+/** The element's computed style, from its own window, or `null` with none. */
+export function styleOf(el: Element): CSSStyleDeclaration | null {
+  return windowOf(el)?.getComputedStyle(el) ?? null;
 }
 
 /** A `<slot>` inside a shadow root; one in the light DOM is an ordinary element. */
 export function isSlot(el: Element): el is HTMLSlotElement {
-  return el instanceof HTMLSlotElement && Node.prototype.getRootNode.call(el) instanceof ShadowRoot;
+  return (
+    isHTMLElement(el) &&
+    localNameOf(el) === "slot" &&
+    isShadowRootNode(Node.prototype.getRootNode.call(el))
+  );
 }
 
 /**
@@ -116,7 +201,7 @@ export function assignedNodesOf(slot: HTMLSlotElement): readonly Node[] {
  * placed nodes, else its DOM children.
  */
 export function composedChildrenOf(node: Node): readonly Node[] {
-  if (node instanceof Element) {
+  if (isElementNode(node)) {
     const root = openShadowRoot(node);
     if (root !== null) {
       return childNodesOf(root);
@@ -158,18 +243,15 @@ export function checkVisible(el: Element): boolean | undefined {
  * goes through the prototype: a page's <form> can replace
  * `parentElement` with one of its controls.
  */
-export function isRendered(doc: Document, el: Element): boolean {
+export function isRendered(el: Element): boolean {
   const visible = checkVisible(el);
   if (visible !== undefined) {
     return visible;
   }
-  const view = defaultViewOf(doc);
-  if (view === null) {
-    return true;
-  }
   for (let node: Element | null = el; node !== null; node = composedParent(node)) {
-    const style = view.getComputedStyle(node);
-    if (style.display === "none" || style.visibility === "hidden") {
+    // Each ancestor is styled by its own window: past an <iframe> that is the parent's.
+    const style = styleOf(node);
+    if (style !== null && (style.display === "none" || style.visibility === "hidden")) {
       return false;
     }
   }
