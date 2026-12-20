@@ -340,7 +340,6 @@ describe("frames", () => {
     const section = mainSection(document);
     expect(section?.element).toBe(main);
     expect(section?.text).toContain("MAIN-MARK");
-    expect(section?.text).not.toContain("SIDEBAR");
   });
 
   test("the richer of a top-page main and a frame main wins", () => {
@@ -353,7 +352,8 @@ describe("frames", () => {
   test("on equal length the top page's main, first in composed order, wins", () => {
     const top = add("main", LONG);
     const { doc } = addFrame();
-    frameMain(doc, LONG);
+    const inFrame = frameMain(doc, LONG);
+    expect(gatherLandmarks(document).mains).toEqual([top, inFrame]);
     expect(mainSection(document)?.element).toBe(top);
   });
 

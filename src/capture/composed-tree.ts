@@ -2,14 +2,17 @@
 // The page's composed (rendered) tree: open shadow roots, slots, and same-origin
 // frames. A readable frame's composed child is its frame document's body, so
 // every composed walk reads a frame's text where the frame sits. Cross-origin
-// frames are never reached (their `contentDocument` is `null`); see
-// docs/architecture.md § Hard pages.
+// frames are never reached: their `contentDocument` is `null` in Chromium, and
+// where an extension's principal can reach one anyway (Firefox, on a host it
+// holds permission for) the origin check refuses it; see docs/architecture.md
+// § Hard pages.
 import {
   assignedNodesOf,
   bodyOf,
   boxOf,
   childNodesOf,
   contentDocumentOf,
+  defaultViewOf,
   documentElementOf,
   frameElementOf,
   isElementNode,
@@ -18,13 +21,18 @@ import {
   isSlot,
   localNameOf,
   openShadowRoot,
+  originOf,
   ownerDocumentOf,
+  windowOf,
 } from "./dom-read.ts";
 
 /** At most this many frame documents are entered per walk, in composed order. */
 export const MAX_FRAMES = 20;
 
-/** The frame documents a walk has entered; shared by every pass of one capture. */
+/**
+ * The frame documents a walk has entered. A text read's joint and text passes
+ * share one; the landmark walk and the settle wait each have their own.
+ */
 export interface FrameBudget {
   readonly entered: Set<Document>;
 }
@@ -56,7 +64,23 @@ function isOwnOrAncestorDocument(el: Element, doc: Document): boolean {
   return false;
 }
 
-/** A frame element, rendered, with a box, showing an HTML document with a body: that body. */
+/**
+ * The frame's document has the same origin as the frame element's own window,
+ * and that origin is not opaque (`"null"`: a sandboxed frame). about:blank and
+ * srcdoc frames inherit their parent's origin and pass. Any unreadable origin
+ * fails closed.
+ */
+function isSameOrigin(el: Element, doc: Document): boolean {
+  const outer = windowOf(el);
+  const inner = defaultViewOf(doc);
+  if (outer === null || inner === null) {
+    return false;
+  }
+  const origin = originOf(inner);
+  return origin !== null && origin !== "null" && origin === originOf(outer);
+}
+
+/** A frame element, rendered, with a box, showing a same-origin HTML document with a body: that body. */
 function readableContent(el: Element): { doc: Document; body: HTMLElement } | null {
   if (!isFrameElement(el) || !isRendered(el)) {
     return null;
@@ -66,7 +90,7 @@ function readableContent(el: Element): { doc: Document; body: HTMLElement } | nu
     return null;
   }
   const doc = contentDocumentOf(el);
-  if (doc === null || isOwnOrAncestorDocument(el, doc)) {
+  if (doc === null || isOwnOrAncestorDocument(el, doc) || !isSameOrigin(el, doc)) {
     return null;
   }
   if (!isHTMLElement(documentElementOf(doc))) {

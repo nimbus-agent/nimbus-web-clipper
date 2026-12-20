@@ -99,8 +99,9 @@ own hosts, the explicit stack — applies unchanged inside frame documents. An i
 block-level for separation (a newline before and after its text) whatever its computed
 `display`; a `<frameset>`'s frames are separated the same way.
 
-**Bounds on the walk:** at most **20** frame documents are entered per capture
-(`MAX_FRAMES`), in composed order; frames past that are skipped. Nesting is followed to any
+**Bounds on the walk:** at most **20** frame documents are entered per walk
+(`MAX_FRAMES`), in composed order; frames past that are skipped. A text read's joint and
+text passes share one budget; the landmark walk and the settle wait each have their own. Nesting is followed to any
 depth within that count. Cost: a page with more than 20 same-origin frames loses the later
 ones.
 
@@ -179,7 +180,11 @@ Added. `development.md`'s manual Firefox step, labelled human-only.
 
 ## Stated bounds
 
-- Cross-origin frames are never read.
+- Cross-origin frames are never read: beyond a `null` `contentDocument`, a frame is read
+  only when its window's `origin` equals the frame element's window's, and never when it is
+  opaque (`"null"`, sandboxed) — Firefox can hand an extension's content script a frame on a
+  host it holds permission for. Cost: a frame made same-origin only by relaxing
+  `document.domain` keeps its own `origin` and is not read.
 - A frame's article is captured as a main section or page text, never by Readability.
 - More than 20 same-origin frames: the later ones are skipped.
 - A frame added or navigated during the settle wait is not watched.
@@ -187,5 +192,3 @@ Added. `development.md`'s manual Firefox step, labelled human-only.
 - A page with a visible, non-zero-size, same-origin `about:blank` iframe (an ad slot, an
   editor's helper frame) leaves the `innerText` fast path though the frame adds no text: its
   body goes through the composed assembly, so separators there can differ from `innerText`'s.
-
-## Review log

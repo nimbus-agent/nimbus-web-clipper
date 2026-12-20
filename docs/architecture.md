@@ -762,6 +762,18 @@ no special rule to one.
     `allFrames`. Verified 2026-12-15 in Chromium; Firefox, where a content
     script reaches a frame's document through Xray wrappers, is a manual step in
     `development.md` (the e2e harness is Chromium only).
+  - **The origin check.** A `null` `contentDocument` is Chromium's guarantee,
+    not Firefox's: there a content script's expanded principal can reach a
+    frame on a host the extension holds permission for (`127.0.0.1`,
+    `localhost`, any page-access host the user granted). So a frame is read
+    only when its document's window `origin` equals the frame element's own
+    window `origin`, and never when that origin is opaque (`"null"`: a sandboxed
+    frame). `origin` is read like `frameElement` (the window's own getter, then
+    `Window.prototype`'s); a getter that throws or returns no string reads as
+    not readable. `about:blank` and `srcdoc` frames inherit their parent's
+    origin and pass. Cost: a frame made same-origin only by relaxing
+    `document.domain` (a sibling subdomain) keeps its own `origin` and is no
+    longer read.
   - **A readable frame** is an `<iframe>` or `<frame>` in the HTML namespace,
     rendered, with a non-zero box, whose document is HTML and has a body (a
     `<body>` or a nested `<frameset>`), and is not the frame's own document or
@@ -784,10 +796,11 @@ no special rule to one.
     composed parent of a frame document's root is the frame element
     (`defaultView.frameElement`), so a `display: none` iframe hides its content
     in the fallback too.
-  - **`MAX_FRAMES` = 20** frame documents are entered per capture, in composed
-    order, shared by every pass of that capture (the joint pass, the text, the
-    landmarks); nesting is followed to any depth within that count, and a
-    skipped frame never spends it.
+  - **`MAX_FRAMES` = 20** frame documents are entered per walk, in composed
+    order: a text read's joint and text passes share one budget; the landmark
+    walk and the settle wait each have their own (and each landmark candidate's
+    text read its own). Nesting is followed to any depth within that count, and
+    a skipped frame never spends it.
   - **The fast path.** A page with no readable frame and no shadow host keeps
     `innerText`, byte for byte. A page with a visible, non-zero-size,
     same-origin `about:blank` iframe (an ad slot, an editor's helper frame) now
@@ -837,7 +850,7 @@ no special rule to one.
   main, page or bookmark), the marker its saved body must contain and, where it
   matters, one it must not (a sidebar, a stray footer) — when that one lives in
   a frame (`cross-origin-frame`), `nimbus-expect-frame-text` names it again and
-  the suite first checks the frame shows it, since an absent marker proves
+  the suite first checks the frame marked `data-nimbus-expect-frame` shows it, since an absent marker proves
   nothing if the frame never loaded. The frame fixtures load their frames from
   `/hard/<slug>` too (`HARD_PAGE_PARTS`, served but not run), and the foreign
   frame from the mock gateway under its other host name, `localhost` — another

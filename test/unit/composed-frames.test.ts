@@ -16,7 +16,7 @@ import {
   MAX_FRAMES,
   newFrameBudget,
 } from "../../src/capture/composed-tree.ts";
-import { isRendered } from "../../src/capture/dom-read.ts";
+import { isRendered, originOf } from "../../src/capture/dom-read.ts";
 import { readFullPageText, readVisibleText } from "../../src/capture/full-page.ts";
 import { PANEL_HOST_ID } from "../../src/shared/panel-host.ts";
 import { installBoxes, installFrameDocs, installInnerText } from "./helpers/dom-stubs.ts";
@@ -26,7 +26,32 @@ const boxes = installBoxes();
 const frames = installFrameDocs();
 const SENTINEL = "BODY INNERTEXT SENTINEL";
 
+/** Windows whose `origin` a test replaced, and the descriptor to put back. */
+const originStubs = new Map<Window, PropertyDescriptor | undefined>();
+
+/** Replaces the window's own `origin` getter (jsdom keeps it on the window, configurable). */
+function stubOrigin(win: Window, origin: () => unknown): void {
+  if (!originStubs.has(win)) {
+    originStubs.set(win, Object.getOwnPropertyDescriptor(win, "origin"));
+  }
+  Object.defineProperty(win, "origin", { get: origin, configurable: true });
+}
+
+function frameWindow(doc: Document): Window {
+  const win = doc.defaultView;
+  if (win === null) throw new Error("fixture: no frame window");
+  return win;
+}
+
 afterEach(() => {
+  for (const [win, descriptor] of originStubs) {
+    if (descriptor === undefined) {
+      Reflect.deleteProperty(win, "origin");
+    } else {
+      Object.defineProperty(win, "origin", descriptor);
+    }
+  }
+  originStubs.clear();
   inner.clear();
   boxes.clear();
   frames.clear();
@@ -90,6 +115,21 @@ describe("an iframe's text where it sits", () => {
     const text = readVisibleText(document.body);
     expect(text).toContain("kept");
     expect(text).not.toContain("HOST-TEXT");
+  });
+
+  test("an iframe inside an open shadow root: read where it sits", () => {
+    const host = document.createElement("x-shell");
+    document.body.append(leaf(document, "p", "before"), host, leaf(document, "p", "after"));
+    const root = host.attachShadow({ mode: "open" });
+    const frame = document.createElement("iframe");
+    root.append(leaf(document, "p", "SHADOW-BEFORE"), frame, leaf(document, "p", "SHADOW-AFTER"));
+    boxes.setBox(frame);
+    const doc = frame.contentDocument;
+    if (doc === null) throw new Error("fixture: no frame document");
+    fill(doc, "FRAME-TEXT");
+    expect(readVisibleText(document.body)).toBe(
+      "before\n\nSHADOW-BEFORE\n\nFRAME-TEXT\n\nSHADOW-AFTER\n\nafter",
+    );
   });
 
   test("a shadow host inside the frame: its open root is read", () => {
@@ -164,9 +204,45 @@ describe("a frame that is not readable is skipped", () => {
     expect(readVisibleText(document.body)).toBe("before\n\ninside\n\nafter");
   });
 
+  test("a frame document of another origin (reachable, as in Firefox)", () => {
+    const { frame, doc } = sandwich();
+    fill(doc, "inside");
+    stubOrigin(frameWindow(doc), () => "https://elsewhere.example");
+    expectSkipped(frame);
+  });
+
+  test("an opaque origin on both sides (sandboxed)", () => {
+    const { frame, doc } = sandwich();
+    fill(doc, "inside");
+    stubOrigin(window, () => "null");
+    stubOrigin(frameWindow(doc), () => "null");
+    expectSkipped(frame);
+  });
+
+  test("an origin getter that throws, or returns no string", () => {
+    const { frame, doc } = sandwich();
+    fill(doc, "inside");
+    stubOrigin(frameWindow(doc), () => {
+      throw new Error("denied");
+    });
+    expectSkipped(frame);
+    stubOrigin(frameWindow(doc), () => undefined);
+    expectSkipped(frame);
+  });
+
   test("an untouched about:blank frame adds nothing", () => {
     sandwich();
     expect(readVisibleText(document.body)).toBe("before\n\nafter");
+  });
+});
+
+describe("same origin", () => {
+  test("an about:blank frame written into inherits its parent's origin and is read", () => {
+    const { doc } = sandwich();
+    fill(doc, "inside");
+    expect(originOf(frameWindow(doc))).toBe(originOf(window));
+    expect(originOf(window)).not.toBe("null");
+    expect(readVisibleText(document.body)).toBe("before\n\ninside\n\nafter");
   });
 });
 
@@ -270,6 +346,16 @@ describe("visibility across the frame boundary", () => {
 describe("no frame on the page", () => {
   test("the body's innerText, as today", () => {
     document.body.append(leaf(document, "p", "child one"), leaf(document, "div", "child two"));
+    inner.setInnerText(document.body, SENTINEL);
+    expect(findJoints(document.body).size).toBe(0);
+    expect(readVisibleText(document.body)).toBe(SENTINEL);
+  });
+
+  test("a frame that is not readable, with an element appended to it, keeps the fast path", () => {
+    document.body.append(leaf(document, "p", "child one"));
+    const { frame } = addFrame(document.body);
+    frames.setFrameDoc(frame, null);
+    frame.append(document.createElement("span"));
     inner.setInnerText(document.body, SENTINEL);
     expect(findJoints(document.body).size).toBe(0);
     expect(readVisibleText(document.body)).toBe(SENTINEL);

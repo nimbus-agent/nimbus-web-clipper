@@ -5,8 +5,8 @@
      article, no main section) beside an iframe loaded from the mock gateway under its other host
      name, `localhost`, which is another origin than `127.0.0.1`. A cross-origin frame is never
      read, so the clip is the top page's text without the frame's. The suite first checks the
-     frame rendered its marker (`nimbus-expect-frame-text`): an absent marker proves nothing
-     if the frame never loaded. -->
+     frame it marks `data-nimbus-expect-frame` rendered its marker (`nimbus-expect-frame-text`):
+     an absent marker proves nothing if the frame never loaded. -->
   <meta charset="utf-8" />
   <title>Cross-origin frame fixture</title>
   <meta name="nimbus-expect" content="page" />
@@ -21,7 +21,7 @@
   <div>The payments vendor has scheduled maintenance on Friday afternoon.</div>
   <div>The ledger service is catching up on a backlog after a slow deploy.</div>
   <div>The billing export runs at the top of every hour and takes two minutes.</div>
-  <iframe id="foreign" title="Embedded widget" style="width:600px; height:200px"></iframe>
+  <iframe id="foreign" data-nimbus-expect-frame title="Embedded widget" style="width:600px; height:200px"></iframe>
   <script>
     document.getElementById("foreign").src = `http://localhost:${location.port}/hard/foreign-frame`;
   </script>

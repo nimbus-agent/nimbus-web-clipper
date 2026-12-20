@@ -7,7 +7,10 @@
 //
 // Nothing is looked up at module scope: this file is imported by modules whose
 // pure parts are tested under node, where there is no DOM, and a browser (or a
-// test) may add `innerText` / `checkVisibility` after the module loads.
+// test) may add `innerText` / `checkVisibility` after the module loads. The five
+// getters every node of a walk reads (`nodeType`, `childNodes`, `parentNode`,
+// `namespaceURI`, `localName`) are looked up once, on first use (`hot()`); every
+// other read looks its getter up each time.
 //
 import { OWN_HOST_IDS } from "../shared/panel-host.ts";
 
@@ -20,6 +23,39 @@ function viaGetter(proto: object, name: string, target: object): unknown {
   return get === undefined ? undefined : get.call(target);
 }
 
+type Getter = (this: unknown) => unknown;
+
+/** The per-node getters, looked up lazily: never at module scope, where there may be no DOM. */
+interface HotGetters {
+  readonly nodeType: Getter | undefined;
+  readonly childNodes: Getter | undefined;
+  readonly parentNode: Getter | undefined;
+  readonly namespaceURI: Getter | undefined;
+  readonly localName: Getter | undefined;
+}
+
+let hotGetters: HotGetters | undefined;
+
+function getterOf(proto: object, name: string): Getter | undefined {
+  return Object.getOwnPropertyDescriptor(proto, name)?.get;
+}
+
+function hot(): HotGetters {
+  hotGetters ??= {
+    nodeType: getterOf(Node.prototype, "nodeType"),
+    childNodes: getterOf(Node.prototype, "childNodes"),
+    parentNode: getterOf(Node.prototype, "parentNode"),
+    namespaceURI: getterOf(Element.prototype, "namespaceURI"),
+    localName: getterOf(Element.prototype, "localName"),
+  };
+  return hotGetters;
+}
+
+/** A cached getter called on `target`; `undefined` when there is none. */
+function viaHot(get: Getter | undefined, target: object): unknown {
+  return get === undefined ? undefined : get.call(target);
+}
+
 const HTML_NS = "http://www.w3.org/1999/xhtml";
 
 /** `nodeType` through the `Node.prototype` getter; `undefined` for anything that is not a node. */
@@ -28,7 +64,7 @@ function nodeTypeOf(v: unknown): number | undefined {
     return undefined;
   }
   try {
-    const type = viaGetter(Node.prototype, "nodeType", v);
+    const type = viaHot(hot().nodeType, v);
     return typeof type === "number" ? type : undefined;
   } catch {
     return undefined;
@@ -78,7 +114,7 @@ export function hostOf(root: ShadowRoot): Element | null {
 
 /** An element in the HTML namespace (an SVG `<a>` is not one). */
 export function isHTMLElement(node: unknown): node is HTMLElement {
-  return isElementNode(node) && viaGetter(Element.prototype, "namespaceURI", node) === HTML_NS;
+  return isElementNode(node) && viaHot(hot().namespaceURI, node) === HTML_NS;
 }
 
 /** The element's open shadow root, or `null` (none, or a closed one). */
@@ -94,12 +130,12 @@ function isNodeList(v: unknown): v is ArrayLike<Node> {
 
 /** The node's DOM children, copied out of the live list. */
 export function childNodesOf(node: Node): readonly Node[] {
-  const list = viaGetter(Node.prototype, "childNodes", node);
+  const list = viaHot(hot().childNodes, node);
   return isNodeList(list) ? Array.from(list) : [];
 }
 
 export function parentNodeOf(node: Node): Node | null {
-  const parent = viaGetter(Node.prototype, "parentNode", node);
+  const parent = viaHot(hot().parentNode, node);
   return isNode(parent) ? parent : null;
 }
 
@@ -158,6 +194,23 @@ export function frameElementOf(doc: Document): Element | null {
 }
 
 /**
+ * The window's `origin`, read like `frameElement` (own descriptor's getter, then
+ * `Window.prototype`'s); `null` when the getter is missing, throws, or does not
+ * return a string. An opaque origin reads as the string `"null"`.
+ */
+export function originOf(win: Window): string | null {
+  try {
+    const get =
+      Object.getOwnPropertyDescriptor(win, "origin")?.get ??
+      Object.getOwnPropertyDescriptor(Window.prototype, "origin")?.get;
+    const origin = get?.call(win);
+    return typeof origin === "string" ? origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * A frame element's document through the `HTMLIFrameElement.prototype` /
  * `HTMLFrameElement.prototype` getter matching its local name; `null` for any
  * other element, a cross-origin or unloaded frame, or a getter that throws.
@@ -185,7 +238,7 @@ export function attr(el: Element, name: string): string | null {
 }
 
 export function localNameOf(el: Element): string {
-  const name = viaGetter(Element.prototype, "localName", el);
+  const name = viaHot(hot().localName, el);
   return typeof name === "string" ? name : "";
 }
 

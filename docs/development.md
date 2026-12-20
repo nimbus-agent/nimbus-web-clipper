@@ -1340,8 +1340,13 @@ Prereq: paired. Default (Readable) capture shape.
    step reads "whole page" (`article (whole page)`) for the frameset, with
    `CONTENT-MARK` and `NAV-MARK` in the excerpt, and "main section"
    (`article (main section)`) for the iframe app, with `MAIN-MARK` in the excerpt
-   and no `SIDEBAR-MARK`. Firefox reads a frame's document through Xray
-   wrappers, which this step is the only check of.
+   and no `SIDEBAR-MARK`. Then open `/hard/cross-origin-frame` and clip it the
+   same way once its embedded widget shows `FOREIGN-MARK`: the excerpt has
+   `PAGE-MARK` and never `FOREIGN-MARK`. That frame is the mock gateway as
+   `localhost`, a host the extension holds permission for, so Firefox can hand
+   the content script its document; only the origin check keeps it out. Firefox
+   reads a frame's document through Xray wrappers, which this step is the only
+   check of.
 
 ## Manual verification — PDF capture
 

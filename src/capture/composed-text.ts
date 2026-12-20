@@ -9,6 +9,7 @@
 import {
   composedChildrenOf,
   type FrameBudget,
+  frameContentOf,
   isFrameElement,
   newFrameBudget,
 } from "./composed-tree.ts";
@@ -78,13 +79,14 @@ export function findJoints(
     const el = order[i];
     if (el === undefined) continue;
     const kids = children[i] ?? [];
+    // Cheapest first: set lookups, then one attribute, then the DOM reads.
     const isJoint =
+      kids.some((kid) => joints.has(kid)) ||
       isOwnHost(el) ||
       openShadowRoot(el) !== null ||
       isSlot(el) ||
-      // A readable frame: its frame content is its composed child.
-      (isFrameElement(el) && kids.length > 0) ||
-      kids.some((kid) => joints.has(kid));
+      // A readable frame (re-entering one already in the budget is free).
+      (isFrameElement(el) && frameContentOf(el, budget) !== null);
     if (isJoint) joints.add(el);
   }
   return joints;
