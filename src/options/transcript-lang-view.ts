@@ -29,7 +29,7 @@ function codeLabel(code: TranscriptLangCode): string {
 export function transcriptLangChoices(): TranscriptLangChoice[] {
   return [
     { value: "browser", label: "Same as my browser" },
-    { value: "page", label: "The video's own default" },
+    { value: "page", label: "As the page shows it" },
     ...TRANSCRIPT_LANG_CODES.map((code) => ({ value: code, label: codeLabel(code) })),
   ];
 }

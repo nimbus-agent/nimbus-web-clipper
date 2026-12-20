@@ -39,7 +39,11 @@ import {
 import { BUILT_IN_SURFACES } from "../shared/recognise/index.ts";
 import { RULE_BY_PRODUCT, SELF_HOSTABLE_PRODUCTS } from "../shared/recognise/registry.ts";
 import { bindingKey, type ServiceBinding } from "../shared/services.ts";
-import { readTranscriptLangPref, TRANSCRIPT_LANG_KEY } from "../shared/transcript-lang.ts";
+import {
+  readTranscriptLangPref,
+  TRANSCRIPT_LANG_KEY,
+  type TranscriptLangPref,
+} from "../shared/transcript-lang.ts";
 import type { ConfiguredOrigin } from "../shared/types.ts";
 import { renderBindingsError, renderBindingsTable } from "./bindings-view.ts";
 import { renderBriefLog } from "./brief-log-view.ts";
@@ -900,17 +904,28 @@ function fillTranscriptLangSelect(select: HTMLSelectElement): void {
   }
 }
 
-/** An unreadable or unrecognised preference shows "browser", the default. */
+/** Bumped by every user choice: a read that began before it is stale. */
+let transcriptLangEdits = 0;
+
+/**
+ * An unreadable or unrecognised preference shows "browser", the default. A read
+ * that a later choice overtook leaves the select alone: the choice is the newer fact.
+ */
 async function refreshTranscriptLang(): Promise<void> {
   const select = transcriptLangSelect();
   if (select === null) {
     return;
   }
   fillTranscriptLangSelect(select);
+  const edits = transcriptLangEdits;
+  let value: TranscriptLangPref = "browser";
   try {
-    select.value = readTranscriptLangPref(await storageGet(TRANSCRIPT_LANG_KEY));
+    value = readTranscriptLangPref(await storageGet(TRANSCRIPT_LANG_KEY));
   } catch {
-    select.value = "browser";
+    // Unreadable: shown as the default.
+  }
+  if (edits === transcriptLangEdits) {
+    select.value = value;
   }
 }
 
@@ -920,6 +935,7 @@ async function onTranscriptLangChange(): Promise<void> {
   if (select === null) {
     return;
   }
+  transcriptLangEdits += 1;
   try {
     await storageSet(TRANSCRIPT_LANG_KEY, select.value);
   } catch {

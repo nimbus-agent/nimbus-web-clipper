@@ -561,7 +561,7 @@ function settleMenu(menu: Element, lang: LanguageState, sameVideo: boolean): voi
  * its saved label, never a saved element — and waits for the panel's
  * pre-click texts (or the default read alone) again; then leaves the menu
  * open or closed as it was found. When
- * the address bar's `v` changed meanwhile (`sameVideo` false), the panel
+ * the address bar's `v` changed meanwhile (`v` differs from the capture's start), the panel
  * belongs to another video: its selection is not touched, but a menu this
  * capture opened is still closed.
  */
@@ -570,12 +570,12 @@ async function restoreLanguage(
   base: readonly string[],
   timing: { timeoutMs: number; settleMs: number },
   lang: LanguageState,
-  sameVideo: boolean,
+  startV: string | null,
 ): Promise<void> {
   const menu = menuOf(doc);
   if (menu === null) return;
   const saved = lang.saved;
-  if (sameVideo && saved !== undefined && selectedLabel(menu) !== saved) {
+  if (currentVideo(doc) === startV && saved !== undefined && selectedLabel(menu) !== saved) {
     openMenu(menu, lang);
     const original = menuItems(menu).find((item) => rawLabel(item) === saved);
     if (original !== undefined) {
@@ -585,7 +585,8 @@ async function restoreLanguage(
     }
   }
   const after = menuOf(doc);
-  if (after !== null) settleMenu(after, lang, sameVideo);
+  // Re-checked: the video may have changed while the original entry's text loaded.
+  if (after !== null) settleMenu(after, lang, currentVideo(doc) === startV);
 }
 
 async function readInLanguage(
@@ -630,7 +631,7 @@ export async function readYoutubeTranscript(
     return await readInLanguage(doc, base, opts, lang);
   } finally {
     try {
-      await restoreLanguage(doc, base, opts, lang, currentVideo(doc) === startV);
+      await restoreLanguage(doc, base, opts, lang, startV);
     } catch {
       // A language restore that throws leaves the panel's restore to run.
     }

@@ -7,7 +7,7 @@ describe("transcriptLangChoices", () => {
   test("offers the two modes plus one choice per language", () => {
     expect(choices).toHaveLength(32);
     expect(choices[0]).toEqual({ value: "browser", label: "Same as my browser" });
-    expect(choices[1]).toEqual({ value: "page", label: "The video's own default" });
+    expect(choices[1]).toEqual({ value: "page", label: "As the page shows it" });
   });
 
   test("labels a language with its English name and its autonym", () => {

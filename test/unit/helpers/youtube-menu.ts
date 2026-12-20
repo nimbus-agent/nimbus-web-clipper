@@ -61,6 +61,11 @@ function rewrite(
     return;
   }
   const els = Array.from(list.querySelectorAll(YT_SELECTORS.segmentText));
+  // Segments beyond the new list go last, so a stagger never shrinks the panel early.
+  const dropExtra = (): void => {
+    for (const extra of els.slice(next.length)) extra.remove();
+  };
+  if (swap === "stagger") setTimeout(dropExtra, next.length * 100);
   next.forEach((text, i) => {
     const apply = (): void => {
       const el = els[i];
@@ -70,6 +75,7 @@ function rewrite(
     if (swap === "stagger") setTimeout(apply, i * 100);
     else apply();
   });
+  if (swap === "inplace") dropExtra();
 }
 
 function itemHtml(entry: string, nested: boolean): string {

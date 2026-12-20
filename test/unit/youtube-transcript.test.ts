@@ -623,6 +623,27 @@ describe("readYoutubeTranscript: the language switch", () => {
     expectNoLeaks();
   });
 
+  test("a navigation while the original entry reloads: the next video's closed menu is not opened", async () => {
+    window.history.pushState({}, "", "/watch?v=abc");
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ open: true, delay: 100 }),
+    });
+    // Navigate right after the restore clicks the original entry, while its text reloads.
+    const watch = setInterval(() => {
+      if (!pg.log.includes("choose:English")) return;
+      clearInterval(watch);
+      window.history.pushState({}, "", "/watch?v=other");
+    }, 10);
+    await runSwitch({ ...he, videoId: "abc" });
+
+    expect(pg.log.at(-1)).toBe("choose:English");
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expectNoLeaks();
+  });
+
   test("items rendered only while the menu is open: it opens the menu to list them", async () => {
     const pg = page({
       panel: "open",

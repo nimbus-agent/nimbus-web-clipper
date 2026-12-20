@@ -55,7 +55,7 @@ Options**, starting at "Same as my browser".
 - **Options placement: stage 4**, beside the preview toggle and the tag
   history, which are clipping settings already. That stage is never locked, so
   `setup-view.ts` and its stage tests do not change. A labelled `<select>`:
-  "Same as my browser", "The video's own default", then each listed language
+  "Same as my browser", "As the page shows it", then each listed language
   as "English name — autonym" (`Intl.DisplayNames` pinned to `"en"` for the
   first, the code itself for the second; the code alone if either throws),
   so the labels are deterministic in tests and match the page's English prose.

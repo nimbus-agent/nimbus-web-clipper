@@ -1116,6 +1116,32 @@ describe("transcript language select", () => {
     expect(harness.storage.get("transcript-lang")).toBe("fr");
   });
 
+  test("a slow initial read does not overwrite a choice made meanwhile", async () => {
+    harness = installChromeMock();
+    harness.storage.set("transcript-lang", "he");
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    harness.storageGet.mockImplementation(async (key: string) => {
+      if (key === "transcript-lang") {
+        await gate;
+      }
+      return { [key]: harness.storage.get(key) };
+    });
+    const booting = bootOptions();
+    await flush();
+    const sel = select("transcript-lang");
+    sel.value = "fr";
+    sel.dispatchEvent(new Event("change"));
+    await flush();
+    release();
+    await booting;
+    await flush();
+    expect(sel.value).toBe("fr");
+    expect(harness.storage.get("transcript-lang")).toBe("fr");
+  });
+
   test("a rejected write re-reads storage and shows the stored value", async () => {
     harness = installChromeMock();
     harness.storage.set("transcript-lang", "he");
