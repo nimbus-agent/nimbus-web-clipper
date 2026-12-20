@@ -45,6 +45,9 @@ const FIXTURE = `
     <input id="index-toggle" type="checkbox" />
     <input id="prereview-hint-toggle" type="checkbox" checked />
     <input id="incidents-hint-toggle" type="checkbox" checked />
+    <label for="transcript-lang">Transcript language</label>
+    <select id="transcript-lang"></select>
+    <span id="transcript-lang-hint"></span>
   </section>
 `;
 
@@ -1062,6 +1065,94 @@ describe("pre-review grant-hint toggle", () => {
     });
     await bootOptions();
     expect(input("prereview-hint-toggle").checked).toBe(true);
+  });
+});
+
+describe("transcript language select", () => {
+  test("the real page marks it up with a label and a visible hint", () => {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const sel = doc.querySelector("#stage-trust select#transcript-lang");
+    expect(sel).not.toBeNull();
+    expect(doc.querySelector('label[for="transcript-lang"]')).not.toBeNull();
+    expect(doc.getElementById("transcript-lang-hint")?.textContent?.trim()).toBe(
+      "Used only when the video has captions in that language. Nothing is translated.",
+    );
+    expect(sel?.hasAttribute("title")).toBe(false);
+  });
+
+  test("shows the stored value on load", async () => {
+    harness = installChromeMock();
+    harness.storage.set("transcript-lang", "he");
+    await bootOptions();
+    expect(select("transcript-lang").value).toBe("he");
+  });
+
+  test("shows browser when nothing is stored", async () => {
+    harness = installChromeMock();
+    await bootOptions();
+    expect(select("transcript-lang").value).toBe("browser");
+  });
+
+  test("shows browser when the read rejects", async () => {
+    harness = installChromeMock();
+    harness.storage.set("transcript-lang", "he");
+    harness.storageGet.mockImplementation(async (key: string) => {
+      if (key === "transcript-lang") {
+        throw new Error("storage unavailable");
+      }
+      return { [key]: harness.storage.get(key) };
+    });
+    await bootOptions();
+    expect(select("transcript-lang").value).toBe("browser");
+  });
+
+  test("a change writes the key", async () => {
+    harness = installChromeMock();
+    await bootOptions();
+    const sel = select("transcript-lang");
+    sel.value = "fr";
+    sel.dispatchEvent(new Event("change"));
+    await flush();
+    expect(harness.storage.get("transcript-lang")).toBe("fr");
+  });
+
+  test("a slow initial read does not overwrite a choice made meanwhile", async () => {
+    harness = installChromeMock();
+    harness.storage.set("transcript-lang", "he");
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    harness.storageGet.mockImplementation(async (key: string) => {
+      const value = harness.storage.get(key);
+      if (key === "transcript-lang") {
+        await gate;
+      }
+      return { [key]: value };
+    });
+    const booting = bootOptions();
+    await flush();
+    const sel = select("transcript-lang");
+    sel.value = "fr";
+    sel.dispatchEvent(new Event("change"));
+    await flush();
+    release();
+    await booting;
+    await flush();
+    expect(sel.value).toBe("fr");
+    expect(harness.storage.get("transcript-lang")).toBe("fr");
+  });
+
+  test("a rejected write re-reads storage and shows the stored value", async () => {
+    harness = installChromeMock();
+    harness.storage.set("transcript-lang", "he");
+    await bootOptions();
+    harness.storageSet.mockRejectedValue(new Error("quota"));
+    const sel = select("transcript-lang");
+    sel.value = "fr";
+    sel.dispatchEvent(new Event("change"));
+    await flush();
+    expect(sel.value).toBe("he");
   });
 });
 

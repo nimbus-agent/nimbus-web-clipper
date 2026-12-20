@@ -73,7 +73,7 @@ describe("runCapture", () => {
     expect((executeCalls[1] as { args?: unknown[] }).args).toEqual([
       "article",
       "full",
-      { interactive: true },
+      { interactive: true, transcriptLang: "browser" },
     ]);
   });
   test("a page-returned shape is overwritten on article by the shape the worker asked for", async () => {

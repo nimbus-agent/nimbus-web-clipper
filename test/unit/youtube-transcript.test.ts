@@ -7,7 +7,9 @@ import {
   readYoutubeTranscript,
   rememberTranscript,
   videoIdOf,
+  type YoutubeRead,
 } from "../../src/capture/youtube-transcript.ts";
+import { type FakeMenu, installLanguageMenu, type MenuInit } from "./helpers/youtube-menu.ts";
 
 const EXPANDED = "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED";
 const HIDDEN = "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN";
@@ -38,16 +40,20 @@ interface PageInit {
   layout?: Layout;
   /** The description is already expanded by the user (its expander is hidden). */
   descriptionOpen?: boolean;
+  /** The panel's language menu, installed when the panel is made. */
+  menu?: MenuInit;
 }
 
 interface Page {
   log: string[];
   panel(): Element | null;
+  menu(): FakeMenu | undefined;
 }
 
 function page(init: PageInit): Page {
   const layout = init.layout ?? "old";
   const log: string[] = [];
+  let menu: FakeMenu | undefined;
   const buttonHtml =
     init.button === "none"
       ? ""
@@ -63,6 +69,11 @@ function page(init: PageInit): Page {
       log.push("close");
       p.setAttribute("visibility", HIDDEN);
     });
+    if (init.menu !== undefined) {
+      menu = installLanguageMenu(p, init.menu, log, (ts) =>
+        ts.map((t) => segmentHtml(t, layout)).join(""),
+      );
+    }
     document.body.append(p);
     return p;
   };
@@ -108,7 +119,7 @@ function page(init: PageInit): Page {
     setDescription(false);
     if (button !== null) size(button, 0, 0);
   });
-  return { log, panel };
+  return { log, panel, menu: () => menu };
 }
 
 /** Every MutationObserver the reader makes, and whether it is still connected. */
@@ -134,6 +145,13 @@ const opts = { interactive: true, timeoutMs: 5000, settleMs: 300 };
 async function run(o: ReadYoutubeOptions = opts): Promise<string[]> {
   const p = readYoutubeTranscript(document, o);
   await vi.advanceTimersByTimeAsync(o.timeoutMs + 1000);
+  return (await p).pieces;
+}
+
+/** A read with a language switch and its restore: three waits, each within the deadline. */
+async function runSwitch(o: ReadYoutubeOptions): Promise<YoutubeRead> {
+  const p = readYoutubeTranscript(document, o);
+  await vi.advanceTimersByTimeAsync(o.timeoutMs * 3 + 1000);
   return p;
 }
 
@@ -156,7 +174,7 @@ describe("readYoutubeTranscript", () => {
 
   test("an open panel is read as is: no click, no close, blanks dropped, trimmed", async () => {
     const pg = page({ panel: "open", segments: [" one ", "  ", "two"], button: "visible" });
-    expect(await readYoutubeTranscript(document, opts)).toEqual(["one", "two"]);
+    expect((await readYoutubeTranscript(document, opts)).pieces).toEqual(["one", "two"]);
     expect(pg.log).toEqual([]);
     expect(pg.panel()?.getAttribute("visibility")).toBe(EXPANDED);
     expectNoLeaks();
@@ -258,7 +276,7 @@ describe("readYoutubeTranscript", () => {
     page({ panel: "none", button: "visible", batches });
     const p = readYoutubeTranscript(document, { ...opts, timeoutMs: 1000 });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(await p).toEqual(["s0", "s1", "s2", "s3", "s4"]);
+    expect((await p).pieces).toEqual(["s0", "s1", "s2", "s3", "s4"]);
     await vi.advanceTimersByTimeAsync(5000);
     expectNoLeaks();
   });
@@ -317,7 +335,7 @@ describe("readYoutubeTranscript", () => {
 
   test("an open panel in the newer layout is read without timestamps", async () => {
     page({ panel: "open", segments: ["x", "y"], button: "none", layout: "new" });
-    expect(await readYoutubeTranscript(document, opts)).toEqual(["x", "y"]);
+    expect((await readYoutubeTranscript(document, opts)).pieces).toEqual(["x", "y"]);
   });
 
   test("non-interactive never clicks, even with a button", async () => {
@@ -327,14 +345,18 @@ describe("readYoutubeTranscript", () => {
       button: "visible",
       batches: [{ at: 100, texts: ["new"] }],
     });
-    expect(await readYoutubeTranscript(document, { ...opts, interactive: false })).toEqual([]);
+    expect((await readYoutubeTranscript(document, { ...opts, interactive: false })).pieces).toEqual(
+      [],
+    );
     expect(pg.log).toEqual([]);
     expectNoLeaks();
   });
 
   test("non-interactive reads an open panel", async () => {
     page({ panel: "open", segments: ["a"], button: "visible" });
-    expect(await readYoutubeTranscript(document, { ...opts, interactive: false })).toEqual(["a"]);
+    expect((await readYoutubeTranscript(document, { ...opts, interactive: false })).pieces).toEqual(
+      ["a"],
+    );
   });
 
   test("a re-clip of the same video accepts the stale segments it read last, without waiting", async () => {
@@ -343,7 +365,7 @@ describe("readYoutubeTranscript", () => {
     let done = false;
     const p = readYoutubeTranscript(document, { ...opts, videoId: "abc", last }).then((r) => {
       done = true;
-      return r;
+      return r.pieces;
     });
     await vi.advanceTimersByTimeAsync(100);
     expect(done).toBe(true);
@@ -379,11 +401,427 @@ describe("readYoutubeTranscript", () => {
     let done = false;
     const p = readYoutubeTranscript(document, opts).then((r) => {
       done = true;
-      return r;
+      return r.pieces;
     });
     await vi.advanceTimersByTimeAsync(1000);
     expect(done).toBe(true);
     expect(await p).toEqual(["swapped"]);
+    expectNoLeaks();
+  });
+});
+
+const EN = ["Hello there.", "Goodbye."];
+const HE = ["שלום לכם.", "להתראות.", "תודה."];
+
+function bilingual(extra: Partial<MenuInit> = {}): MenuInit {
+  return {
+    entries: ["English", "Hebrew"],
+    selected: "English",
+    texts: { English: EN, Hebrew: HE },
+    ...extra,
+  };
+}
+
+function panelTexts(): string[] {
+  return Array.from(document.querySelectorAll(".segment-text"), (el) => el.textContent ?? "");
+}
+
+describe("readYoutubeTranscript: the language switch", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    observers.length = 0;
+    vi.stubGlobal("MutationObserver", TrackedObserver);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    document.body.innerHTML = "";
+    window.history.pushState({}, "", "/");
+  });
+
+  const he = { ...opts, wanted: ["he", "en"] };
+
+  test("the selected entry already in the first wanted language: no click, the language known", async () => {
+    const pg = page({ panel: "open", segments: EN, button: "none", menu: bilingual() });
+    const read = await runSwitch({ ...opts, wanted: ["en"] });
+
+    expect(read.pieces).toEqual(EN);
+    expect(read.defaultPieces).toEqual(EN);
+    expect(read.lang).toBe("en");
+    expect(pg.log).toEqual([]);
+    expectNoLeaks();
+  });
+
+  test("an auto-generated selected entry that is still the best one: no click, the language known", async () => {
+    const auto = "English (auto-generated)";
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: { entries: [auto], selected: auto, texts: { [auto]: EN } },
+    });
+    const read = await runSwitch({ ...opts, wanted: ["en"] });
+
+    expect(read.pieces).toEqual(EN);
+    expect(read.lang).toBe("en");
+    expect(pg.log).toEqual([]);
+    expectNoLeaks();
+  });
+
+  test("it switches to the wanted language and puts the page back as found", async () => {
+    const pg = page({
+      panel: "closed",
+      button: "visible",
+      batches: [{ at: 100, texts: EN }],
+      menu: bilingual(),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(read.defaultPieces).toEqual(EN);
+    expect(read.lang).toBe("he");
+    expect(pg.menu()?.selected()).toBe("English");
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expect(panelTexts()).toEqual(EN);
+    expect(pg.log).toEqual(["show", "menu", "choose:Hebrew", "menu", "choose:English", "close"]);
+    expect(pg.panel()?.getAttribute("visibility")).toBe(HIDDEN);
+    expectNoLeaks();
+  });
+
+  test("segments rewritten in place, more of them than before: the full new list", async () => {
+    page({ panel: "open", segments: EN, button: "none", menu: bilingual({ swap: "inplace" }) });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(read.lang).toBe("he");
+    expectNoLeaks();
+  });
+
+  test("segments rewritten one by one, 100 ms apart: the complete new list", async () => {
+    page({ panel: "open", segments: EN, button: "none", menu: bilingual({ swap: "stagger" }) });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expectNoLeaks();
+  });
+
+  test("items re-rendered when the menu opens: the click goes to a fresh item, never a stale one", async () => {
+    const pg = page({ panel: "open", segments: EN, button: "none", menu: bilingual() });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(pg.log.some((e) => e.startsWith("stale:"))).toBe(false);
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu", "choose:English"]);
+    expectNoLeaks();
+  });
+
+  test("a default read that is a subset of the panel: the switch waits for the panel to change", async () => {
+    const pg = page({
+      panel: "closed",
+      segments: ["old video"],
+      button: "visible",
+      batches: [{ at: 100, texts: EN }],
+      menu: bilingual({ delay: 1000 }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.defaultPieces).toEqual(EN);
+    expect(read.pieces).toEqual(HE);
+    expect(read.lang).toBe("he");
+    expect(panelTexts()).toEqual(EN);
+    expect(pg.log).toEqual(["show", "menu", "choose:Hebrew", "menu", "choose:English", "close"]);
+    expectNoLeaks();
+  });
+
+  test("a menu open before the capture is left open", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ open: true }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(pg.menu()?.selected()).toBe("English");
+    expect(pg.menu()?.isOpen()).toBe(true);
+    expect(pg.log).toEqual(["choose:Hebrew", "menu", "choose:English", "menu"]);
+    expectNoLeaks();
+  });
+
+  test("a menu open before the capture, with no switch: left open, nothing clicked", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ open: true, entries: ["English", "French"] }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(EN);
+    expect(pg.menu()?.isOpen()).toBe(true);
+    expect(pg.log).toEqual([]);
+    expectNoLeaks();
+  });
+
+  test("items with nested markup and inner whitespace: an auto-generated selected entry is still found selected", async () => {
+    const auto = "English (auto-generated)";
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: {
+        entries: [auto, "Hebrew"],
+        selected: auto,
+        texts: { [auto]: EN, Hebrew: HE },
+        nested: true,
+      },
+    });
+    const read = await runSwitch({ ...opts, wanted: ["en"] });
+
+    expect(read.pieces).toEqual(EN);
+    expect(read.lang).toBe("en");
+    expect(pg.log).toEqual([]);
+    expectNoLeaks();
+  });
+
+  test("items with nested markup and inner whitespace: the restore re-finds the original entry", async () => {
+    const us = "English (United States)";
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: {
+        entries: [us, "Hebrew"],
+        selected: us,
+        texts: { [us]: EN, Hebrew: HE },
+        nested: true,
+      },
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(pg.menu()?.selected()).toBe(us);
+    expect(panelTexts()).toEqual(EN);
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu", `choose:${us}`]);
+    expectNoLeaks();
+  });
+
+  test("a menu open before the capture, then a navigation: not re-opened on the next video", async () => {
+    window.history.pushState({}, "", "/watch?v=abc");
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ open: true }),
+    });
+    setTimeout(() => window.history.pushState({}, "", "/watch?v=other"), 200);
+    await runSwitch({ ...he, videoId: "abc" });
+
+    expect(pg.log).toEqual(["choose:Hebrew"]);
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expectNoLeaks();
+  });
+
+  test("a navigation while the original entry reloads: the next video's closed menu is not opened", async () => {
+    window.history.pushState({}, "", "/watch?v=abc");
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ open: true, delay: 100 }),
+    });
+    // Navigate right after the restore clicks the original entry, while its text reloads.
+    const watch = setInterval(() => {
+      if (!pg.log.includes("choose:English")) return;
+      clearInterval(watch);
+      window.history.pushState({}, "", "/watch?v=other");
+    }, 10);
+    await runSwitch({ ...he, videoId: "abc" });
+
+    expect(pg.log.at(-1)).toBe("choose:English");
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expectNoLeaks();
+  });
+
+  test("items rendered only while the menu is open: it opens the menu to list them", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ lazy: true }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expect(pg.menu()?.selected()).toBe("English");
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu", "choose:English"]);
+    expectNoLeaks();
+  });
+
+  test("an aria-expanded trigger: the switch and the restore still leave the menu closed", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ aria: true }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expectNoLeaks();
+  });
+
+  test.each<[string, MenuInit | undefined]>([
+    ["no menu", undefined],
+    ["no matching entry", bilingual({ entries: ["English", "French"] })],
+    ["an unreadable selected label", bilingual({ selected: "  " })],
+  ])("%s: the default read, nothing clicked, no language", async (_name, menu) => {
+    const pg = page({ panel: "open", segments: EN, button: "none", ...(menu ? { menu } : {}) });
+    const read = await runSwitch({ ...opts, wanted: ["he"] });
+
+    expect(read.pieces).toEqual(EN);
+    expect(read.lang).toBeUndefined();
+    expect(pg.log).toEqual([]);
+    expectNoLeaks();
+  });
+
+  test("texts that never change: the default read, the original re-selected only because the label changed", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ broken: { entry: "Hebrew", how: "label-only" } }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(EN);
+    expect(read.lang).toBeUndefined();
+    expect(pg.menu()?.selected()).toBe("English");
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu", "choose:English"]);
+    expectNoLeaks();
+  });
+
+  test("a click that does nothing: the default read, no re-select, the opened menu closed", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ broken: { entry: "Hebrew", how: "ignore" } }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(EN);
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu"]);
+    expectNoLeaks();
+  });
+
+  test("a click that throws before changing anything: the default read, the menu closed", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ broken: { entry: "Hebrew", how: "throw" } }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(EN);
+    expect(read.defaultPieces).toEqual(EN);
+    expect(read.lang).toBeUndefined();
+    expect(pg.menu()?.selected()).toBe("English");
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu"]);
+    expectNoLeaks();
+  });
+
+  test("a click that throws after selecting: the original re-selected, the menu closed", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ broken: { entry: "Hebrew", how: "throw-after-select" } }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(EN);
+    expect(pg.menu()?.selected()).toBe("English");
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "choose:English"]);
+    expectNoLeaks();
+  });
+
+  test("the address bar's v changes before the restore: no re-selection, the panel it opened closed as today", async () => {
+    window.history.pushState({}, "", "/watch?v=abc");
+    const pg = page({
+      panel: "closed",
+      button: "visible",
+      batches: [{ at: 100, texts: EN }],
+      menu: bilingual(),
+    });
+    setTimeout(() => window.history.pushState({}, "", "/watch?v=other"), 600);
+    await runSwitch({ ...he, videoId: "abc" });
+
+    expect(pg.log).toEqual(["show", "menu", "choose:Hebrew", "close"]);
+    expect(pg.menu()?.selected()).toBe("Hebrew");
+    expect(pg.panel()?.getAttribute("visibility")).toBe(HIDDEN);
+    expectNoLeaks();
+  });
+
+  test("the address bar's v changes mid-read: a menu this capture opened is still closed", async () => {
+    window.history.pushState({}, "", "/watch?v=abc");
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ broken: { entry: "Hebrew", how: "ignore" } }),
+    });
+    setTimeout(() => window.history.pushState({}, "", "/watch?v=other"), 200);
+    await runSwitch({ ...he, videoId: "abc" });
+
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu"]);
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expect(pg.panel()?.getAttribute("visibility")).toBe(EXPANDED);
+    expectNoLeaks();
+  });
+
+  test("an already open panel: it switches, restores, and the panel stays open", async () => {
+    const pg = page({ panel: "open", segments: EN, button: "visible", menu: bilingual() });
+    const read = await runSwitch({ ...opts, wanted: ["he"] });
+
+    expect(read.pieces).toEqual(HE);
+    expect(read.lang).toBe("he");
+    expect(panelTexts()).toEqual(EN);
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu", "choose:English"]);
+    expect(pg.panel()?.getAttribute("visibility")).toBe(EXPANDED);
+    expectNoLeaks();
+  });
+
+  test("non-interactive: the menu is untouched and the open panel is read", async () => {
+    const pg = page({ panel: "open", segments: EN, button: "visible", menu: bilingual() });
+    const read = await runSwitch({ ...opts, interactive: false, wanted: ["he"] });
+
+    expect(read.pieces).toEqual(EN);
+    expect(read.lang).toBeUndefined();
+    expect(pg.log).toEqual([]);
+    expectNoLeaks();
+  });
+
+  test("an empty wanted list: no switch, as today", async () => {
+    const pg = page({
+      panel: "closed",
+      button: "visible",
+      batches: [{ at: 100, texts: EN }],
+      menu: bilingual(),
+    });
+    const read = await runSwitch({ ...opts, wanted: [] });
+
+    expect(read.pieces).toEqual(EN);
+    expect(read.lang).toBeUndefined();
+    expect(pg.log).toEqual(["show", "close"]);
     expectNoLeaks();
   });
 });
@@ -394,6 +832,16 @@ describe("videoIdOf / rememberTranscript", () => {
     expect(videoIdOf("https://www.youtube.com/watch")).toBeNull();
     expect(videoIdOf("/watch?v=rel", "https://www.youtube.com/watch?v=x")).toBe("rel");
     expect(videoIdOf("http://[bad")).toBeNull();
+  });
+
+  test("a switched read is remembered by both fingerprints", () => {
+    expect(rememberTranscript("abc", ["a", "b"], ["x", "y", "z", "w"])).toEqual({
+      videoId: "abc",
+      head: ["a", "b"],
+      count: 2,
+      alt: { head: ["x", "y", "z"], count: 4 },
+    });
+    expect(rememberTranscript("abc", ["a"], [])).toEqual({ videoId: "abc", head: ["a"], count: 1 });
   });
 
   test("nothing is remembered without a video id or a read", () => {

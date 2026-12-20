@@ -5,6 +5,7 @@ import {
   chooseTrack,
   isUsableTrack,
   mainVideo,
+  preferredTrack,
   readTrack,
   type TrackSeam,
 } from "../../src/capture/html5-track.ts";
@@ -278,5 +279,33 @@ describe("readTrack", () => {
     expect(done).toBe(true);
     expect(await p).toEqual([]);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("preferredTrack", () => {
+  const video = (tracks: string): HTMLVideoElement =>
+    html(`<video>${tracks}</video>`).querySelector("video") as HTMLVideoElement;
+  const srclangOf = (t: HTMLTrackElement | null): string | null =>
+    t?.getAttribute("srclang") ?? null;
+
+  test("follows the wanted order, not the page's", () => {
+    const v = video('<track src="a" srclang="en" default><track src="b" srclang="he">');
+    expect(srclangOf(preferredTrack(v, ["he", "en"]))).toBe("he");
+    expect(srclangOf(preferredTrack(v, ["en", "he"]))).toBe("en");
+  });
+  test("matches an aliased subtag", () => {
+    const v = video('<track src="a" srclang="iw"><track src="b" srclang="en">');
+    expect(srclangOf(preferredTrack(v, ["he"]))).toBe("iw");
+  });
+  test("matches on the primary subtag", () => {
+    const v = video('<track src="a" srclang="pt-BR">');
+    expect(srclangOf(preferredTrack(v, ["pt"]))).toBe("pt-BR");
+  });
+  test("an empty wanted list gives null", () => {
+    expect(preferredTrack(video('<track src="a" srclang="en">'), [])).toBeNull();
+  });
+  test("an unusable track is skipped", () => {
+    const v = video('<track src="a" srclang="he" kind="chapters">');
+    expect(preferredTrack(v, ["he"])).toBeNull();
   });
 });

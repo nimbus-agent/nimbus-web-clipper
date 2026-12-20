@@ -156,6 +156,53 @@ CUE-THREE and the work stays yours.
 `;
 
 /**
+ * A video page with two same-origin caption tracks, English (the page's
+ * default) and Hebrew, for the transcript-language e2e. The Hebrew `.vtt` is
+ * served as UTF-8.
+ */
+const VIDEO_MULTILANG_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Two-language video fixture</title>
+</head>
+<body>
+  <video width="640" height="360">
+    <track kind="captions" srclang="en" src="/sample-video-multilang.en.vtt" default />
+    <track kind="captions" srclang="he" src="/sample-video-multilang.he.vtt" />
+  </video>
+</body>
+</html>
+`;
+const VIDEO_MULTILANG_EN_VTT = `WEBVTT
+
+00:00.000 --> 00:02.000
+EN-ONE local-first software keeps your data.
+
+00:02.000 --> 00:04.000
+EN-TWO the network can go away.
+`;
+const VIDEO_MULTILANG_HE_VTT = `WEBVTT
+
+00:00.000 --> 00:02.000
+HE-ONE תוכנה מקומית קודם שומרת על הנתונים שלך.
+
+00:02.000 --> 00:04.000
+HE-TWO הרשת יכולה להיעלם.
+`;
+
+const HTML_TYPE = "text/html; charset=utf-8";
+const VTT_TYPE = "text/vtt; charset=utf-8";
+/** Static video fixtures, path -> content type and body. */
+const VIDEO_FIXTURES: Readonly<Record<string, { type: string; body: string }>> = {
+  "/sample-video": { type: HTML_TYPE, body: VIDEO_PAGE },
+  "/sample-video.vtt": { type: VTT_TYPE, body: VIDEO_VTT },
+  "/sample-video-multilang": { type: HTML_TYPE, body: VIDEO_MULTILANG_PAGE },
+  "/sample-video-multilang.en.vtt": { type: VTT_TYPE, body: VIDEO_MULTILANG_EN_VTT },
+  "/sample-video-multilang.he.vtt": { type: VTT_TYPE, body: VIDEO_MULTILANG_HE_VTT },
+};
+
+/**
  * The hard-pages corpus (`test/e2e/hard-pages.e2e.ts`), served at
  * `GET /hard/<slug>`; the suite runs every slug listed here. Only these slugs
  * and `HARD_PAGE_PARTS`', matched whole, are ever read: anything else — `../`, an unknown name — is a
@@ -293,17 +340,9 @@ export async function handleRequest(
       headers: { "content-type": "text/html; charset=utf-8" },
     });
   }
-  if (req.method === "GET" && url.pathname === "/sample-video") {
-    return new Response(VIDEO_PAGE, {
-      status: 200,
-      headers: { "content-type": "text/html; charset=utf-8" },
-    });
-  }
-  if (req.method === "GET" && url.pathname === "/sample-video.vtt") {
-    return new Response(VIDEO_VTT, {
-      status: 200,
-      headers: { "content-type": "text/vtt; charset=utf-8" },
-    });
+  const fixture = req.method === "GET" ? VIDEO_FIXTURES[url.pathname] : undefined;
+  if (fixture) {
+    return new Response(fixture.body, { status: 200, headers: { "content-type": fixture.type } });
   }
   if (req.method === "GET" && url.pathname.startsWith("/hard/")) {
     return hardPage(url.pathname);

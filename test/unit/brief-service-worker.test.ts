@@ -702,7 +702,7 @@ describe("service worker brief poll loop", () => {
       expect(harness.executeScript).toHaveBeenCalledWith(
         expect.objectContaining({
           target: { tabId: 4 },
-          args: ["article", "readable", { interactive: true }],
+          args: ["article", "readable", { interactive: true, transcriptLang: "browser" }],
         }),
       );
       expect(harness.executeScript).not.toHaveBeenCalledWith(

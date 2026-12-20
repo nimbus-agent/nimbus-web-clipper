@@ -1283,6 +1283,16 @@ YouTube changed its markup, the fix is the `YT_SELECTORS` table in
     CI cannot reach youtube.com)**
 12. Repeat step 2 in Firefox. **(not yet automated — the e2e harness drives
     Chromium only)**
+13. <!-- e2e:video-transcript-lang --> With Transcript language set to Hebrew,
+    clip `/sample-video-multilang`: the clip is the Hebrew captions, its
+    language is `he`, and each track's `mode` is back as found. **[The e2e
+    sets the preference through extension storage and saves through the panel's
+    Save a copy, in Chromium only.]**
+14. **(human-only)** On a live YouTube video with a second caption language,
+    and Transcript language set to that language: the clip is in that
+    language; the panel's language menu and the panel are back as found; a
+    re-clip of the same video works; and with the panel already open, it stays
+    open in its language.
 
 ## Manual verification — Hard pages
 

@@ -31,7 +31,10 @@ into the submitted zip).
   On a video page clipped by the user it may switch a caption `<track>` the
   page declares to `hidden`, or press YouTube's own "Show transcript" button,
   so the page loads its own captions; it fetches nothing itself and restores
-  the track and the panel afterwards.
+  the track and the panel afterwards. For the owner's Transcript language
+  setting it may also try a second caption track, or open the YouTube
+  transcript panel's language menu and choose an entry; it then restores the
+  tracks, the menu and the selected language as found.
 - `panel.js` — the related-items and agent-lane panel injected on demand
   (`src/panel/panel-in-page.ts`).
 - `toast.js` — the in-page confirmation toast shown after a context-menu /

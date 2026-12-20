@@ -114,7 +114,49 @@ describe("runCapture's injected body", () => {
     driveExecuteScript();
 
     expect(await runCapture(7, "article", "full")).toEqual({ ...article, shape: "full" });
-    expect(nimbusCapture).toHaveBeenCalledWith("article", "full", { interactive: true });
+    expect(nimbusCapture).toHaveBeenCalledWith("article", "full", {
+      interactive: true,
+      transcriptLang: "browser",
+    });
+  });
+
+  test("an interactive article capture passes the stored transcript language", async () => {
+    const article = { ...capture, mode: "article" as const };
+    const nimbusCapture = vi.fn((..._args: unknown[]) => article);
+    (globalThis as unknown as Record<string, unknown>)["__nimbusCapture"] = nimbusCapture;
+    driveExecuteScript();
+    harness.storage.set("transcript-lang", "he");
+
+    await runCapture(7, "article");
+    expect(nimbusCapture).toHaveBeenCalledWith("article", "readable", {
+      interactive: true,
+      transcriptLang: "he",
+    });
+  });
+
+  test("an unreadable storage reads as browser and the capture still resolves", async () => {
+    const article = { ...capture, mode: "article" as const };
+    const nimbusCapture = vi.fn((..._args: unknown[]) => article);
+    (globalThis as unknown as Record<string, unknown>)["__nimbusCapture"] = nimbusCapture;
+    driveExecuteScript();
+    harness.storageGet.mockRejectedValueOnce(new Error("boom"));
+
+    await runCapture(7, "article");
+    expect(nimbusCapture).toHaveBeenCalledWith("article", "readable", {
+      interactive: true,
+      transcriptLang: "browser",
+    });
+  });
+
+  test("a non-interactive capture sends no transcriptLang and reads no storage", async () => {
+    const article = { ...capture, mode: "article" as const };
+    const nimbusCapture = vi.fn((..._args: unknown[]) => article);
+    (globalThis as unknown as Record<string, unknown>)["__nimbusCapture"] = nimbusCapture;
+    driveExecuteScript();
+
+    await runCapture(7, "article", "readable", { interactive: false });
+    expect(nimbusCapture).toHaveBeenCalledWith("article", "readable", { interactive: false });
+    expect(harness.storageGet).not.toHaveBeenCalled();
   });
 
   test("a page-returned shape is stripped on selection and overwritten on article", async () => {

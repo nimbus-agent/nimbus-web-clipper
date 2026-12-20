@@ -13,6 +13,7 @@ import { isPreviewEnabled, setPreviewEnabled } from "../background/preview-pref.
 import { getAllCommands } from "../browser/commands.ts";
 import { hasOrigin, removeOrigin, requestOrigin } from "../browser/permissions.ts";
 import { isFirefoxRuntime, sendMessage } from "../browser/runtime.ts";
+import { storageGet, storageSet } from "../browser/storage.ts";
 import { openExtensionPage } from "../browser/tabs.ts";
 import { isBriefLogEntry } from "../shared/brief-log.ts";
 import { countActions } from "../shared/egress.ts";
@@ -38,6 +39,11 @@ import {
 import { BUILT_IN_SURFACES } from "../shared/recognise/index.ts";
 import { RULE_BY_PRODUCT, SELF_HOSTABLE_PRODUCTS } from "../shared/recognise/registry.ts";
 import { bindingKey, type ServiceBinding } from "../shared/services.ts";
+import {
+  readTranscriptLangPref,
+  TRANSCRIPT_LANG_KEY,
+  type TranscriptLangPref,
+} from "../shared/transcript-lang.ts";
 import type { ConfiguredOrigin } from "../shared/types.ts";
 import { renderBindingsError, renderBindingsTable } from "./bindings-view.ts";
 import { renderBriefLog } from "./brief-log-view.ts";
@@ -45,6 +51,7 @@ import { renderLedgerSummary } from "./ledger-summary-view.ts";
 import { applyStages, healthLine, stagesFrom } from "./setup-view.ts";
 import { renderShortcuts, shortcutRows, shortcutsHint } from "./shortcuts-view.ts";
 import { renderSurfaceList, type SurfaceRow, sharedHostNote } from "./surfaces-view.ts";
+import { transcriptLangChoices } from "./transcript-lang-view.ts";
 
 const PAIR_MESSAGES: Record<string, string> = {
   bad_origin: "Enter a 127.0.0.1 / localhost URL.",
@@ -883,6 +890,59 @@ async function onPrereviewHintChange(): Promise<void> {
   }
 }
 
+function transcriptLangSelect(): HTMLSelectElement | null {
+  const el = document.getElementById("transcript-lang");
+  return el instanceof HTMLSelectElement ? el : null;
+}
+
+function fillTranscriptLangSelect(select: HTMLSelectElement): void {
+  if (select.options.length > 0) {
+    return;
+  }
+  for (const choice of transcriptLangChoices()) {
+    select.add(new Option(choice.label, choice.value));
+  }
+}
+
+/** Bumped by every user choice: a read that began before it is stale. */
+let transcriptLangEdits = 0;
+
+/**
+ * An unreadable or unrecognised preference shows "browser", the default. A read
+ * that a later choice overtook leaves the select alone: the choice is the newer fact.
+ */
+async function refreshTranscriptLang(): Promise<void> {
+  const select = transcriptLangSelect();
+  if (select === null) {
+    return;
+  }
+  fillTranscriptLangSelect(select);
+  const edits = transcriptLangEdits;
+  let value: TranscriptLangPref = "browser";
+  try {
+    value = readTranscriptLangPref(await storageGet(TRANSCRIPT_LANG_KEY));
+  } catch {
+    // Unreadable: shown as the default.
+  }
+  if (edits === transcriptLangEdits) {
+    select.value = value;
+  }
+}
+
+/** A rejected write must not leave the select showing a value storage does not hold. */
+async function onTranscriptLangChange(): Promise<void> {
+  const select = transcriptLangSelect();
+  if (select === null) {
+    return;
+  }
+  transcriptLangEdits += 1;
+  try {
+    await storageSet(TRANSCRIPT_LANG_KEY, select.value);
+  } catch {
+    await refreshTranscriptLang();
+  }
+}
+
 function incidentsHintToggle(): HTMLInputElement | null {
   const el = document.getElementById("incidents-hint-toggle");
   return el instanceof HTMLInputElement ? el : null;
@@ -951,6 +1011,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("prereview-hint-toggle")?.addEventListener("change", () => {
     void onPrereviewHintChange();
   });
+  document.getElementById("transcript-lang")?.addEventListener("change", () => {
+    void onTranscriptLangChange();
+  });
   document.getElementById("incidents-hint-toggle")?.addEventListener("change", () => {
     void onIncidentsHintChange();
   });
@@ -984,5 +1047,6 @@ document.addEventListener("DOMContentLoaded", () => {
   void refreshIndexToggle();
   void refreshPrereviewHintToggle();
   void refreshIncidentsHintToggle();
+  void refreshTranscriptLang();
   void refreshBriefLog();
 });

@@ -102,7 +102,7 @@ describe("clip(article)", () => {
     expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
-      args: ["article", "readable", { interactive: true }],
+      args: ["article", "readable", { interactive: true, transcriptLang: "browser" }],
     });
     expect(harness.sendMessage).toHaveBeenCalledWith({
       kind: "clip",
@@ -883,7 +883,7 @@ describe("capture shape control", () => {
     expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
-      args: ["article", "readable", { interactive: true }],
+      args: ["article", "readable", { interactive: true, transcriptLang: "browser" }],
     });
   });
 
@@ -906,7 +906,7 @@ describe("capture shape control", () => {
     expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
-      args: ["article", "full", { interactive: true }],
+      args: ["article", "full", { interactive: true, transcriptLang: "browser" }],
     });
   });
 
@@ -935,7 +935,7 @@ describe("capture shape control", () => {
       expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
         target: { tabId: 1 },
         func: expect.any(Function),
-        args: ["article", "full", { interactive: true }],
+        args: ["article", "full", { interactive: true, transcriptLang: "browser" }],
       });
     } finally {
       release();
@@ -1009,7 +1009,7 @@ describe("capture shape control", () => {
     expect(harness.executeScript).toHaveBeenNthCalledWith(3, {
       target: { tabId: 1 },
       func: expect.any(Function),
-      args: ["article", "readable", { interactive: true }],
+      args: ["article", "readable", { interactive: true, transcriptLang: "browser" }],
     });
   });
 });

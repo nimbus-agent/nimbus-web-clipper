@@ -15,7 +15,7 @@ const boxes = installBoxes();
 type CaptureFn = (
   mode: string,
   shape?: string,
-  opts?: { interactive: boolean },
+  opts?: { interactive?: boolean; transcriptLang?: unknown },
 ) => Promise<CaptureResult>;
 
 function getCapture(): CaptureFn {
@@ -735,6 +735,156 @@ describe("HTML5 caption track", () => {
     document.body.append(video);
     return fake;
   }
+
+  interface TrackSpec {
+    srclang?: string;
+    default?: boolean;
+    errored?: boolean;
+    mode?: TextTrackMode;
+    cues: string[];
+  }
+  interface MultiTrack {
+    elements: HTMLTrackElement[];
+    modes: TextTrackMode[];
+    loads: number[];
+  }
+
+  /** One laid-out `<video>` with several loaded (or errored) captions `<track>`s. */
+  function addTracks(specs: TrackSpec[]): MultiTrack {
+    const video = document.createElement("video");
+    video.getBoundingClientRect = () => ({ width: 640, height: 360 }) as DOMRect;
+    const out: MultiTrack = { elements: [], modes: [], loads: [] };
+    specs.forEach((spec, i) => {
+      const el = document.createElement("track");
+      el.setAttribute("src", `c${i}.vtt`);
+      el.setAttribute("kind", "captions");
+      if (spec.srclang !== undefined) el.setAttribute("srclang", spec.srclang);
+      if (spec.default === true) el.setAttribute("default", "");
+      let mode: TextTrackMode = spec.mode ?? "disabled";
+      out.modes.push(mode);
+      const track = {
+        get mode(): TextTrackMode {
+          return mode;
+        },
+        set mode(m: TextTrackMode) {
+          mode = m;
+          out.modes[i] = m;
+          if (m === "hidden") out.loads[i] = (out.loads[i] ?? 0) + 1;
+        },
+        cues: spec.errored === true ? null : spec.cues.map((text) => ({ text })),
+      };
+      Object.defineProperty(el, "track", { value: track, configurable: true });
+      Object.defineProperty(el, "readyState", {
+        get: () => (spec.errored === true ? 3 : 2),
+        configurable: true,
+      });
+      out.elements.push(el);
+      video.append(el);
+    });
+    document.body.append(video);
+    return out;
+  }
+
+  const TWO_TRACKS: TrackSpec[] = [
+    { srclang: "en", default: true, cues: ["English words."] },
+    { srclang: "he", cues: ["Hebrew words."] },
+  ];
+
+  test("transcriptLang he picks the he track and stamps source.lang", async () => {
+    setSparseDocument();
+    const t = addTracks(TWO_TRACKS);
+    const result = await captureSettled("article", "readable", { transcriptLang: "he" });
+
+    expect(result.body).toBe("Hebrew words.");
+    expect(result.source).toEqual({ lang: "he" });
+    expect(t.modes).toEqual(["disabled", "disabled"]);
+  });
+
+  test("source.lang is the trimmed srclang as written", async () => {
+    setSparseDocument();
+    addTracks([
+      { srclang: " pt-BR ", cues: ["Ola."] },
+      { srclang: "en", default: true, cues: ["Hi."] },
+    ]);
+    const result = await captureSettled("article", "readable", { transcriptLang: "pt" });
+
+    expect(result.body).toBe("Ola.");
+    expect(result.source?.lang).toBe("pt-BR");
+  });
+
+  test("a preferred track that errors falls back to today's track, the page's own lang", async () => {
+    setSparseDocument();
+    const t = addTracks([
+      { srclang: "en", default: true, cues: ["English words."] },
+      { srclang: "he", errored: true, cues: [] },
+    ]);
+    const result = await captureSettled("article", "readable", { transcriptLang: "he" });
+
+    expect(result.body).toBe("English words.");
+    expect(result.transcript).toBe("track");
+    expect(result.source).toBeUndefined();
+    expect(t.modes).toEqual(["disabled", "disabled"]);
+  });
+
+  test("a preferred track that is today's choice is tried once", async () => {
+    setSparseDocument();
+    const t = addTracks([{ srclang: "he", default: true, errored: true, cues: [] }]);
+    const result = await captureSettled("article", "readable", { transcriptLang: "he" });
+
+    expect(t.loads[0]).toBe(1);
+    expect(result.body).toBe("http://localhost:3000/");
+  });
+
+  test("transcriptLang page gives today's track", async () => {
+    setSparseDocument();
+    addTracks(TWO_TRACKS);
+    const result = await captureSettled("article", "readable", { transcriptLang: "page" });
+
+    expect(result.body).toBe("English words.");
+    expect(result.source).toBeUndefined();
+  });
+
+  test("a non-interactive capture ignores the preference", async () => {
+    setSparseDocument();
+    addTracks([
+      { srclang: "en", default: true, mode: "hidden", cues: ["English words."] },
+      { srclang: "he", mode: "hidden", cues: ["Hebrew words."] },
+    ]);
+    const result = await getCapture()("article", "readable", {
+      interactive: false,
+      transcriptLang: "he",
+    });
+
+    expect(result.body).toBe("English words.");
+    expect(result.source?.lang).not.toBe("he");
+  });
+
+  test("the page moving during the preferred track's wait is the new page's bookmark", async () => {
+    setSparseDocument();
+    const t = addTracks([
+      { srclang: "en", default: true, cues: ["English words."] },
+      { srclang: "he", errored: true, cues: [] },
+    ]);
+    const heTrack = t.elements[1]?.track as { mode: TextTrackMode };
+    const proto = Object.getOwnPropertyDescriptor(heTrack, "mode");
+    const read = proto?.get?.bind(heTrack) ?? (() => "disabled");
+    const write = proto?.set?.bind(heTrack) ?? (() => undefined);
+    Object.defineProperty(heTrack, "mode", {
+      get: read,
+      set(m: TextTrackMode) {
+        write(m);
+        window.history.pushState({}, "", "/moved");
+      },
+      configurable: true,
+    });
+    const result = await captureSettled("article", "readable", { transcriptLang: "he" });
+
+    expect(result.url).toBe("http://localhost:3000/moved");
+    expect(result.body).toBe("http://localhost:3000/moved");
+    expect(result.transcript).toBeUndefined();
+    expect(t.loads[0]).toBeUndefined();
+    expect(t.modes[0]).toBe("disabled");
+  });
 
   test("an article with a captioned video keeps its article; the track is untouched", async () => {
     setArticleDocument();
