@@ -3,6 +3,8 @@
 // picks the track the page already declares and, when allowed, switches its
 // `mode` so the browser loads it (and puts the mode back afterwards).
 
+import { primarySubtag } from "../shared/transcript-lang.ts";
+
 const READY_LOADED = 2;
 /**
  * A track in ERROR stays there: re-hiding it starts no new load, so neither
@@ -75,10 +77,6 @@ export function mainVideo(doc: Document): HTMLVideoElement | null {
   return best;
 }
 
-function primarySubtag(lang: string): string {
-  return (lang.split("-")[0] ?? "").toLowerCase();
-}
-
 /** `<html lang>` match on the primary subtag, else `default`, else the first usable track. */
 export function chooseTrack(video: HTMLVideoElement, htmlLang: string): HTMLTrackElement | null {
   const tracks = usableTracks(video);
@@ -91,6 +89,22 @@ export function chooseTrack(video: HTMLVideoElement, htmlLang: string): HTMLTrac
     if (match !== undefined) return match;
   }
   return tracks.find((t) => t.hasAttribute("default")) ?? tracks[0] ?? null;
+}
+
+/**
+ * The first usable track in a wanted language, trying the wanted languages in
+ * order (`he` before `en` however the page lists them). `null` when none match.
+ */
+export function preferredTrack(
+  video: HTMLVideoElement,
+  wanted: readonly string[],
+): HTMLTrackElement | null {
+  const tracks = usableTracks(video);
+  for (const lang of wanted) {
+    const match = tracks.find((t) => primarySubtag(t.getAttribute("srclang") ?? "") === lang);
+    if (match !== undefined) return match;
+  }
+  return null;
 }
 
 export interface ReadTrackOptions {

@@ -6,6 +6,7 @@ import {
   declaredCanonicalHref,
   resolveCanonical,
 } from "../shared/canonical.ts";
+import { wantedLanguages } from "../shared/transcript-lang.ts";
 import type {
   CaptureFallback,
   CaptureResult,
@@ -14,7 +15,7 @@ import type {
 } from "../shared/types.ts";
 import { fallbackBody } from "./fallback.ts";
 import { isRendered, isThin, readFullPageText, readVisibleText } from "./full-page.ts";
-import { chooseTrack, mainVideo, readTrack, trackSeam } from "./html5-track.ts";
+import { chooseTrack, mainVideo, preferredTrack, readTrack, trackSeam } from "./html5-track.ts";
 import { gatherLandmarks, type Landmarks, mainSection } from "./main-section.ts";
 import { parsePublishedAt, readPageMeta } from "./page-meta.ts";
 import { SETTLE_MAX_MS, SETTLE_QUIET_MS, waitForSettle } from "./settle.ts";
@@ -267,6 +268,7 @@ function afterTranscriptWait(
   start: PageContext,
   pieces: readonly string[],
   source: TranscriptSource,
+  lang?: string,
 ): CaptureResult | null {
   if (hasMoved(start)) {
     return fallbackFor(readPageContext(), null);
@@ -278,7 +280,7 @@ function afterTranscriptWait(
   return {
     url: start.url,
     ...start.canonicalPart,
-    ...sourcePart(pageOnly(start.pageMeta)),
+    ...sourcePart(pageOnly(lang === undefined ? start.pageMeta : { ...start.pageMeta, lang })),
     // The page's own title (YouTube's "<video> - YouTube"), as for every page.
     title: document.title,
     mode: "article",
@@ -295,19 +297,42 @@ function afterTranscriptWait(
  * transcript and the page did not move: the chain then goes on to the main
  * section and the page text.
  */
-async function captureTrack(ctx: PageContext, interactive: boolean): Promise<CaptureResult | null> {
+async function captureTrack(
+  ctx: PageContext,
+  interactive: boolean,
+  wanted: readonly string[],
+): Promise<CaptureResult | null> {
   const video = mainVideo(document);
-  const track = video === null ? null : chooseTrack(video, document.documentElement.lang);
-  const seam = track === null ? null : trackSeam(track);
+  if (video === null) {
+    return null;
+  }
+  const preferred = preferredTrack(video, wanted);
+  if (preferred !== null) {
+    const pieces = await readElementTrack(preferred, interactive);
+    const lang = preferred.getAttribute("srclang")?.trim() || undefined;
+    const result = pieces === null ? null : afterTranscriptWait(ctx, pieces, "track", lang);
+    if (result !== null) {
+      return result;
+    }
+  }
+  const track = chooseTrack(video, document.documentElement.lang);
+  if (track === null || track === preferred) {
+    return null;
+  }
+  const pieces = await readElementTrack(track, interactive);
+  return pieces === null ? null : afterTranscriptWait(ctx, pieces, "track");
+}
+
+/** The cleaned cue texts of one `<track>`; `null` when no `TextTrack` is behind it. */
+async function readElementTrack(
+  track: HTMLTrackElement,
+  interactive: boolean,
+): Promise<string[] | null> {
+  const seam = trackSeam(track);
   if (seam === null) {
     return null;
   }
-  const pieces = await readTrack(seam, {
-    interactive,
-    timeoutMs: TRANSCRIPT_WAIT_MS,
-    clean: cleanCueText,
-  });
-  return afterTranscriptWait(ctx, pieces, "track");
+  return readTrack(seam, { interactive, timeoutMs: TRANSCRIPT_WAIT_MS, clean: cleanCueText });
 }
 
 /** No article and no transcript: the main section's visible text, the page's, or the bookmark. */
@@ -434,7 +459,11 @@ function stillRendering(p: Pick): boolean {
  * same once it settles; else the caption track, the main section, the page
  * text, and the bookmark, in that order. A non-interactive capture never waits.
  */
-async function captureReadable(start: PageContext, interactive: boolean): Promise<CaptureResult> {
+async function captureReadable(
+  start: PageContext,
+  interactive: boolean,
+  wanted: readonly string[],
+): Promise<CaptureResult> {
   let ctx = start;
   let picked = pick();
   if (interactive && stillRendering(picked)) {
@@ -453,7 +482,7 @@ async function captureReadable(start: PageContext, interactive: boolean): Promis
   // a page with neither has its caption track read.
   // The track wait can take seconds, so the main section is looked for afresh:
   // a `<main>` the page rendered meanwhile must count.
-  return (await captureTrack(ctx, interactive)) ?? captureVisible(ctx, article);
+  return (await captureTrack(ctx, interactive, wanted)) ?? captureVisible(ctx, article);
 }
 
 /**
@@ -488,6 +517,13 @@ function isInteractive(opts: unknown): boolean {
   );
 }
 
+/** The page's `transcriptLang` setting as the worker sent it, untouched. */
+function transcriptLangOf(opts: unknown): unknown {
+  return typeof opts === "object" && opts !== null && "transcriptLang" in opts
+    ? opts.transcriptLang
+    : undefined;
+}
+
 async function capture(mode: string, shape?: string, opts?: unknown): Promise<CaptureResult> {
   const ctx = readPageContext();
   const { url, title, canonicalPart, pageMeta } = ctx;
@@ -508,6 +544,7 @@ async function capture(mode: string, shape?: string, opts?: unknown): Promise<Ca
   }
 
   const interactive = isInteractive(opts);
+  const wanted = interactive ? wantedLanguages(transcriptLangOf(opts), navigator.languages) : [];
 
   // A watch page's own text (comments, recommendations) is never what the user
   // means, in either shape: the transcript, or the bookmark.
@@ -527,7 +564,9 @@ async function capture(mode: string, shape?: string, opts?: unknown): Promise<Ca
     return result;
   }
 
-  return shape === "full" ? captureFullPage(ctx, interactive) : captureReadable(ctx, interactive);
+  return shape === "full"
+    ? captureFullPage(ctx, interactive)
+    : captureReadable(ctx, interactive, wanted);
 }
 
 /**

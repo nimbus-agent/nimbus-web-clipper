@@ -11,7 +11,7 @@ const inner = installInnerText();
 type CaptureFn = (
   mode: string,
   shape?: string,
-  opts?: { interactive: boolean },
+  opts?: { interactive?: boolean; transcriptLang?: unknown },
 ) => Promise<CaptureResult>;
 
 function getCapture(): CaptureFn {
