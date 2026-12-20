@@ -18,7 +18,7 @@ import { launchExtension } from "../../scripts/e2e/launch.ts";
 import type { FedClip } from "../../scripts/screenshots/gateway-fixtures.ts";
 import { togglePanel } from "./helpers.ts";
 
-export const COVERS = ["video-transcript"] as const;
+export const COVERS = ["video-transcript", "video-transcript-lang"] as const;
 
 test("Save a copy on a captioned video page sends the track's text and restores the track", async () => {
   const sent: FedClip[] = [];
@@ -49,6 +49,39 @@ test("Save a copy on a captioned video page sends the track's text and restores 
 
     // The page is left as it was found: the track the capture turned on is off again.
     expect(await page.evaluate(() => document.querySelector("track")?.track.mode)).toBe("disabled");
+  } finally {
+    await h.close();
+  }
+});
+
+test("Save a copy on a two-language video sends the preferred language's captions", async () => {
+  const sent: FedClip[] = [];
+  const h = await launchExtension({ scenario: { onClipIngest: (b) => sent.push(b) } });
+  try {
+    await h.sw.evaluate(() => chrome.storage.local.set({ "transcript-lang": "he" }));
+    const page = await h.context.newPage();
+    const url = `${h.origin}/sample-video-multilang`;
+    await page.goto(url);
+    await page.bringToFront();
+    const trackModes = () =>
+      page.evaluate(() => Array.from(document.querySelectorAll("track"), (t) => t.track.mode));
+    // Chromium shows the `default` track on its own; the capture must put each back as it was.
+    const before = await trackModes();
+    expect(before).toEqual(["showing", "disabled"]);
+
+    await togglePanel(h.sw, url);
+    await page.locator(".nimbus-related__capture").click();
+    await page.locator(".nimbus-related__fetch-send").click();
+
+    await expect.poll(() => sent.length).toBe(1);
+    const body = String(sent[0]?.body);
+    expect(body).toContain("HE-ONE תוכנה מקומית קודם שומרת על הנתונים שלך.");
+    expect(body).toContain("HE-TWO הרשת יכולה להיעלם.");
+    expect(body).not.toContain("EN-ONE");
+    expect(sent[0]?.source).toEqual({ lang: "he" });
+
+    // The page is left as found: each track is back in the mode it started in.
+    expect(await trackModes()).toEqual(before);
   } finally {
     await h.close();
   }
