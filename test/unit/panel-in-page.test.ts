@@ -6369,7 +6369,9 @@ describe("the panel saves a PDF's text, on a trusted click", () => {
 
   it("an untrusted click on Save a copy sends nothing", async () => {
     const panel = await mountPdf({ capture: [pdfArm(true)] });
-    panel.querySelector<HTMLButtonElement>("button.nimbus-related__capture")?.click();
+    const btn = panel.querySelector<HTMLButtonElement>("button.nimbus-related__capture");
+    expect(btn).not.toBeNull();
+    btn?.click();
     await flush();
     expect(kinds("capture")).toHaveLength(0);
   });

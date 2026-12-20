@@ -947,14 +947,15 @@ manifest key changed.
   to it and can script its DOM, including calling `.click()` on the panel's
   controls. Such a synthetic click has `isTrusted === false`, so the panel's Save
   a copy, Update this copy and every confirm's Send (capture preview, fetch
-  preview, PDF confirm) act only on trusted clicks; a real click is the user's.
+  preview, PDF confirm) act only on trusted clicks; a real click is the user's, though a same-origin opener could still restyle the
+  page around the panel to trick a real click, which is why the cost bound below
+  (that tab's own URL, at most 6 a minute) is the backstop, not the gesture alone.
   The worker cannot see the event, so this is enforced in the content script. A
   page that merely embeds a PDF (`<embed>`, `<iframe>`) is an HTML document whose
   probe is not `application/pdf`, so it never qualifies, and a sub-frame never
   qualifies either. Cost if the check were defeated: a script that could produce
   a trusted click on the panel of a PDF tab could make the gateway download that
-  tab's own URL, at most the gateway's PDF download limit (6 a minute) per token,
-  and only of the tab's own URL. Only a real Chrome PDF viewer can show the
+  tab's own URL, at most the gateway's PDF download limit (6 a minute) per token. Only a real Chrome PDF viewer can show the
   reasoning holds, so a human checks it
   ([`development.md`](./development.md), "Manual verification — PDF capture").
   The panel's `capture` for a top-frame content script reads the tab, refuses a
@@ -4279,7 +4280,8 @@ lives in `mount`'s closure and every listener hangs off one `AbortController`.
 toast"; a toast cannot be injected on exactly those pages, which is why
 `feedback.ts` already falls back to the badge, so the brief was corrected rather
 than met as written. When injection is rejected on a page `isRestrictedUrl` did
-not catch (the Web Store, a PDF viewer) the palette shows the same badge. **This
+not catch (the Web Store, Firefox's built-in PDF viewer; Chrome's PDF viewer
+accepts injection) the palette shows the same badge. **This
 is palette-only**: `openPanel`'s silent `.catch`, shared by the panel's hotkey,
 menu and cue, is deliberate and unchanged.
 

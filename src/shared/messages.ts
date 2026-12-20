@@ -75,6 +75,7 @@ import {
   type FetchOutcome,
   FILE_MISS_REASONS,
   type FileResolution,
+  isCaptureError,
   isCaptureShape,
   isTranscriptSource,
   LANE_RULES,
@@ -159,7 +160,7 @@ export interface ClipPdfRequest {
 }
 
 /**
- * The in-page panel or palette asking to save the PDF its own tab shows. It
+ * The in-page panel asking to save the PDF its own tab shows. It
  * carries no tab id and no URL to clip: the worker takes both from the sender
  * and the tab, and `expectedUrl` is only the page the user was looking at.
  */
@@ -852,7 +853,7 @@ export function isCaptureResponse(v: unknown): v is CaptureResponse {
   if (v["ok"] === true) {
     return isCaptureOk(v);
   }
-  return v["ok"] === false && typeof v["reason"] === "string";
+  return v["ok"] === false && isCaptureError(v["reason"]);
 }
 
 export function isPairRequest(v: unknown): v is PairRequest {

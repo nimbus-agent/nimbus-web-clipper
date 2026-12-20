@@ -474,13 +474,6 @@ function savedInPanel(capture: CaptureResult): string {
 }
 
 /**
- * The line a QUEUED clip gets — busy versus offline.
- *
- * Split out of the caller's condition rather than nested inside it: a queued
- * outcome is not a failure (the clip was not dropped), so the two readings of
- * "queued" deserve to be named where they are decided.
- */
-/**
  * Whether a PDF clip's bookmark fallback kept the page — saved, or queued
  * (offline or rate-limit-paused), the same "not dropped" rule
  * `sendCapturedClip` applies to a clip. A kept bookmark's line stays on
@@ -493,6 +486,13 @@ function bookmarkKept(bookmark: ClipResponse | null): boolean {
   return bookmark.ok || bookmark.reason === "rate_limited" || bookmark.queued === true;
 }
 
+/**
+ * The line a QUEUED clip gets — busy versus offline.
+ *
+ * Split out of the caller's condition rather than nested inside it: a queued
+ * outcome is not a failure (the clip was not dropped), so the two readings of
+ * "queued" deserve to be named where they are decided.
+ */
 function queuedClipMessage(reason: string): string {
   return reason === "rate_limited"
     ? "Nimbus is busy — queued, will retry shortly."

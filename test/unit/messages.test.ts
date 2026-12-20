@@ -119,6 +119,11 @@ describe("isCaptureResponse", () => {
     expect(isCaptureResponse({ kind: "capture", ok: false, reason: "url-changed" })).toBe(true);
   });
 
+  test("isCaptureResponse rejects a failure reason outside CaptureError", () => {
+    expect(isCaptureResponse({ kind: "capture", ok: false, reason: "bogus" })).toBe(false);
+    expect(isCaptureResponse({ kind: "capture", ok: false, reason: 7 })).toBe(false);
+  });
+
   test("isCaptureResponse validates a preview's notices and keepsChars", () => {
     const capture = {
       url: "https://x.test/a",

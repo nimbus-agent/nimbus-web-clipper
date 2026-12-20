@@ -199,7 +199,12 @@ import { type OpenPaletteDeps, openPalette } from "./palette-open.ts";
 import { collectPassage, type PassageCollectDeps } from "./passage-collect.ts";
 import { getPassages, updatePassages } from "./passage-store.ts";
 import { postClipPdf } from "./pdf-client.ts";
-import { clipPdf, isTopFrameContentScript, type PdfClipDeps, strictPdf } from "./pdf-clip.ts";
+import {
+  clipPdf,
+  contentScriptPdfAllowed,
+  isTopFrameContentScript,
+  type PdfClipDeps,
+} from "./pdf-clip.ts";
 import { postPrereview } from "./prereview-client.ts";
 import {
   handlePrereview,
@@ -1529,7 +1534,7 @@ function clipPdfPageThenReply(
   const { tabId } = sender;
   probeContentType(tabId)
     .then((probe): Promise<ClipPdfResponse> | ClipPdfResponse =>
-      strictPdf(probe)
+      contentScriptPdfAllowed(sender, probe)
         ? clipPdf(pdfClipDeps(false), tabId, [], false, message.expectedUrl)
         : { kind: "clip-pdf", ok: false, reason: "tab_changed" },
     )

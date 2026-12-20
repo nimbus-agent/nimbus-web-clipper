@@ -413,7 +413,7 @@ describe("quickClip — PDFs", () => {
     },
   );
 
-  test("allowPdf false (the palette) never probes, reads the tab or clips a PDF", async () => {
+  test("allowPdf false (a non-top-frame sender) never probes, reads the tab or clips a PDF", async () => {
     const { d } = deps(pdfTab());
     await quickClip(d, "article", 1);
     expect(d.probe).not.toHaveBeenCalled();

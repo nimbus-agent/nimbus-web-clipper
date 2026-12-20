@@ -29,6 +29,12 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   console, or an app that shows its content in an iframe — saves the frames'
   text, from the same origin only.
 
+### Changed
+
+- **The panel's buttons ignore scripted clicks.** Save a copy, Update this copy
+  and every confirmation's Send respond only to a real click or key press, not
+  to a click synthesized by a page's script.
+
 ## [0.14.0] - 2026-12-15
 
 ### Added
