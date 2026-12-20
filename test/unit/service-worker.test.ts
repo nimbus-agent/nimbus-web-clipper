@@ -1318,12 +1318,28 @@ describe("quick clip — context menu + shortcut routes", () => {
       );
     });
 
-    test("the palette's quick-clip route never probes or posts the PDF route", async () => {
+    test("a quick-clip from a top-frame content script on a PDF posts the PDF route", async () => {
+      await load();
+      seedPdf(harness);
+      globalThis.fetch = vi.fn(async () => jsonRes(200, pdfWire));
+
+      await harness.emitMessageFromTab({ kind: "quick-clip", mode: "article" }, 5, 0);
+      await settle();
+
+      const calls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls as [string][];
+      expect(calls.map((c) => c[0])).toEqual(["http://127.0.0.1:8765/v1/clips/pdf"]);
+      expect(harness.executeScript).not.toHaveBeenCalledWith({
+        target: { tabId: 5 },
+        files: ["capture.js"],
+      });
+    });
+
+    test("a quick-clip from a sub-frame never probes or posts the PDF route", async () => {
       await load();
       seedPdf(harness);
       globalThis.fetch = vi.fn(async () => jsonRes(200, { id: "1", status: "created" }));
 
-      await harness.emitMessageFromTab({ kind: "quick-clip", mode: "article" }, 5);
+      await harness.emitMessageFromTab({ kind: "quick-clip", mode: "article" }, 5, 1);
       await settle();
 
       const urls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) =>

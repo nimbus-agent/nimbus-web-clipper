@@ -2004,8 +2004,11 @@ function routePalette(message: unknown, sender: MessageSender): Routed {
   if (isQuickClipRequest(message)) {
     const tabId = sender.tabId;
     if (tabId !== undefined) {
-      // `false`: the sender is a content script, which never reaches the PDF path.
-      quickClip(quickClipDeps, message.mode, tabId, false).catch(() => undefined);
+      // A top-frame content script may save its own tab's PDF, on a probe that says
+      // exactly `application/pdf` (`strict`); any other frame never reaches the PDF path.
+      quickClip(quickClipDeps, message.mode, tabId, isTopFrameContentScript(sender), true).catch(
+        () => undefined,
+      );
     }
     return false;
   }

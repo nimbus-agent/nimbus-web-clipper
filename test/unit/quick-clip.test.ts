@@ -422,6 +422,68 @@ describe("quickClip — PDFs", () => {
     expect(d.runCapture).toHaveBeenCalled();
   });
 
+  describe("strict (the palette's content-script sender)", () => {
+    test("probe null on a .pdf URL takes ordinary capture", async () => {
+      const { d, clip } = deps({ ...pdfTab(), probe: vi.fn(async () => null) });
+      await quickClip(d, "article", 1, true, true);
+      expect(d.clipPdf).not.toHaveBeenCalled();
+      expect(d.runCapture).toHaveBeenCalled();
+      expect(clip).toHaveBeenCalled();
+    });
+
+    test("probe application/pdf clips the fragment-free URL with a PDF toast", async () => {
+      const { d, feedback } = deps({
+        activeTab: vi.fn(async () => ({ id: 1, url: `${PDF_URL}#page=2`, title: "Paper" })),
+        tabInfo: vi.fn(async () => ({ url: `${PDF_URL}#page=2`, title: "Paper" })),
+        probe: vi.fn(async () => "application/pdf"),
+      });
+      await quickClip(d, "article", 1, true, true);
+      expect(d.clipPdf).toHaveBeenCalledWith(1, PDF_URL);
+      expect(d.runCapture).not.toHaveBeenCalled();
+      expect(feedback).toHaveBeenCalledWith(1, {
+        variant: "success",
+        text: "Updated PDF text in Nimbus (3 pages).",
+      });
+    });
+
+    test("a selection on a PDF shows the selection line", async () => {
+      const { d, feedback } = deps(pdfTab());
+      await quickClip(d, "selection", 1, true, true);
+      expect(feedback).toHaveBeenCalledWith(1, {
+        variant: "error",
+        text: "Selecting text in a PDF can't be clipped — use Clip page.",
+      });
+      expect(d.clipPdf).not.toHaveBeenCalled();
+    });
+
+    test("a file: PDF with the PDF probe shows the local line", async () => {
+      const url = "file:///a.pdf";
+      const { d, feedback } = deps({
+        activeTab: vi.fn(async () => ({ id: 1, url, title: "p" })),
+        tabInfo: vi.fn(async () => ({ url, title: "p" })),
+        probe: vi.fn(async () => "application/pdf"),
+      });
+      await quickClip(d, "article", 1, true, true);
+      expect(feedback).toHaveBeenCalledWith(1, {
+        variant: "error",
+        text: "Nimbus can only clip PDFs from the web, not ones saved on this computer.",
+      });
+      expect(d.runCapture).not.toHaveBeenCalled();
+    });
+
+    test("a file: .pdf with probe null takes ordinary capture", async () => {
+      const url = "file:///a.pdf";
+      const { d } = deps({
+        activeTab: vi.fn(async () => ({ id: 1, url, title: "p" })),
+        tabInfo: vi.fn(async () => ({ url, title: "p" })),
+        probe: vi.fn(async () => null),
+      });
+      await quickClip(d, "article", 1, true, true);
+      expect(d.clipPdf).not.toHaveBeenCalled();
+      expect(d.runCapture).toHaveBeenCalled();
+    });
+  });
+
   test("a click in an unfocused window uses the clicked tab's own URL", async () => {
     const { d, feedback } = deps({
       activeTab: vi.fn(async () => ({ id: 1, url: "https://ex.com/a", title: "A" })),
