@@ -7,10 +7,12 @@ import { pageQuestions } from "../shared/brief.ts";
 import { declaredCanonicalHref, resolveCanonical } from "../shared/canonical.ts";
 import { fallbackSavedInPanel } from "../shared/fallback-wording.ts";
 import {
+  type ClipPdfResponse,
   type ClipResponse,
   type ExtensionRequest,
   isAgentStateResponse,
   isCaptureResponse,
+  isClipPdfResponse,
   isFetchResponse,
   isRecognitionResponse,
   isRelatedResponse,
@@ -24,7 +26,12 @@ import {
   type PanelSelection,
   samePage,
 } from "../shared/panel-host.ts";
-import { PDF_LOCAL_TEXT } from "../shared/pdf.ts";
+import {
+  PDF_DOWNLOADING_TEXT,
+  PDF_LOCAL_TEXT,
+  pdfFailureLine,
+  pdfSuccessLine,
+} from "../shared/pdf.ts";
 import type { ClipPreview } from "../shared/preview.ts";
 import { hasIncidentRecord, sameItem, surfaceLine } from "../shared/recognise/index.ts";
 import { transcriptSavedInPanel } from "../shared/transcript-wording.ts";
@@ -41,6 +48,7 @@ import {
   type Recognition,
   type RelatedHit,
   type ResolveCandidate,
+  type ScopeGap,
 } from "../shared/types.ts";
 import { ASK_CSS } from "./ask/ask-css.ts";
 import { createAskSection } from "./ask/ask-section.ts";
@@ -301,6 +309,10 @@ const STYLES = `
 .preview__value { word-break: break-all; }
 .preview__body { margin-top: 6px; max-height: 8em; overflow-y: auto; white-space: pre-wrap; color: var(--nimbus-muted); }
 .preview__note { margin: 4px 0 0; font-size: 12px; color: var(--nimbus-muted); }
+/* The PDF confirm (shared/pdf-view.ts): two paragraphs, which :host's
+   all: initial leaves with no margin between them. */
+.preview__pdf p { margin: 0 0 6px; }
+.preview__pdf p:last-child { margin-bottom: 0; }
 /* Send/Cancel: stacked full-width, never side by side — this is a narrow
    right-edge overlay, the same reason nimbus-related__candidates stacks. */
 .nimbus-related__fetch-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
@@ -468,6 +480,19 @@ function savedInPanel(capture: CaptureResult): string {
  * outcome is not a failure (the clip was not dropped), so the two readings of
  * "queued" deserve to be named where they are decided.
  */
+/**
+ * Whether a PDF clip's bookmark fallback kept the page — saved, or queued
+ * (offline or rate-limit-paused), the same "not dropped" rule
+ * `sendCapturedClip` applies to a clip. A kept bookmark's line stays on
+ * `captureState`; anything else is a refusal, so Save stays reachable.
+ */
+function bookmarkKept(bookmark: ClipResponse | null): boolean {
+  if (bookmark === null) {
+    return false;
+  }
+  return bookmark.ok || bookmark.reason === "rate_limited" || bookmark.queued === true;
+}
+
 function queuedClipMessage(reason: string): string {
   return reason === "rate_limited"
     ? "Nimbus is busy — queued, will retry shortly."
@@ -747,14 +772,25 @@ function createPanel(
    *
    * Cleared the moment a fresh capture attempt starts (`sendCapture`) and on
    * `reread()` — the same lifetime as every other per-attempt capture field.
+   *
+   * `scopeGap` rides only on a PDF clip refused for `insufficient_scope` with
+   * no bookmark kept (`sendPdfClip`); the view adds the grant command.
    */
-  let captureRefusal: string | null = null;
+  let captureRefusal: { readonly message: string; readonly scopeGap?: ScopeGap } | null = null;
   /** The captured page, held between the preview and Send — and the exact
    *  payload `sendCapturedClip` POSTs. */
   let pendingCapture: CaptureResult | null = null;
   /** The 1.3 confirm preview for `pendingCapture`, shown INSTEAD of the header
    *  — same precedence as `fetchPreview` — for as long as it is non-null. */
   let capturePreview: ClipPreview | null = null;
+  /**
+   * The PDF tab's URL, for the "Nimbus will download this PDF" confirm — set
+   * when `capture` answers with its `pdf` arm and the 1.3 preview on, shown
+   * INSTEAD of the header like `capturePreview`, cleared on Send, Cancel and
+   * `reread()`. Display only: what `clip-pdf-page` carries is `pinnedUrl`, as
+   * `expectedUrl`, and the worker reads the URL it sends from the tab.
+   */
+  let pendingPdf: string | null = null;
   /**
    * One capture at a time — the same rule, and the same reason, as
    * `fetchSent`: a stray extra click must not fire a second outbound clip
@@ -1211,6 +1247,7 @@ function createPanel(
     captureRefusal = null;
     pendingCapture = null;
     capturePreview = null;
+    pendingPdf = null;
     capturing = false;
     // The selection belonged to the page this panel has stopped describing.
     // Keeping it would leave a glossary lane on the new page titled with a term
@@ -1538,6 +1575,10 @@ function createPanel(
       capturePreview === null || pendingCapture === null
         ? undefined
         : { preview: capturePreview, onSend: confirmCapture, onCancel: cancelCapturePreview };
+    const pdfConfirmState =
+      pendingPdf === null
+        ? undefined
+        : { url: pendingPdf, onSend: confirmPdf, onCancel: cancelPdfConfirm };
     const restoreFocus = focusKeeper();
     shellHost.replaceChildren(
       renderShell(
@@ -1548,6 +1589,7 @@ function createPanel(
           ...(navAwayState === undefined ? {} : { navAway: navAwayState }),
           ...(fetchPreviewState === undefined ? {} : { fetchPreview: fetchPreviewState }),
           ...(capturePreviewState === undefined ? {} : { capturePreview: capturePreviewState }),
+          ...(pdfConfirmState === undefined ? {} : { pdfConfirm: pdfConfirmState }),
           ...(captureRefusal === null ? {} : { captureRefusal }),
           ...(notice === null ? {} : { notice }),
         },
@@ -1840,40 +1882,38 @@ function createPanel(
     try {
       res = await sendMessage({ kind: "capture", pageUrl: pinnedUrl });
     } catch {
-      if (gen !== generation) {
+      if (closed || gen !== generation) {
         // A re-read moved this panel on while the capture was in flight —
         // this page's capture is no longer what the panel describes.
         return;
       }
       captureState = null;
-      captureRefusal = "Couldn't connect to Nimbus.";
+      captureRefusal = { message: "Couldn't connect to Nimbus." };
       capturing = false;
       paint();
       return;
     }
-    if (gen !== generation) {
+    // `closed` too: with the preview off, a PDF answer goes straight on to
+    // `clip-pdf-page`, and a panel closed meanwhile must not start a download.
+    if (closed || gen !== generation) {
       return;
     }
     if (!isCaptureResponse(res)) {
       captureState = null;
-      captureRefusal = "Couldn't read Nimbus's answer.";
+      captureRefusal = { message: "Couldn't read Nimbus's answer." };
       capturing = false;
       paint();
       return;
     }
     if (!res.ok) {
       captureState = null;
-      captureRefusal = CAPTURE_MESSAGES[res.reason];
+      captureRefusal = { message: CAPTURE_MESSAGES[res.reason] };
       capturing = false;
       paint();
       return;
     }
     if ("pdf" in res) {
-      // Stopgap: Task 5 replaces this with the PDF confirm.
-      captureState = null;
-      captureRefusal = "Couldn't read Nimbus's answer.";
-      capturing = false;
-      paint();
+      await offerPdf(res.pdf.url, res.preview);
       return;
     }
     pendingCapture = res.capture;
@@ -1920,7 +1960,7 @@ function createPanel(
         return;
       }
       captureState = null;
-      captureRefusal = "Couldn't connect to Nimbus.";
+      captureRefusal = { message: "Couldn't connect to Nimbus." };
       capturing = false;
       paint();
       return;
@@ -1930,7 +1970,7 @@ function createPanel(
     }
     if (!isClipResponse(res)) {
       captureState = null;
-      captureRefusal = "Couldn't read Nimbus's answer.";
+      captureRefusal = { message: "Couldn't read Nimbus's answer." };
       capturing = false;
       paint();
       return;
@@ -1954,7 +1994,7 @@ function createPanel(
         captureState = { kind: "error", surface, message };
       } else {
         captureState = null;
-        captureRefusal = message;
+        captureRefusal = { message };
       }
       capturing = false;
       paint();
@@ -2002,6 +2042,100 @@ function createPanel(
   function cancelCapturePreview(): void {
     pendingCapture = null;
     capturePreview = null;
+    capturing = false;
+    paint();
+  }
+
+  /**
+   * `capture` answered a PDF tab (its `pdf` arm): with the 1.3 preview on,
+   * show the PDF confirm and wait for the user's Send; with it off, send at
+   * once. `capturing` stays held either way — released by Cancel, `reread()`
+   * or the clip's own outcome.
+   */
+  async function offerPdf(url: string, preview: boolean): Promise<void> {
+    captureState = null;
+    if (!preview) {
+      await sendPdfClip();
+      return;
+    }
+    pendingPdf = url;
+    paint();
+  }
+
+  /**
+   * Asks the worker to save this PDF's text (`clip-pdf-page`) — the gateway
+   * downloads the tab's URL; this panel's pinned URL travels only as
+   * `expectedUrl`, which the worker compares with the live tab. The ONLY
+   * sender of `clip-pdf-page`, reached from `offerPdf` (preview off) or the
+   * PDF confirm's Send (`confirmPdf`). Each outcome lands where a retry stays
+   * reachable: success and a kept bookmark on `captureState` (only success
+   * re-resolves — a bookmark's line says why the text was not saved, and must
+   * stay readable), anything else on `captureRefusal` beneath a live header.
+   */
+  async function sendPdfClip(): Promise<void> {
+    const gen = generation;
+    const surface = captureSurface();
+    pendingPdf = null;
+    captureState = { kind: "error", surface, message: PDF_DOWNLOADING_TEXT };
+    paint();
+    let res: unknown;
+    try {
+      res = await sendMessage({ kind: "clip-pdf-page", expectedUrl: pinnedUrl });
+    } catch {
+      res = undefined;
+    }
+    if (closed || gen !== generation) {
+      return;
+    }
+    capturing = false;
+    if (!isClipPdfResponse(res)) {
+      captureState = null;
+      captureRefusal = {
+        message:
+          res === undefined ? "Couldn't connect to Nimbus." : "Couldn't read Nimbus's answer.",
+      };
+      paint();
+      return;
+    }
+    if (res.ok) {
+      captureState = { kind: "error", surface, message: pdfSuccessLine(res.success) };
+      paint();
+      await loadHeader();
+      return;
+    }
+    placePdfFailure(res, surface);
+    paint();
+  }
+
+  /** `sendPdfClip`'s failure placement: see its doc comment. */
+  function placePdfFailure(
+    res: Extract<ClipPdfResponse, { ok: false }>,
+    surface: string | null,
+  ): void {
+    const bookmark = res.bookmark ?? null;
+    const message = pdfFailureLine(res.reason, bookmark);
+    // The gap means something only beside the scope refusal it explains.
+    const gap = res.reason === "insufficient_scope" ? res.scopeGap : undefined;
+    const withGap = gap === undefined ? {} : { scopeGap: gap };
+    if (bookmarkKept(bookmark)) {
+      captureState = { kind: "error", surface, message, ...withGap };
+      return;
+    }
+    captureState = null;
+    captureRefusal = { message, ...withGap };
+  }
+
+  /** The PDF confirm's Send. A stale Send (after Cancel or a send) does nothing. */
+  function confirmPdf(): void {
+    if (pendingPdf === null) {
+      return;
+    }
+    sendPdfClip().catch(() => undefined);
+  }
+
+  /** The PDF confirm's Cancel: as `cancelCapturePreview`, the offer stays usable. */
+  function cancelPdfConfirm(): void {
+    pendingPdf = null;
     capturing = false;
     paint();
   }
