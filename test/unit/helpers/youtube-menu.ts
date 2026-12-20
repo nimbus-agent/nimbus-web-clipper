@@ -2,7 +2,9 @@
 // A fake of YouTube's transcript language menu, built from YT_SELECTORS' guess:
 // a trigger that toggles the menu open, items that are laid out only while it
 // is open, and an item click that closes it, shows its label as selected and,
-// after a delay, rewrites the panel's segments into that entry's texts.
+// after a delay, rewrites the panel's segments into that entry's texts. Every
+// open or close re-renders the items, and a click on a detached (stale) item
+// does nothing but log `stale:<entry>`.
 
 import { YT_SELECTORS } from "../../../src/capture/youtube-transcript.ts";
 
@@ -25,6 +27,8 @@ export interface MenuInit {
   lazy?: boolean;
   /** The trigger carries `aria-expanded`. */
   aria?: boolean;
+  /** The menu is open before the capture. */
+  open?: boolean;
   /** One entry whose click misbehaves. */
   broken?: { entry: string; how: "ignore" | "label-only" | "throw" | "throw-after-select" };
 }
@@ -98,7 +102,10 @@ export function installLanguageMenu(
     listbox.querySelectorAll("tp-yt-paper-item").forEach((item, i) => {
       size(item, open);
       const entry = init.entries[i] ?? "";
-      (item as HTMLElement).click = () => choose(entry);
+      (item as HTMLElement).click = () => {
+        if (item.isConnected) choose(entry);
+        else log.push(`stale:${entry}`);
+      };
     });
   };
 
@@ -113,6 +120,6 @@ export function installLanguageMenu(
     log.push("menu");
     setOpen(!open);
   });
-  setOpen(false);
+  setOpen(init.open === true);
   return { selected: () => label.textContent ?? "", isOpen: () => open };
 }

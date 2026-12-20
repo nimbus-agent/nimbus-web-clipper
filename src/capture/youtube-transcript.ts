@@ -410,8 +410,12 @@ async function readDefaultTranscript(
 interface LanguageState {
   /** This capture opened the menu (it closes it again if it is still open). */
   menuOpened: boolean;
+  /** Whether the menu was open when phase 2 found it: it is left that way. */
+  wasMenuOpen?: boolean;
   /** The selected entry's raw label before the switch click; set once a click is attempted. */
   saved?: string;
+  /** The whole panel's texts just before the switch click: what the restore waits to see again. */
+  preClick?: string[];
 }
 
 function menuOf(doc: Document): Element | null {
@@ -454,6 +458,30 @@ function openMenu(menu: Element, lang: LanguageState): void {
   lang.menuOpened = true;
 }
 
+function panelTexts(doc: Document): string[] {
+  return texts(segments(findPanel(doc)));
+}
+
+/**
+ * The best entry's raw label for `wanted`, and its language; `null` when no
+ * entry matches. Opens the menu only when its items are not listed until then.
+ */
+function pickEntry(
+  menu: Element,
+  wanted: readonly string[],
+  uiLang: string,
+  lang: LanguageState,
+): { raw: string; lang: string } | null {
+  let labels = menuItems(menu).map(rawLabel);
+  if (labels.length === 0) {
+    openMenu(menu, lang);
+    labels = menuItems(menu).map(rawLabel);
+  }
+  const pick = pickBestEntry(labels, wanted, uiLang);
+  const raw = pick === null ? undefined : labels[pick.index];
+  return pick === null || raw === undefined ? null : { raw, lang: pick.lang };
+}
+
 /** The first wanted language, when the selected entry is a non-auto entry in it. */
 function selectedWanted(
   selectedRaw: string,
@@ -483,32 +511,43 @@ async function switchLanguage(
   const menu = menuOf(doc);
   const selectedRaw = menu === null ? "" : selectedLabel(menu);
   if (menu === null || selectedRaw === "") return fallback;
+  lang.wasMenuOpen = isMenuOpen(menu);
   const uiLang = doc.documentElement.lang;
   const already = selectedWanted(selectedRaw, opts.wanted, uiLang);
   if (already !== undefined) return { ...fallback, lang: already };
 
-  let items = menuItems(menu);
-  if (items.length === 0) {
-    openMenu(menu, lang);
-    items = menuItems(menu);
-  }
-  const pick = pickBestEntry(items.map(rawLabel), opts.wanted, uiLang);
-  const item = pick === null ? undefined : items[pick.index];
-  if (pick === null || item === undefined) return fallback;
-  if (rawLabel(item) === selectedRaw) return { ...fallback, lang: pick.lang };
+  const pick = pickEntry(menu, opts.wanted, uiLang, lang);
+  if (pick === null) return fallback;
+  if (pick.raw === selectedRaw) return { ...fallback, lang: pick.lang };
 
   openMenu(menu, lang);
+  // Opening the menu may re-render its items: click one queried now, by label.
+  const item = menuItems(menu).find((el) => rawLabel(el) === pick.raw);
+  if (item === undefined) return fallback;
+  // The panel may hold more than `base` (stale segments, or a list read while
+  // still growing): the switch is a change from the whole panel as it is now.
+  const before = panelTexts(doc);
   lang.saved = selectedRaw;
+  lang.preClick = before;
   item.click();
-  const read = await waitForTexts(doc, (t) => t.length > 0 && !sameTexts(t, base), opts);
+  const read = await waitForTexts(doc, (t) => t.length > 0 && !sameTexts(t, before), opts);
   return read === null ? fallback : { pieces: read, defaultPieces: base, lang: pick.lang };
+}
+
+/** Leaves the menu open exactly when it was open as phase 2 found it. */
+function settleMenu(menu: Element, lang: LanguageState): void {
+  const open = isMenuOpen(menu);
+  const reopen = lang.wasMenuOpen === true && !open;
+  const close = lang.wasMenuOpen !== true && lang.menuOpened && open;
+  if (reopen || close) trigger(menu)?.click();
 }
 
 /**
  * Puts the language menu back: re-selects the original entry when the
  * selection changed (or cannot be read) after a switch click — re-queried by
- * its saved label, never a saved element — and waits for the default texts;
- * then closes the menu if this capture opened it and it is still open. When
+ * its saved label, never a saved element — and waits for the panel's
+ * pre-click texts (or the default read alone) again; then leaves the menu
+ * open or closed as it was found. When
  * the address bar's `v` changed meanwhile (`sameVideo` false), the panel
  * belongs to another video: its selection is not touched, but a menu this
  * capture opened is still closed.
@@ -527,12 +566,13 @@ async function restoreLanguage(
     openMenu(menu, lang);
     const original = menuItems(menu).find((item) => rawLabel(item) === saved);
     if (original !== undefined) {
+      const preClick = lang.preClick ?? base;
       original.click();
-      await waitForTexts(doc, (t) => sameTexts(t, base), timing);
+      await waitForTexts(doc, (t) => sameTexts(t, preClick) || sameTexts(t, base), timing);
     }
   }
   const after = menuOf(doc);
-  if (lang.menuOpened && after !== null && isMenuOpen(after)) trigger(after)?.click();
+  if (after !== null) settleMenu(after, lang);
 }
 
 async function readInLanguage(

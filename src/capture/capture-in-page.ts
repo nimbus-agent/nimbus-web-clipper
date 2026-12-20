@@ -31,7 +31,11 @@ import {
 
 /** The most one transcript attempt may wait, in ms. */
 const TRANSCRIPT_WAIT_MS = 5_000;
-/** How long YouTube's segment count must hold still before it is read, in ms. */
+/**
+ * How long YouTube's transcript panel must hold still before it is read, in
+ * ms: its segment count on the default read, its segment texts on a language
+ * switch and its restore.
+ */
 const YOUTUBE_SETTLE_MS = 300;
 
 /**

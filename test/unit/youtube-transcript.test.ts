@@ -505,6 +505,65 @@ describe("readYoutubeTranscript: the language switch", () => {
     expectNoLeaks();
   });
 
+  test("items re-rendered when the menu opens: the click goes to a fresh item, never a stale one", async () => {
+    const pg = page({ panel: "open", segments: EN, button: "none", menu: bilingual() });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(pg.log.some((e) => e.startsWith("stale:"))).toBe(false);
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu", "choose:English"]);
+    expectNoLeaks();
+  });
+
+  test("a default read that is a subset of the panel: the switch waits for the panel to change", async () => {
+    const pg = page({
+      panel: "closed",
+      segments: ["old video"],
+      button: "visible",
+      batches: [{ at: 100, texts: EN }],
+      menu: bilingual({ delay: 1000 }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.defaultPieces).toEqual(EN);
+    expect(read.pieces).toEqual(HE);
+    expect(read.lang).toBe("he");
+    expect(panelTexts()).toEqual(EN);
+    expect(pg.log).toEqual(["show", "menu", "choose:Hebrew", "menu", "choose:English", "close"]);
+    expectNoLeaks();
+  });
+
+  test("a menu open before the capture is left open", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ open: true }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(pg.menu()?.selected()).toBe("English");
+    expect(pg.menu()?.isOpen()).toBe(true);
+    expect(pg.log).toEqual(["choose:Hebrew", "menu", "choose:English", "menu"]);
+    expectNoLeaks();
+  });
+
+  test("a menu open before the capture, with no switch: left open, nothing clicked", async () => {
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ open: true, entries: ["English", "French"] }),
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(EN);
+    expect(pg.menu()?.isOpen()).toBe(true);
+    expect(pg.log).toEqual([]);
+    expectNoLeaks();
+  });
+
   test("items rendered only while the menu is open: it opens the menu to list them", async () => {
     const pg = page({
       panel: "open",
