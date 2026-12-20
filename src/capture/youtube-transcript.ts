@@ -508,18 +508,22 @@ async function switchLanguage(
  * Puts the language menu back: re-selects the original entry when the
  * selection changed (or cannot be read) after a switch click — re-queried by
  * its saved label, never a saved element — and waits for the default texts;
- * then closes the menu if this capture opened it and it is still open.
+ * then closes the menu if this capture opened it and it is still open. When
+ * the address bar's `v` changed meanwhile (`sameVideo` false), the panel
+ * belongs to another video: its selection is not touched, but a menu this
+ * capture opened is still closed.
  */
 async function restoreLanguage(
   doc: Document,
   base: readonly string[],
   timing: { timeoutMs: number; settleMs: number },
   lang: LanguageState,
+  sameVideo: boolean,
 ): Promise<void> {
   const menu = menuOf(doc);
   if (menu === null) return;
   const saved = lang.saved;
-  if (saved !== undefined && selectedLabel(menu) !== saved) {
+  if (sameVideo && saved !== undefined && selectedLabel(menu) !== saved) {
     openMenu(menu, lang);
     const original = menuItems(menu).find((item) => rawLabel(item) === saved);
     if (original !== undefined) {
@@ -556,9 +560,9 @@ function currentVideo(doc: Document): string | null {
  * The panel's transcript, in the first wanted language it offers when the
  * capture is interactive. Phase 1 reads the panel as found; phase 2 switches
  * its language menu. Every exit puts the page back — the menu's language and
- * open state, then the panel and the description — unless the address bar's
- * `v` changed meanwhile: the panel then belongs to another video, and nothing
- * is touched.
+ * open state, then the panel and the description, as before the switch
+ * existed. Only the language re-selection is skipped when the address bar's
+ * `v` changed meanwhile: the panel's language then belongs to another video.
  */
 export async function readYoutubeTranscript(
   doc: Document,
@@ -572,13 +576,11 @@ export async function readYoutubeTranscript(
     base = await readDefaultTranscript(doc, opts, page);
     return await readInLanguage(doc, base, opts, lang);
   } finally {
-    if (currentVideo(doc) === startV) {
-      try {
-        await restoreLanguage(doc, base, opts, lang);
-      } catch {
-        // A restore that throws leaves the rest of the restore to run.
-      }
-      restore(doc, page.clicked && !page.wasOpen, page.expanded);
+    try {
+      await restoreLanguage(doc, base, opts, lang, currentVideo(doc) === startV);
+    } catch {
+      // A language restore that throws leaves the panel's restore to run.
     }
+    restore(doc, page.clicked && !page.wasOpen, page.expanded);
   }
 }

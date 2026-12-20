@@ -615,7 +615,7 @@ describe("readYoutubeTranscript: the language switch", () => {
     expectNoLeaks();
   });
 
-  test("the address bar's v changes before the restore: neither the menu nor the panel is touched", async () => {
+  test("the address bar's v changes before the restore: no re-selection, the panel it opened closed as today", async () => {
     window.history.pushState({}, "", "/watch?v=abc");
     const pg = page({
       panel: "closed",
@@ -626,8 +626,25 @@ describe("readYoutubeTranscript: the language switch", () => {
     setTimeout(() => window.history.pushState({}, "", "/watch?v=other"), 600);
     await runSwitch({ ...he, videoId: "abc" });
 
-    expect(pg.log).toEqual(["show", "menu", "choose:Hebrew"]);
+    expect(pg.log).toEqual(["show", "menu", "choose:Hebrew", "close"]);
     expect(pg.menu()?.selected()).toBe("Hebrew");
+    expect(pg.panel()?.getAttribute("visibility")).toBe(HIDDEN);
+    expectNoLeaks();
+  });
+
+  test("the address bar's v changes mid-read: a menu this capture opened is still closed", async () => {
+    window.history.pushState({}, "", "/watch?v=abc");
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ broken: { entry: "Hebrew", how: "ignore" } }),
+    });
+    setTimeout(() => window.history.pushState({}, "", "/watch?v=other"), 200);
+    await runSwitch({ ...he, videoId: "abc" });
+
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu"]);
+    expect(pg.menu()?.isOpen()).toBe(false);
     expect(pg.panel()?.getAttribute("visibility")).toBe(EXPANDED);
     expectNoLeaks();
   });
