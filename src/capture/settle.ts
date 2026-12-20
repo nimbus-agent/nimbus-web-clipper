@@ -97,10 +97,13 @@ function observeOnce(target: Node, observer: MutationObserver, observed: Set<Nod
 
 /**
  * Resolves once the page has been quiet for `quietMs`, or `maxMs` after the
- * start. One observer watches the body and every open shadow root in it â€” those
- * there at the start and those under an element added during the wait â€” and
- * one `disconnect()` stops them all. A root attached during the wait to an
- * element already in the page is not seen; `maxMs` bounds that miss.
+ * start. One observer watches the body, every open shadow root in it and every
+ * readable same-origin frame document — those there at the start and those
+ * under an element added during the wait — and one `disconnect()` stops them
+ * all. Not seen: a root attached, or a frame that becomes readable, during the
+ * wait on an element already in the page, and a frame that loads or navigates
+ * during the wait (its new document replaces the one observed); `maxMs` bounds
+ * those misses.
  */
 export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void> {
   const body = bodyOf(doc);
