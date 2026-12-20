@@ -1307,7 +1307,13 @@ Prereq: paired. Default (Readable) capture shape.
    without its nav; an app with no `<main>` saves the page's visible text, its
    shadow text and the paragraph its slot places included and the light child no
    slot renders left out; a page with a widget in a closed shadow root saves its
-   light text, never the closed root's. The wire body never carries `fallback`,
+   light text, never the closed root's. Three pages built from frames: a
+   frameset console of a nav frame and a content frame saves both frames' text
+   (the page's visible text), never its `<noframes>` fallback; an app whose
+   `<main>` sits in a same-origin `srcdoc` iframe saves that `<main>`, without
+   the top page's sidebar; a page embedding a frame from another origin (the mock
+   gateway as `localhost`) saves its own text, never the frame's, once the frame
+   is seen on screen. The wire body never carries `fallback`,
    and the run prints `capture success N/M`, naming any fixture that failed.
    **[The e2e saves through the panel's Save a copy (Playwright cannot clip from
    the popup) on the mock gateway's `/hard/<slug>` fixtures, in Chromium only;
@@ -1328,6 +1334,19 @@ Prereq: paired. Default (Readable) capture shape.
    text; on a page with an article, the toast arrives at once, as before.
    **(not yet automated — a suite would need a fixture that mutates without end
    and a timing assertion loose enough not to flake on a shared runner)**
+4. **(human — the e2e harness is Chromium only)** In Firefox, with the mock
+   gateway running (`bun run mock-gateway`), open `/hard/frameset-console` and
+   `/hard/iframe-app` on it and click **Clip page** with preview on: the confirm
+   step reads "whole page" (`article (whole page)`) for the frameset, with
+   `CONTENT-MARK` and `NAV-MARK` in the excerpt, and "main section"
+   (`article (main section)`) for the iframe app, with `MAIN-MARK` in the excerpt
+   and no `SIDEBAR-MARK`. Then open `/hard/cross-origin-frame` and clip it the
+   same way once its embedded widget shows `FOREIGN-MARK`: the excerpt has
+   `PAGE-MARK` and never `FOREIGN-MARK`. That frame is the mock gateway as
+   `localhost`, a host the extension holds permission for, so Firefox can hand
+   the content script its document; only the origin check keeps it out. Firefox
+   reads a frame's document through Xray wrappers, which this step is the only
+   check of.
 
 ## Manual verification — PDF capture
 

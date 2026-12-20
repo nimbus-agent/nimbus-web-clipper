@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- A frameset console, the way an old Jenkins, Javadoc or vendor admin page is built: the top
+     document has no body, only a <frameset> of two same-origin frames, a nav frame and a content
+     frame. The top document carries no text, so the page is not an article and has no main section;
+     the clip is the page's text, read through both frames, the content frame's prose included, and
+     never the <noframes> fallback. -->
+  <meta charset="utf-8" />
+  <title>Frameset console fixture</title>
+  <meta name="nimbus-expect" content="page" />
+  <meta name="nimbus-expect-text" content="CONTENT-MARK" />
+  <meta name="nimbus-expect-text" content="NAV-MARK" />
+  <meta name="nimbus-expect-absent" content="NOFRAMES-MARK" />
+</head>
+<frameset cols="200,*">
+  <frame src="/hard/frameset-nav" name="nav" />
+  <frame src="/hard/frameset-content" name="content" />
+  <noframes>NOFRAMES-MARK This console needs frames.</noframes>
+</frameset>
+</html>

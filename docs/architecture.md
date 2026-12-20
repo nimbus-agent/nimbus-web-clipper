@@ -391,8 +391,9 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
   attaches the shape it *requested* to an `article` result and omits it on
   `selection`. There is one `isCaptureResult` (`src/shared/messages.ts`), imported
   by `src/browser/scripting.ts`; it accepts `shape` absent or a valid value.
-- **Known bounds.** Top frame only (no `allFrames`), so iframe content is not
-  captured; only the DOM as currently rendered (a virtualised list yields what is
+- **Known bounds.** Injected into the top frame only (no `allFrames`): a
+  same-origin iframe's or frame's text is read from there, where the frame sits
+  (see [Hard pages](#hard-pages)), and a cross-origin frame's never; only the DOM as currently rendered (a virtualised list yields what is
   on screen); rendered `aria-hidden` text such as icon ligatures is kept; a browser
   PDF viewer has no text body, so a PDF is routed away from capture to the
   gateway's PDF route ([PDF capture](#pdf-capture)) and only reaches the URL
@@ -611,8 +612,9 @@ Readability handles worst, and the ones no connector reaches. Client only: the
 gateway sees an ordinary `article` clip. The pieces are
 [`main-section.ts`](../src/capture/main-section.ts),
 [`settle.ts`](../src/capture/settle.ts), `readVisibleText` / `isThin` in
-[`full-page.ts`](../src/capture/full-page.ts), the shadow-DOM reader in
-[`composed-text.ts`](../src/capture/composed-text.ts) over the prototype-safe reads in
+[`full-page.ts`](../src/capture/full-page.ts), the shadow-DOM and frame reader in
+[`composed-text.ts`](../src/capture/composed-text.ts) over the composed tree in
+[`composed-tree.ts`](../src/capture/composed-tree.ts) and the prototype-safe reads in
 [`dom-read.ts`](../src/capture/dom-read.ts), and the chain in
 [`capture-in-page.ts`](../src/capture/capture-in-page.ts). Nothing here clicks,
 switches or writes anything on the page. There are no site-specific extractors:
@@ -689,7 +691,8 @@ no special rule to one.
   `article` elements. None of either → no main section. Its visible text comes
   back with it, read once. The candidates come from **one composed walk** from
   `<html>` (`gatherLandmarks`, below), so a `<main>` inside an open shadow root
-  counts, slotted `<main>`s rank where their slots put them, and a light `<main>`
+  counts, slotted `<main>`s rank where their slots put them, a `<main>` inside a
+  same-origin frame (below) ranks where the frame sits, and a light `<main>`
   no slot renders is not a candidate. `pick()` gathers once and hands the list
   to the main section, the "marks a main" test and the "main still loading" test.
 - **Visible text.** `innerText` of a rendered element (so no `<script>`, no
@@ -718,9 +721,10 @@ no special rule to one.
     four ids it mints, `OWN_HOST_IDS` in `src/shared/panel-host.ts`, exactly, not
     a `nimbus-` prefix (a page's own `nimbus-app` is the page's) — are skipped,
     light or shadow, even when a page re-parents one into the body.
-  - **Joints.** A shadow host, a slot, an own host, or an element with a joint
-    among its composed children — found in one bottom-up pass. With no joint at
-    the start element (every page without web components) the text is its
+  - **Joints.** A shadow host, a slot, an own host, a readable frame (below), or
+    an element with a joint among its composed children — found in one bottom-up
+    pass. With no joint at the start element (every page without web components
+    or same-origin frames) the text is its
     `innerText`, as before. Otherwise it is assembled piece by piece, on an
     explicit stack: a container — a joint, or any `display: contents` element —
     contributes its composed children. A slot or a `display: contents` element
@@ -743,17 +747,84 @@ no special rule to one.
     `getBoundingClientRect`), and `isRendered`'s fallback walks composed parents
     (across a shadow root to its host) the same way — it used to loop forever on
     such a form.
+- **Frames.** A frameset console (an old Jenkins, Javadoc, a vendor admin page)
+  has no `<body>`, only a `<frameset>`, whose `innerText` is empty: it used to
+  clip as a bookmark, always. An app that shows its content in an `<iframe>`
+  clipped its shell. The same composed walk now reads frames:
+  - **Same origin only.** A frame is read when its `contentDocument` is
+    reachable from the top frame's capture script: same origin as the page, or an
+    `about:blank` / `srcdoc` frame the page wrote. A cross-origin frame (a
+    YouTube embed, a third-party widget, an ad) and a `sandbox` frame without
+    `allow-same-origin` have a `null` `contentDocument` and are skipped
+    silently. Reaching one would need `allFrames` injection and a host
+    permission for the frame's origin, and its content is someone else's, not
+    the page the user chose to clip — so no permission changes and no
+    `allFrames`. Verified 2026-12-15 in Chromium; Firefox, where a content
+    script reaches a frame's document through Xray wrappers, is a manual step in
+    `development.md` (the e2e harness is Chromium only).
+  - **The origin check.** A `null` `contentDocument` is Chromium's guarantee,
+    not Firefox's: there a content script's expanded principal can reach a
+    frame on a host the extension holds permission for (`127.0.0.1`,
+    `localhost`, any page-access host the user granted). So a frame is read
+    only when its document's window `origin` equals the frame element's own
+    window `origin`, and never when that origin is opaque (`"null"`: a sandboxed
+    frame). `origin` is read like `frameElement` (the window's own getter, then
+    `Window.prototype`'s); a getter that throws or returns no string reads as
+    not readable. `about:blank` and `srcdoc` frames inherit their parent's
+    origin and pass. Cost: a frame made same-origin only by relaxing
+    `document.domain` (a sibling subdomain) keeps its own `origin` and is no
+    longer read.
+  - **A readable frame** is an `<iframe>` or `<frame>` in the HTML namespace,
+    rendered, with a non-zero box, whose document is HTML and has a body (a
+    `<body>` or a nested `<frameset>`), and is not the frame's own document or
+    one it is framed in (a cycle). It is a **joint**: its one composed child is
+    its frame content, so a frame's text lands where the frame sits, set off by
+    a newline before and after whatever its computed `display`; a
+    `<frameset>`'s frames are separated the same way. `<noframes>` is skipped
+    like `<noscript>`. Zero-size and hidden frames (trackers, preloaders) are
+    skipped.
+  - **Realms.** A frame document's nodes belong to another window's realm, so
+    `node instanceof HTMLElement` is `false` for them. No capture reader uses
+    `instanceof` on a page node: types are `nodeType` through the
+    `Node.prototype` getter plus `namespaceURI` / `localName` for elements, and a
+    shadow root is a fragment with a host. Top-realm prototype getters work on
+    other-realm nodes of the same interface (WebIDL brand checks are per
+    interface, not per realm).
+  - **Styles per window.** Every `getComputedStyle` (`display`, `white-space`,
+    `visibility`, `isRendered`'s fallback) is called on the element's own
+    window, its `ownerDocument`'s `defaultView`, never the top document's. The
+    composed parent of a frame document's root is the frame element
+    (`defaultView.frameElement`), so a `display: none` iframe hides its content
+    in the fallback too.
+  - **`MAX_FRAMES` = 20** frame documents are entered per walk, in composed
+    order: a text read's joint and text passes share one budget; the landmark
+    walk and the settle wait each have their own (and each landmark candidate's
+    text read its own). Nesting is followed to any depth within that count, and
+    a skipped frame never spends it.
+  - **The fast path.** A page with no readable frame and no shadow host keeps
+    `innerText`, byte for byte. A page with a visible, non-zero-size,
+    same-origin `about:blank` iframe (an ad slot, an editor's helper frame) now
+    leaves that path even though the frame adds no text: its body goes through
+    the composed assembly, so separators there can differ from `innerText`'s.
+  - **Frameset pages.** `document.body` is the `<frameset>`, a joint whose
+    composed children are its frames; the page-text fallback and the full shape
+    read it through the walk, and the confirm step labels the clip `article (whole
+    page)` (`fallback: "page"`). A frameset with no readable frame still ends at the
+    bookmark.
 - **Settling.** A `MutationObserver` on `document.body` (`childList`, `subtree`,
-  `characterData`; no body → no wait). A mutation inside a shadow root is not
-  delivered to an observer on the light tree, so the **same observer** also
-  watches every open shadow root reachable by a composed walk from the body when
+  `characterData`; no body → no wait). A mutation inside a shadow root or a
+  frame's document is not delivered to an observer on the light tree, so the
+  **same observer** also watches every open shadow root and every readable
+  same-origin frame's content reachable by a composed walk from the body when
   the wait starts, and every one under an element added during the wait (an
-  added own host is not walked); each root is observed once. Settled = no mutation for **500 ms**
+  added own host is not walked); each root and frame document is observed once.
+  A frame that loads or navigates during the wait is not watched: its new
+  document replaces the one observed. Settled = no mutation for **500 ms**
   (`SETTLE_QUIET_MS`); the wait gives up at **3,000 ms** (`SETTLE_MAX_MS`) and the
   capture reads whatever is there. Records that only touch the extension's own
   hosts (the four ids in `OWN_HOST_IDS`: panel, toast, cue, palette) are ignored — those
   mount on `documentElement`, outside `body`, so the filter guards one a page
-  re-parents. The observer is disconnected — the body and every root with it —
+  re-parents. The observer is disconnected — the body and every root and frame document with it —
   and both timers cleared on every exit.
   Only interactive captures wait.
 - **Title and source.** A main-section or page-text clip takes its title and
@@ -777,8 +848,15 @@ no special rule to one.
   Chromium. Each fixture is a realistic page of its kind — no paragraph planted to
   steer Readability — and names its expected outcome (`nimbus-expect`: article,
   main, page or bookmark), the marker its saved body must contain and, where it
-  matters, one it must not (a sidebar, a stray footer); its head comment says why
-  it gets that outcome. The late fixtures start rendering only once the panel is
+  matters, one it must not (a sidebar, a stray footer) — when that one lives in
+  a frame (`cross-origin-frame`), `nimbus-expect-frame-text` names it again and
+  the suite first checks the frame marked `data-nimbus-expect-frame` shows it, since an absent marker proves
+  nothing if the frame never loaded. The frame fixtures load their frames from
+  `/hard/<slug>` too (`HARD_PAGE_PARTS`, served but not run), and the foreign
+  frame from the mock gateway under its other host name, `localhost` — another
+  origin than `127.0.0.1`. The panel mounts and saves on a frameset page too
+  (`frameset-console`; observed 2026-12-20 in Chromium). Each fixture's head
+  comment says why it gets that outcome. The late fixtures start rendering only once the panel is
   up, behind an animated loading line, and the suite checks the content landed
   well after the worker called the capture, so only the settle wait can have seen
   it. Each fixture is its own test, so one failure does not stop the rest, and
@@ -788,8 +866,13 @@ no special rule to one.
 - **Stated bounds.** "Main section" depends on the page marking it (`main`,
   `role="main"`, `article`); a page that marks nothing gets its whole visible
   text, menus included, and the confirm step says so. Content that loads on
-  scroll, behind a click or in an iframe is not captured, nor is the content of a
-  closed shadow root. An article inside a shadow root is captured as a main
+  scroll or behind a click is not captured, nor is the content of a closed
+  shadow root. Same-origin frames are read; a cross-origin frame never is. A
+  frame's article is captured as a main section or page text, never by
+  Readability (which parses a clone of the top document, and a clone carries no
+  frame documents); past 20 same-origin frames the later ones are skipped; a
+  frame that loads or navigates during the settle wait is not watched; text
+  selected inside a frame is not a selection clip. An article inside a shadow root is captured as a main
   section or page text, never by Readability (which parses a clone, and a clone
   carries no shadow roots); text selected inside a shadow root is not a selection
   clip; whitespace where a shadow root meets its host's light content is

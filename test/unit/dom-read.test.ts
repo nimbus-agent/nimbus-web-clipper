@@ -1,21 +1,32 @@
 // @vitest-environment jsdom
 // test/unit/dom-read.test.ts
-import { afterEach, describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { composedChildrenOf } from "../../src/capture/composed-tree.ts";
 import {
   assignedNodesOf,
   attr,
+  bodyOf,
   checkVisible,
   childNodesOf,
-  composedChildrenOf,
   composedParent,
+  hostOf,
   innerTextOf,
+  isDocumentNode,
+  isElementNode,
+  isHTMLElement,
   isOwnHost,
+  isRendered,
+  isShadowRootNode,
   isSlot,
+  isTextNode,
   localNameOf,
   matchesSelector,
   openShadowRoot,
+  ownerDocumentOf,
   parentNodeOf,
+  styleOf,
   textContentOf,
+  windowOf,
 } from "../../src/capture/dom-read.ts";
 import { installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
 
@@ -231,5 +242,99 @@ describe("checkVisible", () => {
     } finally {
       stub.restore();
     }
+  });
+});
+
+describe("another realm", () => {
+  function frameFixture() {
+    const iframe = document.createElement("iframe");
+    document.body.append(iframe);
+    const frameDoc = iframe.contentDocument;
+    const frameWin = iframe.contentWindow;
+    if (frameDoc === null || frameWin === null) throw new Error("fixture: no frame");
+    frameDoc.head.innerHTML = "<style>#p { display: none }</style>";
+    frameDoc.body.innerHTML =
+      '<p id="p">frame text</p><form id="f"><input name="parentNode"></form><div id="host"></div>';
+    const host = frameDoc.getElementById("host");
+    if (host === null) throw new Error("fixture: no host");
+    host.attachShadow({ mode: "open" });
+    const frameP = frameDoc.getElementById("p");
+    const form = frameDoc.getElementById("f");
+    if (frameP === null || form === null) throw new Error("fixture");
+    return { iframe, frameDoc, frameWin, frameP, form, host };
+  }
+
+  test("the fixture is another realm", () => {
+    const { frameP } = frameFixture();
+    expect(frameP instanceof HTMLElement).toBe(false);
+  });
+
+  test("node predicates see through the realm", () => {
+    const { frameDoc, frameP, host } = frameFixture();
+    expect(isElementNode(frameP)).toBe(true);
+    expect(isHTMLElement(frameP)).toBe(true);
+    expect(isTextNode(frameP.firstChild)).toBe(true);
+    expect(isShadowRootNode(host.shadowRoot)).toBe(true);
+    expect(isShadowRootNode(frameDoc.createDocumentFragment())).toBe(false);
+    expect(isHTMLElement(frameDoc.createElementNS("http://www.w3.org/2000/svg", "svg"))).toBe(
+      false,
+    );
+    expect(isElementNode({})).toBe(false);
+    expect(isElementNode(null)).toBe(false);
+  });
+
+  test("documents, owners, windows and hosts across the realm", () => {
+    const { frameDoc, frameWin, frameP, host } = frameFixture();
+    expect(isDocumentNode(frameDoc)).toBe(true);
+    expect(isDocumentNode(frameP)).toBe(false);
+    expect(ownerDocumentOf(frameP)).toBe(frameDoc);
+    expect(ownerDocumentOf(frameDoc)).toBeNull();
+    expect(windowOf(frameP)).toBe(frameWin);
+    expect(windowOf(frameP)).not.toBe(window);
+    const root = host.shadowRoot;
+    if (root === null) throw new Error("fixture: no root");
+    expect(hostOf(root)).toBe(host);
+  });
+
+  test("composedParent crosses a frame document to its frame element", () => {
+    const { iframe, frameDoc } = frameFixture();
+    expect(composedParent(frameDoc.documentElement)).toBe(iframe);
+    expect(composedParent(document.documentElement)).toBeNull();
+  });
+
+  test("composedParent is null for a detached element and one in a plain fragment", () => {
+    const { frameDoc } = frameFixture();
+    expect(composedParent(frameDoc.createElement("p"))).toBeNull();
+    const fragment = frameDoc.createDocumentFragment();
+    const inFragment = frameDoc.createElement("p");
+    fragment.append(inFragment);
+    expect(composedParent(inFragment)).toBeNull();
+  });
+
+  test("reads go through the prototype", () => {
+    const { frameDoc, form, host } = frameFixture();
+    expect(childNodesOf(frameDoc.body)).toHaveLength(3);
+    expect(openShadowRoot(host)).toBe(host.shadowRoot);
+    expect(bodyOf(frameDoc)).toBe(frameDoc.body);
+    const input = form.firstChild;
+    if (input === null) throw new Error("fixture");
+    expect(parentNodeOf(input)).toBe(form);
+  });
+
+  test("styleOf asks the frame's own window", () => {
+    const { frameWin, frameP } = frameFixture();
+    const own = vi.spyOn(frameWin, "getComputedStyle");
+    const top = vi.spyOn(window, "getComputedStyle");
+    expect(styleOf(frameP)).not.toBeNull();
+    expect(own).toHaveBeenCalledWith(frameP);
+    expect(top).not.toHaveBeenCalled();
+    own.mockRestore();
+    top.mockRestore();
+  });
+
+  test("isRendered reads the frame's own stylesheet", () => {
+    const { frameP } = frameFixture();
+    expect("checkVisibility" in frameP).toBe(false);
+    expect(isRendered(frameP)).toBe(false);
   });
 });

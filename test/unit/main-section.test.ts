@@ -40,7 +40,7 @@ describe("readVisibleText", () => {
   test("no innerText reads as empty", () => {
     const el = document.createElement("div");
     document.body.appendChild(el);
-    expect(readVisibleText(el, document)).toBe("");
+    expect(readVisibleText(el)).toBe("");
   });
 
   test("a hidden ancestor reads as empty", () => {
@@ -50,18 +50,18 @@ describe("readVisibleText", () => {
     setText(el, "secret");
     wrap.appendChild(el);
     document.body.appendChild(wrap);
-    expect(readVisibleText(el, document)).toBe("");
+    expect(readVisibleText(el)).toBe("");
   });
 
   test("visibility:hidden reads as empty", () => {
     const el = add("p", "secret");
     el.style.visibility = "hidden";
-    expect(readVisibleText(el, document)).toBe("");
+    expect(readVisibleText(el)).toBe("");
   });
 
   test("a rendered element reads normalised", () => {
     const el = add("p", "  hello \t world \r\n\r\n\r\n\r\nbye  ");
-    expect(readVisibleText(el, document)).toBe("hello world\n\nbye");
+    expect(readVisibleText(el)).toBe("hello world\n\nbye");
   });
 
   test.each([
@@ -71,7 +71,7 @@ describe("readVisibleText", () => {
     const el = add("p", "hi");
     const stub = installCheckVisibility(() => visible);
     try {
-      expect(readVisibleText(el, document)).toBe(expected);
+      expect(readVisibleText(el)).toBe(expected);
       expect(stub.spy).toHaveBeenCalledWith({ visibilityProperty: true });
     } finally {
       stub.restore();
@@ -87,7 +87,7 @@ describe("isRendered without checkVisibility", () => {
     const p = document.createElement("p");
     root.append(p);
     document.body.append(host);
-    expect(isRendered(document, p)).toBe(false);
+    expect(isRendered(p)).toBe(false);
   });
 
   test("a child of a rendered host's shadow root is rendered", () => {
@@ -96,7 +96,7 @@ describe("isRendered without checkVisibility", () => {
     const p = document.createElement("p");
     root.append(p);
     document.body.append(host);
-    expect(isRendered(document, p)).toBe(true);
+    expect(isRendered(p)).toBe(true);
   });
 
   test("a form whose parentElement a control clobbers: terminates, and is correct", () => {
@@ -120,9 +120,9 @@ describe("isRendered without checkVisibility", () => {
     }
     wrap.append(form);
     document.body.append(wrap);
-    expect(isRendered(document, input)).toBe(true);
+    expect(isRendered(input)).toBe(true);
     wrap.style.display = "none";
-    expect(isRendered(document, input)).toBe(false);
+    expect(isRendered(input)).toBe(false);
   });
 });
 
@@ -307,5 +307,61 @@ describe("review fixes", () => {
     } finally {
       Reflect.deleteProperty(document, "documentElement");
     }
+  });
+});
+
+describe("frames", () => {
+  const MAIN_MARK = `MAIN-MARK ${LONG}`;
+
+  /** An iframe with a box, appended to `parent`, and its (real) document. */
+  function addFrame(parent: Element = document.body): { frame: HTMLElement; doc: Document } {
+    const frame = document.createElement("iframe");
+    parent.append(frame);
+    setBox(frame);
+    const doc = (frame as HTMLIFrameElement).contentDocument;
+    if (doc === null) throw new Error("fixture: no frame document");
+    return { frame, doc };
+  }
+
+  /** A `<main>` of `doc` with visible text and a box, appended to its body. */
+  function frameMain(doc: Document, text: string): HTMLElement {
+    const main = doc.createElement("main");
+    setText(main, text);
+    setBox(main);
+    doc.body.append(main);
+    return main;
+  }
+
+  test("a main inside a same-origin frame beats the top page's sidebar", () => {
+    add("nav", `SIDEBAR ${LONG}`);
+    const { doc } = addFrame();
+    const main = frameMain(doc, MAIN_MARK);
+    expect(gatherLandmarks(document).mains).toEqual([main]);
+    const section = mainSection(document);
+    expect(section?.element).toBe(main);
+    expect(section?.text).toContain("MAIN-MARK");
+  });
+
+  test("the richer of a top-page main and a frame main wins", () => {
+    add("main", LONG);
+    const { doc } = addFrame();
+    const rich = frameMain(doc, `${LONG}${LONG}`);
+    expect(mainSection(document)?.element).toBe(rich);
+  });
+
+  test("on equal length the top page's main, first in composed order, wins", () => {
+    const top = add("main", LONG);
+    const { doc } = addFrame();
+    const inFrame = frameMain(doc, LONG);
+    expect(gatherLandmarks(document).mains).toEqual([top, inFrame]);
+    expect(mainSection(document)?.element).toBe(top);
+  });
+
+  test("a main whose iframe is display: none is not chosen", () => {
+    const { frame, doc } = addFrame();
+    frameMain(doc, MAIN_MARK);
+    frame.style.display = "none";
+    expect(gatherLandmarks(document).mains).toEqual([]);
+    expect(mainSection(document)).toBeNull();
   });
 });

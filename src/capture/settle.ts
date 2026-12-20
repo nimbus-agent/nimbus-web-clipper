@@ -5,10 +5,18 @@
 // count as page change.
 
 import {
-  bodyOf,
   composedChildrenOf,
+  type FrameBudget,
+  frameContentOf,
+  newFrameBudget,
+} from "./composed-tree.ts";
+import {
+  bodyOf,
   composedParent,
+  hostOf,
+  isElementNode,
   isOwnHost,
+  isShadowRootNode,
   openShadowRoot,
   parentNodeOf,
 } from "./dom-read.ts";
@@ -25,10 +33,10 @@ const WATCH: MutationObserverInit = { childList: true, subtree: true, characterD
 
 /** The element a node sits in: itself, a shadow root's host, or its parent element. */
 function elementOf(node: Node): Element | null {
-  if (node instanceof Element) return node;
-  const at = node instanceof ShadowRoot ? node : parentNodeOf(node);
-  if (at instanceof ShadowRoot) return at.host;
-  return at instanceof Element ? at : null;
+  if (isElementNode(node)) return node;
+  const at = isShadowRootNode(node) ? node : parentNodeOf(node);
+  if (isShadowRootNode(at)) return hostOf(at);
+  return isElementNode(at) ? at : null;
 }
 
 /**
@@ -53,30 +61,55 @@ function isIrrelevant(record: MutationRecord): boolean {
 }
 
 /**
- * Observes every open shadow root under `start` (its composed tree: through
- * roots and the slots that place light children) not observed yet. A mutation
- * inside a shadow root is not delivered to an observer on the light tree. The
- * extension's own hosts are not walked.
+ * Observes every open shadow root and every readable same-origin frame document
+ * under `start` (its composed tree: through roots, the slots that place light
+ * children and frames) not observed yet. A mutation inside a shadow root or a
+ * frame's document is not delivered to an observer on the light tree. The
+ * extension's own hosts are not walked. A frame that loads or navigates during
+ * the wait is not watched: its new document replaces the one observed.
  */
-function watchRoots(start: Node, observer: MutationObserver, observed: Set<ShadowRoot>): void {
+function watchRoots(
+  start: Node,
+  observer: MutationObserver,
+  observed: Set<Node>,
+  budget: FrameBudget,
+): void {
   const stack: Node[] = [start];
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
-    if (!(node instanceof Element) || isOwnHost(node)) continue;
-    const root = openShadowRoot(node);
-    if (root !== null && !observed.has(root)) {
-      observed.add(root);
-      observer.observe(root, WATCH);
+    if (!isElementNode(node) || isOwnHost(node)) continue;
+    const content = frameContentOf(node, budget);
+    if (content !== null) {
+      // The document element, not the body: a body replaced in place stays inside the watch.
+      observeOnce(content.ownerDocument.documentElement, observer, observed);
+      stack.push(content);
+      continue;
     }
-    for (const child of composedChildrenOf(node)) stack.push(child);
+    const root = openShadowRoot(node);
+    if (root !== null) observeOnce(root, observer, observed);
+    // Reverse, so the LIFO stack visits frames in capture's order and the same first 20.
+    const children = composedChildrenOf(node, budget);
+    for (let i = children.length - 1; i >= 0; i--) {
+      const child = children[i];
+      if (child !== undefined) stack.push(child);
+    }
   }
+}
+
+function observeOnce(target: Node, observer: MutationObserver, observed: Set<Node>): void {
+  if (observed.has(target)) return;
+  observed.add(target);
+  observer.observe(target, WATCH);
 }
 
 /**
  * Resolves once the page has been quiet for `quietMs`, or `maxMs` after the
- * start. One observer watches the body and every open shadow root in it — those
- * there at the start and those under an element added during the wait — and
- * one `disconnect()` stops them all. A root attached during the wait to an
- * element already in the page is not seen; `maxMs` bounds that miss.
+ * start. One observer watches the body, every open shadow root in it and every
+ * readable same-origin frame document — those there at the start and those
+ * under an element added during the wait — and one `disconnect()` stops them
+ * all. Not seen: a root attached, or a frame that becomes readable, during the
+ * wait on an element already in the page, and a frame that loads or navigates
+ * during the wait (its new document replaces the one observed); `maxMs` bounds
+ * those misses.
  */
 export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void> {
   const body = bodyOf(doc);
@@ -84,12 +117,13 @@ export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void>
   return new Promise<void>((resolve) => {
     let quietTimer: ReturnType<typeof setTimeout> | undefined;
     let maxTimer: ReturnType<typeof setTimeout> | undefined;
-    const observed = new Set<ShadowRoot>();
+    const observed = new Set<Node>();
+    const budget = newFrameBudget();
     const observer = new MutationObserver((records) => {
       for (const record of records) {
         for (const added of record.addedNodes) {
-          if (added instanceof Element && !isNimbusNode(added)) {
-            watchRoots(added, observer, observed);
+          if (isElementNode(added) && !isNimbusNode(added)) {
+            watchRoots(added, observer, observed, budget);
           }
         }
       }
@@ -104,7 +138,7 @@ export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void>
       resolve();
     }
     observer.observe(body, WATCH);
-    watchRoots(body, observer, observed);
+    watchRoots(body, observer, observed, budget);
     quietTimer = setTimeout(finish, opts.quietMs);
     maxTimer = setTimeout(finish, opts.maxMs);
   });

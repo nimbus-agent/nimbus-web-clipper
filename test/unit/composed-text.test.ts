@@ -44,7 +44,7 @@ function stubOnly(tag: string, text: string): HTMLElement {
 
 function bodyText(): string {
   inner.setInnerText(document.body, SENTINEL);
-  return readVisibleText(document.body, document);
+  return readVisibleText(document.body);
 }
 
 describe("fast path", () => {
@@ -95,7 +95,7 @@ describe("open shadow roots", () => {
     const hidden = host("x-hidden", p);
     hidden.style.display = "none";
     document.body.append(hidden);
-    expect(readVisibleText(p, document)).toBe("");
+    expect(readVisibleText(p)).toBe("");
   });
 });
 
@@ -120,7 +120,7 @@ describe("own hosts", () => {
     const panel = leaf("div", "PANEL");
     panel.id = "nimbus-related-host";
     document.body.append(panel);
-    expect(readVisibleText(panel, document)).toBe("");
+    expect(readVisibleText(panel)).toBe("");
   });
 });
 
@@ -211,7 +211,7 @@ describe("pieces", () => {
     const xmain = host("x-main", leaf("p", "first"), leaf("p", "second"));
     xmain.setAttribute("role", "main");
     document.body.append(xmain);
-    expect(readVisibleText(xmain, document)).toBe("first\n\nsecond");
+    expect(readVisibleText(xmain)).toBe("first\n\nsecond");
   });
 
   test("a start host under a display:none ancestor reads as empty", () => {
@@ -220,7 +220,7 @@ describe("pieces", () => {
     const xmain = host("x-main", leaf("p", "SECRET"));
     wrap.append(xmain);
     document.body.append(wrap);
-    expect(readVisibleText(xmain, document)).toBe("");
+    expect(readVisibleText(xmain)).toBe("");
   });
 
   test("block separation keeps the words apart", () => {
@@ -277,15 +277,13 @@ describe("pieces", () => {
 
   test("two blocks side by side: a separator after one and before the next", () => {
     document.body.append(host("x-a", leaf("div", "one"), leaf("div", "two")));
-    expect(composedRawText(document.body, findJoints(document.body), document)).toBe(
-      "\n\none\n\ntwo\n\n",
-    );
+    expect(composedRawText(document.body, findJoints(document.body))).toBe("\n\none\n\ntwo\n\n");
   });
 
   test("composedRawText is raw: separators, not yet normalised", () => {
     document.body.append(host("x-a", leaf("p", "a")));
     const joints = findJoints(document.body);
-    expect(composedRawText(document.body, joints, document)).toBe("\n\na\n\n");
+    expect(composedRawText(document.body, joints)).toBe("\n\na\n\n");
   });
 });
 

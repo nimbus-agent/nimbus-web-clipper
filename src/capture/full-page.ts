@@ -1,10 +1,10 @@
 // src/capture/full-page.ts
 import { MAX_FULL_PAGE_CHARS } from "../shared/types.ts";
 import { composedRawText, findJoints } from "./composed-text.ts";
+import { newFrameBudget } from "./composed-tree.ts";
 import {
   bodyOf,
   composedParent,
-  defaultViewOf,
   innerTextOf,
   isOwnHost,
   isRendered,
@@ -72,13 +72,10 @@ export function isThin(text: string): boolean {
 }
 
 /** Whether the element or a composed ancestor has computed `display: none`. */
-function displayNone(doc: Document, el: Element): boolean {
-  const view = defaultViewOf(doc);
-  if (view === null) {
-    return false;
-  }
+function displayNone(el: Element): boolean {
   for (let node: Element | null = el; node !== null; node = composedParent(node)) {
-    if (view.getComputedStyle(node).display === "none") {
+    // Each ancestor is styled by its own window (past an <iframe>: the parent's).
+    if (styleOf(node)?.display === "none") {
       return true;
     }
   }
@@ -91,9 +88,9 @@ function displayNone(doc: Document, el: Element): boolean {
  * `display: none` on it or a composed ancestor hides it. Any other joint has a
  * box, and `isRendered` is the answer.
  */
-function jointRendered(doc: Document, el: Element): boolean {
-  const boxless = isSlot(el) || styleOf(el, doc)?.display === "contents";
-  return boxless ? !displayNone(doc, el) : isRendered(doc, el);
+function jointRendered(el: Element): boolean {
+  const boxless = isSlot(el) || styleOf(el)?.display === "contents";
+  return boxless ? !displayNone(el) : isRendered(el);
 }
 
 /**
@@ -103,28 +100,33 @@ function jointRendered(doc: Document, el: Element): boolean {
  * `textContent` for an unrendered element, scripts and styles included, which is
  * not "visible text" and must not leak.
  *
- * With no joint at the element (no shadow host, slot or own host in or under
- * it: every page without web components) that is its `innerText`, as it always
- * was. Otherwise the rendered text is assembled through the open shadow roots
- * (`composed-text.ts`).
+ * With no joint at the element (no shadow host, slot, own host or readable
+ * same-origin frame in or under it: every page without web components or
+ * frames) that is its `innerText`, as it always was. Otherwise the rendered
+ * text is assembled through the open shadow roots and frames
+ * (`composed-text.ts`), both passes sharing one frame budget.
  */
-export function readVisibleText(el: HTMLElement, doc: Document): string {
+export function readVisibleText(el: HTMLElement): string {
   if (isOwnHost(el)) {
     return "";
   }
-  const joints = findJoints(el);
+  const budget = newFrameBudget();
+  const joints = findJoints(el, budget);
   if (joints.has(el)) {
-    return jointRendered(doc, el) ? normaliseFullPageText(composedRawText(el, joints, doc)) : "";
+    return jointRendered(el) ? normaliseFullPageText(composedRawText(el, joints, budget)) : "";
   }
-  if (!isRendered(doc, el)) {
+  if (!isRendered(el)) {
     return "";
   }
   const raw = innerTextOf(el);
   return typeof raw === "string" ? normaliseFullPageText(raw) : "";
 }
 
-/** The page's visible text. `""` when there is no body (XML, SVG, frameset). */
+/**
+ * The page's visible text. `""` when there is no body (XML, SVG). A frameset
+ * page's body is its `<frameset>`: its readable frames' text, `""` with none.
+ */
 export function readFullPageText(doc: Document): string {
   const body = bodyOf(doc);
-  return body === null ? "" : readVisibleText(body, doc);
+  return body === null ? "" : readVisibleText(body);
 }

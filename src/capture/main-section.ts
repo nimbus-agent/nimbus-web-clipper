@@ -1,20 +1,22 @@
 // src/capture/main-section.ts
+import { composedChildrenOf, type FrameBudget, newFrameBudget } from "./composed-tree.ts";
 import {
   boxOf,
-  composedChildrenOf,
   documentElementOf,
+  isElementNode,
+  isHTMLElement,
   isOwnHost,
   matchesSelector,
 } from "./dom-read.ts";
 import { isThin, readVisibleText } from "./full-page.ts";
 
 /** Rendered, laid out, and carrying a real amount of visible text; `null` otherwise. */
-function candidateText(el: HTMLElement, doc: Document): string | null {
+function candidateText(el: HTMLElement): string | null {
   const box = boxOf(el);
   if (box.width === 0 || box.height === 0) {
     return null;
   }
-  const text = readVisibleText(el, doc);
+  const text = readVisibleText(el);
   return isThin(text) ? null : text;
 }
 
@@ -25,10 +27,10 @@ export interface MainSection {
 }
 
 /** The candidate with the most visible text; the first in composed order on a tie. */
-function richest(candidates: readonly HTMLElement[], doc: Document): MainSection | null {
+function richest(candidates: readonly HTMLElement[]): MainSection | null {
   let best: MainSection | null = null;
   for (const el of candidates) {
-    const text = candidateText(el, doc);
+    const text = candidateText(el);
     if (text !== null && text.length > (best?.text.length ?? 0)) {
       best = { element: el, text };
     }
@@ -48,15 +50,15 @@ export interface Landmarks {
 }
 
 function recordLandmark(node: Element, mains: HTMLElement[], articles: HTMLElement[]): void {
-  if (!(node instanceof HTMLElement)) {
+  if (!isHTMLElement(node)) {
     return;
   }
   if (matchesSelector(node, MAIN)) mains.push(node);
   if (matchesSelector(node, ARTICLE)) articles.push(node);
 }
 
-function pushComposedChildren(node: Element, stack: Node[]): void {
-  const kids = composedChildrenOf(node);
+function pushComposedChildren(node: Element, stack: Node[], budget: FrameBudget): void {
+  const kids = composedChildrenOf(node, budget);
   for (let i = kids.length - 1; i >= 0; i--) {
     const kid = kids[i];
     if (kid !== undefined) stack.push(kid);
@@ -73,12 +75,13 @@ export function gatherLandmarks(doc: Document): Landmarks {
   const articles: HTMLElement[] = [];
   const html = documentElementOf(doc);
   const stack: Node[] = html === null ? [] : [html];
+  const budget = newFrameBudget();
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
-    if (!(node instanceof Element) || isOwnHost(node)) {
+    if (!isElementNode(node) || isOwnHost(node)) {
       continue;
     }
     recordLandmark(node, mains, articles);
-    pushComposedChildren(node, stack);
+    pushComposedChildren(node, stack, budget);
   }
   return { mains, articles };
 }
@@ -93,5 +96,5 @@ export function mainSection(
   doc: Document,
   landmarks: Landmarks = gatherLandmarks(doc),
 ): MainSection | null {
-  return richest(landmarks.mains, doc) ?? richest(landmarks.articles, doc);
+  return richest(landmarks.mains) ?? richest(landmarks.articles);
 }
