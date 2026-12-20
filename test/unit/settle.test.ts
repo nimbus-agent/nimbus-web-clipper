@@ -312,7 +312,12 @@ describe("waitForSettle inside same-origin frame documents", () => {
   });
 
   test("a frame reached twice in one wait is observed once", async () => {
-    const { body } = addFrame();
+    const host = document.createElement("div");
+    const shadow = host.attachShadow({ mode: "open" });
+    document.body.appendChild(host);
+    const frame = document.createElement("iframe");
+    host.appendChild(frame);
+    boxes.setBox(frame);
     const real = MutationObserver.prototype.observe;
     const targets: Node[] = [];
     vi.spyOn(MutationObserver.prototype, "observe").mockImplementation(function (
@@ -325,13 +330,15 @@ describe("waitForSettle inside same-origin frame documents", () => {
     });
     const s = track(document);
     await vi.advanceTimersByTimeAsync(100);
-    // An added wrapper holding the same frame again: the walk meets it a second time.
-    const wrapper = document.createElement("div");
-    wrapper.appendChild(document.querySelector("iframe") as Node);
-    document.body.appendChild(wrapper);
+    // The frame stays put; two slots in turn place it, so two walks meet the same document.
+    const first = document.createElement("slot");
+    shadow.appendChild(first);
+    await vi.advanceTimersByTimeAsync(100);
+    first.remove();
+    shadow.appendChild(document.createElement("slot"));
     await vi.advanceTimersByTimeAsync(600);
     expect(s.done()).toBe(true);
-    expect(targets.filter((t) => t === body)).toHaveLength(1);
+    expect(targets.filter((t) => t === frame.contentDocument?.documentElement)).toHaveLength(1);
   });
 
   test("a mutation only inside an own host in the frame does not reset the timer", async () => {

@@ -79,13 +79,19 @@ function watchRoots(
     if (!isElementNode(node) || isOwnHost(node)) continue;
     const content = frameContentOf(node, budget);
     if (content !== null) {
-      observeOnce(content, observer, observed);
+      // The document element, not the body: a body replaced in place stays inside the watch.
+      observeOnce(content.ownerDocument.documentElement, observer, observed);
       stack.push(content);
       continue;
     }
     const root = openShadowRoot(node);
     if (root !== null) observeOnce(root, observer, observed);
-    for (const child of composedChildrenOf(node, budget)) stack.push(child);
+    // Reverse, so the LIFO stack visits frames in capture's order and the same first 20.
+    const children = composedChildrenOf(node, budget);
+    for (let i = children.length - 1; i >= 0; i--) {
+      const child = children[i];
+      if (child !== undefined) stack.push(child);
+    }
   }
 }
 

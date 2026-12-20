@@ -24,7 +24,7 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 - **Pages built from frames.** Clipping a page built from frames — a frameset
   console, or an app that shows its content in an iframe — saves the frames'
-  text, from the same site only.
+  text, from the same origin only.
 
 ## [0.14.0] - 2026-12-15
 

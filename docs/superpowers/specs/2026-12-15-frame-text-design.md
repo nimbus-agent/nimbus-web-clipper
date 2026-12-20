@@ -116,8 +116,9 @@ that is sufficient.
 
 `waitForSettle` also observes, with the same single observer and options, the frame
 content of every readable frame reachable when the wait starts (each document once, in an
-`observed` set beside the shadow roots). A frame added or navigated during the wait is not
-observed; the 3 s ceiling bounds the miss.
+`observed` set beside the shadow roots). A frame inserted during the wait is observed with the
+document it has at insertion. A frame that navigates during the wait is not observed, because its
+new document replaces the one observed. The 3 s ceiling bounds the miss.
 
 ## Frameset pages
 
@@ -187,7 +188,7 @@ Added. `development.md`'s manual Firefox step, labelled human-only.
   `document.domain` keeps its own `origin` and is not read.
 - A frame's article is captured as a main section or page text, never by Readability.
 - More than 20 same-origin frames: the later ones are skipped.
-- A frame added or navigated during the settle wait is not watched.
+- A frame that navigates during the settle wait is not watched after the navigation.
 - Text selected inside a frame is not a selection clip.
 - A page with a visible, non-zero-size, same-origin `about:blank` iframe (an ad slot, an
   editor's helper frame) leaves the `innerText` fast path though the frame adds no text: its
