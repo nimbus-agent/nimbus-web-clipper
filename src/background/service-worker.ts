@@ -8,7 +8,11 @@ import { addAlarmListener, clearAlarm, ensureAlarm, rearmAlarm } from "../browse
 import { addCommandListener } from "../browser/commands.ts";
 import { addMenuClickListener, createMenu, removeAllMenus } from "../browser/context-menus.ts";
 import { hasOrigin } from "../browser/permissions.ts";
-import { addInstalledListener, addMessageListener } from "../browser/runtime.ts";
+import {
+  addInstalledListener,
+  addMessageListener,
+  type MessageSender,
+} from "../browser/runtime.ts";
 import {
   deliverIntent,
   injectPanel,
@@ -1384,13 +1388,6 @@ function carriesUnauthorized(res: unknown): boolean {
 type Respond = (res: unknown) => void;
 
 /**
- * What the runtime seam knows about the sender: the tab id, when there is one,
- * and whether it is one of the extension's own pages (by URL — Options sits in a
- * tab, so a tab id cannot tell).
- */
-type SenderInfo = { readonly tabId?: number; readonly isExtensionPage: boolean };
-
-/**
  * `null` when a route does not recognise the message, so the next one gets a
  * look; otherwise the value the listener must return — `true` to hold the
  * message channel open for an async reply, `false` when nothing will answer.
@@ -1443,7 +1440,7 @@ function replyAfterQueueSync(mutation: Promise<QueueResponse>, respond: Respond)
  * and a message must still meet the same guards in the same sequence, because
  * the guards are not disjoint by construction — only by the order they run in.
  */
-function routeCapturePair(message: unknown, respond: Respond, sender: SenderInfo): Routed {
+function routeCapturePair(message: unknown, respond: Respond, sender: MessageSender): Routed {
   if (isCaptureRequest(message)) {
     const tabId = sender.tabId;
     if (tabId === undefined) {
@@ -1508,7 +1505,11 @@ function routeCapturePair(message: unknown, respond: Respond, sender: SenderInfo
  * request gets no reply and causes no work (`false`). Otherwise the PDF path runs
  * with the popup's tags remembered, and a rejection answers `server_error`.
  */
-function clipPdfThenReply(message: ClipPdfRequest, respond: Respond, sender: SenderInfo): boolean {
+function clipPdfThenReply(
+  message: ClipPdfRequest,
+  respond: Respond,
+  sender: MessageSender,
+): boolean {
   if (!sender.isExtensionPage) {
     return false;
   }
@@ -1524,7 +1525,7 @@ function clipPdfThenReply(message: ClipPdfRequest, respond: Respond, sender: Sen
  * Forget the tag history — Options' button. Refused unless the sender is one of
  * the extension's own pages, so a web page cannot wipe it. Answers `{ ok }`.
  */
-function clearTagHistoryThenReply(respond: Respond, sender: SenderInfo): void {
+function clearTagHistoryThenReply(respond: Respond, sender: MessageSender): void {
   const reply = (ok: boolean): void => {
     respond({ kind: "tag-history-clear", ok } satisfies TagHistoryClearResponse);
   };
@@ -1561,7 +1562,7 @@ async function clipThenReply(
   respond(res);
 }
 
-function routeIndexReads(message: unknown, respond: Respond, sender: SenderInfo): Routed {
+function routeIndexReads(message: unknown, respond: Respond, sender: MessageSender): Routed {
   if (isClipLookupRequest(message)) {
     // Never-clip-twice. The handler folds every failure into `none`; this catch
     // only covers it throwing anyway, with the same answer.
@@ -1824,7 +1825,7 @@ function routeIncident(message: unknown, respond: Respond): Routed {
  * only ever ask about its own tab, and only while that tab is still on the page
  * the panel is pinned to.
  */
-function routeBriefPanel(message: unknown, sender: SenderInfo): Promise<unknown> | null {
+function routeBriefPanel(message: unknown, sender: MessageSender): Promise<unknown> | null {
   if (isObject(message) && message["kind"] === "brief-panel-start") {
     return startPanelBrief(message, sender);
   }
@@ -1839,7 +1840,7 @@ function routeBriefPanel(message: unknown, sender: SenderInfo): Promise<unknown>
  * page that tab is on now, so a content script can only read back an answer
  * about its own page — never another page's, by naming its URL.
  */
-async function latestForSender(message: unknown, sender: SenderInfo): Promise<unknown> {
+async function latestForSender(message: unknown, sender: MessageSender): Promise<unknown> {
   if (!isBriefPanelLatestRequest(message) || sender.tabId === undefined) {
     return { run: null };
   }
@@ -1850,7 +1851,7 @@ async function latestForSender(message: unknown, sender: SenderInfo): Promise<un
   return { run: await latestPanelRun(url, Date.now()) };
 }
 
-async function startPanelBrief(message: unknown, sender: SenderInfo): Promise<BriefState> {
+async function startPanelBrief(message: unknown, sender: MessageSender): Promise<BriefState> {
   if (!isBriefPanelStartRequest(message)) {
     return { kind: "failed", reason: "invalid_request" };
   }
@@ -1873,7 +1874,7 @@ async function startPanelBrief(message: unknown, sender: SenderInfo): Promise<Br
   });
 }
 
-function routeSubRouters(message: unknown, respond: Respond, sender: SenderInfo): Routed {
+function routeSubRouters(message: unknown, respond: Respond, sender: MessageSender): Routed {
   // BEFORE the brief branch: `isBriefMessage` matches on a `brief-` prefix, so
   // it would swallow `brief-panel-*` and answer `unknown_brief_message`.
   const panel = routeBriefPanel(message, sender);
@@ -1941,7 +1942,7 @@ function routeSubRouters(message: unknown, respond: Respond, sender: SenderInfo)
  * intent is REBUILT from its narrowed fields rather than forwarded: what reaches
  * `executeScript`'s `args` is exactly the closed shape and nothing else.
  */
-function routePalette(message: unknown, sender: SenderInfo): Routed {
+function routePalette(message: unknown, sender: MessageSender): Routed {
   if (isAskPageRequest(message)) {
     // The tab is the sender's, never a field of the message. Opening the brief
     // page needs no page access: the palette's keyboard command granted

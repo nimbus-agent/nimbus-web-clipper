@@ -17,6 +17,32 @@ import type { CaptureResult, Connection } from "../shared/types.ts";
 import { withLabel } from "./http-json.ts";
 import type { PdfClipBody, PdfPostResult } from "./pdf-client.ts";
 
+/** The exception's sender condition: a content script in a tab's TOP frame. */
+export function isTopFrameContentScript(sender: {
+  readonly tabId?: number;
+  readonly frameId?: number;
+  readonly isExtensionPage: boolean;
+}): sender is { tabId: number; frameId: 0; isExtensionPage: false } {
+  return !sender.isExtensionPage && sender.frameId === 0 && sender.tabId !== undefined;
+}
+
+/** The exception's probe condition: exactly the PDF type, never the URL fallback. */
+export function strictPdf(probe: string | null): boolean {
+  return probe === "application/pdf";
+}
+
+/** Both conditions: whether a content script may save its own tab's PDF. */
+export function contentScriptPdfAllowed(
+  sender: {
+    readonly tabId?: number;
+    readonly frameId?: number;
+    readonly isExtensionPage: boolean;
+  },
+  probe: string | null,
+): boolean {
+  return isTopFrameContentScript(sender) && strictPdf(probe);
+}
+
 export interface DetectDeps {
   probe: (tabId: number) => Promise<string | null>;
 }

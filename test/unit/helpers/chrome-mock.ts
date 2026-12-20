@@ -56,10 +56,10 @@ export interface ChromeHarness {
    *  where `url` is a WEB page's — the shape a message sent FROM a content script
    *  (e.g. the injected cue) carries. `emitMessage` is the other case: no tab,
    *  and the extension's own URL, as a popup message carries. */
-  emitMessageFromTab(message: unknown, tabId: number): Promise<unknown>;
+  emitMessageFromTab(message: unknown, tabId: number, frameId?: number): Promise<unknown>;
   /** An extension page that sits in a TAB — Options (`open_in_tab: true`), the
    *  brief page: a sender with both a tab id and the extension's own URL. */
-  emitMessageFromExtensionTab(message: unknown, tabId: number): Promise<unknown>;
+  emitMessageFromExtensionTab(message: unknown, tabId: number, frameId?: number): Promise<unknown>;
   /** Fire `chrome.permissions.onAdded` — a grant made in ANOTHER surface, which
    *  `permissionsRequest` deliberately does not raise. */
   emitPermissionsAdded(): void;
@@ -281,11 +281,13 @@ export function installChromeMock(): ChromeHarness {
     message: unknown,
     tabId: number | undefined,
     url: string,
+    frameId?: number,
   ): Promise<unknown> {
     if (messageListeners.length === 0) {
       throw new Error("no runtime.onMessage listener registered");
     }
-    const sender = tabId === undefined ? { url } : { tab: { id: tabId }, url };
+    const base = tabId === undefined ? { url } : { tab: { id: tabId }, url };
+    const sender = frameId === undefined ? base : { ...base, frameId };
     return new Promise<unknown>((resolve) => {
       // Real Chrome invokes every registered onMessage listener; whichever one
       // returns `true` first owns the async response (subsequent sendResponse
@@ -314,12 +316,16 @@ export function installChromeMock(): ChromeHarness {
     return emitMessageWithSender(message, undefined, extensionPageUrl("popup.html"));
   }
 
-  function emitMessageFromTab(message: unknown, tabId: number): Promise<unknown> {
-    return emitMessageWithSender(message, tabId, "https://ex.com/page");
+  function emitMessageFromTab(message: unknown, tabId: number, frameId?: number): Promise<unknown> {
+    return emitMessageWithSender(message, tabId, "https://ex.com/page", frameId);
   }
 
-  function emitMessageFromExtensionTab(message: unknown, tabId: number): Promise<unknown> {
-    return emitMessageWithSender(message, tabId, extensionPageUrl("options.html"));
+  function emitMessageFromExtensionTab(
+    message: unknown,
+    tabId: number,
+    frameId?: number,
+  ): Promise<unknown> {
+    return emitMessageWithSender(message, tabId, extensionPageUrl("options.html"), frameId);
   }
 
   function emitPermissionsAdded(): void {
