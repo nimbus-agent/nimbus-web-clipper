@@ -38,7 +38,9 @@ import { gapsOfBrief, laneFindingsFrom, synthesisFrom } from "../shared/findings
 import { isObject } from "../shared/is-object.ts";
 import {
   type AgentStateResponse,
+  type ClipPdfPageRequest,
   type ClipPdfRequest,
+  type ClipPdfResponse,
   type ClipRequest,
   type ClipResponse,
   isAgentRunRequest,
@@ -49,6 +51,7 @@ import {
   isBriefStartRequest,
   isCaptureRequest,
   isClipLookupRequest,
+  isClipPdfPageRequest,
   isClipPdfRequest,
   isClipRequest,
   isConnectionStatusRequest,
@@ -84,6 +87,7 @@ import {
   isTagHistoryClearRequest,
   isUnpairRequest,
   type QueueResponse,
+  rebuildClipPdfPageRequest,
   type TagHistoryClearResponse,
 } from "../shared/messages.ts";
 import type { PanelIntent, PanelSelection } from "../shared/panel-host.ts";
@@ -195,7 +199,7 @@ import { type OpenPaletteDeps, openPalette } from "./palette-open.ts";
 import { collectPassage, type PassageCollectDeps } from "./passage-collect.ts";
 import { getPassages, updatePassages } from "./passage-store.ts";
 import { postClipPdf } from "./pdf-client.ts";
-import { clipPdf, type PdfClipDeps } from "./pdf-clip.ts";
+import { clipPdf, isTopFrameContentScript, type PdfClipDeps, strictPdf } from "./pdf-clip.ts";
 import { postPrereview } from "./prereview-client.ts";
 import {
   handlePrereview,
@@ -1456,9 +1460,11 @@ function routeCapturePair(message: unknown, respond: Respond, sender: MessageSen
         captureShape: getCaptureShape,
         previewEnabled: isPreviewEnabled,
         now: () => Date.now(),
+        tabInfo,
+        probe: probeContentType,
       },
       message,
-      tabId,
+      { ...sender, tabId },
     )
       .then(respond)
       .catch(() => {
@@ -1497,7 +1503,41 @@ function routeCapturePair(message: unknown, respond: Respond, sender: MessageSen
   if (isClipPdfRequest(message)) {
     return clipPdfThenReply(message, respond, sender);
   }
+  if (isClipPdfPageRequest(message)) {
+    return clipPdfPageThenReply(rebuildClipPdfPageRequest(message), respond, sender);
+  }
   return null;
+}
+
+/**
+ * The `clip-pdf-page` route: the in-page panel saving the PDF its own tab shows
+ * (architecture.md § PDF capture, the sender gate's one exception). Anything but
+ * a top-frame content script gets no reply and causes no work (`false`, before
+ * any await). Otherwise it always answers a `ClipPdfResponse`: a document the
+ * re-probe does not find to be exactly `application/pdf` is `tab_changed` with no
+ * gateway call and no bookmark; else the PDF path runs for the SENDER's tab — its
+ * URL is the tab's, `expectedUrl` is only compared — with no tags remembered.
+ */
+function clipPdfPageThenReply(
+  message: ClipPdfPageRequest,
+  respond: Respond,
+  sender: MessageSender,
+): boolean {
+  if (!isTopFrameContentScript(sender)) {
+    return false;
+  }
+  const { tabId } = sender;
+  probeContentType(tabId)
+    .then((probe): Promise<ClipPdfResponse> | ClipPdfResponse =>
+      strictPdf(probe)
+        ? clipPdf(pdfClipDeps(false), tabId, [], false, message.expectedUrl)
+        : { kind: "clip-pdf", ok: false, reason: "tab_changed" },
+    )
+    .then(respond)
+    .catch(() => {
+      respond({ kind: "clip-pdf", ok: false, reason: "server_error" });
+    });
+  return true;
 }
 
 /**

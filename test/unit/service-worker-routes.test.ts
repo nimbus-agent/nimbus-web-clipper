@@ -276,3 +276,184 @@ describe("the clip-pdf route", () => {
     expect(res).toEqual({ kind: "clip-pdf", ok: false, reason: "server_error" });
   });
 });
+
+describe("the clip-pdf-page route (the panel's save on a PDF tab)", () => {
+  const PDF = "https://ex.com/paper.pdf";
+  const request = { kind: "clip-pdf-page", expectedUrl: PDF };
+  const wire = { id: "c1", status: "created", pages: 2, truncated: false };
+
+  /** The probe reads `document.contentType`; capture.js and the panel are files. */
+  function probeAnswers(h: ChromeHarness, contentType: string): void {
+    h.executeScript.mockImplementation(async (opts: { func?: unknown }) => [
+      { result: opts.func === undefined ? undefined : contentType },
+    ]);
+  }
+
+  function seedPdfTab(h: ChromeHarness): void {
+    h.storage.set("connection", conn);
+    h.tabsGet.mockResolvedValue({ url: PDF, title: "Paper" });
+    probeAnswers(h, "application/pdf");
+  }
+
+  function fetchCalls(): [string, RequestInit][] {
+    return (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls as [string, RequestInit][];
+  }
+
+  test("an extension page gets no reply and causes no work", async () => {
+    globalThis.fetch = vi.fn();
+    await load(seedPdfTab);
+    harness.executeScript.mockClear();
+    const res = await harness.emitMessageFromExtensionTab(request, 7, 0);
+    expect(res).toBeUndefined();
+    await settle();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(harness.tabsGet).not.toHaveBeenCalled();
+    expect(harness.executeScript).not.toHaveBeenCalled();
+  });
+
+  test("a sub-frame gets no reply and causes no work", async () => {
+    globalThis.fetch = vi.fn();
+    await load(seedPdfTab);
+    harness.executeScript.mockClear();
+    const res = await harness.emitMessageFromTab(request, 7, 1);
+    expect(res).toBeUndefined();
+    await settle();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(harness.tabsGet).not.toHaveBeenCalled();
+    expect(harness.executeScript).not.toHaveBeenCalled();
+  });
+
+  test("a sender with no frame id gets no reply", async () => {
+    globalThis.fetch = vi.fn();
+    await load(seedPdfTab);
+    const res = await harness.emitMessageFromTab(request, 7);
+    expect(res).toBeUndefined();
+    await settle();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test("the top frame saves the tab's PDF and answers a clip-pdf success", async () => {
+    globalThis.fetch = vi.fn(async () => Response.json(wire));
+    await load(seedPdfTab);
+    const res = await harness.emitMessageFromTab(request, 7, 0);
+    expect(res).toEqual({
+      kind: "clip-pdf",
+      ok: true,
+      success: { status: "created", pages: 2, truncated: false },
+    });
+    const [url, init] = fetchCalls()[0] as [string, RequestInit];
+    expect(url).toBe("http://127.0.0.1:8765/v1/clips/pdf");
+    expect(JSON.parse(String(init.body)).url).toBe(PDF);
+  });
+
+  test("the URL posted is the tab's, never one the message carries", async () => {
+    globalThis.fetch = vi.fn(async () => Response.json(wire));
+    await load(seedPdfTab);
+    await harness.emitMessageFromTab(
+      { ...request, url: "https://evil/x.pdf", tabId: 3, tags: ["x"] },
+      7,
+      0,
+    );
+    const body = JSON.parse(String((fetchCalls()[0] as [string, RequestInit])[1].body));
+    expect(body.url).toBe(PDF);
+    expect(body.tags).toBeUndefined();
+    expect(harness.tabsGet).toHaveBeenCalledWith(7);
+    expect(harness.tabsGet).not.toHaveBeenCalledWith(3);
+  });
+
+  test("a re-probe that is not application/pdf answers tab_changed, with no gateway call and no bookmark", async () => {
+    globalThis.fetch = vi.fn();
+    await load((h) => {
+      seedPdfTab(h);
+      probeAnswers(h, "text/html");
+    });
+    const res = await harness.emitMessageFromTab(request, 7, 0);
+    expect(res).toEqual({ kind: "clip-pdf", ok: false, reason: "tab_changed" });
+    await settle();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test("a live URL that differs from expectedUrl answers tab_changed", async () => {
+    globalThis.fetch = vi.fn();
+    await load(seedPdfTab);
+    harness.tabsGet.mockResolvedValue({ url: "https://ex.com/other.pdf", title: "x" });
+    const res = await harness.emitMessageFromTab(request, 7, 0);
+    expect(res).toEqual({ kind: "clip-pdf", ok: false, reason: "tab_changed" });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  test("tags are never remembered — on a success or on the bookmark fallback", async () => {
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) =>
+      String(url).endsWith("/v1/clips/pdf")
+        ? Response.json({ error: "not_pdf" }, { status: 422 })
+        : Response.json({ id: "b1", status: "created" }),
+    );
+    await load(seedPdfTab);
+    const res = await harness.emitMessageFromTab({ ...request, tags: ["x"] }, 7, 0);
+    expect(res).toMatchObject({ kind: "clip-pdf", ok: false, bookmark: { ok: true } });
+    await settle();
+    expect(harness.storage.has("tag-history")).toBe(false);
+    const bookmarkBody = JSON.parse(String((fetchCalls()[1] as [string, RequestInit])[1].body));
+    expect(bookmarkBody.tags ?? []).toEqual([]);
+  });
+
+  test("a 200 removes a queued bookmark of the same page", async () => {
+    const queued = (url: string): unknown => ({
+      payload: { url, title: "t", mode: "article", body: url, tags: [], capturedAt: 1 },
+      queuedAt: 1,
+      attempts: 1,
+      lastReason: "unreachable",
+    });
+    globalThis.fetch = vi.fn(async (url: RequestInfo | URL) =>
+      String(url).endsWith("/v1/clips/pdf")
+        ? Response.json(wire)
+        : new Response("", { status: 503 }),
+    );
+    await load((h) => {
+      seedPdfTab(h);
+      h.storage.set("clipQueue", [queued(PDF), queued("https://ex.com/other")]);
+    });
+    const urls = (): unknown =>
+      (harness.storage.get("clipQueue") as { payload: { url: string } }[]).map(
+        (e) => e.payload.url,
+      );
+    expect(urls()).toEqual([PDF, "https://ex.com/other"]);
+    await harness.emitMessageFromTab(request, 7, 0);
+    await settle();
+    expect(urls()).toEqual(["https://ex.com/other"]);
+  });
+
+  test("a 401 that lands after a re-pair leaves the new pairing unmarked", async () => {
+    const fresh = { ...conn, token: "tok-new", pairedAt: 2 };
+    globalThis.fetch = vi.fn(async () => {
+      harness.storage.set("connection", fresh);
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    });
+    await load(seedPdfTab);
+    const res = await harness.emitMessageFromTab(request, 7, 0);
+    expect(res).toEqual({ kind: "clip-pdf", ok: false, reason: "unauthorized" });
+    await settle();
+    expect(harness.storage.get("connection")).toEqual(fresh);
+  });
+
+  test("a failing store still answers server_error", async () => {
+    globalThis.fetch = vi.fn();
+    await load(seedPdfTab);
+    breakStorage();
+    const res = await harness.emitMessageFromTab(request, 7, 0);
+    expect(res).toEqual({ kind: "clip-pdf", ok: false, reason: "server_error" });
+  });
+
+  test("a content script's top-frame clip-pdf is still refused", async () => {
+    globalThis.fetch = vi.fn();
+    await load(seedPdfTab);
+    const res = await harness.emitMessageFromTab(
+      { kind: "clip-pdf", tabId: 7, expectedUrl: PDF, tags: [] },
+      7,
+      0,
+    );
+    expect(res).toBeUndefined();
+    await settle();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+});
