@@ -8,7 +8,9 @@
  * in `<meta name="nimbus-expect">` (article | main | page | bookmark), a marker
  * the saved body must contain (`nimbus-expect-text`; a fixture may give more than
  * one, and the body must contain each) and, optionally, one it must not
- * (`nimbus-expect-absent`). The unit tests stub `innerText` and
+ * (`nimbus-expect-absent`). A fixture whose absent marker lives in an iframe
+ * names it again in `nimbus-expect-frame-text`, and the frame must show it on
+ * screen before the capture. The unit tests stub `innerText` and
  * layout, which jsdom lacks; what only a real Chromium gives is real
  * visibility, real bounding boxes and a real late render to settle on.
  *
@@ -156,6 +158,12 @@ for (const slug of HARD_PAGES) {
       const absent = await meta(page, "nimbus-expect-absent");
       if (!isOutcome(expected) || text === null) {
         throw new Error(`fixture ${slug} names no outcome or no marker`);
+      }
+      // A marker the clip must not hold proves nothing if its frame never
+      // rendered: see the frame's text on screen before the capture.
+      const frameText = await meta(page, "nimbus-expect-frame-text");
+      if (frameText !== null) {
+        await expect(page.frameLocator("iframe").getByText(frameText)).toBeVisible();
       }
 
       await togglePanel(h.sw, url);

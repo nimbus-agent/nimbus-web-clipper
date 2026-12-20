@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- A page that embeds another site's document: short top-page paragraphs in <div>s (not an
+     article, no main section) beside an iframe loaded from the mock gateway under its other host
+     name, `localhost`, which is another origin than `127.0.0.1`. A cross-origin frame is never
+     read, so the clip is the top page's text without the frame's. The suite first checks the
+     frame rendered its marker (`nimbus-expect-frame-text`): an absent marker proves nothing
+     if the frame never loaded. -->
+  <meta charset="utf-8" />
+  <title>Cross-origin frame fixture</title>
+  <meta name="nimbus-expect" content="page" />
+  <meta name="nimbus-expect-text" content="PAGE-MARK" />
+  <meta name="nimbus-expect-absent" content="FOREIGN-MARK" />
+  <meta name="nimbus-expect-frame-text" content="FOREIGN-MARK" />
+</head>
+<body>
+  <h2>PAGE-MARK Service status board</h2>
+  <div>The checkout service is healthy and its p95 latency holds at 212 ms.</div>
+  <div>The search service finished its reindex overnight without errors.</div>
+  <div>The payments vendor has scheduled maintenance on Friday afternoon.</div>
+  <div>The ledger service is catching up on a backlog after a slow deploy.</div>
+  <div>The billing export runs at the top of every hour and takes two minutes.</div>
+  <iframe id="foreign" title="Embedded widget" style="width:600px; height:200px"></iframe>
+  <script>
+    document.getElementById("foreign").src = `http://localhost:${location.port}/hard/foreign-frame`;
+  </script>
+</body>
+</html>

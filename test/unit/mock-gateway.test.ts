@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { describe, expect, it, test } from "vitest";
 import {
   CLIP_INGEST,
@@ -15,6 +16,8 @@ import {
 } from "../../scripts/screenshots/gateway-fixtures.ts";
 import {
   type BriefRuns,
+  HARD_PAGE_PARTS,
+  HARD_PAGES,
   handleRequest,
   newBriefRuns,
 } from "../../scripts/screenshots/mock-gateway.ts";
@@ -189,6 +192,20 @@ describe("GET /hard/<slug> — the hard-pages corpus", () => {
     // A platform-behaviour pin, not a route test: bare, `new URL` resolves `../`
     // before any routing, so such a request never names /hard/ at all.
     expect(new URL("http://127.0.0.1:8765/hard/../../package.json").pathname).toBe("/package.json");
+  });
+
+  it("serves every frame part, which the suite does not run", async () => {
+    for (const slug of HARD_PAGE_PARTS) {
+      expect((await get(`/hard/${slug}`)).status).toBe(200);
+      expect(HARD_PAGES).not.toContain(slug);
+    }
+  });
+
+  it("has a fixture file for every slug of both lists", () => {
+    for (const slug of [...HARD_PAGES, ...HARD_PAGE_PARTS]) {
+      const file = new URL(`../e2e/fixtures/hard-pages/${slug}.html`, import.meta.url);
+      expect(existsSync(file), slug).toBe(true);
+    }
   });
 });
 

@@ -157,8 +157,8 @@ CUE-THREE and the work stays yours.
 
 /**
  * The hard-pages corpus (`test/e2e/hard-pages.e2e.ts`), served at
- * `GET /hard/<slug>`; the suite runs every slug listed here. Only these slugs,
- * matched whole, are ever read: anything else — `../`, an unknown name — is a
+ * `GET /hard/<slug>`; the suite runs every slug listed here. Only these slugs
+ * and `HARD_PAGE_PARTS`', matched whole, are ever read: anything else — `../`, an unknown name — is a
  * 404, so the route cannot be walked out of the fixture directory. The directory is resolved from this module's own
  * location, never the cwd, so the route works from any working directory.
  */
@@ -176,6 +176,20 @@ export const HARD_PAGES: readonly string[] = [
   "shadow-console",
   "shadow-app",
   "closed-shadow",
+  "frameset-console",
+  "iframe-app",
+  "cross-origin-frame",
+];
+/**
+ * The pages a corpus fixture loads into its frames (`frameset-console`'s two
+ * frames, `cross-origin-frame`'s foreign document). Served at `/hard/<slug>`
+ * under the same whole-slug match, but not run by the suite: each is a part of
+ * a fixture, not a page with an outcome of its own.
+ */
+export const HARD_PAGE_PARTS: readonly string[] = [
+  "frameset-nav",
+  "frameset-content",
+  "foreign-frame",
 ];
 const HARD_PAGES_DIR = fileURLToPath(
   new URL("../../test/e2e/fixtures/hard-pages/", import.meta.url),
@@ -184,7 +198,7 @@ const HARD_PAGE_PATH = /^\/hard\/([a-z0-9-]+)$/;
 
 async function hardPage(pathname: string): Promise<Response> {
   const slug = HARD_PAGE_PATH.exec(pathname)?.[1];
-  if (slug === undefined || !HARD_PAGES.includes(slug)) {
+  if (slug === undefined || !(HARD_PAGES.includes(slug) || HARD_PAGE_PARTS.includes(slug))) {
     return new Response(null, { status: 404 });
   }
   return new Response(await readFile(join(HARD_PAGES_DIR, `${slug}.html`), "utf8"), {

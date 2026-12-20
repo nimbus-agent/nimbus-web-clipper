@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <!-- An app that shows its content in an iframe: a link sidebar in the top page beside a
+     full-height `srcdoc` iframe (same-origin) whose document holds the <main>. The top page alone is
+     only links, so it is not an article; the <main> is found inside the frame, and the clip is the
+     main section, without the sidebar. -->
+  <meta charset="utf-8" />
+  <title>Iframe app fixture</title>
+  <meta name="nimbus-expect" content="main" />
+  <meta name="nimbus-expect-text" content="MAIN-MARK" />
+  <meta name="nimbus-expect-absent" content="SIDEBAR-MARK" />
+</head>
+<body style="display:flex; margin:0; height:100vh">
+  <nav style="width:240px">
+    <ul>
+      <li><a href="#q1">SIDEBAR-MARK Saved queue 1</a></li>
+      <li><a href="#q2">SIDEBAR-MARK Saved queue 2</a></li>
+      <li><a href="#q3">SIDEBAR-MARK Saved queue 3</a></li>
+      <li><a href="#q4">SIDEBAR-MARK Saved queue 4</a></li>
+      <li><a href="#q5">SIDEBAR-MARK Saved queue 5</a></li>
+      <li><a href="#q6">SIDEBAR-MARK Saved queue 6</a></li>
+      <li><a href="#q7">SIDEBAR-MARK Saved queue 7</a></li>
+      <li><a href="#q8">SIDEBAR-MARK Saved queue 8</a></li>
+      <li><a href="#q9">SIDEBAR-MARK Saved queue 9</a></li>
+      <li><a href="#q10">SIDEBAR-MARK Saved queue 10</a></li>
+      <li><a href="#q11">SIDEBAR-MARK Saved queue 11</a></li>
+      <li><a href="#q12">SIDEBAR-MARK Saved queue 12</a></li>
+      <li><a href="#q13">SIDEBAR-MARK Saved queue 13</a></li>
+      <li><a href="#q14">SIDEBAR-MARK Saved queue 14</a></li>
+      <li><a href="#q15">SIDEBAR-MARK Saved queue 15</a></li>
+      <li><a href="#q16">SIDEBAR-MARK Saved queue 16</a></li>
+      <li><a href="#q17">SIDEBAR-MARK Saved queue 17</a></li>
+      <li><a href="#q18">SIDEBAR-MARK Saved queue 18</a></li>
+      <li><a href="#q19">SIDEBAR-MARK Saved queue 19</a></li>
+      <li><a href="#q20">SIDEBAR-MARK Saved queue 20</a></li>
+    </ul>
+  </nav>
+  <iframe
+    title="Incident queue"
+    style="flex:1; height:100%; border:0"
+    srcdoc="<!doctype html><html lang='en'><head><meta charset='utf-8'><title>Queue</title></head><body><main><h2>MAIN-MARK Open incidents assigned to Platform</h2><div>Checkout latency alert is flapping between warning and critical.</div><div>The search reindex runs at 02:00 and holds the cluster for an hour.</div><div>The payments vendor has scheduled maintenance on Friday afternoon.</div><div>Agent linux-04 is offline for a disk replacement until tomorrow.</div></main></body></html>"
+  ></iframe>
+</body>
+</html>

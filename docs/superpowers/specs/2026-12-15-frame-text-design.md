@@ -184,5 +184,8 @@ Added. `development.md`'s manual Firefox step, labelled human-only.
 - More than 20 same-origin frames: the later ones are skipped.
 - A frame added or navigated during the settle wait is not watched.
 - Text selected inside a frame is not a selection clip.
+- A page with a visible, non-zero-size, same-origin `about:blank` iframe (an ad slot, an
+  editor's helper frame) leaves the `innerText` fast path though the frame adds no text: its
+  body goes through the composed assembly, so separators there can differ from `innerText`'s.
 
 ## Review log
