@@ -2,6 +2,9 @@
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { SETTLE_MAX_MS, SETTLE_QUIET_MS, waitForSettle } from "../../src/capture/settle";
+import { installBoxes } from "./helpers/dom-stubs";
+
+const boxes = installBoxes();
 
 const OPTS = { quietMs: SETTLE_QUIET_MS, maxMs: SETTLE_MAX_MS };
 
@@ -19,6 +22,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  boxes.clear();
   vi.restoreAllMocks();
   vi.useRealTimers();
 });
@@ -278,5 +282,70 @@ describe("waitForSettle inside open shadow roots", () => {
     root.append(document.createElement("div"));
     await vi.advanceTimersByTimeAsync(1000);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("waitForSettle inside same-origin frame documents", () => {
+  /** A readable iframe appended to the page; its document body is returned. */
+  function addFrame(): { frame: HTMLIFrameElement; body: HTMLElement } {
+    const frame = document.createElement("iframe");
+    document.body.appendChild(frame);
+    boxes.setBox(frame);
+    const body = frame.contentDocument?.body;
+    if (!body) throw new Error("fixture: no frame body");
+    return { frame, body };
+  }
+
+  test("mutations in the frame body every 300 ms hold the wait; quiet then resolves", async () => {
+    const { body } = addFrame();
+    const s = track(document);
+    for (let t = 0; t < 1000; t += 300) {
+      await vi.advanceTimersByTimeAsync(300);
+      body.appendChild(body.ownerDocument.createElement("p"));
+    }
+    await vi.advanceTimersByTimeAsync(100);
+    expect(s.done()).toBe(false);
+    await vi.advanceTimersByTimeAsync(399);
+    expect(s.done()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.done()).toBe(true);
+  });
+
+  test("a frame reached twice in one wait is observed once", async () => {
+    const { body } = addFrame();
+    const real = MutationObserver.prototype.observe;
+    const targets: Node[] = [];
+    vi.spyOn(MutationObserver.prototype, "observe").mockImplementation(function (
+      this: MutationObserver,
+      target: Node,
+      options?: MutationObserverInit,
+    ) {
+      targets.push(target);
+      real.call(this, target, options);
+    });
+    const s = track(document);
+    await vi.advanceTimersByTimeAsync(100);
+    // An added wrapper holding the same frame again: the walk meets it a second time.
+    const wrapper = document.createElement("div");
+    wrapper.appendChild(document.querySelector("iframe") as Node);
+    document.body.appendChild(wrapper);
+    await vi.advanceTimersByTimeAsync(600);
+    expect(s.done()).toBe(true);
+    expect(targets.filter((t) => t === body)).toHaveLength(1);
+  });
+
+  test("a mutation only inside an own host in the frame does not reset the timer", async () => {
+    const { body } = addFrame();
+    const host = body.ownerDocument.createElement("div");
+    host.id = "nimbus-toast-host";
+    body.appendChild(host);
+    await vi.advanceTimersByTimeAsync(0);
+    const s = track(document);
+    await vi.advanceTimersByTimeAsync(400);
+    host.appendChild(body.ownerDocument.createElement("span"));
+    await vi.advanceTimersByTimeAsync(99);
+    expect(s.done()).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(s.done()).toBe(true);
   });
 });

@@ -4,7 +4,12 @@
 // with a MutationObserver; the extension's own UI hosts (`OWN_HOST_IDS`) never
 // count as page change.
 
-import { composedChildrenOf, newFrameBudget } from "./composed-tree.ts";
+import {
+  composedChildrenOf,
+  type FrameBudget,
+  frameContentOf,
+  newFrameBudget,
+} from "./composed-tree.ts";
 import {
   bodyOf,
   composedParent,
@@ -56,23 +61,38 @@ function isIrrelevant(record: MutationRecord): boolean {
 }
 
 /**
- * Observes every open shadow root under `start` (its composed tree: through
- * roots and the slots that place light children) not observed yet. A mutation
- * inside a shadow root is not delivered to an observer on the light tree. The
- * extension's own hosts are not walked.
+ * Observes every open shadow root and every readable same-origin frame document
+ * under `start` (its composed tree: through roots, the slots that place light
+ * children and frames) not observed yet. A mutation inside a shadow root or a
+ * frame's document is not delivered to an observer on the light tree. The
+ * extension's own hosts are not walked. A frame that loads or navigates during
+ * the wait is not watched: its new document replaces the one observed.
  */
-function watchRoots(start: Node, observer: MutationObserver, observed: Set<ShadowRoot>): void {
+function watchRoots(
+  start: Node,
+  observer: MutationObserver,
+  observed: Set<Node>,
+  budget: FrameBudget,
+): void {
   const stack: Node[] = [start];
-  const budget = newFrameBudget();
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     if (!isElementNode(node) || isOwnHost(node)) continue;
-    const root = openShadowRoot(node);
-    if (root !== null && !observed.has(root)) {
-      observed.add(root);
-      observer.observe(root, WATCH);
+    const content = frameContentOf(node, budget);
+    if (content !== null) {
+      observeOnce(content, observer, observed);
+      stack.push(content);
+      continue;
     }
+    const root = openShadowRoot(node);
+    if (root !== null) observeOnce(root, observer, observed);
     for (const child of composedChildrenOf(node, budget)) stack.push(child);
   }
+}
+
+function observeOnce(target: Node, observer: MutationObserver, observed: Set<Node>): void {
+  if (observed.has(target)) return;
+  observed.add(target);
+  observer.observe(target, WATCH);
 }
 
 /**
@@ -88,12 +108,13 @@ export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void>
   return new Promise<void>((resolve) => {
     let quietTimer: ReturnType<typeof setTimeout> | undefined;
     let maxTimer: ReturnType<typeof setTimeout> | undefined;
-    const observed = new Set<ShadowRoot>();
+    const observed = new Set<Node>();
+    const budget = newFrameBudget();
     const observer = new MutationObserver((records) => {
       for (const record of records) {
         for (const added of record.addedNodes) {
           if (isElementNode(added) && !isNimbusNode(added)) {
-            watchRoots(added, observer, observed);
+            watchRoots(added, observer, observed, budget);
           }
         }
       }
@@ -108,7 +129,7 @@ export function waitForSettle(doc: Document, opts: SettleOptions): Promise<void>
       resolve();
     }
     observer.observe(body, WATCH);
-    watchRoots(body, observer, observed);
+    watchRoots(body, observer, observed, budget);
     quietTimer = setTimeout(finish, opts.quietMs);
     maxTimer = setTimeout(finish, opts.maxMs);
   });
