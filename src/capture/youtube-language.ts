@@ -14,7 +14,7 @@ export interface MenuLabel {
 }
 
 const TRAILING_PAREN = /\s*(?:\([^()]*\)|（[^（）]*）)\s*$/u;
-const AUTO_TEXT = /auto|自動/iu;
+const AUTO_TEXT = /auto|自動|自动/iu;
 const FORMAT_CHARS = /\p{Cf}/gu;
 
 export function normaliseLabel(raw: string): MenuLabel {

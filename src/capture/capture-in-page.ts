@@ -24,6 +24,7 @@ import {
   isWatchPage,
   readYoutubeTranscript,
   rememberTranscript,
+  sameTexts,
   type TranscriptMemory,
   videoIdOf,
 } from "./youtube-transcript.ts";
@@ -550,16 +551,20 @@ async function capture(mode: string, shape?: string, opts?: unknown): Promise<Ca
   // means, in either shape: the transcript, or the bookmark.
   if (isWatchPage(location)) {
     const videoId = videoIdOf(url);
-    const pieces = await readYoutubeTranscript(document, {
+    const read = await readYoutubeTranscript(document, {
       interactive,
       timeoutMs: TRANSCRIPT_WAIT_MS,
       settleMs: YOUTUBE_SETTLE_MS,
       videoId,
       last: captureGlobal.__nimbusYoutubeLast,
+      wanted,
     });
-    const result = afterTranscriptWait(ctx, pieces, "youtube") ?? fallbackFor(ctx, null);
+    const result =
+      afterTranscriptWait(ctx, read.pieces, "youtube", read.lang) ?? fallbackFor(ctx, null);
     if (result.transcript === "youtube") {
-      captureGlobal.__nimbusYoutubeLast = rememberTranscript(videoId, pieces);
+      // After a switch, both reads: the panel may be left holding either.
+      const switched = sameTexts(read.pieces, read.defaultPieces) ? undefined : read.pieces;
+      captureGlobal.__nimbusYoutubeLast = rememberTranscript(videoId, read.defaultPieces, switched);
     }
     return result;
   }

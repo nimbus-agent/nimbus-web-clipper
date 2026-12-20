@@ -13,11 +13,12 @@ describe("normaliseLabel", () => {
   it("strips format characters", () => {
     expect(normaliseLabel("\u200FHebrew\u200F").name).toBe("hebrew");
   });
-  it("strips fullwidth parentheticals; auto only by the defined rule", () => {
+  it("strips fullwidth parentheticals; the marker reads traditional and simplified Chinese", () => {
     const l = normaliseLabel("中文（中国）（自动生成）");
     expect(l.name).toBe("中文");
-    expect(l.auto).toBe(false);
+    expect(l.auto).toBe(true);
     expect(normaliseLabel("中文（自動生成）").auto).toBe(true);
+    expect(normaliseLabel("中文（中国）").auto).toBe(false);
   });
   it("does not flag a region as auto", () => {
     expect(normaliseLabel("English (United Kingdom)").auto).toBe(false);

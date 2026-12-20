@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import "../../src/capture/capture-in-page.ts";
 import type { CaptureResult } from "../../src/shared/types.ts";
 import { installInnerText } from "./helpers/dom-stubs.ts";
+import { type FakeMenu, installLanguageMenu, type MenuInit } from "./helpers/youtube-menu.ts";
 
 const inner = installInnerText();
 
@@ -41,11 +42,23 @@ interface PageInit {
   renders?: string[];
   /** Runs inside the button's click, before anything renders. */
   onShow?: () => void;
+  /** The panel's language menu, installed when the panel is made. */
+  menu?: MenuInit;
+}
+
+function segmentsHtml(texts: readonly string[]): string {
+  return texts
+    .map(
+      (t) =>
+        `<ytd-transcript-segment-renderer><div class="segment-text">${t}</div></ytd-transcript-segment-renderer>`,
+    )
+    .join("");
 }
 
 /** A watch page with comment-like prose, and YouTube's transcript machinery. */
-function watchPage(init: PageInit): { log: string[] } {
+function watchPage(init: PageInit): { log: string[]; menu(): FakeMenu | undefined } {
   const log: string[] = [];
+  let menu: FakeMenu | undefined;
   document.title = "A Video - YouTube";
   document.body.innerHTML = `
     <div id="description"><button id="expand">more</button><button id="collapse">less</button>
@@ -73,6 +86,7 @@ function watchPage(init: PageInit): { log: string[] } {
       log.push("close");
       p.setAttribute("visibility", HIDDEN);
     });
+    if (init.menu !== undefined) menu = installLanguageMenu(p, init.menu, log, segmentsHtml);
     document.body.append(p);
     return p;
   };
@@ -108,7 +122,7 @@ function watchPage(init: PageInit): { log: string[] } {
       }, 50);
     });
   }
-  return { log };
+  return { log, menu: () => menu };
 }
 
 function headTag(tag: "link" | "meta", attrs: Record<string, string>): void {
@@ -119,6 +133,12 @@ function headTag(tag: "link" | "meta", attrs: Record<string, string>): void {
 
 async function settle<T>(p: Promise<T>): Promise<T> {
   await vi.advanceTimersByTimeAsync(6000);
+  return p;
+}
+
+/** A capture with a language switch and its restore: three waits, each within the deadline. */
+async function settleSwitch<T>(p: Promise<T>): Promise<T> {
+  await vi.advanceTimersByTimeAsync(16000);
   return p;
 }
 
@@ -449,5 +469,79 @@ describe("YouTube watch page", () => {
     expect(result.body).toContain("comment section");
     expect(pg.log).toEqual([]);
     window.getSelection()?.removeAllRanges();
+  });
+});
+
+describe("YouTube watch page: the transcript language", () => {
+  const EN = ["Hello there.", "Bye."];
+  const HE = ["שלום לכם.", "להתראות.", "תודה."];
+  const menu: MenuInit = {
+    entries: ["English", "Hebrew"],
+    selected: "English",
+    texts: { English: EN, Hebrew: HE },
+  };
+  const inHebrew = { transcriptLang: "he" };
+
+  /** A capture, and whether it settled within `ms` of fake time. */
+  async function within(ms: number): Promise<{ done: boolean; result: Promise<CaptureResult> }> {
+    let done = false;
+    const result = getCapture()("article", "readable", inHebrew).then((r) => {
+      done = true;
+      return r;
+    });
+    await vi.advanceTimersByTimeAsync(ms);
+    return { done, result };
+  }
+
+  test("the clip is the wanted language's transcript, its source.lang the matched code", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: EN, menu });
+    const result = await settleSwitch(getCapture()("article", "readable", inHebrew));
+
+    expect(result.body).toBe(HE.join(" "));
+    expect(result.transcript).toBe("youtube");
+    expect(result.source).toEqual({ lang: "he" });
+    expect(pg.log).toEqual(["show", "menu", "choose:Hebrew", "menu", "choose:English", "close"]);
+    expect(pg.menu()?.selected()).toBe("English");
+  });
+
+  test("a re-clip after a switch, the panel reopening on the default texts, reads without waiting out 5 s", async () => {
+    watchPage({ panel: "none", button: true, renders: EN, menu });
+    await settleSwitch(getCapture()("article", "readable", inHebrew));
+
+    const again = await within(2000);
+    expect(again.done).toBe(true);
+    const result = await again.result;
+    expect(result.body).toBe(HE.join(" "));
+    expect(result.source).toEqual({ lang: "he" });
+  });
+
+  test("a re-clip after a switch, the panel reopening on the chosen texts, reads without waiting out 5 s", async () => {
+    const pg = watchPage({ panel: "none", button: true, renders: EN, menu });
+    await settleSwitch(getCapture()("article", "readable", inHebrew));
+    // A restore that did not take: the closed panel still holds the chosen language.
+    const list = document.querySelector("ytd-engagement-panel-section-list-renderer #segments");
+    if (list !== null) list.innerHTML = segmentsHtml(HE);
+    const label = document.querySelector("#label-text");
+    if (label !== null) label.textContent = "Hebrew";
+    pg.log.length = 0;
+
+    const again = await within(2000);
+    expect(again.done).toBe(true);
+    const result = await again.result;
+    expect(result.body).toBe(HE.join(" "));
+    expect(result.source).toEqual({ lang: "he" });
+    expect(pg.log).toEqual(["show", "close"]);
+  });
+
+  test("source.lang is set on a stale watch head too", async () => {
+    headTag("link", { rel: "canonical", href: "https://www.youtube.com/watch?v=previous" });
+    headTag("meta", { name: "author", content: "Previous Channel" });
+    headTag("meta", { property: "og:site_name", content: "YouTube" });
+    watchPage({ panel: "none", button: true, renders: EN, menu });
+    const result = await settleSwitch(getCapture()("article", "readable", inHebrew));
+
+    expect("canonicalUrl" in result).toBe(false);
+    expect(result.source).toEqual({ siteName: "YouTube", lang: "he" });
+    expect(result.body).toBe(HE.join(" "));
   });
 });
