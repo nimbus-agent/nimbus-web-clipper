@@ -740,6 +740,7 @@ describe("HTML5 caption track", () => {
     srclang?: string;
     default?: boolean;
     errored?: boolean;
+    mode?: TextTrackMode;
     cues: string[];
   }
   interface MultiTrack {
@@ -759,7 +760,7 @@ describe("HTML5 caption track", () => {
       el.setAttribute("kind", "captions");
       if (spec.srclang !== undefined) el.setAttribute("srclang", spec.srclang);
       if (spec.default === true) el.setAttribute("default", "");
-      let mode: TextTrackMode = "disabled";
+      let mode: TextTrackMode = spec.mode ?? "disabled";
       out.modes.push(mode);
       const track = {
         get mode(): TextTrackMode {
@@ -845,14 +846,42 @@ describe("HTML5 caption track", () => {
 
   test("a non-interactive capture ignores the preference", async () => {
     setSparseDocument();
-    const t = addTracks(TWO_TRACKS);
+    addTracks([
+      { srclang: "en", default: true, mode: "hidden", cues: ["English words."] },
+      { srclang: "he", mode: "hidden", cues: ["Hebrew words."] },
+    ]);
     const result = await getCapture()("article", "readable", {
       interactive: false,
       transcriptLang: "he",
     });
 
+    expect(result.body).toBe("English words.");
+    expect(result.source?.lang).not.toBe("he");
+  });
+
+  test("the page moving during the preferred track's wait is the new page's bookmark", async () => {
+    setSparseDocument();
+    const t = addTracks([
+      { srclang: "en", default: true, cues: ["English words."] },
+      { srclang: "he", errored: true, cues: [] },
+    ]);
+    const heTrack = t.elements[1]?.track as { mode: TextTrackMode };
+    const proto = Object.getOwnPropertyDescriptor(heTrack, "mode");
+    Object.defineProperty(heTrack, "mode", {
+      get: proto?.get,
+      set(m: TextTrackMode) {
+        proto?.set?.call(heTrack, m);
+        window.history.pushState({}, "", "/moved");
+      },
+      configurable: true,
+    });
+    const result = await captureSettled("article", "readable", { transcriptLang: "he" });
+
+    expect(result.url).toBe("http://localhost:3000/moved");
+    expect(result.body).toBe("http://localhost:3000/moved");
     expect(result.transcript).toBeUndefined();
-    expect(t.modes).toEqual(["disabled", "disabled"]);
+    expect(t.loads[0]).toBeUndefined();
+    expect(t.modes[0]).toBe("disabled");
   });
 
   test("an article with a captioned video keeps its article; the track is untouched", async () => {
