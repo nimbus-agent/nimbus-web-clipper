@@ -1124,10 +1124,11 @@ describe("transcript language select", () => {
       release = resolve;
     });
     harness.storageGet.mockImplementation(async (key: string) => {
+      const value = harness.storage.get(key);
       if (key === "transcript-lang") {
         await gate;
       }
-      return { [key]: harness.storage.get(key) };
+      return { [key]: value };
     });
     const booting = bootOptions();
     await flush();
