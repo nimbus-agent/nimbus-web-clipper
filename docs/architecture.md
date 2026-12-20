@@ -940,22 +940,29 @@ manifest key changed.
   (`tab_changed` on a mismatch); (4) the sending control acts only on
   `event.isTrusted`. A sender that fails a condition keeps its ordinary
   non-PDF path.
-  Why a page cannot abuse it. A page can already make a PDF tab's own top frame
-  its own: `window.open` of a PDF URL yields a tab whose top frame is the PDF
-  viewer, not the opener's script, and a sub-frame is refused by (1). What a page
-  could still do is script the panel's own Save control with a synthetic
-  `.click()`; a synthetic event has `isTrusted === false`, so (4) is
-  load-bearing: it is the only condition that proves a person pressed the
-  control, which is what keeps the download the owner's decision. The panel's
-  Save a copy, Update this copy and every confirm's Send (capture preview, fetch
-  preview, PDF confirm) therefore act only on trusted clicks. Only a real Chrome
-  PDF viewer can show that the reasoning holds, so a human checks it
+  Why condition (4) is load-bearing. On a Chrome PDF tab the top document is the
+  browser's viewer shell, and an isolated-world content script cannot be
+  impersonated by a page. But that shell inherits the PDF URL's origin, so a
+  same-origin page that opened the PDF with `window.open()` holds a live reference
+  to it and can script its DOM, including calling `.click()` on the panel's
+  controls. Such a synthetic click has `isTrusted === false`, so the panel's Save
+  a copy, Update this copy and every confirm's Send (capture preview, fetch
+  preview, PDF confirm) act only on trusted clicks; a real click is the user's.
+  The worker cannot see the event, so this is enforced in the content script. A
+  page that merely embeds a PDF (`<embed>`, `<iframe>`) is an HTML document whose
+  probe is not `application/pdf`, so it never qualifies, and a sub-frame never
+  qualifies either. Cost if the check were defeated: a script that could produce
+  a trusted click on the panel of a PDF tab could make the gateway download that
+  tab's own URL, at most the gateway's PDF download limit (6 a minute) per token,
+  and only of the tab's own URL. Only a real Chrome PDF viewer can show the
+  reasoning holds, so a human checks it
   ([`development.md`](./development.md), "Manual verification — PDF capture").
   The panel's `capture` for a top-frame content script reads the tab, refuses a
-  restricted or changed URL, probes once more, and answers `pdf` on `http(s)`
-  (the panel then shows the PDF confirm), `local-pdf` on `file:` (the
-  `PDF_LOCAL_TEXT` line, nothing sent) and an ordinary capture for `blob:` and
-  `data:`; that is one extra tab read and probe per top-frame panel save.
+  restricted or changed URL, probes, and answers `pdf` on `http(s)` (the panel then
+  shows the PDF confirm), `local-pdf` on `file:` (the `PDF_LOCAL_TEXT` line,
+  nothing sent) and an ordinary capture for `blob:` and `data:`. Every top-frame
+  panel save therefore costs one tab read and one probe before capture; a PDF save
+  probes again when `clip-pdf-page` runs, and `clipPdf` reads the tab again.
 - **The URL is read from the tab, never from a message.** The worker's
   `tabInfo(tabId)` supplies it, scheme-checked, fragment removed
   (`pdfRequestUrl`, at most 2,048 UTF-16 units; longer is `url_too_long`, a
