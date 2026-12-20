@@ -309,3 +309,59 @@ describe("review fixes", () => {
     }
   });
 });
+
+describe("frames", () => {
+  const MAIN_MARK = `MAIN-MARK ${LONG}`;
+
+  /** An iframe with a box, appended to `parent`, and its (real) document. */
+  function addFrame(parent: Element = document.body): { frame: HTMLElement; doc: Document } {
+    const frame = document.createElement("iframe");
+    parent.append(frame);
+    setBox(frame);
+    const doc = (frame as HTMLIFrameElement).contentDocument;
+    if (doc === null) throw new Error("fixture: no frame document");
+    return { frame, doc };
+  }
+
+  /** A `<main>` of `doc` with visible text and a box, appended to its body. */
+  function frameMain(doc: Document, text: string): HTMLElement {
+    const main = doc.createElement("main");
+    setText(main, text);
+    setBox(main);
+    doc.body.append(main);
+    return main;
+  }
+
+  test("a main inside a same-origin frame beats the top page's sidebar", () => {
+    add("nav", `SIDEBAR ${LONG}`);
+    const { doc } = addFrame();
+    const main = frameMain(doc, MAIN_MARK);
+    expect(gatherLandmarks(document).mains).toEqual([main]);
+    const section = mainSection(document);
+    expect(section?.element).toBe(main);
+    expect(section?.text).toContain("MAIN-MARK");
+    expect(section?.text).not.toContain("SIDEBAR");
+  });
+
+  test("the richer of a top-page main and a frame main wins", () => {
+    add("main", LONG);
+    const { doc } = addFrame();
+    const rich = frameMain(doc, `${LONG}${LONG}`);
+    expect(mainSection(document)?.element).toBe(rich);
+  });
+
+  test("on equal length the top page's main, first in composed order, wins", () => {
+    const top = add("main", LONG);
+    const { doc } = addFrame();
+    frameMain(doc, LONG);
+    expect(mainSection(document)?.element).toBe(top);
+  });
+
+  test("a main whose iframe is display: none is not chosen", () => {
+    const { frame, doc } = addFrame();
+    frameMain(doc, MAIN_MARK);
+    frame.style.display = "none";
+    expect(gatherLandmarks(document).mains).toEqual([]);
+    expect(mainSection(document)).toBeNull();
+  });
+});
