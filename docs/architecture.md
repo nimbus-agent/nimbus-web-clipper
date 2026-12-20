@@ -614,6 +614,15 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
     one (a chosen `<track>`'s `srclang`; the menu entry's wanted code, also when
     it was already selected), the clip's `source.lang` is that language rather
     than the page's `<html lang>`. Otherwise it is the page's, as before.
+  - **The control.** Options labels each code "English name — autonym"
+    (`Intl.DisplayNames` pinned to `en` for the first, the code itself for the
+    second, the code alone when either throws), so the labels do not follow the
+    browser's UI language. A visible hint says it applies only when the video
+    offers captions in that language and that nothing is translated. A read
+    failure shows "Same as my browser"; a failed write re-reads and shows the
+    stored value. YouTube's own auto-translate is not reachable: it lives in the
+    player's caption settings, not the transcript panel, and any other route
+    means fetching caption files.
 - **Capture is asynchronous.** `__nimbusCapture` returns a promise, which
   `chrome.scripting.executeScript` resolves in Chrome and Firefox MV3. A video
   page can take up to 5 s per wait (a YouTube clip with a language switch has three bounded waits, so about 15 s in the worst case); the popup keeps its clip buttons disabled
@@ -1037,6 +1046,14 @@ manifest key changed.
   nothing sent) and an ordinary capture for `blob:` and `data:`. Every top-frame
   panel save therefore costs one tab read and one probe before capture; a PDF save
   probes again when `clip-pdf-page` runs, and `clipPdf` reads the tab again.
+  `clip-pdf-page` returns `false` before any await, with no reply and no work,
+  for a sender that is not a top-frame content script, and once async work has
+  started it always answers a `clip-pdf` response: a re-probe that does not find
+  exactly `application/pdf` is `tab_changed`, with no gateway call and no
+  bookmark. It remembers no tags, as the panel's and the palette's bookmark clips
+  never did. The palette sends no `expectedUrl` (it closes on navigation, and
+  `clipPdf` reads the live tab); a selection clip on a PDF shows
+  `PDF_SELECTION_TEXT`.
 - **The URL is read from the tab, never from a message.** The worker's
   `tabInfo(tabId)` supplies it, scheme-checked, fragment removed
   (`pdfRequestUrl`, at most 2,048 UTF-16 units; longer is `url_too_long`, a
