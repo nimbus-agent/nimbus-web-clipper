@@ -1,0 +1,123 @@
+// src/capture/composed-tree.ts
+// The page's composed (rendered) tree: open shadow roots, slots, and same-origin
+// frames. A readable frame's composed child is its frame document's body, so
+// every composed walk reads a frame's text where the frame sits. Cross-origin
+// frames are never reached (their `contentDocument` is `null`); see
+// docs/architecture.md § Hard pages.
+import {
+  assignedNodesOf,
+  bodyOf,
+  boxOf,
+  childNodesOf,
+  contentDocumentOf,
+  documentElementOf,
+  frameElementOf,
+  isElementNode,
+  isHTMLElement,
+  isRendered,
+  isSlot,
+  localNameOf,
+  openShadowRoot,
+  ownerDocumentOf,
+} from "./dom-read.ts";
+
+/** At most this many frame documents are entered per walk, in composed order. */
+export const MAX_FRAMES = 20;
+
+/** The frame documents a walk has entered; shared by every pass of one capture. */
+export interface FrameBudget {
+  readonly entered: Set<Document>;
+}
+
+export function newFrameBudget(): FrameBudget {
+  return { entered: new Set() };
+}
+
+/** An `<iframe>` or a `<frame>` in the HTML namespace. */
+export function isFrameElement(el: Element): boolean {
+  if (!isHTMLElement(el)) {
+    return false;
+  }
+  const name = localNameOf(el);
+  return name === "iframe" || name === "frame";
+}
+
+/** Whether `doc` is the element's own document or one it is (transitively) framed in. */
+function isOwnOrAncestorDocument(el: Element, doc: Document): boolean {
+  const seen = new Set<Document>();
+  for (let at = ownerDocumentOf(el); at !== null && !seen.has(at); ) {
+    if (at === doc) {
+      return true;
+    }
+    seen.add(at);
+    const frame = frameElementOf(at);
+    at = frame === null ? null : ownerDocumentOf(frame);
+  }
+  return false;
+}
+
+/** A frame element, rendered, with a box, showing an HTML document with a body: that body. */
+function readableContent(el: Element): { doc: Document; body: HTMLElement } | null {
+  if (!isFrameElement(el) || !isRendered(el)) {
+    return null;
+  }
+  const box = boxOf(el);
+  if (box.width === 0 || box.height === 0) {
+    return null;
+  }
+  const doc = contentDocumentOf(el);
+  if (doc === null || isOwnOrAncestorDocument(el, doc)) {
+    return null;
+  }
+  if (!isHTMLElement(documentElementOf(doc))) {
+    return null;
+  }
+  const body = bodyOf(doc);
+  return body === null ? null : { doc, body };
+}
+
+/**
+ * The frame content (its document's `<body>` or `<frameset>`) of a readable
+ * frame, else `null`. A document already in the budget is returned again, so
+ * passes sharing one budget see the same frames; a new one is entered only
+ * while fewer than `MAX_FRAMES` are. A skipped frame never spends budget.
+ */
+export function frameContentOf(el: Element, budget: FrameBudget): Element | null {
+  const content = readableContent(el);
+  if (content === null) {
+    return null;
+  }
+  if (budget.entered.has(content.doc)) {
+    return content.body;
+  }
+  if (budget.entered.size >= MAX_FRAMES) {
+    return null;
+  }
+  budget.entered.add(content.doc);
+  return content.body;
+}
+
+/**
+ * The node's children in rendered (flat-tree) order: a readable frame's frame
+ * content, a host's open root's children (its light children render only where
+ * a slot places them), a slot's placed nodes, else its DOM children.
+ */
+export function composedChildrenOf(
+  node: Node,
+  budget: FrameBudget = newFrameBudget(),
+): readonly Node[] {
+  if (isElementNode(node)) {
+    const content = frameContentOf(node, budget);
+    if (content !== null) {
+      return [content];
+    }
+    const root = openShadowRoot(node);
+    if (root !== null) {
+      return childNodesOf(root);
+    }
+    if (isSlot(node)) {
+      return assignedNodesOf(node);
+    }
+  }
+  return childNodesOf(node);
+}

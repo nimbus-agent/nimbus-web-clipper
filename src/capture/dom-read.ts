@@ -115,10 +115,69 @@ export function windowOf(el: Element): Window | null {
   return doc === null ? null : defaultViewOf(doc);
 }
 
-/** The parent in the rendered tree: the DOM parent, or a shadow root's host; `null` past an element. */
+/**
+ * The parent in the rendered tree: the DOM parent, a shadow root's host, or —
+ * for a frame document's root element — the frame element it is shown in.
+ * `null` past the top document's root, and for a detached element or one in a
+ * plain fragment.
+ */
 export function composedParent(el: Element): Element | null {
   const parent = parentNodeOf(el);
-  return isShadowRootNode(parent) ? hostOf(parent) : isElementNode(parent) ? parent : null;
+  if (isShadowRootNode(parent)) {
+    return hostOf(parent);
+  }
+  if (isElementNode(parent)) {
+    return parent;
+  }
+  if (isDocumentNode(parent)) {
+    return frameElementOf(parent);
+  }
+  return null;
+}
+
+/**
+ * The frame element a document is shown in, `defaultView.frameElement`; `null`
+ * for the top document and across origins. A Window attribute lives on the
+ * window object itself ([Global]), so its own descriptor's getter is read first,
+ * `Window.prototype`'s only as a fallback.
+ */
+export function frameElementOf(doc: Document): Element | null {
+  const win = defaultViewOf(doc);
+  if (win === null) {
+    return null;
+  }
+  try {
+    const get =
+      Object.getOwnPropertyDescriptor(win, "frameElement")?.get ??
+      Object.getOwnPropertyDescriptor(Window.prototype, "frameElement")?.get;
+    const el = get?.call(win);
+    return isElementNode(el) ? el : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * A frame element's document through the `HTMLIFrameElement.prototype` /
+ * `HTMLFrameElement.prototype` getter matching its local name; `null` for any
+ * other element, a cross-origin or unloaded frame, or a getter that throws.
+ */
+export function contentDocumentOf(el: Element): Document | null {
+  const name = localNameOf(el);
+  let proto: object;
+  if (name === "iframe") {
+    proto = HTMLIFrameElement.prototype;
+  } else if (name === "frame") {
+    proto = HTMLFrameElement.prototype;
+  } else {
+    return null;
+  }
+  try {
+    const doc = viaGetter(proto, "contentDocument", el);
+    return isDocumentNode(doc) ? doc : null;
+  } catch {
+    return null;
+  }
 }
 
 export function attr(el: Element, name: string): string | null {
@@ -147,6 +206,7 @@ export function isOwnHost(el: Element): boolean {
 /** The document's window; `null` with none. On a `Document`, `<img name="defaultView">` replaces the property. */
 export function defaultViewOf(doc: Document): Window | null {
   const view = viaGetter(Document.prototype, "defaultView", doc);
+  // Duck-typed, not `instanceof Window`: a frame's window is another realm's and fails it.
   const isWindow =
     typeof view === "object" &&
     view !== null &&
@@ -193,24 +253,6 @@ export function isSlot(el: Element): el is HTMLSlotElement {
 export function assignedNodesOf(slot: HTMLSlotElement): readonly Node[] {
   const assigned = HTMLSlotElement.prototype.assignedNodes.call(slot);
   return assigned.length > 0 ? assigned : childNodesOf(slot);
-}
-
-/**
- * The node's children in rendered (flat-tree) order: a host's open root's
- * children (its light children render only where a slot places them), a slot's
- * placed nodes, else its DOM children.
- */
-export function composedChildrenOf(node: Node): readonly Node[] {
-  if (isElementNode(node)) {
-    const root = openShadowRoot(node);
-    if (root !== null) {
-      return childNodesOf(root);
-    }
-    if (isSlot(node)) {
-      return assignedNodesOf(node);
-    }
-  }
-  return childNodesOf(node);
 }
 
 /** `innerText` through the prototype getter; `undefined` when the browser has none (jsdom). */

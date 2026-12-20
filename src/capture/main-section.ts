@@ -1,7 +1,7 @@
 // src/capture/main-section.ts
+import { composedChildrenOf, type FrameBudget, newFrameBudget } from "./composed-tree.ts";
 import {
   boxOf,
-  composedChildrenOf,
   documentElementOf,
   isElementNode,
   isHTMLElement,
@@ -57,8 +57,8 @@ function recordLandmark(node: Element, mains: HTMLElement[], articles: HTMLEleme
   if (matchesSelector(node, ARTICLE)) articles.push(node);
 }
 
-function pushComposedChildren(node: Element, stack: Node[]): void {
-  const kids = composedChildrenOf(node);
+function pushComposedChildren(node: Element, stack: Node[], budget: FrameBudget): void {
+  const kids = composedChildrenOf(node, budget);
   for (let i = kids.length - 1; i >= 0; i--) {
     const kid = kids[i];
     if (kid !== undefined) stack.push(kid);
@@ -75,12 +75,13 @@ export function gatherLandmarks(doc: Document): Landmarks {
   const articles: HTMLElement[] = [];
   const html = documentElementOf(doc);
   const stack: Node[] = html === null ? [] : [html];
+  const budget = newFrameBudget();
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     if (!isElementNode(node) || isOwnHost(node)) {
       continue;
     }
     recordLandmark(node, mains, articles);
-    pushComposedChildren(node, stack);
+    pushComposedChildren(node, stack, budget);
   }
   return { mains, articles };
 }

@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 // test/unit/dom-read.test.ts
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { composedChildrenOf } from "../../src/capture/composed-tree.ts";
 import {
   assignedNodesOf,
   attr,
   bodyOf,
   checkVisible,
   childNodesOf,
-  composedChildrenOf,
   composedParent,
+  hostOf,
   innerTextOf,
+  isDocumentNode,
   isElementNode,
   isHTMLElement,
   isOwnHost,
@@ -20,9 +22,11 @@ import {
   localNameOf,
   matchesSelector,
   openShadowRoot,
+  ownerDocumentOf,
   parentNodeOf,
   styleOf,
   textContentOf,
+  windowOf,
 } from "../../src/capture/dom-read.ts";
 import { installCheckVisibility, installInnerText } from "./helpers/dom-stubs.ts";
 
@@ -257,7 +261,7 @@ describe("another realm", () => {
     const frameP = frameDoc.getElementById("p");
     const form = frameDoc.getElementById("f");
     if (frameP === null || form === null) throw new Error("fixture");
-    return { frameDoc, frameWin, frameP, form, host };
+    return { iframe, frameDoc, frameWin, frameP, form, host };
   }
 
   test("the fixture is another realm", () => {
@@ -277,6 +281,34 @@ describe("another realm", () => {
     );
     expect(isElementNode({})).toBe(false);
     expect(isElementNode(null)).toBe(false);
+  });
+
+  test("documents, owners, windows and hosts across the realm", () => {
+    const { frameDoc, frameWin, frameP, host } = frameFixture();
+    expect(isDocumentNode(frameDoc)).toBe(true);
+    expect(isDocumentNode(frameP)).toBe(false);
+    expect(ownerDocumentOf(frameP)).toBe(frameDoc);
+    expect(ownerDocumentOf(frameDoc)).toBeNull();
+    expect(windowOf(frameP)).toBe(frameWin);
+    expect(windowOf(frameP)).not.toBe(window);
+    const root = host.shadowRoot;
+    if (root === null) throw new Error("fixture: no root");
+    expect(hostOf(root)).toBe(host);
+  });
+
+  test("composedParent crosses a frame document to its frame element", () => {
+    const { iframe, frameDoc } = frameFixture();
+    expect(composedParent(frameDoc.documentElement)).toBe(iframe);
+    expect(composedParent(document.documentElement)).toBeNull();
+  });
+
+  test("composedParent is null for a detached element and one in a plain fragment", () => {
+    const { frameDoc } = frameFixture();
+    expect(composedParent(frameDoc.createElement("p"))).toBeNull();
+    const fragment = frameDoc.createDocumentFragment();
+    const inFragment = frameDoc.createElement("p");
+    fragment.append(inFragment);
+    expect(composedParent(inFragment)).toBeNull();
   });
 
   test("reads go through the prototype", () => {

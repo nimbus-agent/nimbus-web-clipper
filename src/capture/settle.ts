@@ -4,9 +4,9 @@
 // with a MutationObserver; the extension's own UI hosts (`OWN_HOST_IDS`) never
 // count as page change.
 
+import { composedChildrenOf, newFrameBudget } from "./composed-tree.ts";
 import {
   bodyOf,
-  composedChildrenOf,
   composedParent,
   hostOf,
   isElementNode,
@@ -63,6 +63,7 @@ function isIrrelevant(record: MutationRecord): boolean {
  */
 function watchRoots(start: Node, observer: MutationObserver, observed: Set<ShadowRoot>): void {
   const stack: Node[] = [start];
+  const budget = newFrameBudget();
   for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
     if (!isElementNode(node) || isOwnHost(node)) continue;
     const root = openShadowRoot(node);
@@ -70,7 +71,7 @@ function watchRoots(start: Node, observer: MutationObserver, observed: Set<Shado
       observed.add(root);
       observer.observe(root, WATCH);
     }
-    for (const child of composedChildrenOf(node)) stack.push(child);
+    for (const child of composedChildrenOf(node, budget)) stack.push(child);
   }
 }
 

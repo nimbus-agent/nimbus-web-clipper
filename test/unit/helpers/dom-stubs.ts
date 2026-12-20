@@ -106,3 +106,44 @@ export function installBoxes(): BoxStub {
     },
   };
 }
+
+/** What a frame element's `contentDocument` reads: a document, `null`, or a throwing getter. */
+type FrameDoc = Document | null | "throws";
+
+export interface FrameDocStub {
+  /** What one frame element's `contentDocument` reads from now on, over jsdom's real one. */
+  setFrameDoc(el: Element, doc: FrameDoc): void;
+  /** Forgets every element's stub: each reads its real document again. */
+  clear(): void;
+}
+
+/**
+ * Replaces `contentDocument` on `HTMLIFrameElement.prototype` and
+ * `HTMLFrameElement.prototype` (the getters the capture code reads through) by
+ * one backed by a `WeakMap`: unset elements read jsdom's real getter, so a test
+ * stubs only the cross-origin (`null`) or hostile (`"throws"`) frame. The
+ * top window's prototypes: the capture code reads a nested frame through them too.
+ */
+export function installFrameDocs(): FrameDocStub {
+  let docs = new WeakMap<Element, FrameDoc>();
+  for (const proto of [HTMLIFrameElement.prototype, HTMLFrameElement.prototype]) {
+    const real = Object.getOwnPropertyDescriptor(proto, "contentDocument")?.get;
+    if (real === undefined) throw new Error("jsdom: no contentDocument getter");
+    Object.defineProperty(proto, "contentDocument", {
+      configurable: true,
+      get(this: Element): Document | null {
+        const doc = docs.get(this);
+        if (doc === "throws") throw new Error("stub: contentDocument throws");
+        return doc === undefined ? real.call(this) : doc;
+      },
+    });
+  }
+  return {
+    setFrameDoc(el, doc) {
+      docs.set(el, doc);
+    },
+    clear() {
+      docs = new WeakMap();
+    },
+  };
+}
