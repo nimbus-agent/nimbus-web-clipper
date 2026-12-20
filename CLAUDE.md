@@ -25,7 +25,8 @@ the gateway's pre-review brief (N8.1), and on a PagerDuty incident page the
 gateway's incident record (N8.2), which it also shows on a Sentry issue page
 (N8.7) and a Monte Carlo alert page (N8.8); from the command palette it also asks how your
 services are doing (`excellence`, N8.5). From the popup, the hotkeys and the
-clip menu a tab showing a web PDF is clipped as the PDF's text, the gateway
+clip menu — and, in Chrome, the in-page panel's Save and the command palette's
+clip — a tab showing a web PDF is clipped as the PDF's text, the gateway
 downloading it (`docs/architecture.md` § PDF capture). It is a **thin client**: it
 talks only to a Nimbus gateway on `127.0.0.1` over a locked HTTP contract. No
 cloud calls, no telemetry.
@@ -210,8 +211,8 @@ monorepo's git history.)
   `dora.html`/`dora.css`, pure `dora-view.ts`, `dora-format.ts`, `sparkline.ts`
 - `src/popup/` — toolbar popup (clip page / clip selection + tags + status) plus the
   pure `queue-view.ts` (offline-queue manager rendering), `lookup-view.ts`
-  (the never-clip-twice line) and `tag-suggestions.ts` (the recent-tag chips), and `pdf-view.ts` (the PDF confirm and
-  scope guidance)
+  (the never-clip-twice line) and `tag-suggestions.ts` (the recent-tag chips), and `pdf-view.ts` (the PDF
+  scope guidance; the confirm lives in `src/shared/pdf-view.ts`)
 - `src/options/` — options page (gateway URL + 6-digit code → pairing form) plus the
   pure views it composes: `connection-view.ts` (pairing status + unpair),
   `setup-view.ts`, `surfaces-view.ts`, `shortcuts-view.ts`,
@@ -220,7 +221,7 @@ monorepo's git history.)
 - `src/shared/` — pure modules shared across entries (`types.ts` cross-module
   types, `clip.ts` tag parsing + payload builder, `gateway.ts` endpoints +
   loopback origin validation, `messages.ts` typed message envelope + guards,
-  `queue.ts`, `pdf.ts` (PDF detection table, the closed `PdfClipError` →
+  `queue.ts`, `pdf-view.ts` (the PDF confirm the popup and panel share), `pdf.ts` (PDF detection table, the closed `PdfClipError` →
   `{ bookmark, text }` record and the line composer), `clip-messages.ts` (the
   clip outcome wording the popup, toast and PDF lines share), `related.ts`, `incident.ts`, `excellence.ts` (the `excellence` answer's guard), `origins.ts` + `recognise/` (page recognition —
   one module per product behind a registry table), `tag-history.ts` (the one tag predicate + merge/parse of the remembered tags),

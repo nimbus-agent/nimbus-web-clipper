@@ -75,6 +75,7 @@ import {
   type FetchOutcome,
   FILE_MISS_REASONS,
   type FileResolution,
+  isCaptureError,
   isCaptureShape,
   isTranscriptSource,
   LANE_RULES,
@@ -130,6 +131,12 @@ export type CaptureResponse =
       readonly capture: CaptureResult;
       readonly preview: ClipPreview | null;
     }
+  | {
+      readonly kind: "capture";
+      readonly ok: true;
+      readonly pdf: { readonly url: string };
+      readonly preview: boolean;
+    }
   | { readonly kind: "capture"; readonly ok: false; readonly reason: CaptureError };
 
 export interface PairRequest {
@@ -150,6 +157,16 @@ export interface ClipPdfRequest {
   /** The fragment-free URL the user confirmed; the worker refuses a tab that has moved. */
   readonly expectedUrl: string;
   readonly tags: string[];
+}
+
+/**
+ * The in-page panel asking to save the PDF its own tab shows. It
+ * carries no tab id and no URL to clip: the worker takes both from the sender
+ * and the tab, and `expectedUrl` is only the page the user was looking at.
+ */
+export interface ClipPdfPageRequest {
+  readonly kind: "clip-pdf-page";
+  readonly expectedUrl: string;
 }
 
 export interface RelatedRequest {
@@ -586,6 +603,7 @@ export type ExtensionRequest =
   | PairRequest
   | ClipRequest
   | ClipPdfRequest
+  | ClipPdfPageRequest
   | RelatedRequest
   | ResolveRequest
   | CueOpenRequest
@@ -814,14 +832,28 @@ export function isCaptureRequest(v: unknown): v is CaptureRequest {
   return isObject(v) && v["kind"] === "capture" && typeof v["pageUrl"] === "string";
 }
 
+/** An `ok: true` capture reply: exactly one of `capture` (with its preview) or `pdf`. */
+function isCaptureOk(v: Record<string, unknown>): boolean {
+  const hasCapture = v["capture"] !== undefined;
+  const hasPdf = v["pdf"] !== undefined;
+  if (hasCapture === hasPdf) {
+    return false;
+  }
+  if (hasPdf) {
+    const pdf = v["pdf"];
+    return isObject(pdf) && typeof pdf["url"] === "string" && typeof v["preview"] === "boolean";
+  }
+  return isCaptureResult(v["capture"]) && (v["preview"] === null || isClipPreview(v["preview"]));
+}
+
 export function isCaptureResponse(v: unknown): v is CaptureResponse {
   if (!isObject(v) || v["kind"] !== "capture") {
     return false;
   }
   if (v["ok"] === true) {
-    return isCaptureResult(v["capture"]) && (v["preview"] === null || isClipPreview(v["preview"]));
+    return isCaptureOk(v);
   }
-  return v["ok"] === false && typeof v["reason"] === "string";
+  return v["ok"] === false && isCaptureError(v["reason"]);
 }
 
 export function isPairRequest(v: unknown): v is PairRequest {
@@ -900,6 +932,15 @@ export function isClipPdfRequest(v: unknown): v is ClipPdfRequest {
     Array.isArray(v["tags"]) &&
     v["tags"].every((t) => typeof t === "string")
   );
+}
+
+export function isClipPdfPageRequest(v: unknown): v is ClipPdfPageRequest {
+  return isObject(v) && v["kind"] === "clip-pdf-page" && typeof v["expectedUrl"] === "string";
+}
+
+/** The request as the worker uses it: the two known fields, nothing a sender added. */
+export function rebuildClipPdfPageRequest(r: ClipPdfPageRequest): ClipPdfPageRequest {
+  return { kind: "clip-pdf-page", expectedUrl: r.expectedUrl };
 }
 
 export function isClipPdfResponse(v: unknown): v is ClipPdfResponse {

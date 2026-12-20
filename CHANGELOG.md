@@ -10,6 +10,9 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **PDF text from the panel and the palette.** On a web PDF in Chrome, the
+  panel's Save and the command palette's clip now save the PDF's text, as the
+  toolbar button and shortcuts do.
 - **Pages built from web components.** Apps that draw their screens inside
   shadow DOM — ServiceNow's Next Experience, Salesforce Lightning in orgs that
   use native shadow DOM, Home
@@ -25,6 +28,12 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **Pages built from frames.** Clipping a page built from frames — a frameset
   console, or an app that shows its content in an iframe — saves the frames'
   text, from the same origin only.
+
+### Changed
+
+- **The panel's buttons ignore scripted clicks.** Save a copy, Update this copy
+  and every confirmation's Send respond only to a real click or key press, not
+  to a click synthesized by a page's script.
 
 ## [0.14.0] - 2026-12-15
 

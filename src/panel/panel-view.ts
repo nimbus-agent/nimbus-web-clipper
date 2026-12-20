@@ -6,7 +6,8 @@ import { offersCapture } from "../shared/capture-offer.ts";
 import { type ConnectorHealth, gatePolicy } from "../shared/connector-health.ts";
 import type { ItemUrlMap, LaneFindings } from "../shared/findings.ts";
 import { formatAge } from "../shared/freshness.ts";
-import { buildFetchPreview, type ClipPreview, type FetchPreview } from "../shared/preview.ts";
+import { pdfConfirm } from "../shared/pdf-view.ts";
+import { buildFetchPreview, type ClipPreview } from "../shared/preview.ts";
 import { renderPreview } from "../shared/preview-view.ts";
 import { productCorpus, productName } from "../shared/recognise/registry.ts";
 import { safeHttpUrl } from "../shared/safe-url.ts";
@@ -226,7 +227,18 @@ export type HeaderState =
    * falls back to generic guidance rather than inventing a command.
    */
   | { readonly kind: "needs-scope"; readonly surface: string; readonly scopeGap: ScopeGap | null }
-  | { readonly kind: "error"; readonly surface: string | null; readonly message: string }
+  /**
+   * `scopeGap` rides only on a PDF clip refused for `insufficient_scope` whose
+   * bookmark fallback was saved or queued: the line stays readable on
+   * `captureState`, and the pasteable grant command joins it when
+   * `scopeCommand` can build one.
+   */
+  | {
+      readonly kind: "error";
+      readonly surface: string | null;
+      readonly message: string;
+      readonly scopeGap?: ScopeGap;
+    }
   /** A targeted fetch is in flight — no action to offer while it runs. */
   | { readonly kind: "fetching"; readonly surface: string; readonly product: Product }
   /**
@@ -317,6 +329,17 @@ export interface PanelState {
     readonly onCancel: () => void;
   };
   /**
+   * The pending "Nimbus will download this PDF" confirm — set once `capture`
+   * answers a PDF tab with the 1.3 preview on, cleared on Send or Cancel. The
+   * same box and the same precedence as `capturePreview`: the gateway
+   * downloading the tab's URL is an outbound request the user agrees to first.
+   */
+  readonly pdfConfirm?: {
+    readonly url: string;
+    readonly onSend: () => void;
+    readonly onCancel: () => void;
+  };
+  /**
    * A capture refusal — the panel could not read the page, the tab moved on,
    * the page yielded nothing capturable, or the save itself failed. Rendered
    * as its own line BENEATH the header (see `renderShell`), never in place of
@@ -326,8 +349,11 @@ export interface PanelState {
    * user has something to retry. See `captureRefusal` in panel-in-page.ts for
    * the full reasoning and the one outcome (a queued clip) that is
    * deliberately NOT routed here.
+   *
+   * `scopeGap` rides only on a PDF clip refused for `insufficient_scope`; the
+   * grant command joins the line when `scopeCommand` can build one.
    */
-  readonly captureRefusal?: string;
+  readonly captureRefusal?: { readonly message: string; readonly scopeGap?: ScopeGap };
 }
 
 function line(doc: Document, className: string, text: string): HTMLElement {
@@ -354,21 +380,56 @@ function candidateLine(doc: Document, c: ResolveCandidate): HTMLElement {
   return wrapper;
 }
 
-/** Mirrors `chooser`'s button construction: type="button", textContent, addEventListener. */
+/**
+ * Mirrors `chooser`'s button construction: type="button", textContent, addEventListener.
+ *
+ * `requireTrusted` makes the control act only on `event.isTrusted` — a real
+ * user's click. It is set on every control that starts an outbound write
+ * (Save a copy, Update this copy, a confirm's Send): on a PDF tab the viewer
+ * shell inherits the PDF's origin, so a same-origin page holding it through
+ * `window.open()` could `.click()` these controls, and such synthetic clicks
+ * are untrusted.
+ */
 function actionButton(
   doc: Document,
   className: string,
   text: string,
   onClick: (() => void) | undefined,
+  opts: { readonly requireTrusted?: boolean } = {},
 ): HTMLButtonElement {
   const button = doc.createElement("button");
   button.type = "button";
   button.className = className;
   button.textContent = text;
   if (onClick !== undefined) {
-    button.addEventListener("click", onClick);
+    const requireTrusted = opts.requireTrusted === true;
+    button.addEventListener("click", (event: MouseEvent) => {
+      if (requireTrusted && !event.isTrusted) {
+        return;
+      }
+      onClick();
+    });
   }
   return button;
+}
+
+/**
+ * A capture status line, plus the pasteable grant command when the line
+ * carries a scope gap `scopeCommand` can build one from. Never the generic
+ * second line `appendScopeGuidance` adds for a missing gap: the PDF line
+ * already names the missing permission.
+ */
+function appendCaptureLine(
+  doc: Document,
+  box: HTMLElement,
+  message: string,
+  scopeGap: ScopeGap | undefined,
+): void {
+  if (scopeGap !== undefined && scopeCommand(scopeGap) !== null) {
+    appendScopeGuidance(doc, box, message, scopeGap);
+    return;
+  }
+  box.append(line(doc, "nimbus-related__status", message));
 }
 
 /**
@@ -616,7 +677,9 @@ function appendCapturedHeader(
     line(doc, "nimbus-related__status", "This is a copy you saved, not data from a connector."),
   );
   box.append(
-    actionButton(doc, "nimbus-related__recapture", "Update this copy", () => onRecapture?.()),
+    actionButton(doc, "nimbus-related__recapture", "Update this copy", () => onRecapture?.(), {
+      requireTrusted: true,
+    }),
   );
 }
 
@@ -642,6 +705,7 @@ function appendCaptureOffer(
       "nimbus-related__action nimbus-related__capture",
       "Save a copy to Nimbus",
       () => onCapture?.(),
+      { requireTrusted: true },
     ),
   );
 }
@@ -659,7 +723,7 @@ function appendErrorHeader(
   if (state.surface !== null) {
     box.append(line(doc, "nimbus-related__surface", state.surface));
   }
-  box.append(line(doc, "nimbus-related__status", headerStatusLine(state) ?? state.message));
+  appendCaptureLine(doc, box, headerStatusLine(state) ?? state.message, state.scopeGap);
 }
 
 const NOT_INDEXED_LINE = "Not indexed.";
@@ -867,11 +931,11 @@ export function renderHeader(
 }
 
 /**
- * The shared shape of BOTH confirm steps below — an already-built preview
- * (whatever `renderPreview` accepts) plus Send/Cancel. Extracted because
+ * The shared shape of EVERY confirm step below — an already-built body (a
+ * `renderPreview` box, or the PDF confirm) plus Send/Cancel. Extracted because
  * {@link renderFetchPreview} and {@link renderCapturePreview} were the same
  * eleven lines around a different preview builder; this is the eleven lines,
- * once.
+ * once, and {@link renderPdfConfirm} is its third caller.
  *
  * Rendered into a `nimbus-related__header-state` box — the SAME class
  * `renderHeader` itself uses for its box — so every existing selector scoped
@@ -882,11 +946,12 @@ export function renderHeader(
  * panel control (`type="button"`, `textContent`, `addEventListener` — never
  * hand-rolled), and given their OWN stable classes
  * (`nimbus-related__fetch-send` / `nimbus-related__fetch-cancel`), shared by
- * BOTH callers deliberately rather than a parallel pair per caller: both
- * previews confirm one outbound write before it leaves the browser, and a
- * control that means "yes, send this" should not need its own selector per
- * caller — `panel-in-page.ts`'s `clickPreviewSend`/`clickPreviewCancel` test
- * helpers find either one unmodified. Distinct from `nimbus-related__fetch`
+ * EVERY caller deliberately rather than a parallel pair per caller: each
+ * confirms one outbound write before it leaves the browser, and a control
+ * that means "yes, send this" should not need its own selector per caller —
+ * `panel-in-page.ts`'s `clickPreviewSend`/`clickPreviewCancel` test helpers
+ * find any of them unmodified. Send acts on a trusted click only
+ * (`requireTrusted`), on every caller alike. Distinct from `nimbus-related__fetch`
  * (the button that opens a fetch preview) and from the generic
  * `nimbus-related__action` — a test (or a future control) that means "the
  * Send button" must never be able to land on the Fetch button or on Cancel by
@@ -899,17 +964,18 @@ export function renderHeader(
  */
 function renderConfirmBox(
   doc: Document,
-  preview: ClipPreview | FetchPreview,
+  body: Node,
   onSend: () => void,
   onCancel: () => void,
 ): HTMLElement {
   const box = doc.createElement("div");
   box.className = "nimbus-related__header-state";
-  box.append(renderPreview(doc, preview));
+  box.append(body);
   const actions = doc.createElement("div");
   actions.className = "nimbus-related__fetch-actions";
   actions.append(
-    actionButton(doc, "nimbus-related__fetch-send", "Send", onSend),
+    // Send is an outbound write on every caller: a real click only.
+    actionButton(doc, "nimbus-related__fetch-send", "Send", onSend, { requireTrusted: true }),
     actionButton(doc, "nimbus-related__fetch-cancel", "Cancel", onCancel),
   );
   box.append(actions);
@@ -933,7 +999,7 @@ export function renderFetchPreview(
   onSend: () => void,
   onCancel: () => void,
 ): HTMLElement {
-  return renderConfirmBox(doc, buildFetchPreview(target), onSend, onCancel);
+  return renderConfirmBox(doc, renderPreview(doc, buildFetchPreview(target)), onSend, onCancel);
 }
 
 /**
@@ -951,7 +1017,21 @@ export function renderCapturePreview(
   onSend: () => void,
   onCancel: () => void,
 ): HTMLElement {
-  return renderConfirmBox(doc, preview, onSend, onCancel);
+  return renderConfirmBox(doc, renderPreview(doc, preview), onSend, onCancel);
+}
+
+/**
+ * The "Nimbus will download this PDF" confirm step — the popup's own PDF
+ * confirm (`shared/pdf-view.ts`), in the same box and with the same
+ * Send/Cancel as the two previews above.
+ */
+export function renderPdfConfirm(
+  doc: Document,
+  url: string,
+  onSend: () => void,
+  onCancel: () => void,
+): HTMLElement {
+  return renderConfirmBox(doc, pdfConfirm(doc, url), onSend, onCancel);
 }
 
 /**
@@ -1330,18 +1410,23 @@ function renderNavAway(
  * the header above it — clicking "Save a copy to Nimbus" (or "Update this
  * copy") again is the retry, so this needs nothing but the message.
  */
-function renderCaptureRefusal(doc: Document, message: string): HTMLElement {
+function renderCaptureRefusal(
+  doc: Document,
+  refusal: NonNullable<PanelState["captureRefusal"]>,
+): HTMLElement {
   const box = doc.createElement("div");
   box.className = "nimbus-related__capture-refusal";
   box.setAttribute("role", "status");
-  box.append(line(doc, "nimbus-related__status", message));
+  appendCaptureLine(doc, box, refusal.message, refusal.scopeGap);
   return box;
 }
 
 /**
  * The one element at the top of the shell: a pending confirm step if there is
  * one — fetch takes precedence over capture, the order the ternary chain this
- * replaced already had — otherwise the header itself.
+ * replaced already had, then the PDF confirm (never on screen with the capture
+ * preview: one `capture` answer sets one or the other) — otherwise the header
+ * itself.
  */
 function renderShellTop(
   doc: Document,
@@ -1365,6 +1450,14 @@ function renderShellTop(
       state.capturePreview.preview,
       state.capturePreview.onSend,
       state.capturePreview.onCancel,
+    );
+  }
+  if (state.pdfConfirm !== undefined) {
+    return renderPdfConfirm(
+      doc,
+      state.pdfConfirm.url,
+      state.pdfConfirm.onSend,
+      state.pdfConfirm.onCancel,
     );
   }
   return renderHeader(doc, state.header, onChoose, onFetch, onCapture, onRecapture);

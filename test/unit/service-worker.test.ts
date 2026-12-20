@@ -1318,12 +1318,28 @@ describe("quick clip — context menu + shortcut routes", () => {
       );
     });
 
-    test("the palette's quick-clip route never probes or posts the PDF route", async () => {
+    test("a quick-clip from a top-frame content script on a PDF posts the PDF route", async () => {
+      await load();
+      seedPdf(harness);
+      globalThis.fetch = vi.fn(async () => jsonRes(200, pdfWire));
+
+      await harness.emitMessageFromTab({ kind: "quick-clip", mode: "article" }, 5, 0);
+      await settle();
+
+      const calls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls as [string][];
+      expect(calls.map((c) => c[0])).toEqual(["http://127.0.0.1:8765/v1/clips/pdf"]);
+      expect(harness.executeScript).not.toHaveBeenCalledWith({
+        target: { tabId: 5 },
+        files: ["capture.js"],
+      });
+    });
+
+    test("a quick-clip from a sub-frame never probes or posts the PDF route", async () => {
       await load();
       seedPdf(harness);
       globalThis.fetch = vi.fn(async () => jsonRes(200, { id: "1", status: "created" }));
 
-      await harness.emitMessageFromTab({ kind: "quick-clip", mode: "article" }, 5);
+      await harness.emitMessageFromTab({ kind: "quick-clip", mode: "article" }, 5, 1);
       await settle();
 
       const urls = (globalThis.fetch as ReturnType<typeof vi.fn>).mock.calls.map((c) =>
@@ -3599,11 +3615,9 @@ describe("capture route", () => {
     expect(harness.executeScript).not.toHaveBeenCalled();
   });
 
-  test("a capture whose handler rejects answers injection-failed rather than hanging", async () => {
+  test("a preview preference that cannot be read fails safe: the capture with a built preview", async () => {
     await load();
     seedCapture(harness);
-    // The preview preference read is the one await after the capture that is
-    // not caught on its own.
     harness.storageGet.mockImplementation(async (key: string) => {
       if (key === "preview-enabled") {
         throw new Error("storage unavailable");
@@ -3611,7 +3625,35 @@ describe("capture route", () => {
       return { [key]: harness.storage.get(key) };
     });
     const res = await harness.emitMessageFromTab({ kind: "capture", pageUrl: PAGE }, 9);
+    expect(res).toMatchObject({ kind: "capture", ok: true, capture: captured });
+    expect((res as { preview: unknown }).preview).not.toBeNull();
+  });
+
+  test("a capture whose handler rejects answers injection-failed rather than hanging", async () => {
+    await load();
+    seedCapture(harness);
+    // Every read on the route now fails safe on its own; the clock the preview
+    // stamps is what is left to throw, after the capture has been read.
+    vi.spyOn(Date, "now").mockImplementation(() => {
+      throw new Error("clock unavailable");
+    });
+    const res = await harness.emitMessageFromTab({ kind: "capture", pageUrl: PAGE }, 9);
+    vi.mocked(Date.now).mockRestore();
     expect(res).toEqual({ kind: "capture", ok: false, reason: "injection-failed" });
+  });
+
+  test("a top-frame capture on a PDF tab answers the pdf arm without running capture.js", async () => {
+    const PDF = "https://ex.com/paper.pdf";
+    await load();
+    harness.tabsGet.mockResolvedValue({ url: `${PDF}#page=3`, title: "Paper" });
+    harness.executeScript.mockImplementation(async (opts: { func?: unknown }) => [
+      { result: opts.func === undefined ? undefined : "application/pdf" },
+    ]);
+    const res = await harness.emitMessageFromTab({ kind: "capture", pageUrl: PDF }, 9, 0);
+    expect(res).toEqual({ kind: "capture", ok: true, pdf: { url: PDF }, preview: true });
+    expect(harness.executeScript).not.toHaveBeenCalledWith(
+      expect.objectContaining({ files: ["capture.js"] }),
+    );
   });
 });
 

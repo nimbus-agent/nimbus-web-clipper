@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // test/unit/panel-view.test.ts
-import { describe, expect, it, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 import {
   type HeaderState,
   headerStatusLine,
@@ -14,8 +14,25 @@ import {
   renderLaneBody,
   renderShell,
 } from "../../src/panel/panel-view.ts";
+import { PDF_CONFIRM_TEXT } from "../../src/shared/pdf.ts";
 import type { FetchTarget, RelatedHit, ResolvedItem } from "../../src/shared/types.ts";
 import { AGENT_ERRORS } from "../../src/shared/types.ts";
+import {
+  recordClickListeners,
+  stopRecordingClickListeners,
+  trustedClick,
+} from "./helpers/trusted-click.ts";
+
+// Save a copy, Update this copy and every confirm's Send act only on a trusted
+// click (`requireTrusted`); jsdom's `.click()` is untrusted, so those controls
+// are clicked through `trustedClick`.
+beforeEach(() => {
+  recordClickListeners();
+});
+
+afterEach(() => {
+  stopRecordingClickListeners();
+});
 
 const base: RelatedHit = {
   id: "1",
@@ -1357,7 +1374,7 @@ describe("the capture refusal line", () => {
     const shell = renderShell(document, {
       header: { kind: "unrecognised" },
       lanes: LANES,
-      captureRefusal: "Couldn't read this page.",
+      captureRefusal: { message: "Couldn't read this page." },
     });
     const classes = [...shell.children].map((c) => c.className);
     expect(classes[0]).toContain("nimbus-related__header-state");
@@ -1427,7 +1444,7 @@ describe("the fetch preview", () => {
     const onSend = vi.fn();
     const onCancel = vi.fn();
     const el = renderFetchPreview(document, target, onSend, onCancel);
-    el.querySelector<HTMLButtonElement>("button.nimbus-related__fetch-send")?.click();
+    trustedClick(el.querySelector<HTMLButtonElement>("button.nimbus-related__fetch-send"));
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(onCancel).not.toHaveBeenCalled();
   });
@@ -1679,7 +1696,7 @@ describe("the captured-copy header", () => {
     );
     const btn = el.querySelector(".nimbus-related__recapture") as HTMLButtonElement | null;
     expect(btn).not.toBeNull();
-    btn?.click();
+    trustedClick(btn);
     expect(called).toBe(true);
   });
 
@@ -1702,7 +1719,7 @@ describe("the capture offer", () => {
     expect(el.textContent).toContain("Options");
     const btn = el.querySelector(".nimbus-related__capture") as HTMLButtonElement | null;
     expect(btn).not.toBeNull();
-    btn?.click();
+    trustedClick(btn);
     expect(called).toBe(true);
   });
 
@@ -1795,5 +1812,131 @@ describe("headerStatusLine parity", () => {
 
   it.each(Object.entries(noLine))("%s: has no line", (_n, state) => {
     expect(headerStatusLine(state)).toBeNull();
+  });
+});
+
+describe("trusted clicks and the PDF confirm", () => {
+  const LANES: Lane[] = [];
+  const GAP = { label: "chrome", required: "pdf", granted: ["clip", "briefs"] };
+  const PDF_URL = "https://example.com/spec.pdf";
+
+  test.each([
+    ["Save a copy", "nimbus-related__capture"],
+    ["Update this copy", "nimbus-related__recapture"],
+  ])("an untrusted click on %s does nothing; a trusted one acts", (_name, cls) => {
+    const onCapture = vi.fn();
+    const onRecapture = vi.fn();
+    const header: HeaderState =
+      cls === "nimbus-related__capture"
+        ? { kind: "unrecognised" }
+        : {
+            kind: "captured",
+            item: {
+              id: "nimbus:clip:1",
+              service: "nimbus",
+              type: "web_clip",
+              title: "Runbook",
+              url: "https://wiki.example.com/runbook",
+              modifiedAt: 1_700_000_000_000,
+            },
+            ageNowMs: 1_700_000_000_000,
+          };
+    const el = renderHeader(document, header, undefined, undefined, onCapture, onRecapture);
+    const btn = el.querySelector<HTMLButtonElement>(`button.${cls}`);
+    expect(btn).not.toBeNull();
+    btn?.click();
+    expect(onCapture).not.toHaveBeenCalled();
+    expect(onRecapture).not.toHaveBeenCalled();
+    trustedClick(btn);
+    expect(onCapture.mock.calls.length + onRecapture.mock.calls.length).toBe(1);
+  });
+
+  it("an untrusted click on a confirm's Send does nothing; Cancel needs no gesture", () => {
+    const onSend = vi.fn();
+    const onCancel = vi.fn();
+    const el = renderFetchPreview(
+      document,
+      { product: "github", surface: "pr", url: "https://github.com/a/b/pull/1" },
+      onSend,
+      onCancel,
+    );
+    el.querySelector<HTMLButtonElement>("button.nimbus-related__fetch-send")?.click();
+    expect(onSend).not.toHaveBeenCalled();
+    el.querySelector<HTMLButtonElement>("button.nimbus-related__fetch-cancel")?.click();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders the PDF confirm instead of the header, naming the URL, with a trusted-only Send", () => {
+    const onSend = vi.fn();
+    const onCancel = vi.fn();
+    const shell = renderShell(document, {
+      header: { kind: "unrecognised" },
+      lanes: LANES,
+      pdfConfirm: { url: PDF_URL, onSend, onCancel },
+    });
+    const box = shell.querySelector(".nimbus-related__header-state");
+    expect(box?.querySelector(".preview__pdf")).not.toBeNull();
+    expect(box?.textContent).toContain(PDF_CONFIRM_TEXT);
+    expect(box?.textContent).toContain(PDF_URL);
+    // The header's own offer is not on screen while the confirm is.
+    expect(shell.querySelector(".nimbus-related__capture")).toBeNull();
+    const send = shell.querySelector<HTMLButtonElement>("button.nimbus-related__fetch-send");
+    send?.click();
+    expect(onSend).not.toHaveBeenCalled();
+    trustedClick(send);
+    expect(onSend).toHaveBeenCalledTimes(1);
+    shell.querySelector<HTMLButtonElement>("button.nimbus-related__fetch-cancel")?.click();
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("an error header carrying a valid scope gap adds the pasteable command", () => {
+    const el = renderHeader(document, {
+      kind: "error",
+      surface: null,
+      message: "Nimbus needs the pdf permission to save PDF text. Saved as a bookmark.",
+      scopeGap: GAP,
+    });
+    const lines = [...el.querySelectorAll(".nimbus-related__status")].map((l) => l.textContent);
+    expect(lines).toEqual([
+      "Nimbus needs the pdf permission to save PDF text. Saved as a bookmark.",
+      "Grant it on the gateway: nimbus clip scopes chrome --set clip,briefs,pdf",
+    ]);
+  });
+
+  it("an error header whose scope gap cannot build a command shows the line alone", () => {
+    const el = renderHeader(document, {
+      kind: "error",
+      surface: null,
+      message: "M.",
+      scopeGap: { ...GAP, label: "chrome; rm -rf ~" },
+    });
+    const lines = [...el.querySelectorAll(".nimbus-related__status")].map((l) => l.textContent);
+    expect(lines).toEqual(["M."]);
+  });
+
+  it("a capture refusal carrying a valid scope gap adds the pasteable command", () => {
+    const shell = renderShell(document, {
+      header: { kind: "unrecognised" },
+      lanes: LANES,
+      captureRefusal: { message: "Line.", scopeGap: GAP },
+    });
+    const refusal = shell.querySelector(".nimbus-related__capture-refusal");
+    const lines = [...(refusal?.querySelectorAll(".nimbus-related__status") ?? [])].map(
+      (l) => l.textContent,
+    );
+    expect(lines).toEqual([
+      "Line.",
+      "Grant it on the gateway: nimbus clip scopes chrome --set clip,briefs,pdf",
+    ]);
+  });
+
+  it("a capture refusal without a scope gap shows the line alone", () => {
+    const shell = renderShell(document, {
+      header: { kind: "unrecognised" },
+      lanes: LANES,
+      captureRefusal: { message: "Line." },
+    });
+    const refusal = shell.querySelector(".nimbus-related__capture-refusal");
+    expect(refusal?.querySelectorAll(".nimbus-related__status")).toHaveLength(1);
   });
 });

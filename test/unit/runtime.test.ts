@@ -45,6 +45,25 @@ describe("browser/runtime seam", () => {
   // because THIS seam forwards the sender's own tab id, not anything forgeable
   // by the page. Both halves of that contract need a case: a message that came
   // from a tab, and one that (like the popup or options page) did not.
+  test("addMessageListener forwards the sender's frameId (0 and 1) and omits it when Chrome has none", async () => {
+    const seen: unknown[] = [];
+    addMessageListener((_message, respond, sender) => {
+      seen.push(sender);
+      respond({});
+      return true;
+    });
+
+    await harness.emitMessageFromTab({ kind: "x" }, 7, 0);
+    await harness.emitMessageFromTab({ kind: "x" }, 7, 1);
+    await harness.emitMessageFromTab({ kind: "x" }, 7);
+
+    expect(seen).toStrictEqual([
+      { tabId: 7, frameId: 0, isExtensionPage: false },
+      { tabId: 7, frameId: 1, isExtensionPage: false },
+      { tabId: 7, isExtensionPage: false },
+    ]);
+  });
+
   test("addMessageListener forwards { tabId: 7 } when the message came from tab 7", async () => {
     let received: { readonly tabId?: number; readonly isExtensionPage: boolean } | undefined;
     addMessageListener((message, respond, sender) => {

@@ -2,10 +2,12 @@ import { CLIP_ERROR_TEXT, QUEUED_TEXT, RATE_LIMITED_TEXT } from "../shared/clip-
 import { FALLBACK_SAVED, FALLBACK_UPDATED } from "../shared/fallback-wording.ts";
 import type { ClipPdfResponse, ClipRequest, ClipResponse } from "../shared/messages.ts";
 import {
+  classifyPdf,
   PDF_CLIP_ERRORS,
   PDF_LOCAL_TEXT,
   PDF_SCOPE_HOTKEY_TEXT,
   PDF_SELECTION_TEXT,
+  type PdfDetection,
   pdfFailureLine,
   pdfSuccessLine,
   stripFragment,
@@ -19,7 +21,7 @@ import type {
   TranscriptSource,
 } from "../shared/types.ts";
 import { isRestrictedUrl } from "./capture-tab.ts";
-import { detectPdf } from "./pdf-clip.ts";
+import { detectPdf, strictPdf } from "./pdf-clip.ts";
 
 function successToastText(
   res: Extract<ClipResponse, { ok: true }>,
@@ -137,6 +139,24 @@ function captureFor(
 }
 
 /**
+ * Detection for the PDF branch. `strict` (a content-script sender) trusts only a
+ * probe that says exactly `application/pdf`; anything else, an unreadable probe on a
+ * `.pdf` path included, is not a PDF. Otherwise the shared table, URL fallback and all.
+ */
+async function detectFor(
+  deps: QuickClipDeps,
+  tabId: number,
+  url: string,
+  strict: boolean,
+): Promise<PdfDetection> {
+  if (!strict) {
+    return detectPdf(deps, tabId, url);
+  }
+  const probe = await deps.probe(tabId);
+  return strictPdf(probe) ? classifyPdf(url, probe) : "not-pdf";
+}
+
+/**
  * The PDF branch of a quick clip. `true` when it handled the tab (a toast was
  * shown); `false` when the tab is not a PDF and the ordinary capture should run.
  */
@@ -145,8 +165,9 @@ async function quickClipPdf(
   mode: "article" | "selection",
   tabId: number,
   url: string,
+  strict: boolean,
 ): Promise<boolean> {
-  const detection = await detectPdf(deps, tabId, url);
+  const detection = await detectFor(deps, tabId, url, strict);
   if (detection === "local-pdf") {
     await deps.showFeedback(tabId, { variant: "error", text: PDF_LOCAL_TEXT });
     return true;
@@ -172,14 +193,16 @@ async function quickClipPdf(
  * different tab than `tabs.query({active, currentWindow})`, and the `activeTab`
  * grant belongs to the CLICKED tab, so injecting anywhere else would fail.
  *
- * `allowPdf` is the hotkey and menu's alone: the palette's route, whose sender is a
- * content script, leaves it false and so never probes a tab or reaches the PDF path.
+ * `allowPdf` lets the tab reach the PDF path: the hotkey and menu always, the palette's
+ * route only for a top-frame content script. `strict` is that route's: the probe must
+ * say exactly `application/pdf`, with no fallback to the URL's `.pdf` path.
  */
 export async function quickClip(
   deps: QuickClipDeps,
   mode: "article" | "selection",
   clickedTabId?: number,
   allowPdf = false,
+  strict = false,
 ): Promise<void> {
   let active: { id: number; url: string; title: string } | null = null;
   try {
@@ -207,7 +230,7 @@ export async function quickClip(
     await deps.showFeedback(tabId, CANT_CLIP, true);
     return;
   }
-  if (pdfDetectable && url !== null && (await quickClipPdf(deps, mode, tabId, url))) {
+  if (pdfDetectable && url !== null && (await quickClipPdf(deps, mode, tabId, url, strict))) {
     return;
   }
   // A pref that cannot be read falls back to readable rather than costing the

@@ -25,6 +25,7 @@ import {
   pdfSuccessLine,
   stripFragment,
 } from "../shared/pdf.ts";
+import { pdfConfirm } from "../shared/pdf-view.ts";
 import { buildClipPreview } from "../shared/preview.ts";
 import { renderPreview } from "../shared/preview-view.ts";
 import { TRANSCRIPT_SAVED, TRANSCRIPT_UPDATED } from "../shared/transcript-wording.ts";
@@ -35,7 +36,7 @@ import {
   type ScopeGap,
 } from "../shared/types.ts";
 import { lookupLine } from "./lookup-view.ts";
-import { pdfConfirm, scopeGuidance } from "./pdf-view.ts";
+import { scopeGuidance } from "./pdf-view.ts";
 import { renderQueueList } from "./queue-view.ts";
 import { appendTag, suggestTags } from "./tag-suggestions.ts";
 

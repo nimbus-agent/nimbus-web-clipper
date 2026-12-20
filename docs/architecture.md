@@ -397,8 +397,9 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
   on screen); rendered `aria-hidden` text such as icon ligatures is kept; a browser
   PDF viewer has no text body, so a PDF is routed away from capture to the
   gateway's PDF route ([PDF capture](#pdf-capture)) and only reaches the URL
-  bookmark when that route cannot help; the panel's and the palette's clip on a
-  PDF tab still bookmark.
+  bookmark when that route cannot help; the panel's Save and the palette's clip on
+  a PDF tab in Chrome take that route too, under the content-script exception in
+  [PDF capture](#pdf-capture)'s sender gate.
 - **Who reads the remembered default** ([`capture-shape-pref.ts`](../src/background/capture-shape-pref.ts),
   key `capture-shape`, any other stored value reads `readable`, as does a failed
   read): the popup's "Clip page" (its Readable / Full page control writes the
@@ -925,10 +926,44 @@ manifest key changed.
   and does not echo the `host` the body may carry (the user is on that page).
 - **The sender gate.** `clip-pdf` is routed only when `sender.isExtensionPage`
   is true; a content script's copy gets no reply. `quickClip` takes
-  `allowPdf`: the hotkey and context-menu handlers pass `true`, the palette's
-  `quick-clip` route (a content-script sender) passes `false`, and that path never
-  probes or calls the PDF route. A web page must never be able to make the
-  gateway download a URL from the owner's network.
+  `allowPdf`: the hotkey and context-menu handlers pass `true`. A web page must
+  never be able to make the gateway download a URL from the owner's network, so
+  the panel and the palette, which are injected content scripts, get one narrow
+  exception, never `clip-pdf` itself. A content script may save **its own tab's**
+  PDF (`clip-pdf-page`, and the palette's `quick-clip`, whose `allowPdf` is
+  `isTopFrameContentScript(sender)` and `strict` is `true`) only when all four
+  hold: (1) the sender is not an extension page, is frame 0 and has a tab id
+  (`isTopFrameContentScript`); (2) the worker's own probe of that tab returns
+  exactly `application/pdf` (`strictPdf` — never the `isPdfPath` fallback, which
+  a page could satisfy with a `.pdf` URL); (3) the URL sent is `tabInfo(tabId)`'s,
+  never a message field, and the panel's pinned URL is only `expectedUrl`
+  (`tab_changed` on a mismatch); (4) the sending control acts only on
+  `event.isTrusted`. A sender that fails a condition keeps its ordinary
+  non-PDF path.
+  Why condition (4) is load-bearing. On a Chrome PDF tab the top document is the
+  browser's viewer shell, and an isolated-world content script cannot be
+  impersonated by a page. But that shell inherits the PDF URL's origin, so a
+  same-origin page that opened the PDF with `window.open()` holds a live reference
+  to it and can script its DOM, including calling `.click()` on the panel's
+  controls. Such a synthetic click has `isTrusted === false`, so the panel's Save
+  a copy, Update this copy and every confirm's Send (capture preview, fetch
+  preview, PDF confirm) act only on trusted clicks; a real click is the user's, though a same-origin opener could still restyle the
+  page around the panel to trick a real click, which is why the cost bound below
+  (that tab's own URL, at most 6 a minute) is the backstop, not the gesture alone.
+  The worker cannot see the event, so this is enforced in the content script. A
+  page that merely embeds a PDF (`<embed>`, `<iframe>`) is an HTML document whose
+  probe is not `application/pdf`, so it never qualifies, and a sub-frame never
+  qualifies either. Cost if the check were defeated: a script that could produce
+  a trusted click on the panel of a PDF tab could make the gateway download that
+  tab's own URL, at most the gateway's PDF download limit (6 a minute) per token. Only a real Chrome PDF viewer can show the
+  reasoning holds, so a human checks it
+  ([`development.md`](./development.md), "Manual verification — PDF capture").
+  The panel's `capture` for a top-frame content script reads the tab, refuses a
+  restricted or changed URL, probes, and answers `pdf` on `http(s)` (the panel then
+  shows the PDF confirm), `local-pdf` on `file:` (the `PDF_LOCAL_TEXT` line,
+  nothing sent) and an ordinary capture for `blob:` and `data:`. Every top-frame
+  panel save therefore costs one tab read and one probe before capture; a PDF save
+  probes again when `clip-pdf-page` runs, and `clipPdf` reads the tab again.
 - **The URL is read from the tab, never from a message.** The worker's
   `tabInfo(tabId)` supplies it, scheme-checked, fragment removed
   (`pdfRequestUrl`, at most 2,048 UTF-16 units; longer is `url_too_long`, a
@@ -990,10 +1025,16 @@ manifest key changed.
   bookmark saved, and otherwise the shared failure line. **Firefox's viewer cannot
   host an injected script, so there the hotkey's only feedback is the toolbar
   badge** — a bound of that viewer the popup does not share. The panel and the
-  palette cannot open in Firefox's viewer at all, and in Chrome their clip keeps
-  bookmarking.
+  palette cannot open in Firefox's viewer at all, so Firefox is unchanged. In
+  Chrome both save the PDF's text: the palette's clip as the hotkey does, the
+  panel's Save through the PDF confirm (`pdfConfirm`, shared with the popup) and
+  `clip-pdf-page`, which sends no tags. Its outcomes: saved, the header
+  re-resolves; a bookmark kept, the panel stays on its capture line with the
+  reason; nothing saved, a refusal line; `insufficient_scope`, the
+  `nimbus clip scopes` command.
 - **No e2e.** Every surface that reaches the PDF path is one Playwright cannot
-  drive (the popup's active tab is the popup page, a hotkey cannot be pressed), so
+  drive (the popup's active tab is the popup page, a hotkey cannot be pressed,
+  the panel and the palette cannot be injected into a PDF viewer), so
   the unit tests carry the behaviour and the checklist is not yet automated.
 
 ## Showing what leaves (Phase 1.3 / C4.2)
@@ -4239,7 +4280,8 @@ lives in `mount`'s closure and every listener hangs off one `AbortController`.
 toast"; a toast cannot be injected on exactly those pages, which is why
 `feedback.ts` already falls back to the badge, so the brief was corrected rather
 than met as written. When injection is rejected on a page `isRestrictedUrl` did
-not catch (the Web Store, a PDF viewer) the palette shows the same badge. **This
+not catch (the Web Store, Firefox's built-in PDF viewer; Chrome's PDF viewer
+accepts injection) the palette shows the same badge. **This
 is palette-only**: `openPanel`'s silent `.catch`, shared by the panel's hotkey,
 menu and cue, is deliberate and unchanged.
 

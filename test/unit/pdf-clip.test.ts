@@ -3,8 +3,11 @@ import type { PdfPostResult } from "../../src/background/pdf-client.ts";
 import {
   bookmarkCapture,
   clipPdf,
+  contentScriptPdfAllowed,
   detectPdf,
+  isTopFrameContentScript,
   type PdfClipDeps,
+  strictPdf,
 } from "../../src/background/pdf-clip.ts";
 import type { ClipResponse } from "../../src/shared/messages.ts";
 import { PDF_CLIP_ERRORS, type PdfClipError } from "../../src/shared/pdf.ts";
@@ -227,5 +230,30 @@ describe("clipPdf", () => {
     expect(d.postClipPdf).not.toHaveBeenCalled();
     expect(d.clip).toHaveBeenCalledTimes(1);
     expect(d.clip.mock.calls[0]?.[0].capture.url).toBe(long);
+  });
+});
+
+describe("content-script exception", () => {
+  const top = { tabId: 4, frameId: 0, isExtensionPage: false };
+
+  test("a top-frame content script with a strict PDF probe is allowed", () => {
+    expect(isTopFrameContentScript(top)).toBe(true);
+    expect(contentScriptPdfAllowed(top, "application/pdf")).toBe(true);
+  });
+
+  test("an extension page, a sub-frame, a missing frame or a missing tab is not", () => {
+    expect(isTopFrameContentScript({ ...top, isExtensionPage: true })).toBe(false);
+    expect(isTopFrameContentScript({ ...top, frameId: 1 })).toBe(false);
+    expect(isTopFrameContentScript({ tabId: 4, isExtensionPage: false })).toBe(false);
+    expect(isTopFrameContentScript({ frameId: 0, isExtensionPage: false })).toBe(false);
+    expect(contentScriptPdfAllowed({ ...top, frameId: 1 }, "application/pdf")).toBe(false);
+  });
+
+  test("only the exact PDF content type passes the probe", () => {
+    expect(strictPdf("application/pdf")).toBe(true);
+    expect(strictPdf("text/html")).toBe(false);
+    expect(strictPdf(null)).toBe(false);
+    expect(contentScriptPdfAllowed(top, "text/html")).toBe(false);
+    expect(contentScriptPdfAllowed(top, null)).toBe(false);
   });
 });
