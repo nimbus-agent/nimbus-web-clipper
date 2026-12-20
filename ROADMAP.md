@@ -365,9 +365,8 @@ stitched clip. A single stitched clip was deliberately not built.*
   watch page's transcript and a page `<video>`'s caption track (see
   architecture.md, "Video transcripts"). Still to do: players inside another
   site's iframe (Vimeo, Loom, Wistia, a YouTube embed), whose DOM needs host
-  access to that origin; mobile YouTube (`m.youtube.com`, different markup); and
-  choosing the transcript's language instead of the page's default. A long
-  transcript is cut by the gateway's web-clip cap — see the upstream ask.
+  access to that origin; and mobile YouTube (`m.youtube.com`, different markup).
+  A long transcript is cut by the gateway's web-clip cap — see the upstream ask.
 - **Hard pages, the rest** — a page clip already waits for a still-rendering
   page and falls back to the main section, then the visible page text, before a
   bookmark, reading through open shadow roots (see architecture.md, "Hard

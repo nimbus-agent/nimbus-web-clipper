@@ -187,7 +187,7 @@ monorepo's git history.)
   is not an article still has a thin `<main>`) and `page-meta.ts`
   (the page's own author/date/site metadata), the video transcript readers —
   `youtube-transcript.ts` (YouTube's own transcript panel, its selectors in one
-  dated table), `html5-track.ts` (a page-declared `<track>`, switched to
+  dated table), `youtube-language.ts` (YouTube transcript-menu label matching), `html5-track.ts` (a page-declared `<track>`, switched to
   `hidden` and back) and `transcript-text.ts` (cue cleaning and paragraphs); the
   page loads its own captions, the extension fetches nothing — plus the injected
   result toast (`toast-in-page.ts` → `toast.js`, pure `toast-view.ts`)
@@ -225,7 +225,7 @@ monorepo's git history.)
   `{ bookmark, text }` record and the line composer), `clip-messages.ts` (the
   clip outcome wording the popup, toast and PDF lines share), `related.ts`, `incident.ts`, `excellence.ts` (the `excellence` answer's guard), `origins.ts` + `recognise/` (page recognition —
   one module per product behind a registry table), `tag-history.ts` (the one tag predicate + merge/parse of the remembered tags),
-  `transcript-wording.ts` / `fallback-wording.ts` (what a transcript or a
+  `transcript-lang.ts` (the transcript language setting), `transcript-wording.ts` / `fallback-wording.ts` (what a transcript or a
   no-article clip is called, on every surface), `canonical.ts`,
   `preview.ts`, `brief.ts`, `passage.ts`, `egress.ts`, `panel-host.ts` (the panel/palette
   hand-off: `PanelIntent`, `PaletteInit`, `samePage`), …) —

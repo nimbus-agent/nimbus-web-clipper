@@ -13,6 +13,9 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **PDF text from the panel and the palette.** On a web PDF in Chrome, the
   panel's Save and the command palette's clip now save the PDF's text, as the
   toolbar button and shortcuts do.
+- **Video transcripts in your language.** Video transcripts come out in your
+  language when the video has captions in it: choose Transcript language in
+  Options (default: your browser's languages). Nothing is translated.
 - **Pages built from web components.** Apps that draw their screens inside
   shadow DOM — ServiceNow's Next Experience, Salesforce Lightning in orgs that
   use native shadow DOM, Home

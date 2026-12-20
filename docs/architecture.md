@@ -493,16 +493,16 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   video in it keeps its article, and the full-page shape on any other page is
   unchanged. The main video is the largest laid-out `<video>` (area > 0) with a
   usable track (`kind` captions or subtitles, absent `kind` counting as subtitles,
-  non-empty `src`), ties to document order; its track is the first whose `srclang`
-  primary subtag matches a non-empty `<html lang>`, else the `default` one, else
-  the first, and only that one is tried.
+  non-empty `src`), ties to document order. A preferred track (see *Transcript
+  language*) is tried first; failing that, today's choice: the first track whose
+  `srclang` primary subtag matches a non-empty `<html lang>`, else the `default`
+  one, else the first.
 - **Loading a track.** A `disabled` track is switched to `hidden`; unless the
   element is already settled, the capture waits for its `load` or `error` event,
   up to 5 s, re-checking `readyState` once the listeners are attached (it may
   have changed in between). Only a `LOADED` (2) track with non-null `cues` is
   read, and only cues with a string `text` (a `VTTCue`; `TextTrackCue` has none)
-  count. An error, a timeout or no cues yields nothing; the chosen track is the
-  only one tried. On YouTube, the description's expander is clicked only when
+  count. An error, a timeout or no cues yields nothing for that track. On YouTube, the description's expander is clicked only when
   the *Show transcript* button is not rendered and the expander itself is — a
   hidden expander means the description is already open, and clicking it would
   collapse the user's own view on restore.
@@ -545,9 +545,73 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   not pass for the whole. The panel's *Ask about this
   page* is interactive (`panelBriefDeps.capture` overrides `briefDeps.capture`):
   the user asked from the tab they are viewing.
+- **Transcript language.** An Options setting (stage 4, *Transcript language*;
+  [`transcript-lang.ts`](../src/shared/transcript-lang.ts), storage key
+  `transcript-lang`) says which language a page clip's video transcript is saved
+  in: `browser` (the default, and what any unrecognised value reads as),
+  `page` (whatever the page shows) or one of 30 language codes. Nothing is
+  translated: the clip is in the wanted language only when the video has
+  captions in it.
+  - **The wanted list.** `wantedLanguages(pref, navigator.languages)` is a list of
+    primary subtags, most wanted first: `browser` maps the browser's languages
+    (de-duplicated), a code is just itself, `page` is `[]` ("as the page shows").
+    Aliases: `nb`/`nn` → `no`, `iw` → `he`, `in` → `id`, `ji` → `yi`.
+  - **Who reads it.** `runCapture` ([`scripting.ts`](../src/browser/scripting.ts))
+    reads the setting from storage for an interactive `article` capture and
+    passes it to the page as `transcriptLang`; the page computes the list. A
+    selection and a non-interactive capture (a research brief) pass none, and the
+    wanted list is `[]` there: a brief never touches a menu and never switches.
+  - **A `<track>`.** `preferredTrack` takes the first usable track whose `srclang`
+    primary subtag is a wanted language, trying the wanted languages in order. A
+    preferred track that fails (error, timeout, no cues) is followed by today's
+    choice, so a preference never makes a clip worse. Track modes are put back as
+    found.
+  - **YouTube, two phases.** Phase 1 is the default read described above. Phase 2
+    (interactive, a non-empty wanted list and a non-empty default read) finds
+    the panel's language menu, picks the best entry with
+    [`youtube-language.ts`](../src/capture/youtube-language.ts), clicks it and
+    waits for the panel's texts to differ from a snapshot of the whole panel taken
+    just before the click, and to hold unchanged for 300 ms (a text wait, not an
+    element wait: YouTube may rewrite the same elements in place). Menu items are
+    re-found after the menu is opened, since opening may re-render them. If the
+    menu already shows a non-auto entry in the first wanted language nothing is
+    clicked. Anything missing or failing (no menu, an unreadable selected label,
+    no matching entry, a throw) gives the default read; so does a switch still
+    unsettled at the 5 s deadline, never a mixed-language clip.
+  - **The restore, in order.** The language (re-select the original entry, found
+    by its saved label, and wait for the pre-click texts or the default read),
+    then the menu (left open if and only if it was open on entry), then the panel
+    and the description as before. When the address bar's `v` changed during the
+    read, only the language re-selection is skipped (the panel's language then
+    belongs to another video); the menu and the panel and description restore run
+    as ever.
+  - **Label matching** (`youtube-language.ts`, pure). A label is normalised
+    (format characters dropped, trailing parentheticals such as `(auto-generated)`
+    or `（中国）` stripped; the auto marker matches "auto", 自動 and 自动). A wanted
+    code's names are its `Intl.DisplayNames` name in the page's UI language
+    (`<html lang>`), in English, and the code; `no` also covers `nb`/`nn`. A label
+    matches a name exactly or as a prefix followed by a space or `-`. A non-auto
+    entry beats an auto-generated one; with no marker to tell entries apart, menu
+    order decides. Known limits: only the primary subtag is matched (`pt-BR` and
+    `pt` are one language; `zh-Hans` and `zh-Hant` cannot be told apart), and a
+    UI language whose name for a language differs from every name tried misses it
+    and falls back to the default read.
+  - **The menu selectors are a guess.** `YT_SELECTORS.languageMenu` and the three
+    after it are inferred from YouTube's JSON names (dated 2026-12-20) and **not**
+    live-verified; development.md's manual step checks them. A wrong guess finds
+    no menu and the clip is the default read.
+  - **Memory, two fingerprints.** The last-successful-read memory (see *A re-clip
+    of the same video is not stale*) holds the clip's fingerprint and, after a
+    switch, a second one (`alt`) for the other language, so it matches whichever
+    the panel is left showing (a restore that raced or failed leaves the chosen
+    one).
+  - **`source.lang`.** When the transcript's language is known to match a wanted
+    one (a chosen `<track>`'s `srclang`; the menu entry's wanted code, also when
+    it was already selected), the clip's `source.lang` is that language rather
+    than the page's `<html lang>`. Otherwise it is the page's, as before.
 - **Capture is asynchronous.** `__nimbusCapture` returns a promise, which
   `chrome.scripting.executeScript` resolves in Chrome and Firefox MV3. A video
-  page can take up to 5 s per attempt; the popup keeps its clip buttons disabled
+  page can take up to 5 s per wait (a YouTube clip with a language switch has three bounded waits, so about 15 s in the worst case); the popup keeps its clip buttons disabled
   from the click until the capture (and, with no preview, the send) settles.
 - **One interactive article capture per shape at a time per page.** The
   in-flight runs live on the isolated world's global (it outlives each
@@ -561,7 +625,10 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   readable, beside its *Save*, full page). Only an interactive `article` call
   uses the slot. A non-interactive one (a research brief) neither joins nor sets
   it: it only reads, so it cannot disturb a run, and joining one would make it
-  wait out that run's click. A `selection` never waits, never touches the page
+  wait out that run's click. The consequence: during an interactive capture's
+  language switch a brief's read may see the panel as it stands (the chosen
+  language, or mid-rewrite) with no `lang`; the memory stays correct because the
+  interactive run writes it last. A `selection` never waits, never touches the page
   and never coalesces; `runCapture` refuses a result whose `mode` differs from
   the one it asked for. A run clears only its own entry when it settles; a
   non-`Map` value left by an older build is replaced.
@@ -589,8 +656,9 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   [`transcript-wording.ts`](../src/shared/transcript-wording.ts).
 - **Stated bounds.** The gateway keeps the first **16,384** characters of a web
   clip (`BODY_MAX_PROSE` upstream); the preview says so over that length.
-  Players in another site's iframe (Vimeo, Loom, a YouTube embed), mobile YouTube
-  (`m.youtube.com`, `ytm-*` markup) and choosing the language are not covered. A
+  Players in another site's iframe (Vimeo, Loom, a YouTube embed) and mobile
+  YouTube (`m.youtube.com`, `ytm-*` markup) are not covered; the language is
+  chosen only among the captions the video already has (nothing is translated). A
   YouTube markup change silently falls back to the bookmark until the table is
   updated. A video with transcripts disabled, or captions only in the player,
   gets no transcript; a cross-origin caption file served without CORS cannot be
