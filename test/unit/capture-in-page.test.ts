@@ -867,10 +867,12 @@ describe("HTML5 caption track", () => {
     ]);
     const heTrack = t.elements[1]?.track as { mode: TextTrackMode };
     const proto = Object.getOwnPropertyDescriptor(heTrack, "mode");
+    const read = proto?.get?.bind(heTrack) ?? (() => "disabled");
+    const write = proto?.set?.bind(heTrack) ?? (() => undefined);
     Object.defineProperty(heTrack, "mode", {
-      get: proto?.get,
+      get: read,
       set(m: TextTrackMode) {
-        proto?.set?.call(heTrack, m);
+        write(m);
         window.history.pushState({}, "", "/moved");
       },
       configurable: true,
