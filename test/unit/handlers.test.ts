@@ -58,7 +58,7 @@ describe("handleCapture", () => {
     );
     expect(res.kind).toBe("capture");
     expect(res.ok).toBe(true);
-    if (res.ok) {
+    if (res.ok && "capture" in res) {
       expect(res.capture).toEqual(capture);
       expect(res.preview).not.toBeNull();
       // The token invariant: a preview names its fields explicitly and can never
@@ -78,7 +78,9 @@ describe("handleCapture", () => {
       { kind: "capture", pageUrl: PAGE },
       7,
     );
-    expect(res.ok && res.preview?.notices).toEqual(["This is the video's transcript."]);
+    expect(res.ok && "capture" in res && res.preview?.notices).toEqual([
+      "This is the video's transcript.",
+    ]);
   });
 
   test("a fallback capture's preview says which part was saved", async () => {
@@ -92,7 +94,7 @@ describe("handleCapture", () => {
       { kind: "capture", pageUrl: PAGE },
       7,
     );
-    expect(res.ok && res.preview?.notices).toEqual([
+    expect(res.ok && "capture" in res && res.preview?.notices).toEqual([
       "No article found on this page. This is all of the page's visible text, menus included.",
     ]);
   });
@@ -108,7 +110,7 @@ describe("handleCapture", () => {
       { kind: "capture", pageUrl: PAGE },
       7,
     );
-    expect(res.ok && res.preview).toBeNull();
+    expect(res.ok && "capture" in res && res.preview).toBeNull();
   });
 
   test("a refusal from captureTab is passed through with its reason", async () => {
@@ -180,7 +182,10 @@ describe("handleCapture", () => {
       7,
     );
     expect(asked).toBe("full");
-    const mode = res.ok ? res.preview?.fields.find((f) => f.label === "Mode")?.value : undefined;
+    const mode =
+      res.ok && "capture" in res
+        ? res.preview?.fields.find((f) => f.label === "Mode")?.value
+        : undefined;
     expect(mode).toBe("article (full page)");
   });
 });

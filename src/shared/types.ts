@@ -370,7 +370,12 @@ export const CLIP_SERVICE = "nimbus";
 export const CLIP_TYPE = "web_clip";
 
 /** Why a capture could not be produced. Each maps to its own panel line. */
-export type CaptureError = "restricted" | "url-changed" | "injection-failed" | "empty";
+export type CaptureError =
+  | "restricted"
+  | "url-changed"
+  | "injection-failed"
+  | "empty"
+  | "local-pdf";
 
 /**
  * A successful call to the resolve route. All four arms are HTTP 200 — a miss is

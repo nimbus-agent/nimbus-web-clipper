@@ -1,23 +1,9 @@
 // src/popup/pdf-view.ts
-// The popup's two PDF-only fragments. Pure DOM builders: createElement and
+// The popup's PDF-only scope guidance (the confirm is `shared/pdf-view.ts`). Pure DOM builders: createElement and
 // textContent only, because the URL (the page's) and the gap's label and scope
 // names (the gateway's) are both untrusted.
-import { PDF_CONFIRM_TEXT } from "../shared/pdf.ts";
 import { scopeCommand } from "../shared/scope-command.ts";
 import type { ScopeGap } from "../shared/types.ts";
-
-/** The preview section's body for a PDF: what will happen, then the URL it will happen to. */
-export function pdfConfirm(doc: Document, url: string): HTMLElement {
-  const box = doc.createElement("div");
-  box.className = "preview__pdf";
-  const lead = doc.createElement("p");
-  lead.textContent = PDF_CONFIRM_TEXT;
-  const target = doc.createElement("p");
-  target.className = "preview__value";
-  target.textContent = url;
-  box.append(lead, target);
-  return box;
-}
 
 /**
  * How to grant the `pdf` scope: the pasteable command when `scopeCommand`

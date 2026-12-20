@@ -24,6 +24,7 @@ import {
   type PanelSelection,
   samePage,
 } from "../shared/panel-host.ts";
+import { PDF_LOCAL_TEXT } from "../shared/pdf.ts";
 import type { ClipPreview } from "../shared/preview.ts";
 import { hasIncidentRecord, sameItem, surfaceLine } from "../shared/recognise/index.ts";
 import { transcriptSavedInPanel } from "../shared/transcript-wording.ts";
@@ -80,10 +81,10 @@ import { mountPrereviewSection, unmountPrereviewSection } from "./prereview/prer
 const HOST_ID = PANEL_HOST_ID;
 
 /**
- * The four ways `capture` can refuse, each answered honestly rather than with
+ * The five ways `capture` can refuse, each answered honestly rather than with
  * one generic failure — same pattern as `RESOLVE_MESSAGES` (header-state.ts)/`FETCH_MESSAGES`
- * below, but total over `CaptureError`'s four members rather than falling
- * back for an open-ended reason set: there is nowhere else for a fifth
+ * below, but total over `CaptureError`'s five members rather than falling
+ * back for an open-ended reason set: there is nowhere else for a sixth
  * capture reason to come from.
  */
 const CAPTURE_MESSAGES: Record<CaptureError, string> = {
@@ -91,6 +92,7 @@ const CAPTURE_MESSAGES: Record<CaptureError, string> = {
   "url-changed": "You've moved on — this panel is still about the page you opened it on.",
   "injection-failed": "Couldn't read this page.",
   empty: "There's nothing readable on this page to save.",
+  "local-pdf": PDF_LOCAL_TEXT,
 };
 
 /**
@@ -1862,6 +1864,14 @@ function createPanel(
     if (!res.ok) {
       captureState = null;
       captureRefusal = CAPTURE_MESSAGES[res.reason];
+      capturing = false;
+      paint();
+      return;
+    }
+    if ("pdf" in res) {
+      // Stopgap: Task 5 replaces this with the PDF confirm.
+      captureState = null;
+      captureRefusal = "Couldn't read Nimbus's answer.";
       capturing = false;
       paint();
       return;

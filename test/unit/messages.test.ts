@@ -17,6 +17,7 @@ import {
   isCaptureResult,
   isClipLookupRequest,
   isClipLookupResponse,
+  isClipPdfPageRequest,
   isClipPdfRequest,
   isClipPdfResponse,
   isClipRequest,
@@ -70,6 +71,7 @@ import {
   isTagHistoryClearResponse,
   isUnpairRequest,
   MAX_INTENT_TEXT,
+  rebuildClipPdfPageRequest,
 } from "../../src/shared/messages.ts";
 import { MAX_BRANCH_LEN, MAX_SERVICE_ID_LEN } from "../../src/shared/services.ts";
 import { AGENT_LANES, LANE_RULES } from "../../src/shared/types.ts";
@@ -2751,5 +2753,54 @@ describe("isClipPdfResponse", () => {
     ).toBe(false);
     expect(isClipPdfResponse({ kind: "clip", ok: false, reason: "busy" })).toBe(false);
     expect(isClipPdfResponse(undefined)).toBe(false);
+  });
+});
+
+describe("the PDF capture answer", () => {
+  const capture = {
+    url: "https://x.test/a",
+    title: "T",
+    mode: "article",
+    body: "b",
+    readableFound: true,
+  };
+  const pdf = { url: "https://x/a.pdf" };
+
+  test("accepts the pdf arm and the local-pdf reason", () => {
+    expect(isCaptureResponse({ kind: "capture", ok: true, pdf, preview: true })).toBe(true);
+    expect(isCaptureResponse({ kind: "capture", ok: false, reason: "local-pdf" })).toBe(true);
+  });
+
+  test("rejects both capture and pdf, a malformed pdf, and a pdf arm without a true preview", () => {
+    expect(isCaptureResponse({ kind: "capture", ok: true, capture, pdf, preview: null })).toBe(
+      false,
+    );
+    expect(isCaptureResponse({ kind: "capture", ok: true, pdf: {}, preview: true })).toBe(false);
+    expect(isCaptureResponse({ kind: "capture", ok: true, pdf: { url: 1 }, preview: true })).toBe(
+      false,
+    );
+    expect(isCaptureResponse({ kind: "capture", ok: true, pdf, preview: null })).toBe(false);
+  });
+});
+
+describe("clip-pdf-page request", () => {
+  test("guard accepts a string expectedUrl only", () => {
+    expect(isClipPdfPageRequest({ kind: "clip-pdf-page", expectedUrl: "https://x/a.pdf" })).toBe(
+      true,
+    );
+    expect(isClipPdfPageRequest({ kind: "clip-pdf-page" })).toBe(false);
+    expect(isClipPdfPageRequest({ kind: "clip-pdf-page", expectedUrl: 3 })).toBe(false);
+  });
+
+  test("rebuild keeps kind and expectedUrl only", () => {
+    expect(
+      rebuildClipPdfPageRequest({
+        kind: "clip-pdf-page",
+        expectedUrl: "https://x/a.pdf",
+        url: "https://evil",
+        tabId: 9,
+        tags: ["t"],
+      } as never),
+    ).toEqual({ kind: "clip-pdf-page", expectedUrl: "https://x/a.pdf" });
   });
 });
