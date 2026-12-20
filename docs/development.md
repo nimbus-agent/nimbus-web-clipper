@@ -1379,7 +1379,7 @@ clip from the popup or press a hotkey".
 7. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
    open a local `file:` PDF and clip: "Nimbus can only clip PDFs from the web, not
    ones saved on this computer." Nothing is saved. **Clip selection** on a web PDF
-   says to use Clip page. The palette's clip on a PDF tab still saves a bookmark.
+   says to use Clip page.
 8. Not yet automated — Playwright cannot clip from the popup or press a hotkey:
    clip a slow PDF (one that takes over 25 s to download) in Chrome and in
    Firefox. Expect the timeout line ("Nimbus didn't answer in time — the PDF may
@@ -1387,6 +1387,25 @@ clip from the popup or press a hotkey".
    shortly after. Chrome stops a service worker whose `fetch()` takes over 30 s,
    so the client gives up at 25 s; Firefox event pages have their own idle rules,
    so record what happens there.
+9. **(human — no e2e can drive a PDF viewer)** In Chrome, open a public PDF and
+   open the panel (the panel hotkey or the ambient cue). Click **Save**: a
+   confirm shows the PDF's URL; click **Send** and the header re-resolves to a
+   saved copy ("Update this copy" from then on). Check the item in Nimbus holds
+   the PDF's text, not the URL.
+10. **(human — no e2e can drive a PDF viewer)** In Chrome on a PDF tab, open the
+    command palette and run the clip: the toast says the PDF text was saved, as
+    the hotkey does. On a local `file:` PDF the palette's clip says only web PDFs
+    can be clipped and saves nothing.
+11. **(human — no e2e can drive a PDF viewer)** On a PDF behind a sign-in, Save
+    from the panel: the panel says the PDF needs a sign-in and that it saved a
+    bookmark, and stays on that line. Without the `pdf` scope, Save shows the
+    `nimbus clip scopes` command.
+12. **(human — no e2e can drive a PDF viewer)** The `isTrusted` check. With the
+    panel open on a PDF tab, run a synthetic `.click()` from DevTools on the
+    panel's Save, then on the confirm's Send: nothing happens and nothing is
+    sent. A real click works. This is the one condition of the content-script
+    exception only a real Chrome PDF viewer can prove. In Firefox the panel and
+    the palette do not open on its PDF viewer; that is unchanged.
 
 ## Manual verification — Research briefs
 

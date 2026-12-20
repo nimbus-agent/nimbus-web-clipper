@@ -25,7 +25,8 @@ the gateway's pre-review brief (N8.1), and on a PagerDuty incident page the
 gateway's incident record (N8.2), which it also shows on a Sentry issue page
 (N8.7) and a Monte Carlo alert page (N8.8); from the command palette it also asks how your
 services are doing (`excellence`, N8.5). From the popup, the hotkeys and the
-clip menu a tab showing a web PDF is clipped as the PDF's text, the gateway
+clip menu — and, in Chrome, the in-page panel's Save and the command palette's
+clip — a tab showing a web PDF is clipped as the PDF's text, the gateway
 downloading it (`docs/architecture.md` § PDF capture). It is a **thin client**: it
 talks only to a Nimbus gateway on `127.0.0.1` over a locked HTTP contract. No
 cloud calls, no telemetry.

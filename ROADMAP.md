@@ -103,7 +103,7 @@ browser user would otherwise switch to, where one exists.
 | Capability | CLI | HTTP route | Browser |
 | --- | --- | --- | --- |
 | Save a page or a selection | `nimbus clip` | `POST /v1/clips` (`clip`) | ✅ popup, menus, hotkeys, palette |
-| Save a web PDF's text | — | `POST /v1/clips/pdf` (`pdf`) | ✅ popup, menus, hotkeys |
+| Save a web PDF's text | — | `POST /v1/clips/pdf` (`pdf`) | ✅ popup, menus, hotkeys, panel and palette (Chrome) |
 | Know you already saved it | — | `GET /v1/items/resolve` (`resolve`) | ✅ popup |
 | Sync the one item this page is, on a miss | — | `POST /v1/items/fetch` (`fetch`) | ✅ panel |
 | Collect a passage for a brief | — | `POST /v1/briefs/{id}/sources` (`briefs`) | ✅ context menu |
@@ -357,11 +357,10 @@ does; ecosystem items change how the client is built or where it runs.
 collected across pages become **brief sources** ("Add to brief"), not one
 stitched clip. A single stitched clip was deliberately not built.*
 
-- **PDF capture, the rest** — the popup, hotkeys and clip menu clip a web PDF
-  through the gateway (shipped; see `CHANGELOG.md`). Still missing: the panel's
-  Save and the palette's clip on a PDF tab (they bookmark; the palette's message
-  must stay off the PDF path), and anything but the toolbar badge as feedback in
-  Firefox's viewer, which cannot host an injected script.
+- **PDF capture, the rest** — the popup, hotkeys, clip menu, and in Chrome the
+  panel's Save and the palette's clip, save a web PDF through the gateway
+  (shipped; see `CHANGELOG.md`). Still missing: anything but the toolbar badge as
+  feedback in Firefox's viewer, which cannot host an injected script.
 - **Video transcripts, the rest** — a page clip already saves a desktop YouTube
   watch page's transcript and a page `<video>`'s caption track (see
   architecture.md, "Video transcripts"). Still to do: players inside another

@@ -10,6 +10,9 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Added
 
+- **PDF text from the panel and the palette.** On a web PDF in Chrome, the
+  panel's Save and the command palette's clip now save the PDF's text, as the
+  toolbar button and shortcuts do.
 - **Pages built from web components.** Apps that draw their screens inside
   shadow DOM — ServiceNow's Next Experience, Salesforce Lightning in orgs that
   use native shadow DOM, Home
