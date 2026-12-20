@@ -573,18 +573,23 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
     waits for the panel's texts to differ from a snapshot of the whole panel taken
     just before the click, and to hold unchanged for 300 ms (a text wait, not an
     element wait: YouTube may rewrite the same elements in place). Menu items are
-    re-found after the menu is opened, since opening may re-render them. If the
-    menu already shows a non-auto entry in the first wanted language nothing is
-    clicked. Anything missing or failing (no menu, an unreadable selected label,
+    re-found after the menu is opened, since opening may re-render them, and
+    labels are compared with their whitespace collapsed (an item may wrap its
+    label in nested markup). If the menu already shows a non-auto entry in the
+    first wanted language nothing is clicked. When the best entry is the selected
+    one but that short-cut does not apply (it is auto-generated, say), nothing is
+    chosen either, though a menu that renders its items only while open is opened
+    to list them and closed again. Anything missing or failing (no menu, an unreadable selected label,
     no matching entry, a throw) gives the default read; so does a switch still
     unsettled at the 5 s deadline, never a mixed-language clip.
   - **The restore, in order.** The language (re-select the original entry, found
     by its saved label, and wait for the pre-click texts or the default read),
     then the menu (left open if and only if it was open on entry), then the panel
     and the description as before. When the address bar's `v` changed during the
-    read, only the language re-selection is skipped (the panel's language then
-    belongs to another video); the menu and the panel and description restore run
-    as ever.
+    read, the language re-selection is skipped (the panel's language then belongs
+    to another video), and so is re-opening a menu that was open on entry; a menu
+    this capture opened is still closed, and the panel and description restore
+    runs as ever.
   - **Label matching** (`youtube-language.ts`, pure). A label is normalised
     (format characters dropped, trailing parentheticals such as `(auto-generated)`
     or `（中国）` stripped; the auto marker matches "auto", 自動 and 自动). A wanted
@@ -601,10 +606,10 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
     live-verified; development.md's manual step checks them. A wrong guess finds
     no menu and the clip is the default read.
   - **Memory, two fingerprints.** The last-successful-read memory (see *A re-clip
-    of the same video is not stale*) holds the clip's fingerprint and, after a
-    switch, a second one (`alt`) for the other language, so it matches whichever
-    the panel is left showing (a restore that raced or failed leaves the chosen
-    one).
+    of the same video is not stale*) holds the default read's fingerprint and,
+    after a switch, a second one (`alt`) for the chosen-language clip, so it
+    matches whichever the panel is left showing (a restore that raced or failed
+    leaves the chosen one).
   - **`source.lang`.** When the transcript's language is known to match a wanted
     one (a chosen `<track>`'s `srclang`; the menu entry's wanted code, also when
     it was already selected), the clip's `source.lang` is that language rather

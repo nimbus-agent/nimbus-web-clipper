@@ -29,6 +29,11 @@ export interface MenuInit {
   aria?: boolean;
   /** The menu is open before the capture. */
   open?: boolean;
+  /**
+   * Each item wraps its label in nested markup with inner whitespace (a
+   * newline and indent between words), unlike the selected label's text.
+   */
+  nested?: boolean;
   /** One entry whose click misbehaves. */
   broken?: { entry: string; how: "ignore" | "label-only" | "throw" | "throw-after-select" };
 }
@@ -67,6 +72,12 @@ function rewrite(
   });
 }
 
+function itemHtml(entry: string, nested: boolean): string {
+  if (!nested) return `<tp-yt-paper-item>\n  ${entry}\n</tp-yt-paper-item>`;
+  const words = entry.split(" ").join("\n        ");
+  return `<tp-yt-paper-item>\n  <div class="item">\n    <yt-formatted-string>\n        ${words}\n    </yt-formatted-string>\n  </div>\n</tp-yt-paper-item>`;
+}
+
 export function installLanguageMenu(
   panel: Element,
   init: MenuInit,
@@ -96,9 +107,7 @@ export function installLanguageMenu(
   };
 
   const build = (): void => {
-    listbox.innerHTML = init.entries
-      .map((e) => `<tp-yt-paper-item>\n  ${e}\n</tp-yt-paper-item>`)
-      .join("");
+    listbox.innerHTML = init.entries.map((e) => itemHtml(e, init.nested === true)).join("");
     listbox.querySelectorAll("tp-yt-paper-item").forEach((item, i) => {
       size(item, open);
       const entry = init.entries[i] ?? "";

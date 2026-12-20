@@ -66,8 +66,8 @@ test("Save a copy on a two-language video sends the preferred language's caption
     const trackModes = () =>
       page.evaluate(() => Array.from(document.querySelectorAll("track"), (t) => t.track.mode));
     // Chromium shows the `default` track on its own; the capture must put each back as it was.
-    const before = await trackModes();
-    expect(before).toEqual(["showing", "disabled"]);
+    const before = ["showing", "disabled"];
+    await expect.poll(trackModes).toEqual(before);
 
     await togglePanel(h.sw, url);
     await page.locator(".nimbus-related__capture").click();

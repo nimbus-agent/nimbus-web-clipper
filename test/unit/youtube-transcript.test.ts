@@ -564,6 +564,65 @@ describe("readYoutubeTranscript: the language switch", () => {
     expectNoLeaks();
   });
 
+  test("items with nested markup and inner whitespace: an auto-generated selected entry is still found selected", async () => {
+    const auto = "English (auto-generated)";
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: {
+        entries: [auto, "Hebrew"],
+        selected: auto,
+        texts: { [auto]: EN, Hebrew: HE },
+        nested: true,
+      },
+    });
+    const read = await runSwitch({ ...opts, wanted: ["en"] });
+
+    expect(read.pieces).toEqual(EN);
+    expect(read.lang).toBe("en");
+    expect(pg.log).toEqual([]);
+    expectNoLeaks();
+  });
+
+  test("items with nested markup and inner whitespace: the restore re-finds the original entry", async () => {
+    const us = "English (United States)";
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: {
+        entries: [us, "Hebrew"],
+        selected: us,
+        texts: { [us]: EN, Hebrew: HE },
+        nested: true,
+      },
+    });
+    const read = await runSwitch(he);
+
+    expect(read.pieces).toEqual(HE);
+    expect(pg.menu()?.selected()).toBe(us);
+    expect(panelTexts()).toEqual(EN);
+    expect(pg.log).toEqual(["menu", "choose:Hebrew", "menu", `choose:${us}`]);
+    expectNoLeaks();
+  });
+
+  test("a menu open before the capture, then a navigation: not re-opened on the next video", async () => {
+    window.history.pushState({}, "", "/watch?v=abc");
+    const pg = page({
+      panel: "open",
+      segments: EN,
+      button: "none",
+      menu: bilingual({ open: true }),
+    });
+    setTimeout(() => window.history.pushState({}, "", "/watch?v=other"), 200);
+    await runSwitch({ ...he, videoId: "abc" });
+
+    expect(pg.log).toEqual(["choose:Hebrew"]);
+    expect(pg.menu()?.isOpen()).toBe(false);
+    expectNoLeaks();
+  });
+
   test("items rendered only while the menu is open: it opens the menu to list them", async () => {
     const pg = page({
       panel: "open",

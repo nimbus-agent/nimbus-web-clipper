@@ -217,7 +217,8 @@ monorepo's git history.)
   pure views it composes: `connection-view.ts` (pairing status + unpair),
   `setup-view.ts`, `surfaces-view.ts`, `shortcuts-view.ts`,
   `brief-log-view.ts`, `ledger-summary-view.ts`, `bindings-view.ts` (the C10
-  service-bindings table)
+  service-bindings table), `transcript-lang-view.ts` (the Transcript language
+  choices)
 - `src/shared/` — pure modules shared across entries (`types.ts` cross-module
   types, `clip.ts` tag parsing + payload builder, `gateway.ts` endpoints +
   loopback origin validation, `messages.ts` typed message envelope + guards,

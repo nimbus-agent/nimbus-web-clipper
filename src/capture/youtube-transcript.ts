@@ -426,9 +426,18 @@ function trigger(menu: Element): HTMLElement | null {
   return clickable(menu.querySelector(YT_SELECTORS.languageTrigger));
 }
 
-/** The selected entry's trimmed raw label, read from the closed menu; `""` when unreadable. */
+/**
+ * A label as compared, saved and re-queried: whitespace collapsed and trimmed.
+ * An item may wrap its label in nested nodes with their own whitespace, which
+ * the closed menu's selected label does not have.
+ */
+function canonicalLabel(text: string | null | undefined): string {
+  return (text ?? "").replace(/\s+/gu, " ").trim();
+}
+
+/** The selected entry's label, read from the closed menu; `""` when unreadable. */
 function selectedLabel(menu: Element): string {
-  return (menu.querySelector(YT_SELECTORS.languageSelected)?.textContent ?? "").trim();
+  return canonicalLabel(menu.querySelector(YT_SELECTORS.languageSelected)?.textContent);
 }
 
 function menuItems(menu: Element): HTMLElement[] {
@@ -439,7 +448,7 @@ function menuItems(menu: Element): HTMLElement[] {
 }
 
 function rawLabel(item: Element): string {
-  return (item.textContent ?? "").trim();
+  return canonicalLabel(item.textContent);
 }
 
 /** Open when its items are laid out, or when the trigger says so. */
@@ -534,10 +543,14 @@ async function switchLanguage(
   return read === null ? fallback : { pieces: read, defaultPieces: base, lang: pick.lang };
 }
 
-/** Leaves the menu open exactly when it was open as phase 2 found it. */
-function settleMenu(menu: Element, lang: LanguageState): void {
+/**
+ * Leaves the menu open exactly when it was open as phase 2 found it — except
+ * that after a navigation (`sameVideo` false) a menu is never re-opened on the
+ * next video's panel; one this capture opened is still closed.
+ */
+function settleMenu(menu: Element, lang: LanguageState, sameVideo: boolean): void {
   const open = isMenuOpen(menu);
-  const reopen = lang.wasMenuOpen === true && !open;
+  const reopen = sameVideo && lang.wasMenuOpen === true && !open;
   const close = lang.wasMenuOpen !== true && lang.menuOpened && open;
   if (reopen || close) trigger(menu)?.click();
 }
@@ -572,7 +585,7 @@ async function restoreLanguage(
     }
   }
   const after = menuOf(doc);
-  if (after !== null) settleMenu(after, lang);
+  if (after !== null) settleMenu(after, lang, sameVideo);
 }
 
 async function readInLanguage(
