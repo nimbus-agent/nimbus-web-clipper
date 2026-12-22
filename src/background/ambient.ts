@@ -1,7 +1,7 @@
 // The ambient cue's whole decision, in one pure module with injected deps.
 //
 // Pure so the behaviour is testable without a browser: every branch below is a
-// row in ambient.test.ts. service-worker.ts supplies the real deps and does the
+// row in ambient.test.ts. service-worker/ambient-watch.ts supplies the real deps and does the
 // injecting; it makes no decisions of its own.
 //
 // THE RULE THIS MODULE ENFORCES: the cue appears only when there is a real

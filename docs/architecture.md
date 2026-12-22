@@ -152,6 +152,9 @@ check that constant rather than this diagram when the two could disagree.
   research-briefs composer + report, and the activity page over the gateway's
   egress ledger. Each is an HTML/CSS pair copied verbatim by `esbuild.mjs` plus a
   bundle and a pure view module.
+A large module in any of these is a file plus a folder of the same name: the
+file stays the path everything imports, and the parts are private to it.
+
 - **`src/shared/`** — pure modules shared across every entry: `types.ts`
   (cross-module types), `clip.ts` (tag parsing + payload builder), `gateway.ts`
   (endpoints + loopback origin validation), `messages.ts` (typed envelope +
@@ -172,11 +175,13 @@ unions (`ExtensionRequest` / `ExtensionResponse`) and a guard per request kind
 (`isClipRequest`, `isPairRequest`, `isRelatedRequest`, the queue trio,
 `isConnectionStatusRequest`, `isUnpairRequest`, and their later siblings) —
 with one exception: five of the six `brief-*` kinds carry at most an `id`, and
-`isBriefMessage` in `service-worker.ts` narrows them together; the sixth,
+`isBriefShaped` in `service-worker/brief-routes.ts` narrows them together; the sixth,
 `brief-start`, gets `isBriefStartRequest`.
 
-`service-worker.ts` is a dispatcher: each guard gates a call to a **pure handler**
-with its dependencies injected, and every branch returns `true` (async response)
+The worker's listener is a dispatcher over a table typed by request kind
+(`service-worker/router.ts`), so a kind without a route does not compile. Each
+route's guard gates a call to a **pure handler**
+with its dependencies injected, and every route that replies returns `true` (async response)
 and **fails closed** — a rejected handler still sends a well-formed error response
 rather than leaving the caller hanging:
 
@@ -216,7 +221,7 @@ goes first because it is the literal address invariant **I6** binds the
 gateway to; `localhost` is the fallback, and deliberately never probed first,
 because on Windows it can resolve to `::1` under dual-stack resolution — an
 address a gateway bound to IPv4 loopback only refuses. `handleDiscover`
-(`src/background/handlers.ts`) probes the two candidates **sequentially**,
+(`src/background/handlers/queue.ts`) probes the two candidates **sequentially**,
 stopping at the first hit: concurrent probing would always dial a candidate
 expected to fail, for a tiebreak between two routes to the same gateway that
 buys nothing. Each `probeReachable` call is guarded with `.catch(() => false)`
@@ -226,7 +231,7 @@ user," and the manual URL field never goes away.
 
 ### The health probe runs before there is a connection, and repeats the loopback check
 
-`probeHealth` (`src/background/gateway-client.ts`) — `GET /v1/health`, an
+`probeHealth` (`src/background/gateway-client/pairing.ts`) — `GET /v1/health`, an
 800ms timeout — runs during discovery, before any connection exists. It is not
 the only call without a bearer: pairing's own `POST /v1/clips/pair/confirm`
 cannot carry one, and `GET /v1/connectors` and C10's `GET /v1/preflight/deploy`
@@ -248,7 +253,7 @@ enforcing it. A non-loopback origin never reaches `fetch` at all.
 A response carrying `reason: "unauthorized"` means the gateway rejected the
 stored token, and every route that can 401 must react the same way — flip
 `stale`, so Options can say "Needs re-pairing" instead of leaving the user to
-guess. `service-worker.ts` does this in exactly one place: the message
+guess. The worker does this in exactly one place: the message
 listener wraps `rawRespond` in a local `respond` that checks
 `carriesUnauthorized(res)` before every send, rather than a hook wired into
 each handler. A per-handler hook would drift the moment someone added a new
@@ -380,7 +385,7 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
   so re-clipping a page in the other shape *updates the same item* — one page, one
   clip, the latest shape wins. `shape` is never in `ClipPayload`;
   `buildClipPayload` does not copy it.
-- **Capped at 200,000 characters** (`MAX_FULL_PAGE_CHARS`, `src/shared/types.ts`).
+- **Capped at 200,000 characters** (`MAX_FULL_PAGE_CHARS`, `src/shared/types/capture.ts`).
   The gateway answers a request over 1 MiB with a terminal, unqueued `413`; 200,000
   UTF-16 units is at most ~600 KB at 3 UTF-8 bytes each (a surrogate pair is two
   units for four bytes), and the normaliser strips control characters and turns
@@ -391,7 +396,7 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
   never is, which is how the preview's "Cut" row tells them apart.
 - **The worker sets the shape, not the page.** `runCapture(tabId, mode, shape, opts?)`
   attaches the shape it *requested* to an `article` result and omits it on
-  `selection`. There is one `isCaptureResult` (`src/shared/messages.ts`), imported
+  `selection`. There is one `isCaptureResult` (`src/shared/messages/capture.ts`), imported
   by `src/browser/scripting.ts`; it accepts `shape` absent or a valid value.
 - **Known bounds.** Injected into the top frame only (no `allFrames`): a
   same-origin iframe's or frame's text is read from there, where the frame sits
@@ -721,7 +726,7 @@ no special rule to one.
   Readability itself counts a parse under **500** characters (its default
   `charThreshold`, `READABILITY_FAILED_BELOW` here) as a failure and returns the
   longest failed attempt.
-- **The pick** (`pick()` in `capture-in-page.ts`), the head of the chain:
+- **The pick** (`pick()` in `capture-in-page/modes.ts`), the head of the chain:
   - a **readerable** page: Readability's article unless thin — exactly as before
     this feature;
   - a page that is **not**: the **main section** (below) wins outright
@@ -1437,7 +1442,7 @@ not-indexed, fetchable ─{ click "Fetch this from GitHub" }─►  panel-in-pag
 - **Six wire outcomes collapse to four client-facing ones, deliberately not
   five.** `not_found`, `unsupported_url` and `no_targeted_fetch` differ in *why*
   the gateway declined but are identical in what the user can do about it —
-  nothing — so `gateway-client.ts#parseFetchBody` collapses all three into one
+  nothing — so `gateway-client/fetch-item.ts#parseFetchBody` collapses all three into one
   `unfetchable` outcome. `indexed` and `rate_limited` keep their own arms
   because each drives genuinely different client behavior (re-resolve; a safe
   retry). `not_configured` is the one arm that stays separate even though its
@@ -1505,7 +1510,7 @@ chrome.tabs.onUpdated (changeInfo.url present)   ← lock #1: the browser omits
 addNavigationListener (src/browser/tabs.ts)
       │
       ▼
-~600ms debounce, per tab (AMBIENT_DEBOUNCE_MS, service-worker.ts) — SPA URL churn
+~600ms debounce, per tab (AMBIENT_DEBOUNCE_MS, service-worker/ambient-watch.ts) — SPA URL churn
       │
       ▼
 decideAmbient (src/background/ambient.ts) — PURE, the whole decision
@@ -1536,7 +1541,7 @@ decideAmbient (src/background/ambient.ts) — PURE, the whole decision
   — and imports no `chrome.*` API. That is what makes the feature's actual
   behavior a Vitest decision table in a node environment: granted × enabled ×
   active × recognised × each resolve outcome × dedupe × dismissal, run without
-  a browser. `service-worker.ts` supplies the real deps and does exactly the
+  a browser. `service-worker/ambient-watch.ts` supplies the real deps and does exactly the
   two things a pure function cannot: hold a real per-tab debounce timer and
   call `chrome.scripting.executeScript`. This is the same split the rest of
   `src/background/` follows (see "Why the pure core is testable" below) —
@@ -1558,7 +1563,7 @@ decideAmbient (src/background/ambient.ts) — PURE, the whole decision
   than a guarantee.
 
 - **Why the dedupe map is in memory, keyed by item rather than URL.**
-  `lastCuedByTab` (`service-worker.ts`, a module-scope `Map<tabId,
+  `lastCuedByTab` (`service-worker/ambient-watch.ts`, a module-scope `Map<tabId,
   Recognition>`) is cleared on `chrome.tabs.onRemoved` and never written to
   `chrome.storage.local`. Not persisting it is deliberate: a service-worker
   eviction re-cues the same item once, and that is a better failure than a
@@ -1637,9 +1642,9 @@ guess, what their browser actually bound.
 
 ### `openPanel` — the one path every in-worker trigger converges on
 
-`openPanel(tabId?)` (`service-worker.ts`) is the single function the hotkey's
+`openPanel(tabId?)` (`service-worker/user-actions.ts`) is the single function the hotkey's
 `addCommandListener`, the context menu's `show-related` branch, and the
-ambient cue's `openPanelForCue` all call to inject the panel. (The popup calls
+ambient cue's `cue-open` route all call to inject the panel. (The popup calls
 `injectPanel` directly — it is its own bundle and cannot reach a function
 defined inside the service worker, so its convergence is on *behavior*, not on
 a shared call site.) Routing every in-worker trigger through one function is
@@ -1763,7 +1768,7 @@ exactly the shape each agent's own scope expects, no more.
   anything but fail identically.
 - **`chrome.alarms` is the EVICTION NET, not the poll cadence.** The real
   cadence is an in-worker `setTimeout` loop (`tickAgentPoll`/`scheduleAgentPoll`
-  in `service-worker.ts`) that backs off from 500ms toward a 2s ceiling while
+  in `service-worker/agent-polls.ts`) that backs off from 500ms toward a 2s ceiling while
   the worker is alive — agent runs finish in seconds, and `chrome.alarms` has a
   hard one-minute floor, so alarm-driven polling would turn a two-second answer
   into a minute-long wait. The alarm (`AGENT_POLL_ALARM`) exists only so a run
@@ -1843,7 +1848,7 @@ exactly the shape each agent's own scope expects, no more.
   that let `LaneFindings` ship one arm at a time across C8.1–C8.3 without ever
   widening what a malformed payload could break.
 - **No `busy` `AgentError` member.** A 429 from the invoke route never
-  reaches the panel as a failure. `invokeAgent` (`gateway-client.ts`) reports
+  reaches the panel as a failure. `invokeAgent` (`gateway-client/agent-runs.ts`) reports
   it as `{ ok: false, reason: "busy", retryAfterMs }`; `handlers.ts`'s
   `invokeWithRetry` is what absorbs it — backing off for the gateway's own
   `Retry-After` (sized at ~1s, because a slot frees when some other run
@@ -1859,7 +1864,7 @@ exactly the shape each agent's own scope expects, no more.
 
 ### Which lanes appear where
 
-`LANE_RULES` (`src/shared/types.ts`) says what each lane needs before it can be
+`LANE_RULES` (`src/shared/types/agent-lanes.ts`) says what each lane needs before it can be
 asked anything. It is a discriminated union, not a table of independent fields,
 because the arms are exclusive and each carries something the others must not
 have:
@@ -1881,7 +1886,7 @@ have:
   explicitly asked about. `janitor` is the only member; see "Resource lanes" below.
 
 Summoned and resource lanes **fail closed** on a roster that could not be read
-(`failsClosed`, `src/shared/types.ts`): page and term lanes rendered before the
+(`failsClosed`, `src/shared/types/agent-lanes.ts`): page and term lanes rendered before the
 roster existed, so not knowing leaves them as they were; these never did.
 `huddle` and `janitor` also send something to teammates' gateways; `excellence`
 is a local read.
@@ -1899,7 +1904,7 @@ entry that silently reads as "not applicable". Surface gating is on the
 recogniser's `kind` — a closed union this repo owns — and not on
 `ResolvedItem.type`, which is a free-form string from the wire. `scopeForLane`
 (`src/shared/types.ts`) is the single reader both the panel's render gate and
-`agentParams` (`handlers.ts`) use, so "is this lane offered here" and "what does
+`agentParams` (`handlers/agent-params.ts`) use, so "is this lane offered here" and "what does
 it send here" can never answer from two different tables — before this table
 generalised, that was exactly the hole a fourth item-scope lane could have fallen
 into: `agentParams` mapped one lane to one param shape, so a lane offered on two
@@ -2181,7 +2186,7 @@ SDK seam" below) exists to absorb.
 
 **The durability that header promises holds only on a recognised page.** A
 resolve request is only ever sent for a page the pure recogniser accepts —
-`handleResolve` (`src/background/handlers.ts`) short-circuits to
+`handleResolve` (`src/background/handlers/resolve.ts`) short-circuits to
 `not-indexed` on an unrecognised URL, before any resolve call (the one request it
 may make there, paired, is the agent roster — which carries no URL), and that gate is
 deliberate: it is the C1.4 page-access privacy boundary, and loosening it to
@@ -2210,7 +2215,7 @@ prefix; CircleCI `/pipelines` and `/home`; a Linear workspace's `/inbox` and
 
 **A service lane makes no resolve call.** `Recognition.product` already IS the
 gateway's connector id — the ten `Product` values are exactly upstream's
-per-connector `SERVICE_ID` constants — so `resolveForAgent` (`handlers.ts`)
+per-connector `SERVICE_ID` constants — so `resolveForAgent` (`handlers/lane-subject.ts`)
 branches on `recognition.kind === "home"` before ever calling `resolveItem`,
 and returns a `service`-scoped result straight from the recogniser. There is no
 item to resolve and no `found` outcome to require, which also means a service
@@ -2307,7 +2312,7 @@ here.
 **Cached runs are cleared on unpair, and on a confirmed re-pair.** A stored
 brief belongs to the gateway that produced it; either event may point the
 extension at a different gateway, so both call the run store's `clearRuns`
-(`handlePair`/`handleUnpair` in `handlers.ts`) rather than let a brief from the
+(`handlePair` in `handlers/clipping.ts`, `handleUnpair` in `handlers/queue.ts`) rather than let a brief from the
 old gateway answer for the new one.
 
 **The panel header for a dashboard is not a miss state.** It names the product
@@ -2349,7 +2354,7 @@ a Jira issue, a Linear issue, a PagerDuty incident — with the `item` scope,
 answering about the one indexed item the page resolves to rather than about a
 whole connector. Each sends the gateway's `itemUrl` arm, not the `prUrl` arm
 `why` sends on a PR or the title-based `topicOrFile` arm `expert` still sends
-there (see the `agentParams` comment in `handlers.ts` for why that hold is
+there (see the `agentParams` comment in `handlers/agent-params.ts` for why that hold is
 deliberate). Because a lane can now answer the same question with different
 wording depending on where it is asked, the item surfaces get their own lane
 titles — "How did we get here", "Who should I talk to", "Who owns this"
@@ -2425,7 +2430,7 @@ a gateway built locally from a feature branch — the ordinary way to run one on
 `127.0.0.1` while developing this extension — is not punished for not being a
 numbered release. `itemArmPolicy`
 (`agents-capability.ts`) is the single table both `offeredLanes` (deciding
-whether to WITHHOLD the lane) and `agentParams` (`handlers.ts`, deciding which
+whether to WITHHOLD the lane) and `agentParams` (`handlers/agent-params.ts`, deciding which
 arm to actually send) read, so a pair required in one place can never be sent
 the wrong params in the other. It is a table of `"item-required" |
 "item-preferred"`, not a boolean, because those two callers ask genuinely
@@ -2595,13 +2600,13 @@ answered *unconditionally*: a dashboard rendered its three lanes whether or not 
 gateway held a working credential for that connector, so an unconfigured GitHub or
 Jira connector produced three real invocations that each came back with nothing,
 which reads as "you have no work" rather than "Nimbus isn't connected to this". The
-gate makes `handleResolve` (`handlers.ts`, above) read the connector's own health on a
+gate makes `handleResolve` (`handlers/resolve.ts`, above) read the connector's own health on a
 dashboard and attach it as `connector` on the resolve response, and lets one pure
 function — `gatePolicy`, applied by the panel — decide what the panel does with the
 answer before it ever offers the service lanes.
 
 **The read.** `readConnectorHealth` (`src/background/connector-health-store.ts`)
-wraps `getConnectors` (`gateway-client.ts`), a call that carries no bearer,
+wraps `getConnectors` (`gateway-client/pairing.ts`), a call that carries no bearer,
 like the health probe (see "The health probe runs before there is a
 connection" above), and reads `GET /v1/connectors` and returns a `connectorId → ConnectorHealth` map — or `null`
 on anything short of a clean 200: a 404 (a gateway that does not serve the route
@@ -2635,7 +2640,7 @@ successful read that simply *omits* a connector is `not_configured`, not `unknow
 inside `transitionHealth`, so a connector the scheduler has never touched has no row to
 list — which is exactly the never-configured connector this gate exists for. Upstream's
 own single-connector accessor answers `not_configured` for that same missing row.
-`connectorStateFor` (`src/background/handlers.ts`) is where the two are kept apart, and
+`connectorStateFor` (`src/background/handlers/resolve.ts`) is where the two are kept apart, and
 they must stay apart: `unknown` is the only state that renders the ungated panel, so
 collapsing them either makes every older gateway withhold lanes, or sends every
 unconfigured connector back to answering three times with nothing.
@@ -2843,7 +2848,7 @@ link-less because this client had no reverse resolver: `GET /v1/items/resolve`
 maps a URL *to* an item, not an item id back to a URL. 2026-09-08's phase
 added exactly that missing direction — `GET /v1/items/resolve-ids`, a route
 distinct from (and lighter than) `/v1/items/resolve` — and wired it end to
-end: `resolveAndPersistItemUrls` (`service-worker.ts`) fires once a
+end: `resolveAndPersistItemUrls` (`service-worker/agent-polls.ts`) fires once a
 poll lands `done` on either lane, `resolveItemUrls` (`item-urls.ts`) chunks
 the ids against both of the route's bounds and tolerates a chunk — or every
 chunk — failing, and the resulting `ItemUrlMap` is persisted as `itemUrls`,
@@ -2987,7 +2992,7 @@ an `ok` as `warn`. `default_branch` keeps its count and names the branch it chec
 The page's branch comes from the resolve answer the panel already has: since
 gateway v10.13.0 (Nimbus#1836) `GET /v1/items/resolve` returns `item.branch`
 under the `resolve` scope, precisely so a client need not hold `data` to learn
-one string. `parseItem` (`gateway-client.ts`) and `isResolvedItem`
+one string. `parseItem` (`gateway-client/resolve.ts`) and `isResolvedItem`
 (`messages.ts`) keep it only when it is a non-empty string within
 `MAX_BRANCH_LEN` — otherwise it is omitted, never a reason to reject the item.
 The panel's `DeployCtx` carries it as `targetRef` (part of the section's key, so
@@ -3076,7 +3081,7 @@ Those properties are asserted at **two** boundaries, not one, and the two must
 not drift. `parseServiceResolution` (`shared/deploy.ts`) validates the wire
 body: every id bounded by `MAX_SERVICE_ID_LEN` and non-empty, `ambiguous`
 exactly when there are two or more candidates, and the nominated `service`
-among them. `isServiceResolutionOutcome` (`shared/messages.ts`) validates the
+among them. `isServiceResolutionOutcome` (`shared/messages/deploy.ts`) validates the
 same data again as it crosses `chrome.runtime`, and for a while it asked only
 `typeof === "string"` — so a message the wire parser would have rejected still
 reached the panel, which faithfully rendered the impossible thing it described:
@@ -3184,7 +3189,7 @@ gateway now names a *different* id — offers a one-click correction that submit
 through the ordinary bind path, so `handleServiceBind`'s own preflight probe
 still decides whether the gateway's newer answer is actually saved; `resolve`'s
 proposal is never trusted blindly even here. `unchecked` deliberately keeps the
-finer-grained reason (`CheckUncheckedReason`, `messages.ts`) rather than
+finer-grained reason (`CheckUncheckedReason`, `messages/service-bindings.ts`) rather than
 collapsing to the bind form's single `silent` bucket: Options is the one
 surface where the difference between "your token lacks `resolve`", "this
 gateway has no such route" and "the gateway is rate-limiting you" is worth the
@@ -3194,7 +3199,7 @@ The check renders straight from its own response rows rather than re-reading
 the list — one round trip answers both "what do I have" and "does the gateway
 still agree" — which makes that snapshot **stale the moment anything mutates a
 binding**, and only the check button is disabled while it runs. So a
-module-level generation counter in `options.ts`, bumped by every mutation and
+module-level generation counter in `options/options/bindings-section.ts`, bumped by every mutation and
 compared before the paint, lets a superseded check discard its render instead
 of resurrecting an unbound row complete with a working correction button.
 Disabling the per-row Unbind controls for the duration would not do: the
@@ -3206,7 +3211,7 @@ from `src/background/`, because that layer is bundled into every page and
 content script, so a dependency the other way round would ship background code
 into a content script. `ServiceResolveError` — the finer-grained failure the
 worker's own client produces — lives in `src/background/deploy-client.ts` for
-exactly that reason. `CheckUncheckedReason` in `messages.ts` does not import
+exactly that reason. `CheckUncheckedReason` in `messages/service-bindings.ts` does not import
 it; it is a second, hand-declared runtime list
 (`CHECK_UNCHECKED_REASONS`) whose members are kept in step with
 `ServiceResolveError`'s by hand and by comment, not by the type system. This is
@@ -3240,7 +3245,7 @@ deriving the same coordinate its own way and drifting.
 ### The single-writer rule the binding store has and `origin-store.ts` does not need
 
 `origin-store.ts` gets away with a bare read-modify-write because `setOrigins`
-has exactly one caller (`options.ts`). The binding store has **two** would-be
+has exactly one caller (`options/options/surfaces-section.ts`). The binding store has **two** would-be
 writers — the panel's inline bind and the Options management table — and a
 bare cycle between them is a lost update.
 
@@ -3250,7 +3255,7 @@ would serialise the worker against itself while the Options page, a different
 context entirely, overwrote the same key regardless — a race that looks fixed
 in the worker's own code and is not. The fix is upstream of the lock: **the
 service worker is the only writer.** Options mutates bindings by messaging the
-worker (`service-bind` / `service-unbind`, routed in `service-worker.ts`)
+worker (`service-bind` / `service-unbind`, routed in `service-worker/report-routes.ts`)
 rather than writing `chrome.storage` directly, and the worker serialises its
 own writes with `createWriteChain()` inside `service-binding-store.ts`. Reads
 stay direct from either context — `chrome.storage` is shared, and a stale read
@@ -3472,9 +3477,8 @@ that sends `open-dora`; the worker validates the id with `sendableId` and opens
 `dora.html?service=<id>`. It has **no reply**, on the `cue-open` precedent —
 the route opens the tab and returns `false`, the panel sends it as
 `void sendMessage(…).catch(() => undefined)`, and a reply type would be a
-shape no caller reads. The DORA kinds route through their own `routeDora`
-slice, chained after `routeDeploy`, so neither grows past the cognitive
-complexity ceiling. A service id in `?service=` is honoured even when no
+shape no caller reads. The DORA and deploy kinds are entries of the report routes
+(`service-worker/report-routes.ts`). A service id in `?service=` is honoured even when no
 binding names it: a binding is a convenience for the picker, not a permission,
 and the gateway answers an unknown service with `unknown_service`.
 
@@ -3853,7 +3857,7 @@ un-happen when the pairing changes.
 ### Also searching what Nimbus has indexed (C5.4)
 
 `useIndex` is one boolean that travels a short, fully-typed path:
-`brief-view.ts`'s checkbox → `index-pref.ts` (`isIndexSearchEnabled` /
+`brief-view/composer.ts`'s checkbox → `index-pref.ts` (`isIndexSearchEnabled` /
 `setIndexSearchEnabled`, read on load, written on toggle) → the `useIndex`
 field on the `brief-start` message (`messages.ts`) → `buildCreateBody`'s third
 parameter (`shared/brief.ts`), which puts it on the `POST /v1/briefs` body. No
@@ -4291,13 +4295,12 @@ glossary lane when Define arrives on an open panel.
 
 ### Three messages, tabs from the sender only
 
-`src/shared/messages.ts` gains `PaletteIntentRequest {kind:"palette-intent",
+`src/shared/messages/page-actions.ts` gains `PaletteIntentRequest {kind:"palette-intent",
 intent}` -> `deliverIntent(sender.tabId, intent)` and `QuickClipRequest
 {kind:"quick-clip", mode}` -> `quickClip(deps, mode, sender.tabId)` — and, since
 Phase 1.1, `AskPageRequest {kind:"ask-page"}` -> `openExtensionPage("brief.html?tab=" +
-sender.tabId)` — routed by
-`routePalette` (its own slice ahead of `routeSubRouters`, which stays the more
-complex home). **All three take the tab from `sender.tabId`, never from the payload**,
+sender.tabId)` — routed by the
+palette routes (`service-worker/palette-routes.ts`). **All three take the tab from `sender.tabId`, never from the payload**,
 the rule `cue-open` set, and all three refuse a sender with no tab: the palette runs in
 a page, so a payload tab id would be forgeable by a hostile site, and a palette can
 act only on the page it is drawn on.
@@ -4466,7 +4469,7 @@ flushing until that window elapses. Managed by
 The handlers, the gateway client's status mapping, the queue-flush logic, and the
 capture fallback are all **pure functions with their dependencies injected** —
 `getConnection`, `postClip`, `updateQueue`, `nowMs`, and so on are passed in, not
-imported. `service-worker.ts` is the *one* place that wires the real
+imported. `service-worker.ts` and the modules under `service-worker/` are the *one* place that wires the real
 `chrome.*`-backed implementations together; it is deliberately thin glue. That
 split is why `test/unit/` (Vitest, node env; DOM tests opt into jsdom via a
 docblock) can exercise the real decision logic without a browser — the seam is the

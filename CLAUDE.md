@@ -137,12 +137,17 @@ monorepo's git history.)
 
 ## Layout
 
+A large module is a file plus a folder of the same name: `x.ts` stays the path
+everything imports, and the parts live in `x/`, private to it.
+
 - `src/manifest/` — typed manifest compose (`composeManifest(target, version)`)
 - `src/background/` — MV3 service worker: `connection-store.ts` (token store over
   `chrome.storage.local`), `gateway-client.ts` (`confirmPair`/`postClip`/
   `postRelated` fetch + timeout + status mapping), `handlers.ts` (pure
-  `handlePair`/`handleClip` with injected deps), `service-worker.ts` (message
-  routing), plus the offline + quick-clip machinery: `clip-queue-store.ts`,
+  `handlePair`/`handleClip` with injected deps), `service-worker.ts` (the
+  composition root: listener registration and startup; `service-worker/` holds the
+  typed route table, one route module per message family, the run polling and the
+  browser-event handlers), plus the offline + quick-clip machinery: `clip-queue-store.ts`,
   `queue-flush.ts`, `rate-limit-pause.ts`, `single-flight.ts`, `quick-clip.ts`,
   `feedback.ts`; and the later surfaces — `brief-client.ts`/`brief-handlers.ts`,
   `passage-collect.ts` (the "Add to brief" gesture),
@@ -187,7 +192,7 @@ monorepo's git history.)
   is not an article still has a thin `<main>`) and `page-meta.ts`
   (the page's own author/date/site metadata), the video transcript readers —
   `youtube-transcript.ts` (YouTube's own transcript panel, its selectors in one
-  dated table), `youtube-language.ts` (YouTube transcript-menu label matching), `html5-track.ts` (a page-declared `<track>`, switched to
+  dated table in `youtube-transcript/panel.ts`), `youtube-language.ts` (YouTube transcript-menu label matching), `html5-track.ts` (a page-declared `<track>`, switched to
   `hidden` and back) and `transcript-text.ts` (cue cleaning and paragraphs); the
   page loads its own captions, the extension fetches nothing — plus the injected
   result toast (`toast-in-page.ts` → `toast.js`, pure `toast-view.ts`)
@@ -243,7 +248,8 @@ monorepo's git history.)
   `gen-promo.ts` (store promo tiles), `verify-setup.ts` (drives steps 1–6 of
   `development.md`'s "Setup that works"), `e2e/launch.ts` (the Playwright
   extension launcher), `screenshots/` (store screenshots driven against
-  `mock-gateway.ts`)
+  `mock-gateway.ts`, its routes under `mock-gateway/`, its canned replies under
+  `gateway-fixtures/`)
 - `docs/` — `architecture.md` is the how-it's-built reference (load-bearing
   decisions, layer map, clip pipeline, the offline-queue + rate-limit-pause state
   machines) and is where a durable decision LIVES; `docs/superpowers/` is a
@@ -274,7 +280,7 @@ per-runtime adapters. It is still only a proposal: `@nimbus-dev/sdk` itself
 ships today — it is the connector/extension authoring contract, and this repo
 takes the agents' answer types from it, type-only. Four local exceptions mirror
 a gateway type by hand because the SDK does not carry it yet: `oncall`'s
-`OncallBrief` (in `findings-guards.ts`), N8.1's `PrereviewBrief` (in
+`OncallBrief` (in `findings-guards/oncall.ts`), N8.1's `PrereviewBrief` (in
 `src/shared/prereview.ts`) and N8.2's `IncidentView` (in
 `src/shared/incident.ts` — only the parts of the gateway's `IncidentRecordV1`
 the panel renders) and N8.5's `ExcellenceBrief` (in

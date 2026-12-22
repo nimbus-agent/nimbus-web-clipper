@@ -19,7 +19,7 @@ export interface TabNavigation {
  * The permission boundary is the browser's, not ours: `changeInfo.url` is
  * populated only for tabs we hold host permission on, so a page on an ungranted
  * host never reaches this callback at all. The ambient gate's own granted-check
- * (service-worker.ts's `enabledHosts`, via `hasOrigin`) is the second lock: it
+ * (service-worker/ambient-watch.ts's `enabledHosts`, via `hasOrigin`) is the second lock: it
  * catches a grant withdrawn through chrome://extensions, which clears the
  * browser's permission without touching the stored ambient-hosts preference
  * this callback cannot see.
