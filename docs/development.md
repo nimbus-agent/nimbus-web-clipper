@@ -375,7 +375,7 @@ whether Chrome actually preserves a registered `chrome.alarms` alarm across a
 genuine eviction, and honours its one-minute period, is unverifiable in this
 suite by construction — the test would be asserting behavior of Chrome's own
 alarm scheduler, not of this code. See `AGENT_POLL_ALARM`'s doc comment
-(`service-worker.ts`) for why the alarm exists only as that net, not as the
+(`service-worker/agent-polls.ts`) for why the alarm exists only as that net, not as the
 poll cadence itself.
 
 Run this in **both** browsers separately — a pass in one is not evidence for
@@ -1208,7 +1208,7 @@ Prereq: paired. The YouTube steps (2–10) are **(not yet automated — CI canno
 reach youtube.com; a suite would need a recorded copy of YouTube's watch-page
 markup, which goes stale as fast as the selectors do)**. When one fails because
 YouTube changed its markup, the fix is the `YT_SELECTORS` table in
-`src/capture/youtube-transcript.ts`, with the new check date.
+`src/capture/youtube-transcript/panel.ts`, with the new check date.
 
 1. <!-- e2e:video-transcript --> On a page whose only content is a `<video>`
    with a same-origin captions `<track>` (no article text), clip the page: the

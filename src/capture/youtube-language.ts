@@ -13,15 +13,32 @@ export interface MenuLabel {
   readonly auto: boolean;
 }
 
-const TRAILING_PAREN = /\s*(?:\([^()]*\)|（[^（）]*）)\s*$/u;
 const AUTO_TEXT = /auto|自動|自动/iu;
 const FORMAT_CHARS = /\p{Cf}/gu;
+
+/** The opening bracket each closing one pairs with, ASCII and fullwidth. */
+const OPENING_OF: Readonly<Record<string, string>> = { ")": "(", "）": "（" };
+
+/**
+ * The parenthetical a label ends with, and where it starts once the whitespace
+ * before it is counted in; `null` when the label does not end with one. A pair
+ * holding another bracket of its own kind is not one.
+ */
+function trailingParen(label: string): { index: number; text: string } | null {
+  const end = label.trimEnd();
+  const closing = end.at(-1) ?? "";
+  const opening = OPENING_OF[closing];
+  if (opening === undefined) return null;
+  const open = end.lastIndexOf(opening);
+  if (open < 0 || end.slice(open + 1, -1).includes(closing)) return null;
+  return { index: end.slice(0, open).trimEnd().length, text: end.slice(open) };
+}
 
 export function normaliseLabel(raw: string): MenuLabel {
   let rest = raw.replace(FORMAT_CHARS, "");
   let auto = false;
-  for (let m = TRAILING_PAREN.exec(rest); m !== null; m = TRAILING_PAREN.exec(rest)) {
-    if (AUTO_TEXT.test(m[0])) auto = true;
+  for (let m = trailingParen(rest); m !== null; m = trailingParen(rest)) {
+    if (AUTO_TEXT.test(m.text)) auto = true;
     rest = rest.slice(0, m.index);
   }
   return { name: rest.trim().toLowerCase(), auto };
