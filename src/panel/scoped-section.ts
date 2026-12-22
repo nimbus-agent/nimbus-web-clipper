@@ -164,7 +164,7 @@ function ask<Ok extends { readonly ok: true }, Fail extends { readonly ok: false
   // the state) makes it false. A stale answer renders nothing.
   const isCurrent = (): boolean => peekState(host, spec.ns)?.mount === token;
 
-  const doc = host.ownerDocument ?? document;
+  const doc = host.ownerDocument;
   host.className = "";
   const { section, body } = spec.renderFrame(doc);
   body.replaceChildren(spec.renderLoading(doc));

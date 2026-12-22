@@ -10,7 +10,7 @@
 // no item id to resolve and no URL - and a link built from a title would be a
 // guess presented as a fact.
 //
-// Gaps are NOT rendered here: `renderDoneLaneBody` (panel-view.ts) appends them
+// Gaps are NOT rendered here: `renderDoneLaneBody` (panel-view/lane.ts) appends them
 // after every lane's findings, so "no paired peers" would otherwise show twice.
 import type { HuddleFindings, HuddleItem, HuddleOmitted } from "../../shared/findings.ts";
 import { formatAge, formatWindow } from "../../shared/freshness.ts";

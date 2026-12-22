@@ -20,18 +20,17 @@ export interface RelatedGroup {
  * best answer, which is the one thing this lane must not do.
  */
 export function groupHits(hits: readonly RelatedHit[]): RelatedGroup[] {
-  const order: string[] = [];
+  // A Map iterates in insertion order, which here is first appearance.
   const byService = new Map<string, RelatedHit[]>();
   for (const h of hits) {
     const existing = byService.get(h.service);
     if (existing === undefined) {
-      order.push(h.service);
       byService.set(h.service, [h]);
     } else {
       existing.push(h);
     }
   }
-  return order.map((service) => ({ service, hits: byService.get(service) ?? [] }));
+  return [...byService].map(([service, grouped]) => ({ service, hits: grouped }));
 }
 
 /**

@@ -30,7 +30,7 @@ export const BUILT_IN_ORIGINS: readonly ConfiguredOrigin[] = PRODUCT_RULES.flatM
  * pattern its rule declares. The prefix has to be part of the label because two
  * products can share one suffix (Confluence and Jira both on
  * `*.atlassian.net`): without it their rows would carry identical labels, and
- * `options.ts` routes a grant/revoke click by matching the clicked row's label,
+ * the Options page routes a grant/revoke click by matching the clicked row's label,
  * so it could not tell the two rows apart. A product with no built-in host
  * (Jenkins) contributes no row.
  */
@@ -51,7 +51,7 @@ export const BUILT_IN_SURFACES: readonly BuiltInSurface[] = PRODUCT_RULES.flatMa
         }
       : {
           // The prefix is part of the LABEL because two products can share one
-          // suffix, and `options.ts` routes a grant/revoke click by finding the
+          // suffix, and the Options page routes a grant/revoke click by finding the
           // row whose label equals the clicked row's — identical labels would
           // route one product's button to the other's pattern. The `pattern` is
           // deliberately NOT prefixed: a WebExtension host permission is

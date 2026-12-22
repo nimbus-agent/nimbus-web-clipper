@@ -49,7 +49,7 @@ function ambientToggle(doc: Document, row: SurfaceRow): HTMLLabelElement {
   // Ticked means "this is happening", never "this is stored". A disabled tick
   // would be ambiguous exactly when it matters — after page access is revoked,
   // is the cue still on? It is not, so it does not show as on. The stored
-  // preference is separately cleared on the revoke path (options.ts), so the two
+  // preference is separately cleared on the revoke path (surfaces-section.ts), so the two
   // cannot disagree; this rule additionally covers a revoke made from the
   // browser's own extension settings, which never reaches our click handler.
   input.checked = row.ambient && !disabled;
@@ -111,7 +111,7 @@ export function renderSurfaceList(doc: Document, rows: readonly SurfaceRow[]): H
  * returns null there and grouping by it alone would silently find no siblings.
  * The registry's `pattern` is the real key for those rows (it is what
  * `chrome.permissions` is called with), and Confluence and Jira share one, which
- * is exactly the pair the note has to cover. Same lookup `options.ts` does to
+ * is exactly the pair the note has to cover. Same lookup `surfaces-section.ts` does to
  * route the click.
  */
 function grantKey(origin: string): string | null {

@@ -231,7 +231,7 @@ const ITEM_ARM_POLICY: ReadonlyMap<string, ArmPolicy> = new Map([
  * Does this (lane, surface) pair send the `itemUrl` arm, and does the floor gate it?
  *
  * EXPORTED, and read by two callers that must not disagree: `offeredLanes` below and
- * `agentParams` (`handlers.ts`). A second copy of these pairs in either is how a lane
+ * `agentParams` (`agent-params.ts`). A second copy of these pairs in either is how a lane
  * ends up floored in one place and sent the wrong params in the other.
  */
 export function itemArmPolicy(lane: AgentLane, kind: SurfaceKind): ArmPolicy | null {

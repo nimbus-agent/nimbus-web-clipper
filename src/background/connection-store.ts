@@ -25,7 +25,7 @@ export async function getConnection(): Promise<Connection | null> {
  * The read-modify-write helpers below are the obvious reason: a clip success and
  * a 401 arriving together would both read the pre-change record, and the second
  * write would drop the first one's edit — the same lost-update guard
- * `options.ts`'s `mutateOrigins` applies to the origin list.
+ * `surfaces-section.ts`'s `mutateOrigins` applies to the origin list.
  *
  * The NON-obvious reason is why `setConnection` and `clearConnection` go through
  * it as well. They replace the whole record, and their callers are `handlePair`

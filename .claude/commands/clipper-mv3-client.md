@@ -146,7 +146,7 @@ lane quietly disappear here rather than fail, and no gate in either repo notices
   replace.
 - **Alarms are the eviction net, never the poll cadence.** `chrome.alarms` has a one-minute
   floor (and Chrome ignores delays under 0.5 min with a warning) while an agent run finishes
-  in seconds — so `AGENT_POLL_ALARM` in `service-worker.ts` only resumes runs whose worker
+  in seconds — so `AGENT_POLL_ALARM` in `service-worker/agent-polls.ts` only resumes runs whose worker
   died; the live cadence is a `setTimeout` backoff. Do not "simplify" one into the other.
 - **A `void promise` with no `.catch` fails the test run.** In an MV3 worker an unhandled
   rejection is a warning; under Vitest it fails the suite. Every fire-and-forget in

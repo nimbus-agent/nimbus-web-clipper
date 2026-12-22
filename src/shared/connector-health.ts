@@ -52,7 +52,7 @@ export interface GatePolicy {
  *
  * This table says nothing about the sync-age line: that further exception —
  * `unknown` renders no age line even when the row carried a `lastSuccessfulSync` —
- * lives in `appendServiceHeader` (`src/panel/panel-view.ts`), not here.
+ * lives in `appendServiceHeader` (`src/panel/panel-view/header-subject.ts`), not here.
  */
 const POLICIES: Record<ConnectorState, GatePolicy> = {
   healthy: { lanes: true, note: null },

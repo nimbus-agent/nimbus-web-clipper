@@ -3,9 +3,9 @@
 // in this panel at all? Pure — no DOM, no messaging — so the rules that decide
 // what the user sees are unit-testable on their own.
 //
-// This lives in its own module rather than inside panel-in-page.ts, which is the
-// largest file in the repo: this is the module the logic belongs in, not a
-// refactor of convenience. Before the lane path took an input, "which lanes
+// This lives in its own module rather than inside the panel: this is the module
+// the logic belongs in, not a refactor of convenience. Before the lane path took
+// an input, "which lanes
 // render" was one `filter` over a surface table and reasonably lived inline; it
 // is now a decision over four inputs with two independent gates, and inlining it
 // would bury the C2.5 rule inside a 60-line repaint function.
@@ -281,7 +281,7 @@ export function termRefusal(term: TermState): string {
  * `docs/architecture.md`'s "The agent lanes" section, which is where that
  * reasoning lives now that the design spec has been pruned.
  *
- * `Lane.title` (panel-view.ts) is caller-supplied by design, so the copy lives
+ * `Lane.title` (panel-view/state.ts) is caller-supplied by design, so the copy lives
  * here with the rule that decides which lanes show, not in the shared shell.
  */
 const LANE_TITLES: Record<AgentLane, string> = {

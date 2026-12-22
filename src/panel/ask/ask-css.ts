@@ -2,7 +2,7 @@
 // Styles for the "Ask about this page" section (Phase 1.1).
 //
 // Its own module, beside its renderer, for the reason deploy-css.ts states: the
-// panel is a Shadow DOM, so all CSS is inline, and STYLES in panel-in-page.ts is
+// panel is a Shadow DOM, so all CSS is inline, and STYLES (panel-in-page/styles.ts) is
 // long enough already. The shadow root resets with `:host { all: initial }`, so
 // every element the brief report renders (h2, p, ul, li, blockquote, a) is
 // styled here explicitly — the brief page's stylesheet does not reach in.

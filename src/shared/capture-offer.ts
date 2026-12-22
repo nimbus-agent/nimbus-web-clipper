@@ -21,7 +21,7 @@ import { CLIP_SERVICE, CLIP_TYPE } from "./types.ts";
  * scraping.
  *
  * There is no `unresolvable` arm here, and there never should be: `HeaderState`
- * has none. `panel-in-page.ts` deliberately collapses that resolve outcome into
+ * has none. The panel deliberately collapses that resolve outcome into
  * `not-indexed`, carrying `fetchable` through — an unresolvable answer reads to
  * the user as "not indexed" either way, so distinguishing it is a client-code
  * concern, not a user-facing one. Adding a case for it here would be dead code
