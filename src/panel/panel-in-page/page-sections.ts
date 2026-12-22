@@ -14,6 +14,7 @@ import {
 import { mountIncidentSection, unmountIncidentSection } from "../incident/incident-section.ts";
 import type { HeaderState } from "../panel-view.ts";
 import { mountPrereviewSection, unmountPrereviewSection } from "../prereview/prereview-section.ts";
+import type { ScopedCtx } from "../scoped-section.ts";
 import { shownItemId } from "./header-board.ts";
 
 /**
@@ -32,6 +33,22 @@ export interface SectionSubject {
   readonly shown: HeaderState;
   /** The pinned URL. */
   readonly pageUrl: string;
+}
+
+/** What the Pre-review and Incident record sections are each told about the page. */
+function scopedCtx(
+  recognition: Extract<Recognition, { ok: true }>,
+  origin: string,
+  at: SectionSubject,
+): ScopedCtx {
+  const itemId = shownItemId(at.shown);
+  return {
+    origin,
+    product: recognition.product,
+    ref: recognition.ref,
+    pageUrl: at.pageUrl,
+    ...(itemId === undefined ? {} : { itemId }),
+  };
 }
 
 /** Mounts or unmounts each section in its own host, after the shell is rebuilt. */
@@ -84,20 +101,9 @@ function syncDeploySection(host: HTMLElement, at: SectionSubject): void {
  *  section keys itself by origin/product/ref, so a PR's own tabs do not
  *  re-ask; `at.pageUrl` is only what the request carries. */
 function syncPrereviewSection(host: HTMLElement, at: SectionSubject): void {
-  const { recognition, shown } = at;
+  const { recognition } = at;
   if (recognition?.ok === true && recognition.origin !== undefined && recognition.kind === "pr") {
-    const itemId = shownItemId(shown);
-    mountPrereviewSection(
-      host,
-      {
-        origin: recognition.origin,
-        product: recognition.product,
-        ref: recognition.ref,
-        pageUrl: at.pageUrl,
-        ...(itemId === undefined ? {} : { itemId }),
-      },
-      sendToWorker,
-    );
+    mountPrereviewSection(host, scopedCtx(recognition, recognition.origin, at), sendToWorker);
     return;
   }
   unmountPrereviewSection(host);
@@ -107,20 +113,9 @@ function syncPrereviewSection(host: HTMLElement, at: SectionSubject): void {
  *  Sentry issue, a Monte Carlo alert), unmounted anywhere else, keyed by
  *  origin/product/ref. */
 function syncIncidentSection(host: HTMLElement, at: SectionSubject): void {
-  const { recognition, shown } = at;
+  const { recognition } = at;
   if (recognition !== null && hasIncidentRecord(recognition) && recognition.origin !== undefined) {
-    const itemId = shownItemId(shown);
-    mountIncidentSection(
-      host,
-      {
-        origin: recognition.origin,
-        product: recognition.product,
-        ref: recognition.ref,
-        pageUrl: at.pageUrl,
-        ...(itemId === undefined ? {} : { itemId }),
-      },
-      sendToWorker,
-    );
+    mountIncidentSection(host, scopedCtx(recognition, recognition.origin, at), sendToWorker);
     return;
   }
   unmountIncidentSection(host);
