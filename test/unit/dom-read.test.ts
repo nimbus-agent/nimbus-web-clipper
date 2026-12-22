@@ -266,7 +266,7 @@ describe("another realm", () => {
 
   test("the fixture is another realm", () => {
     const { frameP } = frameFixture();
-    expect(frameP instanceof HTMLElement).toBe(false);
+    expect(frameP).not.toBeInstanceOf(HTMLElement);
   });
 
   test("node predicates see through the realm", () => {

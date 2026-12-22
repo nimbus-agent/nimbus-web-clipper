@@ -12,7 +12,7 @@
  *
  * Step 5 (no ambient cue on the dashboard) is NOT covered here, and that is a
  * finding, not a shortcut: the ambient cue is decided by a 600ms in-worker
- * debounce (`AMBIENT_DEBOUNCE_MS`, service-worker.ts) with no outbound
+ * debounce (`AMBIENT_DEBOUNCE_MS`, service-worker/ambient-watch.ts) with no outbound
  * request for a HOME page — `handleResolve` answers a dashboard synthetically,
  * without ever calling the gateway (see handlers.ts's own comment on that
  * branch) — so there is no request this suite's `onRequest` counter (see

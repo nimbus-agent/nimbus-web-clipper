@@ -13,7 +13,7 @@
 // ONE JS context, so a chain held here would serialise the worker against
 // itself while the Options page overwrote it regardless. The lock only means
 // something because the worker is the SOLE writer and Options mutates by
-// message (service-worker.ts). Keep both halves or neither.
+// message (service-worker/report-routes.ts). Keep both halves or neither.
 import { storageGet, storageSet } from "../browser/storage.ts";
 import type { ServiceBinding } from "../shared/services.ts";
 import { isServiceBinding, removeBinding, upsertBinding } from "../shared/services.ts";

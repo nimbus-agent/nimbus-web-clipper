@@ -221,7 +221,9 @@ export function contentDocumentOf(el: Element): Document | null {
   if (name === "iframe") {
     proto = HTMLIFrameElement.prototype;
   } else if (name === "frame") {
-    proto = HTMLFrameElement.prototype;
+    // Framesets are still served, so `<frame>` is read too: looked up by name.
+    proto = (Reflect.get(globalThis, "HTMLFrameElement") as { readonly prototype: object })
+      .prototype;
   } else {
     return null;
   }
