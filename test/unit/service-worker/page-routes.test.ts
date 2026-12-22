@@ -254,7 +254,7 @@ describe("message routing — success shapes", () => {
   });
 
   // THE load-bearing eviction-net test: a bare chrome.alarms.create (or a
-  // one-shot) would still leave every "resumes polling" test below green,
+  // one-shot) would still leave every "resumes polling" test in agent-polling.test.ts green,
   // because those fire the alarm directly via harness.emitAlarm — they don't
   // verify anything actually ARMS it. This is the test that would catch a
   // regression to either. periodInMinutes is asserted explicitly, not just

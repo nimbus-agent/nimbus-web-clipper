@@ -1,4 +1,8 @@
 // The service worker's brief message branch, its eviction-net alarm and the unpair path.
+//
+// Entry-point ordering matters here: installChromeMock() -> seed storage ->
+// vi.resetModules() -> await import() -> settle. Seeding after the import means
+// the startup sequence never saw it.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type ChromeHarness, installChromeMock } from "../helpers/chrome-mock.ts";

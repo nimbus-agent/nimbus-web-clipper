@@ -130,7 +130,7 @@ describe("isServiceBindingsCheckResponse", () => {
     ).toBe(false);
   });
 
-  // The same contract as `isServiceResolutionOutcome` above, on the status that
+  // The same contract as `isServiceResolutionOutcome` in deploy.test.ts, on the status that
   // reaches the Options table. It carries no `serviceId`, so membership does not
   // apply here — only the bound and the arity.
   test("rejects a disagrees whose proposed id exceeds the route's bound", () => {

@@ -50,7 +50,7 @@ describe("handleResolve attaches the offered lanes", () => {
   });
 
   // The gate is computed for the PAGE's own surface, and these two are the only
-  // handler-level tests that can tell. Everything above resolves a GitHub PR or a
+  // handler-level tests that can tell. The other resolve tests use a GitHub PR or a
   // GitHub dashboard, where the floor never applies — so replacing
   // `recognition.kind` with a literal `"pr"` in `offeredFor`'s call would leave
   // the whole suite green while offering the three item lanes to every gateway

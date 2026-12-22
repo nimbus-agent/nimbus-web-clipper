@@ -439,7 +439,7 @@ describe("agent-run-store", () => {
     it("drops a stored entry written in the old itemId shape", async () => {
       // The pre-subject shape. Dropping it costs at most one re-run: this store
       // is a ten-minute cache, not durable state. Written through
-      // `chrome.storage.local.set` directly, exactly as this file's existing
+      // `chrome.storage.local.set` directly, exactly as store.test.ts's
       // "drops a malformed X" tests do.
       chrome.storage.local.set({
         agentRuns: {

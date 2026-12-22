@@ -1,4 +1,5 @@
-// Mounts src/brief/brief.ts in jsdom and drives it.
+// Mounts src/brief/brief.ts in jsdom and drives it. `brief-view.test.ts` covers
+// what the DOM looks like; the tests using this cover what the page DOES.
 //
 // The page binds its listeners as a MODULE-EVALUATION side effect, so the
 // fixture must exist before the import and every test re-imports through

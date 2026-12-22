@@ -6,7 +6,7 @@ import { AGENT_LANES } from "../../../src/shared/types.ts";
 
 // `expert`/`pr` is `item-preferred` (`itemArmPolicy`, agents-capability.ts): never
 // withheld, but sharpened to `itemUrl` once the roster proves the gateway meets
-// `ITEM_ARM_FLOOR`. Every other `handleAgentRun` test above injects a
+// `ITEM_ARM_FLOOR`. The `handleAgentRun` tests in the other agent-run files inject a
 // `readAgentRoster` that answers `unavailable` (the pre-existing, honest default),
 // so none of them exercise this fork — it needs its own fixture with a title that
 // differs from every other lane's, so a wrong-arm assertion cannot pass by
@@ -23,7 +23,7 @@ describe("expert on a pull request", () => {
   };
   const PR = "https://github.com/acme/web/pull/1";
 
-  // Not a pre-existing helper — built on this file's `handleAgentRun` harness for
+  // Not a pre-existing helper — built on the `handleAgentRun` harness for
   // this task, capturing what the injected `invokeAgent` dep received.
   async function runAndCaptureParams(opts: {
     lane: "expert";
