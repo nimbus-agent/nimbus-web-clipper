@@ -10,7 +10,7 @@
  * loading the REAL built extension end to end: this spec drives the whole
  * pipeline — `<link rel="canonical">` on an actual DOM, through the injected
  * `capture.js`, into the pre-send preview the user actually sees — against
- * the mock's two sample pages (`scripts/screenshots/mock-gateway.ts`).
+ * the mock's two sample pages (`scripts/screenshots/mock-gateway/pages.ts`).
  */
 import { expect, type Page, test } from "@playwright/test";
 import { launchExtension } from "../../scripts/e2e/launch.ts";
@@ -44,7 +44,7 @@ test("a relative canonical is absolutised into the clip preview", async () => {
     await page.locator(".nimbus-related__capture").click();
 
     // canonical-2: the mock's /sample declares a RELATIVE canonical
-    // (`href="/sample"`) — see mock-gateway.ts's samplePage doc comment for
+    // (`href="/sample"`) — see mock-gateway/pages.ts's samplePage doc comment for
     // why that, and not a port-pinned absolute href, is what belongs here.
     // Absolutised against the page URL, it lands on the mock's own origin.
     const canonicalRow = previewRow(page, "Canonical URL");
