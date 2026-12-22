@@ -230,7 +230,7 @@ describe("options.html shortcuts block", () => {
 
 describe("shortcuts render into Options", () => {
   test("a bound and an unbound command both render, with the unbound one marked", async () => {
-    // Seed BEFORE booting — see the harness note below. Never call boot() and
+    // Seed BEFORE booting — see `bootOptions` in ./harness.ts. Never call boot() and
     // then dispatch DOMContentLoaded again.
     freshChrome();
     harness.commandsGetAll = [

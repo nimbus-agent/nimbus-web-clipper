@@ -24,7 +24,7 @@ export const PREVIEW = {
 // unrecognised one (`offersCapture`), but keeps a surface line, which is
 // what the second resolve entry below relies on to reach the `found`/
 // `captured` branch of `headerFrom` (an unrecognised `recognition` never
-// gets that far — see the `headerFrom` gap test above).
+// gets that far — see the `headerFrom` gap test in header.test.ts).
 export const UNFETCHABLE_MISS = {
   kind: "resolve",
   ok: true,
@@ -60,7 +60,7 @@ export const CAPTURED_RESOLVE = {
 // A genuinely unrecognised page — `handleResolve` never RESOLVES one (its own
 // `!recognition.ok` short-circuit; paired, it reads only the agent roster), so a
 // re-resolve of this exact response is what a real re-resolve after capturing
-// here would actually return: the SAME miss, forever. See FIX 2 below.
+// here would actually return: the SAME miss, forever. See FIX 2 in capture.test.ts.
 export const UNRECOGNISED_RESOLVE = {
   kind: "resolve",
   ok: true,

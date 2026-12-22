@@ -28,7 +28,7 @@ describe("service bindings check (#bindings-check)", () => {
     `${FIXTURE}<button id="bindings-check" type="button">Check with Nimbus</button>` +
     `<output id="bindings-status"></output><div id="bindings-list"></div>`;
 
-  /** Same kind-aware reply table pattern as `bootBindings` above, with
+  /** Same kind-aware reply table pattern as `bootBindings` in bindings.test.ts, with
    *  `service-bindings-check` added — the caller supplies just that reply. */
   function bootCheck(checkReply: (() => Promise<unknown>) | unknown): Promise<void> {
     freshChrome();

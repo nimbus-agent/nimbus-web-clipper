@@ -56,7 +56,7 @@ describe("the offered-lanes gate", () => {
   });
 
   // No `offeredLanes` at all — the shape an older gateway sends, and the same
-  // "absent means unknown" fixture the connector gate above regression-guards.
+  // "absent means unknown" fixture the connector gate in deploy-and-dashboard.test.ts regression-guards.
   // Byte-identical to what this panel rendered before this feature existed.
   it("filters nothing when the resolve answer carries no offered list", async () => {
     const root = await mountPanelWithResolve(resolvedFor(PR482));

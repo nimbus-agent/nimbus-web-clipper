@@ -160,7 +160,7 @@ export async function mountPanelWithScript(
  * Selects the panel's Fetch button — by CLASS, not position. Once a fetch
  * preview can be open, "the first button in the panel" is ambiguous between
  * this control and the preview's own Send/Cancel (see the fetch-state-machine
- * describe block below), so every caller that means "click Fetch" must say so
+ * describe block in fetch.test.ts), so every caller that means "click Fetch" must say so
  * by class, never `panel.querySelector("button")`.
  */
 export function clickFetch(root: ParentNode): void {
@@ -217,7 +217,7 @@ export function usePanelHooks(): void {
     // `document` and only detaches via the host's own teardown hook. Close it
     // deterministically here, before the next test's beforeEach resets the DOM —
     // otherwise stale document-level listeners accumulate across tests (the
-    // "Escape closes the panel" test below would then pass partly by luck).
+    // "Escape closes the panel" test in mount.test.ts would then pass partly by luck).
     // No-op when no panel is mounted.
     const el = host();
     const closePanel = (el as unknown as { __nimbusClose?: () => void } | null)?.__nimbusClose;

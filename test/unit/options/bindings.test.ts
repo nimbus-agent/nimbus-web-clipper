@@ -16,7 +16,7 @@ describe("service bindings (#bindings-list)", () => {
   };
 
   /** A kind-aware reply table, same shape as the ledger describe block's
-   *  `bootWith` above — the page now sends several message kinds on load. */
+   *  `bootWith` in page.test.ts — the page now sends several message kinds on load. */
   function bootBindings(list: unknown): Promise<void> {
     freshChrome();
     harness.sendMessage.mockImplementation(async (m: { kind: string }) =>
