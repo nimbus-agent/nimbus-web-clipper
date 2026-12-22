@@ -1,16 +1,10 @@
 // One panel: its state, the parts that fill it, and the repaint that draws them.
 
-import { sendMessage } from "../../browser/runtime.ts";
-import { pageQuestions } from "../../shared/brief.ts";
 import type { PanelHostState, PanelIntent, PanelSelection } from "../../shared/panel-host.ts";
-import type { AgentLane } from "../../shared/types.ts";
-import { createAskSection } from "../ask/ask-section.ts";
-import { type LaneContext, laneContextFrom, showsRelated, visibleLanes } from "../lane-input.ts";
-import { type Lane, renderError, renderLaneBody, renderShell } from "../panel-view.ts";
+import { type LaneContext, laneContextFrom } from "../lane-input.ts";
 import { createCaptureFlow } from "./capture-flow.ts";
 import { createCaptureSlot } from "./capture-slot.ts";
 import { createFetchFlow } from "./fetch-flow.ts";
-import { focusKeeper } from "./focus-keeper.ts";
 import { createHeaderBoard, shownHeader } from "./header-board.ts";
 import { createIntentRouter } from "./intent-router.ts";
 import { createLaneRunner } from "./lane-runner.ts";
@@ -18,8 +12,22 @@ import { createLaneSubjects } from "./lane-subjects.ts";
 import { createHeaderLoader } from "./load-header.ts";
 import { createNavigationWatch } from "./navigation-watch.ts";
 import { createPagePin } from "./page-pin.ts";
-import { syncSections } from "./page-sections.ts";
+import { createPanelAsk } from "./panel-ask.ts";
 import { createRelatedList } from "./related-list.ts";
+import { createPainter } from "./shell-painter.ts";
+
+/** What the shell (mount.ts) drives a panel through. */
+export interface PanelView {
+  paint: () => void;
+  loadHeader: () => Promise<void>;
+  loadRelated: (selection?: string) => Promise<void>;
+  stopPolling: () => void;
+  stopAsk: () => void;
+  checkNavigation: () => Promise<void>;
+  applySelection: (text: string, intent: PanelSelection["intent"] | null) => void;
+  applyIntent: (intent: PanelIntent) => void;
+  state: () => PanelHostState;
+}
 
 /**
  * One panel's state and the two loads that fill it. Related now waits on
@@ -35,20 +43,7 @@ import { createRelatedList } from "./related-list.ts";
  * not actually leak between mounts — but a closure needs no reset step, and it
  * makes "this response belongs to that panel" structural instead of incidental.
  */
-export function createPanel(
-  body: HTMLElement,
-  heading: HTMLElement,
-): {
-  paint: () => void;
-  loadHeader: () => Promise<void>;
-  loadRelated: (selection?: string) => Promise<void>;
-  stopPolling: () => void;
-  stopAsk: () => void;
-  checkNavigation: () => Promise<void>;
-  applySelection: (text: string, intent: PanelSelection["intent"] | null) => void;
-  applyIntent: (intent: PanelIntent) => void;
-  state: () => PanelHostState;
-} {
+export function createPanel(body: HTMLElement, heading: HTMLElement): PanelView {
   /**
    * The body is FIVE permanent hosts, appended once here and never moved:
    * `shellHost` (the header and lanes — the only one `paint()` rebuilds),
@@ -79,40 +74,20 @@ export function createPanel(
   const page = createPagePin();
   const board = createHeaderBoard();
   const subjects = createLaneSubjects();
-  /**
-   * "Ask about this page" (Phase 1.1), in its own permanent host. Mounted once
-   * the header has landed — on every header arm, because pairedness and the
-   * `briefs` scope cannot be known before asking — and reset by `reread()`.
-   */
-  const ask = createAskSection(askHost, {
-    send: sendMessage,
-    setTimer: (fn, ms) => {
-      const timer = setInterval(fn, ms);
-      return () => {
-        clearInterval(timer);
-      };
-    },
-    page: () => ({
-      url: page.url,
-      title: page.title,
-      questions: pageQuestions(page.recognition),
-    }),
-    reread: () => {
-      reread().catch(() => undefined);
-    },
-  });
-  let askMounted = false;
-  /**
-   * Mount the ask section the first time a header lands for this page — never
-   * once the panel has closed: a resolve that settles after teardown would
-   * otherwise start a poll on a detached panel (`closed`'s doc comment).
-   */
-  function mountAskOnce(): void {
-    if (!askMounted && !page.closed) {
-      askMounted = true;
-      ask.mount();
-    }
-  }
+  const ask = createPanelAsk(askHost, page, reread);
+  const paint = createPainter(shellHost, sectionHosts, () => ({
+    page,
+    board,
+    context,
+    lanes,
+    related,
+    nav,
+    fetch,
+    capture,
+    slot,
+    intents,
+    reread,
+  }));
   const slot = createCaptureSlot(board);
   const lanes = createLaneRunner({ page, subjects, context, paint });
   const nav = createNavigationWatch({ page, body, paint });
@@ -123,7 +98,7 @@ export function createPanel(
     subjects,
     paint,
     landed: () => {
-      mountAskOnce();
+      ask.mountOnce();
       intents.release();
     },
   });
@@ -182,15 +157,12 @@ export function createPanel(
     shellHost.replaceChildren();
     page.url = window.location.href;
     page.title = document.title;
-    // The old page's question and run belong to the old page; the section
-    // mounts again, for this one, once this re-read's header lands.
     ask.reset();
-    askMounted = false;
     nav.reset();
     page.recognition = null;
     // Belongs with the other per-page resets above/below for the same reason as
     // `page.recognition`: the offered-lanes list is computed per surface
-    // (`subjects.offered(roster, kind)`), so carrying the old page's list forward
+    // (`offeredLanes(roster, kind)`), so carrying the old page's list forward
     // would be wrong in principle. Today it is not observable, though: the
     // transient paint() below runs with `header: loading` and `term: none`,
     // both of which already block every offered-gated lane on their own, and
@@ -231,101 +203,6 @@ export function createPanel(
     // run until `loadHeader` has assigned it.
     await loadHeader();
     await related.load();
-  }
-
-  function paint(): void {
-    // A repaint rebuilds every <details> from scratch: read the live open/closed
-    // state first, so a lane the user toggled doesn't spring back.
-    related.readOpen(shellHost);
-    lanes.readOpen(shellHost);
-    // One timestamp for this whole repaint, not a different one per lane —
-    // see freshness.ts's doc comment on the convention, and the `relatedBody`
-    // assignment below for the same pattern.
-    const nowMs = Date.now();
-    const shown = shownHeader(board);
-    // Which lanes render, and under which titles, is `visibleLanes`
-    // (lane-input.ts), against the context assembled just below — the same list
-    // any other caller of that module sees. Its page-lane gate is the C2.5 rule:
-    // a `chosen` header counts as a subject, an ambiguous answer nobody has
-    // picked from does not.
-    const laneCtx = context();
-    // Hoisted out of the `render` arrow below rather than written inline inside it.
-    // Inline it was a fourth nested function — map callback -> render -> run callback —
-    // which tripped Sonar's nesting-depth rule (`S2004`) and, more to the point, buried
-    // "what happens when the user hits run" three indents inside a list literal.
-    const runLane =
-      (lane: AgentLane): (() => void) =>
-      () => {
-        lanes.run(lane).catch(() => undefined);
-      };
-    const agentLanes: Lane[] = visibleLanes(laneCtx).map((visible) => ({
-      id: visible.lane,
-      title: visible.title,
-      expanded: lanes.open[visible.lane],
-      render: (doc: Document) =>
-        // A lane that cannot run renders its reason here, locally, and sends
-        // nothing — the only lane in this panel that is shown precisely so it can
-        // say why it will not ask.
-        visible.canRun
-          ? renderLaneBody(
-              doc,
-              lanes.state[visible.lane],
-              nowMs,
-              runLane(visible.lane),
-              visible.lane,
-            )
-          : renderError(doc, visible.refusal ?? ""),
-    }));
-    const drawn: Lane[] = showsRelated(laneCtx) ? [related.lane(), ...agentLanes] : agentLanes;
-    const navAwayState = nav.away()
-      ? {
-          pinnedRef: page.recognition?.ok === true ? page.recognition.ref : null,
-          onReread: () => {
-            reread().catch(() => undefined);
-          },
-        }
-      : undefined;
-    const fetchPreviewState = fetch.preview();
-    const capturePreviewState = capture.preview();
-    const pdfConfirmState = capture.pdfConfirm();
-    const captureRefusal = slot.refusal();
-    const notice = intents.notice();
-    const restoreFocus = focusKeeper(shellHost);
-    shellHost.replaceChildren(
-      renderShell(
-        document,
-        {
-          header: shown,
-          lanes: drawn,
-          ...(navAwayState === undefined ? {} : { navAway: navAwayState }),
-          ...(fetchPreviewState === undefined ? {} : { fetchPreview: fetchPreviewState }),
-          ...(capturePreviewState === undefined ? {} : { capturePreview: capturePreviewState }),
-          ...(pdfConfirmState === undefined ? {} : { pdfConfirm: pdfConfirmState }),
-          ...(captureRefusal === null ? {} : { captureRefusal }),
-          ...(notice === null ? {} : { notice }),
-        },
-        (c) => {
-          board.chosen = c;
-          paint();
-          // The user just picked an item out of an ambiguous answer — Related
-          // was last run (if at all) with no item to query, or against a
-          // different candidate entirely. Re-run it now that `shownHeader(board)`
-          // names the chosen item, same detached/fail-closed style as the
-          // mount-time call above.
-          related.load().catch(() => undefined);
-        },
-        (action) => {
-          fetch.act(action).catch(() => undefined);
-        },
-        // The SAME function for both controls — a re-capture is the identical
-        // flow (see `sendCapture`'s own doc comment), not a second one.
-        capture.run,
-        capture.run,
-      ),
-    );
-    lanes.attachToggles(shellHost);
-    syncSections(sectionHosts, { recognition: page.recognition, shown, pageUrl: page.url });
-    restoreFocus();
   }
 
   /** Stops every lane's poll timer, clears the navigation-check interval, and
