@@ -1,7 +1,9 @@
 /** @vitest-environment jsdom */
-// Two parts of the open panel driven on their own: the PDF clip when the worker
-// cannot be reached or answers nonsense, and where focus goes across a repaint.
+// Parts of the open panel driven on their own: the Save latch after a queued
+// clip, the PDF clip when the worker cannot be reached or answers nonsense, and
+// where focus goes across a repaint.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { createCaptureFlow } from "../../src/panel/panel-in-page/capture-flow.ts";
 import { createCaptureSlot } from "../../src/panel/panel-in-page/capture-slot.ts";
 import { focusKeeper } from "../../src/panel/panel-in-page/focus-keeper.ts";
 import { createHeaderBoard } from "../../src/panel/panel-in-page/header-board.ts";
@@ -18,6 +20,44 @@ beforeEach(() => {
 afterEach(() => {
   harness.restore();
   document.body.replaceChildren();
+});
+
+describe("a clip the gateway could not take yet", () => {
+  test("is queued, and Save can be pressed again", async () => {
+    const capture = {
+      url: "https://wiki.example.com/runbook",
+      title: "Runbook",
+      mode: "article",
+      body: "Some readable body text.",
+      readableFound: true,
+    };
+    harness.sendMessage.mockImplementation((message: unknown) =>
+      Promise.resolve(
+        (message as { kind: string }).kind === "capture"
+          ? { kind: "capture", ok: true, capture, preview: null }
+          : { kind: "clip", ok: false, reason: "rate_limited", queued: true },
+      ),
+    );
+    const board = createHeaderBoard();
+    const slot = createCaptureSlot(board);
+    const flow = createCaptureFlow({
+      page: createPagePin(),
+      board,
+      slot,
+      paint: vi.fn(),
+      loadHeader: vi.fn(async () => undefined),
+    });
+
+    flow.run();
+
+    await vi.waitFor(() =>
+      expect(board.captureState).toMatchObject({
+        message: "Nimbus is busy — queued, will retry shortly.",
+      }),
+    );
+    expect(slot.busy()).toBe(false);
+    expect(slot.refusal()).toBeNull();
+  });
 });
 
 describe("a PDF clip the worker does not answer properly", () => {
