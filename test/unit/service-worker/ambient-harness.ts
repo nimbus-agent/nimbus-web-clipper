@@ -9,7 +9,7 @@ export const OTHER_PR_URL = "https://github.com/acme/web/pull/517";
 
 /** A `found` resolve answer for the given page, same shape as the existing
  *  "resolve: a recognised page GETs…" test in page-routes.test.ts. */
-export function resolveFoundResponse(pageUrl: string): Response {
+function resolveFoundResponse(pageUrl: string): Response {
   return jsonRes(200, {
     found: true,
     matchKind: "exact",
