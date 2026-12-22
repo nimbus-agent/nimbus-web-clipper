@@ -12,8 +12,7 @@ export function jsonResponse(body: unknown): Response {
   return statusResponse(200, body);
 }
 
-/** Local, deliberately — see the module comment on `newBriefRuns` for why this
- *  does not import `isObject` from `src/`. */
+/** Whether a parsed JSON body has fields to read. */
 export function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
 }
