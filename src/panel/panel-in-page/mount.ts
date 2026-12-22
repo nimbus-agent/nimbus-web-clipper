@@ -135,7 +135,7 @@ export function mount(): void {
   // names. `loadHeader` never rejects (it catches its own send failure and
   // paints an error header), so this `.then` is reached on every mount; the
   // `.catch` below is fail-closed insurance, same as every other detached call
-  // in this codebase (see service-worker.ts): there is no console in src/ and
+  // in this codebase: there is no console in src/ and
   // nowhere to report an unexpected rejection, so swallowing it beats an
   // unhandled rejection in the host page.
   view

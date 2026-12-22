@@ -5,7 +5,7 @@
 //
 // WRITES ARE DIFFERENT, and this is the part that must not be "simplified" into
 // origin-store.ts's shape. That store is safe with a bare read-modify-write
-// because `setOrigins` has exactly ONE caller (options.ts). This store has two
+// because `setOrigins` has exactly ONE caller (surfaces-section.ts). This store has two
 // would-be writers — the panel's inline bind and the Options table — so a bare
 // cycle is a lost update.
 //

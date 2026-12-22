@@ -11,7 +11,7 @@ import type { PagePin } from "./page-pin.ts";
 
 /** How often an OPEN panel re-asks the worker for a running lane's state — a
  *  repaint cadence, not the worker's own poll of the gateway (which lives in
- *  service-worker.ts's tickAgentPoll and keeps running after this panel closes). */
+ *  agent-polls.ts's tickAgentPoll and keeps running after this panel closes). */
 const AGENT_POLL_MS = 1_000;
 
 function perLane<T>(value: () => T): Record<AgentLane, T> {
@@ -51,7 +51,7 @@ export function createLaneRunner(deps: {
   /**
    * One poll timer handle per lane currently `running`. This is a SEPARATE
    * cadence from the worker's own poll of the gateway (`tickAgentPoll` in
-   * service-worker.ts): that one is what completes a run and survives the
+   * agent-polls.ts): that one is what completes a run and survives the
    * panel closing; THIS one only repaints an open panel, and stops the moment
    * the lane settles or this panel is torn down (see `stopAgentPolls`).
    */

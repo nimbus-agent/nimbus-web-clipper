@@ -37,7 +37,7 @@ const FETCH_MESSAGES: Record<string, string> = {
  * function's own parameter) already carries the page identity the panel
  * learned from the resolve that offered the fetch button in the first place —
  * it does NOT come from `res.recognition`. That matters because
- * `service-worker.ts` synthesises `recognition: {ok:false,
+ * `page-routes.ts` synthesises `recognition: {ok:false,
  * reason:"unknown-host"}` on ANY rejection from `handleFetch` (e.g. a
  * `chrome.storage` read failing mid-fetch), even for an already-recognised
  * page. Checking `res.recognition` first would read that synthesised,

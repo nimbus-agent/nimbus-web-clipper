@@ -21,7 +21,7 @@ interface OpenPanel {
 
 /**
  * Is the open panel about the item this palette opened on? The panel's own
- * stale-pin rule (`applyIntent` in panel-in-page.ts; architecture.md, "The intent hook"), so the palette's
+ * stale-pin rule (`applyIntent` in intent-router.ts; architecture.md, "The intent hook"), so the palette's
  * lanes match what the panel would run: the same URL with the fragment
  * dropped, or failing that the same recognised item — a PR's Files changed tab
  * is a different URL and the same PR. A panel whose resolve has not landed
@@ -60,7 +60,7 @@ export function readOpenPanel(recognition: Recognition): OpenPanel {
 const SUMMONABLE = AGENT_LANES.filter((lane) => LANE_RULES[lane].input === "summoned");
 
 /** The resolve answer → the same header and lane context the panel derives
- *  (panel-in-page.ts `loadHeader`), with the open panel's pick folded in. An
+ *  (load-header.ts `loadHeader`), with the open panel's pick folded in. An
  *  unreadable answer is still `done`: `headerFrom` turns it into an error
  *  header, whose sentence becomes the status row. */
 export function resolvedFrom(

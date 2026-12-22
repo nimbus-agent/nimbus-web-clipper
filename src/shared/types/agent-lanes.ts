@@ -267,7 +267,7 @@ export type LaneState =
       readonly reason: AgentError;
       /**
        * Present only on `insufficient_scope`, and only when the gateway's 403
-       * carried the detail. `panel-view.ts` builds the exact
+       * carried the detail. The panel builds the exact
        * `nimbus clip scopes … --set …` command from it via `scopeCommand`;
        * absent, it falls back to generic guidance rather than inventing one.
        */

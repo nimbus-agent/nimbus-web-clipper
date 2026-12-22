@@ -1,11 +1,11 @@
 // src/palette/palette-css.ts
 // The command palette's inlined styles. Same rule as the panel's STYLES
-// (panel-in-page.ts): `:host { all: initial }` drops the page's inherited
+// (panel-in-page/styles.ts): `:host { all: initial }` drops the page's inherited
 // styles, only our own --nimbus-* tokens are referenced, and the dark set sits
 // behind prefers-color-scheme. The token values are the panel's, so the two
 // overlays read as one product when both are on screen.
 
-/** The panel's width (`.nimbus-related` in panel-in-page.ts). The palette sits
+/** The panel's width (`.nimbus-related` in panel-in-page/styles.ts). The palette sits
  *  to its left when the panel is open at mount, and never covers it. */
 const PANEL_WIDTH = "340px";
 
