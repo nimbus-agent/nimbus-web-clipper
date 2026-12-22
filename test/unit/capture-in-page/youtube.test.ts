@@ -1,161 +1,20 @@
 // @vitest-environment jsdom
 // @vitest-environment-options { "url": "https://www.youtube.com/watch?v=test" }
-// test/unit/capture-in-page-youtube.test.ts
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import "../../src/capture/capture-in-page.ts";
-import type { CaptureResult } from "../../src/shared/types.ts";
-import { installInnerText } from "./helpers/dom-stubs.ts";
-import { type FakeMenu, installLanguageMenu, type MenuInit } from "./helpers/youtube-menu.ts";
+// A YouTube watch page: the transcript is what gets clipped.
 
-const inner = installInnerText();
+import "../../../src/capture/capture-in-page.ts";
+import { describe, expect, test, vi } from "vitest";
+import {
+  EXPANDED,
+  getCapture,
+  headTag,
+  settle,
+  useWatchPageHooks,
+  WATCH,
+  watchPage,
+} from "./youtube-page.ts";
 
-type CaptureFn = (
-  mode: string,
-  shape?: string,
-  opts?: { interactive?: boolean; transcriptLang?: unknown },
-) => Promise<CaptureResult>;
-
-function getCapture(): CaptureFn {
-  return (globalThis as unknown as { __nimbusCapture: CaptureFn }).__nimbusCapture;
-}
-
-const EXPANDED = "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED";
-const HIDDEN = "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN";
-const WATCH = "https://www.youtube.com/watch?v=test";
-
-function size(el: Element, width: number, height: number): void {
-  el.getBoundingClientRect = () => ({ width, height }) as DOMRect;
-}
-
-const ARTICLE_TEXT =
-  "This long comment section paragraph is the kind of watch-page text that Readability " +
-  "or the full-page reader would happily take for the article, which is exactly what a " +
-  "transcript clip must never fall back to when the transcript itself cannot be read. ";
-
-interface PageInit {
-  /** The transcript panel before the capture. */
-  panel: "none" | "open";
-  segments?: string[];
-  /** Whether a rendered "Show transcript" button is on the page. */
-  button: boolean;
-  /** Segments the page renders after the button is clicked. */
-  renders?: string[];
-  /** Runs inside the button's click, before anything renders. */
-  onShow?: () => void;
-  /** The panel's language menu, installed when the panel is made. */
-  menu?: MenuInit;
-}
-
-function segmentsHtml(texts: readonly string[]): string {
-  return texts
-    .map(
-      (t) =>
-        `<ytd-transcript-segment-renderer><div class="segment-text">${t}</div></ytd-transcript-segment-renderer>`,
-    )
-    .join("");
-}
-
-/** A watch page with comment-like prose, and YouTube's transcript machinery. */
-function watchPage(init: PageInit): { log: string[]; menu(): FakeMenu | undefined } {
-  const log: string[] = [];
-  let menu: FakeMenu | undefined;
-  document.title = "A Video - YouTube";
-  document.body.innerHTML = `
-    <div id="description"><button id="expand">more</button><button id="collapse">less</button>
-      ${init.button ? "<ytd-video-description-transcript-section-renderer><button>Show transcript</button></ytd-video-description-transcript-section-renderer>" : ""}
-    </div>
-    <article id="comments"><p>${ARTICLE_TEXT.repeat(4)}</p><p>${ARTICLE_TEXT.repeat(4)}</p></article>`;
-  inner.setInnerText(document.body, "Comments and recommendations");
-  const expand = document.querySelector("#expand");
-  const collapse = document.querySelector("#collapse");
-  if (expand !== null) size(expand, 0, 0);
-  if (collapse !== null) size(collapse, 0, 0);
-
-  const makePanel = (visibility: string): Element => {
-    const p = document.createElement("ytd-engagement-panel-section-list-renderer");
-    p.setAttribute("target-id", "engagement-panel-searchable-transcript");
-    p.setAttribute("visibility", visibility);
-    const segs = (init.segments ?? [])
-      .map(
-        (t) =>
-          `<ytd-transcript-segment-renderer><div class="segment-text">${t}</div></ytd-transcript-segment-renderer>`,
-      )
-      .join("");
-    p.innerHTML = `<div id="visibility-button"><button>close</button></div><div id="segments">${segs}</div>`;
-    p.querySelector("#visibility-button button")?.addEventListener("click", () => {
-      log.push("close");
-      p.setAttribute("visibility", HIDDEN);
-    });
-    if (init.menu !== undefined) menu = installLanguageMenu(p, init.menu, log, segmentsHtml);
-    document.body.append(p);
-    return p;
-  };
-  if (init.panel === "open") makePanel(EXPANDED);
-
-  // What YouTube renders on the FIRST click only: a later click reopens the
-  // panel with the segment elements it already holds.
-  let renders = init.renders ?? [];
-  const button = document.querySelector("ytd-video-description-transcript-section-renderer button");
-  if (button !== null) {
-    size(button, 80, 20);
-    button.addEventListener("click", () => {
-      log.push("show");
-      init.onShow?.();
-      const batch = renders;
-      renders = [];
-      setTimeout(() => {
-        const panel =
-          document.querySelector("ytd-engagement-panel-section-list-renderer") ??
-          makePanel(EXPANDED);
-        panel.setAttribute("visibility", EXPANDED);
-        panel
-          .querySelector("#segments")
-          ?.insertAdjacentHTML(
-            "beforeend",
-            batch
-              .map(
-                (t) =>
-                  `<ytd-transcript-segment-renderer><div class="segment-text">${t}</div></ytd-transcript-segment-renderer>`,
-              )
-              .join(""),
-          );
-      }, 50);
-    });
-  }
-  return { log, menu: () => menu };
-}
-
-function headTag(tag: "link" | "meta", attrs: Record<string, string>): void {
-  const el = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  document.head.append(el);
-}
-
-async function settle<T>(p: Promise<T>): Promise<T> {
-  await vi.advanceTimersByTimeAsync(6000);
-  return p;
-}
-
-/** A capture with a language switch and its restore: three waits, each within the deadline. */
-async function settleSwitch<T>(p: Promise<T>): Promise<T> {
-  await vi.advanceTimersByTimeAsync(16000);
-  return p;
-}
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  // A failed test can leave a run in flight or a read remembered: start clean.
-  Reflect.deleteProperty(globalThis, "__nimbusCaptureInFlight");
-  Reflect.deleteProperty(globalThis, "__nimbusYoutubeLast");
-  document.head.innerHTML = "";
-  window.history.pushState({}, "", WATCH);
-});
-
-afterEach(() => {
-  vi.useRealTimers();
-  inner.clear();
-  document.body.innerHTML = "";
-});
+useWatchPageHooks();
 
 describe("YouTube watch page", () => {
   test("readable shape: the transcript is the clip", async () => {
@@ -469,79 +328,5 @@ describe("YouTube watch page", () => {
     expect(result.body).toContain("comment section");
     expect(pg.log).toEqual([]);
     window.getSelection()?.removeAllRanges();
-  });
-});
-
-describe("YouTube watch page: the transcript language", () => {
-  const EN = ["Hello there.", "Bye."];
-  const HE = ["שלום לכם.", "להתראות.", "תודה."];
-  const menu: MenuInit = {
-    entries: ["English", "Hebrew"],
-    selected: "English",
-    texts: { English: EN, Hebrew: HE },
-  };
-  const inHebrew = { transcriptLang: "he" };
-
-  /** A capture, and whether it settled within `ms` of fake time. */
-  async function within(ms: number): Promise<{ done: boolean; result: Promise<CaptureResult> }> {
-    let done = false;
-    const result = getCapture()("article", "readable", inHebrew).then((r) => {
-      done = true;
-      return r;
-    });
-    await vi.advanceTimersByTimeAsync(ms);
-    return { done, result };
-  }
-
-  test("the clip is the wanted language's transcript, its source.lang the matched code", async () => {
-    const pg = watchPage({ panel: "none", button: true, renders: EN, menu });
-    const result = await settleSwitch(getCapture()("article", "readable", inHebrew));
-
-    expect(result.body).toBe(HE.join(" "));
-    expect(result.transcript).toBe("youtube");
-    expect(result.source).toEqual({ lang: "he" });
-    expect(pg.log).toEqual(["show", "menu", "choose:Hebrew", "menu", "choose:English", "close"]);
-    expect(pg.menu()?.selected()).toBe("English");
-  });
-
-  test("a re-clip after a switch, the panel reopening on the default texts, reads without waiting out 5 s", async () => {
-    watchPage({ panel: "none", button: true, renders: EN, menu });
-    await settleSwitch(getCapture()("article", "readable", inHebrew));
-
-    const again = await within(2000);
-    expect(again.done).toBe(true);
-    const result = await again.result;
-    expect(result.body).toBe(HE.join(" "));
-    expect(result.source).toEqual({ lang: "he" });
-  });
-
-  test("a re-clip after a switch, the panel reopening on the chosen texts, reads without waiting out 5 s", async () => {
-    const pg = watchPage({ panel: "none", button: true, renders: EN, menu });
-    await settleSwitch(getCapture()("article", "readable", inHebrew));
-    // A restore that did not take: the closed panel still holds the chosen language.
-    const list = document.querySelector("ytd-engagement-panel-section-list-renderer #segments");
-    if (list !== null) list.innerHTML = segmentsHtml(HE);
-    const label = document.querySelector("#label-text");
-    if (label !== null) label.textContent = "Hebrew";
-    pg.log.length = 0;
-
-    const again = await within(2000);
-    expect(again.done).toBe(true);
-    const result = await again.result;
-    expect(result.body).toBe(HE.join(" "));
-    expect(result.source).toEqual({ lang: "he" });
-    expect(pg.log).toEqual(["show", "close"]);
-  });
-
-  test("source.lang is set on a stale watch head too", async () => {
-    headTag("link", { rel: "canonical", href: "https://www.youtube.com/watch?v=previous" });
-    headTag("meta", { name: "author", content: "Previous Channel" });
-    headTag("meta", { property: "og:site_name", content: "YouTube" });
-    watchPage({ panel: "none", button: true, renders: EN, menu });
-    const result = await settleSwitch(getCapture()("article", "readable", inHebrew));
-
-    expect("canonicalUrl" in result).toBe(false);
-    expect(result.source).toEqual({ siteName: "YouTube", lang: "he" });
-    expect(result.body).toBe(HE.join(" "));
   });
 });
