@@ -155,6 +155,27 @@ describe("ambient surfacing", () => {
       });
     });
 
+    test("a quick-clip that cannot even flash the badge fails quietly", async () => {
+      await loadWorker();
+      harness.tabsGet.mockResolvedValue({ url: "chrome://settings", title: "Settings" });
+      harness.tabsQuery.mockResolvedValue([{ id: 7, url: "chrome://settings", title: "S" }]);
+      harness.setBadgeText.mockClear();
+      harness.setBadgeText.mockRejectedValue(new Error("badge boom"));
+      const unhandled: unknown[] = [];
+      const onUnhandled = (reason: unknown): void => {
+        unhandled.push(reason);
+      };
+      process.on("unhandledRejection", onUnhandled);
+      try {
+        await harness.emitMessageFromTab({ kind: "quick-clip", mode: "article" }, 7);
+        await settle();
+      } finally {
+        process.off("unhandledRejection", onUnhandled);
+      }
+      expect(harness.setBadgeText).toHaveBeenCalledWith({ text: "!" });
+      expect(unhandled).toEqual([]);
+    });
+
     test("quick-clip with no sender tab does nothing", async () => {
       await loadWorker();
       harness.storage.set(CONNECTION_KEY, conn);

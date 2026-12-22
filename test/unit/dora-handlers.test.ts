@@ -37,6 +37,32 @@ describe("handleDoraMetrics", () => {
   });
 });
 
+describe("handleDoraMetrics on a gateway that answers", () => {
+  test("carries the four delivery metrics through", async () => {
+    const metric = { value: 1.4, unit: "deploys_per_day", sample: 42, gap: null };
+    const body = {
+      service: "web",
+      since_ms: 0,
+      computed_at: "2026-01-01T00:00:00.000Z",
+      metrics: {
+        deployment_frequency: metric,
+        lead_time_for_changes: metric,
+        change_failure_rate: metric,
+        mttr: metric,
+      },
+    };
+    const res = await handleDoraMetrics(
+      { kind: "dora-metrics", serviceId: "web", range: "13w" },
+      deps(200, body),
+    );
+    expect(res).toMatchObject({
+      kind: "dora-metrics",
+      ok: true,
+      result: { service: "web", metrics: { mttr: { value: 1.4, sample: 42 } } },
+    });
+  });
+});
+
 describe("handleMetricsStats", () => {
   test("carries the series through on success", async () => {
     const body = {

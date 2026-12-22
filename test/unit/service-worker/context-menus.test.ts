@@ -56,6 +56,22 @@ describe("quick clip — context menu + shortcut routes", () => {
       expect((harness.storage.get(CONNECTION_KEY) as Connection).lastClipAt).toBeTypeOf("number");
     });
 
+    test("a saved PDF still reads as saved when the badge cannot be repainted", async () => {
+      await load();
+      seedPdf(harness);
+      harness.setBadgeText.mockRejectedValue(new Error("badge boom"));
+      globalThis.fetch = vi.fn(async () => jsonRes(200, pdfWire));
+
+      harness.emitCommand("clip-page");
+      await settle();
+
+      expect(harness.executeScript).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          args: [{ variant: "success", text: "Saved PDF text to Nimbus (4 pages)." }],
+        }),
+      );
+    });
+
     test("a 401 from the PDF post on the hotkey path marks the pairing stale", async () => {
       await load();
       seedPdf(harness);

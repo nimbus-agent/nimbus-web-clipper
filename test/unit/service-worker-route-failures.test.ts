@@ -29,6 +29,18 @@ async function reply(message: { readonly kind: keyof typeof routes }): Promise<u
 
 const failed = { kind: "failed", reason: "server_error" };
 
+describe("a brief route handed something that is no message", () => {
+  it.each(["brief-tabs", "brief-start", "brief-state"] as const)(
+    "%s declines it and never replies",
+    (kind) => {
+      const respond = vi.fn();
+      const held = briefRoutes[kind].run(null, respond, { tabId: 1, isExtensionPage: true });
+      expect(held).toBeNull();
+      expect(respond).not.toHaveBeenCalled();
+    },
+  );
+});
+
 describe("a failing brief route", () => {
   it.each([
     [{ kind: "brief-log" }, failed],
@@ -37,5 +49,14 @@ describe("a failing brief route", () => {
     [{ kind: "passage-drop", url: "https://example.com/a" }, { ok: false }],
   ] as const)("answers %o", async (message, expected) => {
     expect(await reply(message)).toEqual(expected);
+  });
+
+  it("answers the panel's read of its latest answer with server_error", async () => {
+    const pageUrl = "https://example.com/a";
+    harness.tabsGet.mockResolvedValue({ url: pageUrl });
+    const respond = vi.fn();
+    const message = { kind: "brief-panel-latest", pageUrl };
+    briefRoutes["brief-panel-latest"].run(message, respond, { tabId: 1, isExtensionPage: false });
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith(failed));
   });
 });
