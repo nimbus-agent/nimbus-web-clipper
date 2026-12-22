@@ -95,10 +95,143 @@ async function discover(page: Page): Promise<string> {
   return await textOf(page, "discover-status");
 }
 
-async function main(): Promise<void> {
-  let server: Server | null = null;
+// ---- Step 1: fresh profile shows stage 1 active, 2-3 dimmed --------------
+async function checkFreshProfile(context: BrowserContext, extId: string): Promise<void> {
+  const page = await openOptions(context, extId);
+  const connect = await stageState(page, "stage-connect");
+  const connection = await stageState(page, "stage-connection");
+  const sites = await stageState(page, "stage-sites");
+  const trust = await stageState(page, "stage-trust");
+  record(
+    "1. fresh profile: stage 1 active, 2-3 dimmed",
+    connect === "active" && connection === "locked" && sites === "locked",
+    `connect=${connect} connection=${connection} sites=${sites} trust=${trust}`,
+  );
+  await page.close();
+}
 
-  const context = await chromium.launchPersistentContext("", {
+// ---- Step 2: gateway stopped -> "No gateway found", URL still editable ---
+async function checkGatewayStopped(context: BrowserContext, extId: string): Promise<void> {
+  const page = await openOptions(context, extId);
+  const status = await discover(page);
+  const editable = await page.evaluate(() => {
+    const el = document.getElementById("origin");
+    return el instanceof HTMLInputElement && !el.disabled && !el.readOnly;
+  });
+  record(
+    "2. gateway stopped: no gateway found, URL still editable",
+    status.toLowerCase().includes("no gateway found") && editable,
+    `status=${JSON.stringify(status)} originEditable=${editable}`,
+  );
+  await page.close();
+}
+
+// ---- Step 3: gateway started -> the URL fills in -------------------------
+async function checkDiscovery(context: BrowserContext, extId: string): Promise<void> {
+  const page = await openOptions(context, extId);
+  const status = await discover(page);
+  const originValue = await page.evaluate(() => {
+    const el = document.getElementById("origin");
+    return el instanceof HTMLInputElement ? el.value : "<absent>";
+  });
+  record(
+    "3. gateway started: the URL fills in",
+    originValue === ORIGIN,
+    `origin=${JSON.stringify(originValue)} status=${JSON.stringify(status)}`,
+  );
+  await page.close();
+}
+
+// ---- Step 4: pair -> stages 2-3 open, health line names the origin -------
+async function checkPairing(context: BrowserContext, extId: string): Promise<void> {
+  const page = await openOptions(context, extId);
+  await page.fill("#origin", ORIGIN);
+  await page.fill("#code", "429173");
+  await page.click("#pair");
+  await page.waitForFunction(
+    () => document.getElementById("stage-connection")?.dataset["state"] === "active",
+    { timeout: 15_000 },
+  );
+  const connection = await stageState(page, "stage-connection");
+  const sites = await stageState(page, "stage-sites");
+  const health = await textOf(page, "health-line");
+  record(
+    "4. paired: stages 2-3 open, health line names the origin",
+    connection === "active" && sites === "active" && health.includes(ORIGIN),
+    `connection=${connection} sites=${sites} health=${JSON.stringify(health)}`,
+  );
+  await page.close();
+}
+
+// ---- Step 5: clip -> health line reports the last clip -------------------
+// SYNTHESIZED: sends the same `clip` message the popup sends, through the
+// same handler. Exercises markClipSuccess; does NOT prove the popup button.
+async function checkClip(context: BrowserContext, extId: string): Promise<void> {
+  // Sent from an EXTENSION PAGE, not from the service worker. A worker's own
+  // `chrome.runtime.sendMessage` does not reach its own `onMessage` listener
+  // ("Receiving end does not exist") — the popup is a page, so a page is the
+  // faithful sender here.
+  const sender = await openOptions(context, extId);
+  const clipped = await sender.evaluate(async () => {
+    return await chrome.runtime.sendMessage({
+      kind: "clip",
+      capture: {
+        url: "http://127.0.0.1:7474/sample",
+        title: "Designing local-first software",
+        mode: "article",
+        body: "Local-first software keeps your data on your own machine.",
+        readableFound: true,
+      },
+      tags: [],
+    });
+  });
+  await sender.close();
+  const page = await openOptions(context, extId);
+  const health = await textOf(page, "health-line");
+  record(
+    "5. after a clip: health line reports the last clip",
+    health.includes("Last clip"),
+    `clipResponse=${JSON.stringify(clipped)} health=${JSON.stringify(health)}`,
+  );
+  await page.close();
+}
+
+// `close()` alone is NOT "the gateway stopped": it stops accepting NEW
+// connections but leaves established keep-alive sockets serving, and
+// Chromium holds one from the probes above — so the health GET would still
+// succeed and this step would report a false PASS. Destroy the sockets too.
+async function stopGateway(server: Server): Promise<void> {
+  server.closeAllConnections();
+  server.close();
+  await new Promise((r) => setTimeout(r, 500));
+}
+
+// ---- Step 6: gateway stopped -> "Can't reach", stages 2-3 STILL usable ---
+async function checkUnreachable(context: BrowserContext, extId: string): Promise<void> {
+  const page = await openOptions(context, extId);
+  const health = await textOf(page, "health-line");
+  const connection = await stageState(page, "stage-connection");
+  const sites = await stageState(page, "stage-sites");
+  // The locked CSS kills pointer-events on buttons; if stage 2 re-locked,
+  // Unpair would be unclickable — the exact failure the design forbids.
+  const unpairClickable = await page.evaluate(() => {
+    const btn = document.getElementById("unpair");
+    if (!(btn instanceof HTMLButtonElement)) return false;
+    return getComputedStyle(btn).pointerEvents !== "none" && !btn.disabled;
+  });
+  record(
+    "6. gateway stopped: can't-reach shown, stages 2-3 still usable",
+    health.toLowerCase().includes("can't reach") &&
+      connection === "active" &&
+      sites === "active" &&
+      unpairClickable,
+    `health=${JSON.stringify(health)} connection=${connection} sites=${sites} unpairClickable=${unpairClickable}`,
+  );
+  await page.close();
+}
+
+async function launchExtension(): Promise<BrowserContext> {
+  return chromium.launchPersistentContext("", {
     headless: false,
     viewport: { width: 1280, height: 900 },
     timezoneId: "UTC",
@@ -109,150 +242,44 @@ async function main(): Promise<void> {
       `--load-extension=${EXT_DIR}`,
     ],
   });
+}
+
+async function extensionId(context: BrowserContext): Promise<string> {
+  await context.newPage();
+  let [sw] = context.serviceWorkers();
+  if (!sw) {
+    sw = await context.waitForEvent("serviceworker", { timeout: 15_000 });
+  }
+  const worker: Worker = sw;
+  return new URL(worker.url()).host;
+}
+
+function summarise(): void {
+  const failed = results.filter((r) => !r.ok);
+  console.log(`\n${results.length - failed.length}/${results.length} steps passed`);
+  console.log("NOT COVERED: step 7 (Firefox) and step 8 (C2.3 dashboards) remain manual.");
+  if (failed.length > 0) {
+    process.exitCode = 1;
+  }
+}
+
+async function main(): Promise<void> {
+  let server: Server | null = null;
+  const context = await launchExtension();
 
   try {
-    await context.newPage();
-    let [sw] = context.serviceWorkers();
-    if (!sw) {
-      sw = await context.waitForEvent("serviceworker", { timeout: 15_000 });
-    }
-    const worker: Worker = sw;
-    const extId = new URL(worker.url()).host;
+    const extId = await extensionId(context);
     console.log(`extension id: ${extId}\n`);
 
-    // ---- Step 1: fresh profile shows stage 1 active, 2-3 dimmed --------------
-    {
-      const page = await openOptions(context, extId);
-      const connect = await stageState(page, "stage-connect");
-      const connection = await stageState(page, "stage-connection");
-      const sites = await stageState(page, "stage-sites");
-      const trust = await stageState(page, "stage-trust");
-      record(
-        "1. fresh profile: stage 1 active, 2-3 dimmed",
-        connect === "active" && connection === "locked" && sites === "locked",
-        `connect=${connect} connection=${connection} sites=${sites} trust=${trust}`,
-      );
-      await page.close();
-    }
-
-    // ---- Step 2: gateway stopped -> "No gateway found", URL still editable ---
-    {
-      const page = await openOptions(context, extId);
-      const status = await discover(page);
-      const editable = await page.evaluate(() => {
-        const el = document.getElementById("origin");
-        return el instanceof HTMLInputElement && !el.disabled && !el.readOnly;
-      });
-      record(
-        "2. gateway stopped: no gateway found, URL still editable",
-        status.toLowerCase().includes("no gateway found") && editable,
-        `status=${JSON.stringify(status)} originEditable=${editable}`,
-      );
-      await page.close();
-    }
-
-    // ---- Step 3: gateway started -> the URL fills in -------------------------
+    await checkFreshProfile(context, extId);
+    await checkGatewayStopped(context, extId);
     server = startMockGateway({}, DISCOVERY_PORT);
-    {
-      const page = await openOptions(context, extId);
-      const status = await discover(page);
-      const originValue = await page.evaluate(() => {
-        const el = document.getElementById("origin");
-        return el instanceof HTMLInputElement ? el.value : "<absent>";
-      });
-      record(
-        "3. gateway started: the URL fills in",
-        originValue === ORIGIN,
-        `origin=${JSON.stringify(originValue)} status=${JSON.stringify(status)}`,
-      );
-      await page.close();
-    }
-
-    // ---- Step 4: pair -> stages 2-3 open, health line names the origin -------
-    {
-      const page = await openOptions(context, extId);
-      await page.fill("#origin", ORIGIN);
-      await page.fill("#code", "429173");
-      await page.click("#pair");
-      await page.waitForFunction(
-        () => document.getElementById("stage-connection")?.dataset["state"] === "active",
-        { timeout: 15_000 },
-      );
-      const connection = await stageState(page, "stage-connection");
-      const sites = await stageState(page, "stage-sites");
-      const health = await textOf(page, "health-line");
-      record(
-        "4. paired: stages 2-3 open, health line names the origin",
-        connection === "active" && sites === "active" && health.includes(ORIGIN),
-        `connection=${connection} sites=${sites} health=${JSON.stringify(health)}`,
-      );
-      await page.close();
-    }
-
-    // ---- Step 5: clip -> health line reports the last clip -------------------
-    // SYNTHESIZED: sends the same `clip` message the popup sends, through the
-    // same handler. Exercises markClipSuccess; does NOT prove the popup button.
-    {
-      // Sent from an EXTENSION PAGE, not from the service worker. A worker's own
-      // `chrome.runtime.sendMessage` does not reach its own `onMessage` listener
-      // ("Receiving end does not exist") — the popup is a page, so a page is the
-      // faithful sender here.
-      const sender = await openOptions(context, extId);
-      const clipped = await sender.evaluate(async () => {
-        return await chrome.runtime.sendMessage({
-          kind: "clip",
-          capture: {
-            url: "http://127.0.0.1:7474/sample",
-            title: "Designing local-first software",
-            mode: "article",
-            body: "Local-first software keeps your data on your own machine.",
-            readableFound: true,
-          },
-          tags: [],
-        });
-      });
-      await sender.close();
-      const page = await openOptions(context, extId);
-      const health = await textOf(page, "health-line");
-      record(
-        "5. after a clip: health line reports the last clip",
-        health.includes("Last clip"),
-        `clipResponse=${JSON.stringify(clipped)} health=${JSON.stringify(health)}`,
-      );
-      await page.close();
-    }
-
-    // ---- Step 6: gateway stopped -> "Can't reach", stages 2-3 STILL usable ---
-    // `close()` alone is NOT "the gateway stopped": it stops accepting NEW
-    // connections but leaves established keep-alive sockets serving, and
-    // Chromium holds one from the probes above — so the health GET would still
-    // succeed and this step would report a false PASS. Destroy the sockets too.
-    server.closeAllConnections();
-    server.close();
+    await checkDiscovery(context, extId);
+    await checkPairing(context, extId);
+    await checkClip(context, extId);
+    await stopGateway(server);
     server = null;
-    await new Promise((r) => setTimeout(r, 500));
-    {
-      const page = await openOptions(context, extId);
-      const health = await textOf(page, "health-line");
-      const connection = await stageState(page, "stage-connection");
-      const sites = await stageState(page, "stage-sites");
-      // The locked CSS kills pointer-events on buttons; if stage 2 re-locked,
-      // Unpair would be unclickable — the exact failure the design forbids.
-      const unpairClickable = await page.evaluate(() => {
-        const btn = document.getElementById("unpair");
-        if (!(btn instanceof HTMLButtonElement)) return false;
-        return getComputedStyle(btn).pointerEvents !== "none" && !btn.disabled;
-      });
-      record(
-        "6. gateway stopped: can't-reach shown, stages 2-3 still usable",
-        health.toLowerCase().includes("can't reach") &&
-          connection === "active" &&
-          sites === "active" &&
-          unpairClickable,
-        `health=${JSON.stringify(health)} connection=${connection} sites=${sites} unpairClickable=${unpairClickable}`,
-      );
-      await page.close();
-    }
+    await checkUnreachable(context, extId);
   } finally {
     if (server !== null) {
       server.close();
@@ -260,12 +287,7 @@ async function main(): Promise<void> {
     await context.close();
   }
 
-  const failed = results.filter((r) => !r.ok);
-  console.log(`\n${results.length - failed.length}/${results.length} steps passed`);
-  console.log("NOT COVERED: step 7 (Firefox) and step 8 (C2.3 dashboards) remain manual.");
-  if (failed.length > 0) {
-    process.exitCode = 1;
-  }
+  summarise();
 }
 
 await main();
