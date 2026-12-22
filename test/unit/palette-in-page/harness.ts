@@ -15,10 +15,10 @@ import { type ChromeHarness, installChromeMock } from "../helpers/chrome-mock.ts
 // `globalThis.__nimbusPalette`. Re-injection (a second press of the command) is
 // simulated by resetting the module registry and re-importing, which is what
 // the browser does when `executeScript({files:["palette.js"]})` runs again.
-export const MODULE_PATH = "../../../src/palette/palette-in-page.ts";
+const MODULE_PATH = "../../../src/palette/palette-in-page.ts";
 export const HOST_ID = "nimbus-palette-host";
 
-export type PaletteFn = (init: PaletteInit) => void;
+type PaletteFn = (init: PaletteInit) => void;
 
 export const PR: Recognition = {
   ok: true,
@@ -42,7 +42,7 @@ export const ISSUE: Recognition = {
 
 export const NONE: Recognition = { ok: false, reason: "unknown-host" } as Recognition;
 
-export const ITEM = {
+const ITEM = {
   id: "i1",
   service: "github",
   type: "pr",
@@ -92,7 +92,7 @@ export let harness: ChromeHarness;
 // propagation for a key press: window capture, document capture, then the
 // target's own listeners; `stopImmediatePropagation` ends it.
 // ---------------------------------------------------------------------------
-export interface Recorded {
+interface Recorded {
   readonly target: EventTarget;
   readonly type: string;
   readonly listener: EventListener;
@@ -111,7 +111,7 @@ export function live(target: EventTarget, type: string, capture?: boolean): Reco
   );
 }
 
-export interface FakeEvent {
+interface FakeEvent {
   readonly isTrusted: boolean;
   readonly preventDefault: ReturnType<typeof vi.fn>;
   readonly stopPropagation: ReturnType<typeof vi.fn>;
@@ -242,7 +242,7 @@ export function typeFilter(text: string): void {
   fire(el, "input");
 }
 
-export function record(on: EventTarget): void {
+function record(on: EventTarget): void {
   const originalAdd = on.addEventListener;
   vi.spyOn(on, "addEventListener").mockImplementation(function (
     this: EventTarget,

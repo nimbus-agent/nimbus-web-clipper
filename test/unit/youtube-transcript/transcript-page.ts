@@ -11,11 +11,11 @@ import { type FakeMenu, installLanguageMenu, type MenuInit } from "../helpers/yo
 export const EXPANDED = "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED";
 export const HIDDEN = "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN";
 
-export function size(el: Element, width: number, height: number): void {
+function size(el: Element, width: number, height: number): void {
   el.getBoundingClientRect = () => ({ width, height }) as DOMRect;
 }
 
-export type Layout = "old" | "new";
+type Layout = "old" | "new";
 
 export function segmentHtml(text: string, layout: Layout): string {
   return layout === "old"
@@ -23,7 +23,7 @@ export function segmentHtml(text: string, layout: Layout): string {
     : `<transcript-segment-view-model><div class="ytwTranscriptSegmentViewModelTimestamp">0:01</div><span class="yt-core-attributed-string">${text}</span></transcript-segment-view-model>`;
 }
 
-export interface PageInit {
+interface PageInit {
   /** Whether a transcript panel is in the DOM before the capture, and its state. */
   panel: "none" | "closed" | "open";
   /** Segments already inside the panel. */
@@ -41,7 +41,7 @@ export interface PageInit {
   menu?: MenuInit;
 }
 
-export interface Page {
+interface Page {
   log: string[];
   panel(): Element | null;
   menu(): FakeMenu | undefined;

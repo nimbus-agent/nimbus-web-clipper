@@ -37,11 +37,11 @@ export function storedRun(phase: unknown, extra: Record<string, unknown> = {}) {
 // its host are recorded and invoked with a hand-built event carrying
 // `isTrusted: true`. Untrusted events are dispatched for real.
 // ---------------------------------------------------------------------------
-export type Listener = (event: Event) => void;
+type Listener = (event: Event) => void;
 
 export let host: HTMLElement;
 export let outside: HTMLElement;
-export let listeners: Map<string, Listener[]>;
+let listeners: Map<string, Listener[]>;
 export let send: ReturnType<typeof vi.fn>;
 export let replies: Map<string, (msg: Record<string, unknown>) => unknown>;
 export let timers: Array<{ fn: () => void; ms: number; cancelled: boolean }>;

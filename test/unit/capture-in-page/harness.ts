@@ -21,22 +21,22 @@ export function getCapture(): CaptureFn {
 
 // Long, multi-paragraph prose so Mozilla Readability's scoring heuristics
 // recognize the container as the article and extract it.
-export const PARAGRAPH_A =
+const PARAGRAPH_A =
   "Nimbus is a local-first index that keeps every clipped page on the owner's own machine, " +
   "never syncing content to a remote server or third-party cloud. The web clipper is a thin " +
   "client: it only ever talks to a gateway bound to the loopback interface, and the bearer " +
   "token that authorizes each request is minted once during an explicit pairing ceremony.";
-export const PARAGRAPH_B =
+const PARAGRAPH_B =
   "Readability was chosen because it is a well-understood, widely deployed heuristic for " +
   "separating the substantive prose of an article from surrounding navigation, ads, and " +
   "boilerplate. Given a full document, it scores candidate containers by paragraph density " +
   "and link density, then reassembles the highest-scoring subtree into a clean article body.";
-export const PARAGRAPH_C =
+const PARAGRAPH_C =
   "When Readability cannot find enough qualifying text, the capture path falls back to a " +
   "short bookmark-style body built from the page's meta description, or from the URL itself " +
   "if no description is present. This keeps every capture usable even on pages that are " +
   "mostly interactive chrome, like dashboards, search results, or single-page applications.";
-export const PARAGRAPH_D =
+const PARAGRAPH_D =
   "Selection capture is a separate, simpler path: whatever text the user has highlighted on " +
   "the page is read directly from the window selection object and sent as-is, bypassing the " +
   "Readability parse entirely. This gives the user a precise, deliberate way to clip a single " +

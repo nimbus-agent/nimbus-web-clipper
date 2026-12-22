@@ -29,7 +29,7 @@ export const resolvedResponse = {
   outcome: { kind: "found", matchKind: "exact", item: resolvedItem },
 };
 
-export const missResponse = {
+const missResponse = {
   kind: "resolve",
   ok: true,
   recognition,

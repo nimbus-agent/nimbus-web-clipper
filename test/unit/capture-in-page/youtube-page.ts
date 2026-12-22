@@ -18,19 +18,19 @@ export function getCapture(): CaptureFn {
 }
 
 export const EXPANDED = "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED";
-export const HIDDEN = "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN";
+const HIDDEN = "ENGAGEMENT_PANEL_VISIBILITY_HIDDEN";
 export const WATCH = "https://www.youtube.com/watch?v=test";
 
-export function size(el: Element, width: number, height: number): void {
+function size(el: Element, width: number, height: number): void {
   el.getBoundingClientRect = () => ({ width, height }) as DOMRect;
 }
 
-export const ARTICLE_TEXT =
+const ARTICLE_TEXT =
   "This long comment section paragraph is the kind of watch-page text that Readability " +
   "or the full-page reader would happily take for the article, which is exactly what a " +
   "transcript clip must never fall back to when the transcript itself cannot be read. ";
 
-export interface PageInit {
+interface PageInit {
   /** The transcript panel before the capture. */
   panel: "none" | "open";
   segments?: string[];

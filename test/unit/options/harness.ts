@@ -8,7 +8,7 @@ import { afterEach } from "vitest";
 import type { ConnectionResponse } from "../../../src/shared/messages.ts";
 import { type ChromeHarness, installChromeMock } from "../helpers/chrome-mock.ts";
 
-export const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 export const html = readFileSync(resolve(ROOT, "src/options/options.html"), "utf8");
 
 // Mirrors src/options/options.html's element ids.
