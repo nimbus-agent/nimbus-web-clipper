@@ -1,6 +1,6 @@
 // test/unit/service-worker-routes.test.ts
 //
-// Message-router arms of src/background/service-worker.ts that service-worker.test.ts
+// Message-router arms of src/background/service-worker.ts that service-worker/
 // does not drive: the DORA page's three kinds, and the "answer anyway" catch of
 // the routes whose handler is rejected by a failing store. Same method: install
 // a fresh chrome mock, import the worker, and send through the harness.

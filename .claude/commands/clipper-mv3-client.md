@@ -228,15 +228,15 @@ lane quietly disappear here rather than fail, and no gate in either repo notices
   `await import(...)` → settle. Seeding after the import means the startup sequence never saw
   it; skipping `resetModules` means you are driving the previous test's listeners.
 - **Know which helper is which — the names do not tell you.** `settle()`
-  (`test/unit/service-worker.test.ts`) and `flush()` (`test/unit/panel-in-page.test.ts`) are
+  (`test/unit/service-worker/worker-harness.ts`) and `flush()` (`test/unit/panel-in-page/harness.ts`) are
   **real macrotask ticks**, for letting chained storage/fetch awaits take a turn.
-  `advanceTimers()` (`test/unit/panel-in-page.test.ts`) is the **fake**-timer helper —
+  `advanceTimers()` (`test/unit/panel-in-page/harness.ts`) is the **fake**-timer helper —
   `vi.advanceTimersByTimeAsync`, and it requires `vi.useFakeTimers()` already active. It
   exists because the plain synchronous `vi.advanceTimersByTime` fires a timer without ever
   letting that callback's own `await` resolve.
 - DOM tests opt in per file with a `// @vitest-environment jsdom` docblock; the default env
   is node. Readability tests need genuinely long multi-paragraph prose or its scoring
-  heuristic finds no article (`capture-in-page.test.ts`).
+  heuristic finds no article (`test/unit/capture-in-page/`).
 
 ## The three Playwright scripts
 

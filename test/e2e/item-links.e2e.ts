@@ -19,7 +19,7 @@
  *
  * What this suite does NOT prove: the 404 capability-signal fallback and the
  * byte-budget chunking are already pinned at the unit level
- * (`item-urls.test.ts`, `gateway-client.test.ts`) — this file's job is the
+ * (`item-urls.test.ts`, `gateway-client/`) — this file's job is the
  * end-to-end wire-up the unit suites cannot reach: a real background worker,
  * a real store write, a real panel repaint.
  */

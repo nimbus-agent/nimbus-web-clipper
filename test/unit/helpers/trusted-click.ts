@@ -3,7 +3,7 @@
 //
 // `isTrusted` is [Unforgeable]: jsdom stamps `false` on every event script
 // dispatches (`.click()` included), and redefining it on an event throws. So,
-// as palette-in-page.test.ts and ask-section.test.ts already do, the `click`
+// as the harnesses of palette-in-page/ and ask-section/ already do, the `click`
 // listeners elements register are recorded as they are added, and a trusted
 // click invokes an element's own recorded listeners with a hand-built event
 // whose `isTrusted` is `true` — the one field the guard reads. An untrusted

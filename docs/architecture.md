@@ -3899,7 +3899,7 @@ line. A citation's "from your index" never moved and never needed to — a clip
 *is* in your index, so it was true on both sides of the change.
 
 The rule outlives this instance: when a client string describes gateway
-behaviour, it states what the shipped gateway does. `test/unit/preview.test.ts`
+behaviour, it states what the shipped gateway does. `test/unit/preview/fetch-and-brief.test.ts`
 pins whichever side of that is currently true, so widening early — or failing
 to widen after the gateway does — fails loudly rather than drifting.
 
