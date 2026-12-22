@@ -61,7 +61,7 @@ export type HostRule =
        * The match is subdomains ONLY: the apex (`atlassian.net` itself) is not a
        * tenant, and recognising it would claim a marketing host as somebody's
        * Jira. `endsWith(".atlassian.net")` is already false for the apex, and the
-       * pinning test in `recognise.test.ts` keeps it that way.
+       * pinning test in `recognise/incident-products.test.ts` keeps it that way.
        */
       readonly suffix: `.${string}`;
       readonly pattern: string;

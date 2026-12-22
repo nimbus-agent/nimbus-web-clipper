@@ -43,7 +43,7 @@ export const RULE_BY_PRODUCT: Record<Product, ProductRule> = {
  * Confluence owns `/wiki` on the `*.atlassian.net` host Jira takes the rest
  * of. That is settled by `suffixEntry`'s longest-path-prefix rule
  * (`matchOrigin`), NOT by this object's key order — so the ordering test in
- * `recognise.test.ts` asserts the outcome on both sides of the split rather
+ * `recognise/ci-and-docs.test.ts` asserts the outcome on both sides of the split rather
  * than the order of these keys. Key order still sets the order Options
  * renders its built-in rows in; keep them alphabetical.
  */

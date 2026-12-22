@@ -262,7 +262,7 @@ describe("readConnectorHealth", () => {
     await readConnectorHealth(deps, ORIGIN, 1_000);
     // A fresh module instance, as a restarted worker has: the in-memory in-flight
     // map is gone, chrome.storage.local is not. `vi.resetModules()` + re-import is
-    // this repo's established way to do that — see `service-worker.test.ts`, which
+    // this repo's established way to do that — see `service-worker/`, which
     // uses it for every module-evaluation side effect.
     vi.resetModules();
     const fresh = await import("../../src/background/connector-health-store.ts");

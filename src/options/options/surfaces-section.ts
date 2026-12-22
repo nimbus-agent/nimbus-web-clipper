@@ -121,7 +121,7 @@ export async function refreshSurfaces(): Promise<void> {
  * Fill the self-hosted product picker from the registry.
  *
  * The five options used to be hardcoded in `options.html`, guarded by nothing:
- * `options.test.ts` writes its own `<select>` fixture, so a product added to
+ * the options tests write their own `<select>` fixture, so a product added to
  * `PRODUCT_IDS` and forgotten here passed every test and was simply un-addable as a
  * self-hosted origin. Deriving it also keeps a SaaS-only product out, which is not a
  * tidiness point — offering one invites a user to configure an origin that cannot exist.

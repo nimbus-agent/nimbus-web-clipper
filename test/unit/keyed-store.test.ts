@@ -2,7 +2,7 @@
 //
 // The two primitives every persisted store in the worker is built on.
 //
-// `agent-run-store.test.ts` and `brief-run-store.test.ts` already prove that
+// `agent-run-store/` and `brief-run-store.test.ts` already prove that
 // serialisation happens and that a failing guard drops an entry. What they do
 // NOT reach is the re-arm after a REJECTED write, and the fact that each store
 // gets a lock of its own — both were provably untested when this module was

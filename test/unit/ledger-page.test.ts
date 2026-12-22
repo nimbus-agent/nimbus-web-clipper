@@ -2,7 +2,7 @@
 // test/unit/ledger-page.test.ts
 //
 // The Activity page's own wiring: which messages it sends, when it does NOT
-// send one, and what it does with what comes back. `ledger-view.test.ts` covers
+// send one, and what it does with what comes back. `ledger-view/` covers
 // what the DOM looks like; this file covers what the page DOES.
 //
 // `src/ledger/ledger.ts` binds its listeners and fires its first read as a
@@ -242,7 +242,7 @@ describe("the Activity page", () => {
           // Deliberately shell-safe: "Mock Device" has a SPACE, which
           // `scopeCommand`'s SAFE_LABEL refuses to embed — a real gateway label
           // like that renders generic guidance instead, covered in
-          // ledger-view.test.ts.
+          // ledger-view/.
           scopeGap: { label: "mock-device", required: "egress", granted: ["clip"] },
         },
       }),
