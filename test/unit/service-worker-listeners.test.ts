@@ -17,7 +17,8 @@ const EVENTS = [
 /** Every registration and every startup call, in the order the worker makes them. */
 function recordCalls(harness: ChromeHarness): string[] {
   const calls: string[] = [];
-  const root = (globalThis as unknown as { chrome: Record<string, Record<string, unknown>> }).chrome;
+  const root = (globalThis as unknown as { chrome: Record<string, Record<string, unknown>> })
+    .chrome;
   for (const path of EVENTS) {
     const [area, event] = path.split(".") as [string, string];
     const target = root[area]?.[event] as { addListener: (cb: unknown) => void };
