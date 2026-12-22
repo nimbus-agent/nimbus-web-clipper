@@ -185,10 +185,8 @@ async function readTrend(gen: number, svc: string, metric: StatsMetricId): Promi
   return refusalOutcome(raw.reason);
 }
 
-async function load(): Promise<void> {
-  if (serviceId === null) return;
+async function load(svc: string): Promise<void> {
   const gen = ++generation;
-  const svc = serviceId;
   for (const k of DELIVERY_KEYS) headline[k] = { kind: "loading" };
   trends.clear();
   trendsUnsupported = false;
@@ -245,7 +243,7 @@ function select(id: string): void {
   serviceId = id;
   if (picker !== null) picker.value = id;
   window.history.replaceState(null, "", doraPagePath(id));
-  void load();
+  void load(id);
 }
 
 async function main(): Promise<void> {
@@ -294,7 +292,7 @@ for (const id of DORA_RANGES) {
     saveRange(id);
     // With nothing selected there is nothing to load, but the buttons still show the range.
     if (serviceId === null) paint();
-    else void load();
+    else void load(serviceId);
   });
 }
 

@@ -136,7 +136,7 @@ captureGlobal.__nimbusCapture = (mode, shape, opts) => {
     return pending;
   }
   const run = capture(mode, shape, opts).finally(() => {
-    if (inFlight.get(key) === run) inFlight.delete(key);
+    inFlight.delete(key);
   });
   inFlight.set(key, run);
   return run;

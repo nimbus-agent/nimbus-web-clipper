@@ -19,12 +19,7 @@ import { isWatchPage, videoIdOf } from "../youtube-transcript.ts";
  * filed under them would overwrite the previous video's.
  */
 export function staleWatchHead(doc: Document, pageUrl: string): boolean {
-  let page: URL;
-  try {
-    page = new URL(pageUrl);
-  } catch {
-    return false;
-  }
+  const page = new URL(pageUrl);
   if (!isWatchPage(page)) return false;
   const v = page.searchParams.get("v");
   const ogUrl = doc.querySelector('meta[property="og:url" i]')?.getAttribute("content")?.trim();

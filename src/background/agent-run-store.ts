@@ -311,6 +311,8 @@ function findingsAndUrlsBytes(
   return findingsBytes + urlsBytes;
 }
 
+type DoneState = Extract<LaneState, { kind: "done" }>;
+
 /**
  * Strip `findings` AND `itemUrls` from a state, keeping everything else.
  *
@@ -323,10 +325,7 @@ function findingsAndUrlsBytes(
  * Spelling the survivors out also makes it obvious that `gaps` and
  * `synthesis` are deliberately kept.
  */
-function withoutFindings(state: LaneState): LaneState {
-  if (state.kind !== "done") {
-    return state;
-  }
+function withoutFindings(state: DoneState): DoneState {
   return {
     kind: "done",
     brief: state.brief,
@@ -417,7 +416,7 @@ export function putItemUrls(
     ) {
       return;
     }
-    const merged: LaneState = { ...found.state, itemUrls };
+    const merged: DoneState = { ...found.state, itemUrls };
     // Mirrors `putRun`'s own bound: the map shares `findings`' byte budget
     // rather than getting one of its own (design spec §5), so re-check it
     // here too — attaching the map is the one write this function makes,

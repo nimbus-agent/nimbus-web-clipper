@@ -68,7 +68,7 @@ function stillUsedRow(v: VisibleLane, selectionText: string): PaletteRow {
     return {
       id,
       title: STILL_USED_TITLE,
-      ...(v.refusal === undefined ? {} : { hint: v.refusal }),
+      hint: v.refusal,
       enabled: false,
       action: null,
     };
@@ -100,7 +100,7 @@ function laneRows(ctx: LaneContext, selectionText: string): readonly PaletteRow[
       return {
         id,
         title: v.title,
-        ...(v.refusal === undefined ? {} : { hint: v.refusal }),
+        hint: v.refusal,
         enabled: false,
         action: null,
       };

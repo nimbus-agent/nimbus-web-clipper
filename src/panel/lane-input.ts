@@ -370,13 +370,14 @@ export function laneTitle(
 }
 
 /** One lane as a caller renders it: its title, and whether it may be asked. */
-export interface VisibleLane {
+export type VisibleLane = {
   readonly lane: AgentLane;
   readonly title: string;
-  readonly canRun: boolean;
-  /** Present iff `!canRun`: why a refused term will not be sent. */
-  readonly refusal?: string;
-}
+} & (
+  | { readonly canRun: true; readonly refusal?: never }
+  /** `refusal`: why a refused term will not be sent. */
+  | { readonly canRun: false; readonly refusal: string }
+);
 
 function visibleLane(lane: AgentLane, ctx: LaneContext): VisibleLane {
   const title = laneTitle(lane, ctx.surfaceKind, ctx.term, ctx.resource);
