@@ -19,7 +19,7 @@ import { type RawScopeGap, withLabel } from "../http-json.ts";
 import { itemIdsOf, resolveItemUrls } from "../item-urls.ts";
 import { getOrigins } from "../origin-store.ts";
 import { readAgentRoster } from "./page-reads.ts";
-import { POLL_START_MS, pairingChangedSince, pairingGeneration } from "./polling.ts";
+import { currentPairing, POLL_START_MS, pairingChangedSince } from "./polling.ts";
 
 /**
  * The EVICTION NET, not the poll cadence.
@@ -298,7 +298,7 @@ function startAgentPollLoop(run: StoredRun): void {
     return;
   }
   activeAgentPolls.add(run.runId);
-  scheduleAgentPoll(run, POLL_START_MS, "running", pairingGeneration);
+  scheduleAgentPoll(run, POLL_START_MS, "running", currentPairing());
 }
 
 /**
@@ -319,7 +319,7 @@ export async function resumeAgentPolls(): Promise<void> {
         activeAgentPolls.add(run.runId);
         // Captures the CURRENT pairing generation, same as startAgentPollLoop —
         // a resumed run is tracked against whichever pairing is live right now.
-        return tickAgentPoll(run, POLL_START_MS, "running", pairingGeneration).catch(() => {
+        return tickAgentPoll(run, POLL_START_MS, "running", currentPairing()).catch(() => {
           activeAgentPolls.delete(run.runId);
         });
       }),

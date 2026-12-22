@@ -22,7 +22,12 @@ export const POLL_START_MS = 500;
  * Deliberately a plain module-level integer, not a new abstraction — the
  * simplest thing that lets a poll tell "my pairing" from "the current one".
  */
-export let pairingGeneration = 0;
+let pairingGeneration = 0;
+
+/** The value a poll captures when it starts. */
+export function currentPairing(): number {
+  return pairingGeneration;
+}
 
 /** True once `pairingGeneration` has moved on from the value a poll captured
  *  when it started — see that counter's own doc comment. */

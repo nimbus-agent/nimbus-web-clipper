@@ -8,12 +8,20 @@ import { appendTag, suggestTags } from "../tag-suggestions.ts";
 /**
  * The shape "Clip page" will capture in. Seeded by the stored default, then
  * owned by the control: `userChose` marks a choice made in this popup, so the
- * (async) initial read can never overwrite it, and `shapeReady` is what a click
- * awaits so an instant click still sees the stored default.
+ * (async) initial read can never overwrite it.
  */
-export let selectedShape: CaptureShape = "readable";
+let selected: CaptureShape = "readable";
 let userChose = false;
-export let shapeReady: Promise<void> = Promise.resolve();
+let loaded: Promise<void> = Promise.resolve();
+
+export function selectedShape(): CaptureShape {
+  return selected;
+}
+
+/** What a click awaits, so an instant click still sees the stored default. */
+export function shapeReady(): Promise<void> {
+  return loaded;
+}
 
 function shapeRadios(): NodeListOf<HTMLInputElement> {
   return document.querySelectorAll<HTMLInputElement>('input[name="capture-shape"]');
@@ -29,7 +37,7 @@ function showShape(shape: CaptureShape): void {
 async function loadShape(): Promise<void> {
   const stored = await getCaptureShape().catch((): CaptureShape => "readable");
   if (!userChose) {
-    selectedShape = stored;
+    selected = stored;
     showShape(stored);
   }
 }
@@ -37,8 +45,8 @@ async function loadShape(): Promise<void> {
 /** A new boot of the popup: readable until the stored default arrives. */
 export function startShapeChoice(): void {
   userChose = false;
-  selectedShape = "readable";
-  shapeReady = loadShape();
+  selected = "readable";
+  loaded = loadShape();
 }
 
 export function onShapeChange(event: Event): void {
@@ -47,7 +55,7 @@ export function onShapeChange(event: Event): void {
     return;
   }
   userChose = true;
-  selectedShape = value;
+  selected = value;
   void setCaptureShape(value).catch(() => undefined);
 }
 

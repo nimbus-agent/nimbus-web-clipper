@@ -17,10 +17,15 @@ import { setStatus } from "./status.ts";
  * user edit tags after the preview and send something the preview never showed:
  * the preview would be a lie about the one field the user most likely changed.
  */
-export let pending:
+type PendingConfirm =
   | { kind: "capture"; capture: CaptureResult; tags: string[] }
-  | { kind: "pdf"; tabId: number; expectedUrl: string; tags: string[] }
-  | null = null;
+  | { kind: "pdf"; tabId: number; expectedUrl: string; tags: string[] };
+
+let pending: PendingConfirm | null = null;
+
+export function pendingConfirm(): PendingConfirm | null {
+  return pending;
+}
 
 /** The controls that must not be reachable while a decision is pending. */
 function setComposerEnabled(on: boolean): void {

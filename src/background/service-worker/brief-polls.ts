@@ -12,7 +12,7 @@ import { captureTab } from "../capture-tab.ts";
 import { getConnection } from "../connection-store.ts";
 import { getOrigins } from "../origin-store.ts";
 import { getPassages, updatePassages } from "../passage-store.ts";
-import { POLL_START_MS, pairingChangedSince, pairingGeneration } from "./polling.ts";
+import { currentPairing, POLL_START_MS, pairingChangedSince } from "./polling.ts";
 
 /**
  * The eviction net for brief runs — NOT the poll cadence.
@@ -81,7 +81,7 @@ export const briefDeps: BriefDeps = {
   onState: (state) => {
     broadcastBriefState(state);
   },
-  pairingGeneration: () => pairingGeneration,
+  pairingGeneration: currentPairing,
 };
 
 /**
@@ -182,7 +182,7 @@ function startBriefPollLoop(id: string): void {
   }
   activeBriefPolls.add(id);
   ensureAlarm(BRIEF_POLL_ALARM, 1).catch(() => undefined);
-  scheduleBriefPoll(id, POLL_START_MS, pairingGeneration);
+  scheduleBriefPoll(id, POLL_START_MS, currentPairing());
 }
 
 /**
@@ -209,7 +209,7 @@ export async function resumeBriefPolls(): Promise<void> {
       .filter((run) => !activeBriefPolls.has(run.id))
       .map((run) => {
         activeBriefPolls.add(run.id);
-        return tickBriefPoll(run.id, POLL_START_MS, pairingGeneration).catch(() => {
+        return tickBriefPoll(run.id, POLL_START_MS, currentPairing()).catch(() => {
           activeBriefPolls.delete(run.id);
         });
       }),

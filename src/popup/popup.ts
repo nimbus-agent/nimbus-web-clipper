@@ -22,7 +22,7 @@ import {
   startShapeChoice,
   startSuggestions,
 } from "./popup/choices.ts";
-import { hidePreview, pending, showPdfConfirm, showPreview } from "./popup/confirm.ts";
+import { hidePreview, pendingConfirm, showPdfConfirm, showPreview } from "./popup/confirm.ts";
 import { onQueueClick, refreshQueue, renderQueue } from "./popup/queue-section.ts";
 import { send, sendPdf } from "./popup/send.ts";
 import { markClipped, setClipButtonsDisabled, setStatus } from "./popup/status.ts";
@@ -170,7 +170,7 @@ async function runClip(mode: "article" | "selection"): Promise<void> {
   let tab: Awaited<ReturnType<typeof activeTab>>;
   try {
     if (mode === "article") {
-      await shapeReady;
+      await shapeReady();
     }
     tab = await activeTab();
   } catch {
@@ -189,7 +189,7 @@ async function runClip(mode: "article" | "selection"): Promise<void> {
   try {
     capture =
       mode === "article"
-        ? await runCapture(tab.id, mode, selectedShape)
+        ? await runCapture(tab.id, mode, selectedShape())
         : await runCapture(tab.id, mode);
   } catch {
     setStatus(CANNOT_CLIP_TEXT);
@@ -236,7 +236,7 @@ document.addEventListener("DOMContentLoaded", () => {
     openExtensionPage("brief.html");
   });
   document.getElementById("preview-confirm")?.addEventListener("click", () => {
-    const p = pending;
+    const p = pendingConfirm();
     hidePreview();
     if (p?.kind === "capture") {
       void send(p.capture, p.tags);
