@@ -73,7 +73,7 @@ export function mountDeploySection(host: HTMLElement, ctx: DeployCtx, send: Send
   const token = {};
   marked[MOUNT] = token;
 
-  const doc = host.ownerDocument ?? document;
+  const doc = host.ownerDocument;
   // The panel creates this element bare; the section owns its own
   // presentation, so it claims the class rather than making its caller know it.
   host.className = "nimbus-deploy-section";

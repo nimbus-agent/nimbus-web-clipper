@@ -31,22 +31,20 @@ export function actionButton(
   doc: Document,
   className: string,
   text: string,
-  onClick: (() => void) | undefined,
+  onClick: () => void,
   opts: { readonly requireTrusted?: boolean } = {},
 ): HTMLButtonElement {
   const button = doc.createElement("button");
   button.type = "button";
   button.className = className;
   button.textContent = text;
-  if (onClick !== undefined) {
-    const requireTrusted = opts.requireTrusted === true;
-    button.addEventListener("click", (event: MouseEvent) => {
-      if (requireTrusted && !event.isTrusted) {
-        return;
-      }
-      onClick();
-    });
-  }
+  const requireTrusted = opts.requireTrusted === true;
+  button.addEventListener("click", (event: MouseEvent) => {
+    if (requireTrusted && !event.isTrusted) {
+      return;
+    }
+    onClick();
+  });
   return button;
 }
 

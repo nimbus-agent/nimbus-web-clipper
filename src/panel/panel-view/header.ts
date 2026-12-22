@@ -120,15 +120,9 @@ export function renderHeader(
     return box;
   }
 
-  // Exhaustiveness backstop: every other arm returns above, so `state` here must
-  // be narrowed to exactly `not-indexed`. If a future arm is added to
-  // `HeaderState` without a branch handling it above, `state` stops narrowing to
-  // `never` and this line fails to compile — instead of the new arm silently
-  // falling through to "Not indexed." at runtime.
-  if (state.kind !== "not-indexed") {
-    const _never: never = state;
-    return _never;
-  }
+  // Exhaustiveness: every other arm returns above, and `appendNotIndexed` takes
+  // only `not-indexed`. A new `HeaderState` arm without a branch above fails to
+  // compile on this call instead of falling through to "Not indexed.".
   appendNotIndexed(doc, box, state, onFetch);
   appendCaptureOffer(doc, box, state, onCapture);
   return box;
