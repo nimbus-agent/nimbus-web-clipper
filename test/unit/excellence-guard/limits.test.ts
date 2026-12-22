@@ -1,99 +1,12 @@
-import { describe, expect, it } from "vitest";
-import { MAX_SUMMONED_FINDINGS_BYTES } from "../../src/background/agent-run-store.ts";
-import {
-  EXCELLENCE_LIMITS,
-  type ExcellenceFindings,
-  excellenceFindingsFrom,
-} from "../../src/shared/excellence.ts";
+// The guard's caps: which rows survive a cut, idempotence and the stored size budget.
 
-type Raw = Record<string, unknown>;
+import { describe, expect, it } from "vitest";
+import { MAX_SUMMONED_FINDINGS_BYTES } from "../../../src/background/agent-run-store.ts";
+import { EXCELLENCE_LIMITS, excellenceFindingsFrom } from "../../../src/shared/excellence.ts";
+import { incidentsOf, okChange, parse, type Raw, wire } from "./wire-fixtures.ts";
 
 const ids = (prefix: string, n: number): string[] =>
   Array.from({ length: n }, (_, i) => `${prefix}${i}`);
-
-function wire(over: Raw = {}): Raw {
-  return {
-    kind: "excellence",
-    agentVersion: 1,
-    generatedAt: 1_700_000_000_000,
-    latencyMs: 12,
-    gaps: [],
-    query: { service: null, team: null, windowDays: 30 },
-    services: [
-      { id: "pay", declared: true, owners: [{ value: "team-a", source: "backstage" }] },
-      { id: "ledger", declared: false, owners: [] },
-    ],
-    change: {
-      ok: true,
-      value: {
-        rows: [
-          {
-            id: "pay",
-            kind: "active",
-            prs: 4,
-            prGap: null,
-            deploys: null,
-            deployGap: "no-deploys",
-            total: 4,
-          },
-          { id: "ledger", kind: "quiet" },
-          { id: "old", kind: "not_measurable", gaps: ["no-repo"] },
-        ],
-        top: ["pay"],
-      },
-    },
-    dora: {
-      ok: true,
-      value: [
-        {
-          id: "pay",
-          metrics: [
-            { name: "deploy_frequency", value: 1.5, unit: "per-day", gap: null },
-            { name: "mttr", value: null, unit: "hours", gap: "no-data" },
-          ],
-        },
-      ],
-    },
-    flags: {
-      ok: true,
-      value: {
-        kind: "counts",
-        stale: 1,
-        fresh: 2,
-        notJudged: 3,
-        archived: 4,
-        notApplicable: 5,
-        staleKeys: ["old-flag"],
-        unsynced: ["launchdarkly"],
-        zeroRows: ["unleash"],
-        emptyBindings: ["pay: flags/x matches none"],
-        unboundServices: ["ledger"],
-      },
-    },
-    incidents: {
-      ok: true,
-      value: [
-        { id: "pay", kind: "count", open: 0, capped: false, unknown: 0, unsynced: [] },
-        { id: "ledger", kind: "no_bindings" },
-        { id: "a", kind: "no_data", unsynced: ["pagerduty"] },
-        { id: "b", kind: "unsynced", sources: ["pagerduty"] },
-      ],
-    },
-    ...over,
-  };
-}
-
-function parse(raw: Raw): ExcellenceFindings {
-  const out = excellenceFindingsFrom(raw);
-  if (out === undefined) {
-    throw new Error("guard rejected");
-  }
-  return out;
-}
-
-const okChange = (rows: unknown[], top: string[] = []): Raw => ({
-  change: { ok: true, value: { rows, top } },
-});
 const quiet = (id: string): Raw => ({ id, kind: "quiet" });
 const notMeasurable = (id: string, gaps: string[] = ["g"]): Raw => ({
   id,
@@ -109,7 +22,6 @@ const active = (id: string): Raw => ({
   deployGap: null,
   total: 2,
 });
-const incidentsOf = (rows: unknown[]): Raw => ({ incidents: { ok: true, value: rows } });
 const cleanCount = (id: string): Raw => ({
   id,
   kind: "count",
@@ -120,54 +32,6 @@ const cleanCount = (id: string): Raw => ({
 });
 
 describe("excellenceFindingsFrom", () => {
-  it("round-trips a full answer, dropping agentVersion, latencyMs, gaps and query.service/team", () => {
-    const out = parse(wire());
-    expect(out).toEqual({
-      kind: "excellence",
-      generatedAt: 1_700_000_000_000,
-      query: { windowDays: 30 },
-      services: [
-        { id: "pay", declared: true, owners: [{ value: "team-a", source: "backstage" }] },
-        { id: "ledger", declared: false, owners: [] },
-      ],
-      change: {
-        ok: true,
-        value: {
-          rows: [
-            {
-              id: "pay",
-              kind: "active",
-              prs: 4,
-              prGap: null,
-              deploys: null,
-              deployGap: "no-deploys",
-              total: 4,
-            },
-            { id: "old", kind: "not_measurable", gaps: ["no-repo"] },
-            { id: "ledger", kind: "quiet" },
-          ],
-          top: ["pay"],
-        },
-      },
-      dora: wire()["dora"] as Raw,
-      flags: wire()["flags"] as Raw,
-      incidents: {
-        ok: true,
-        value: [
-          { id: "ledger", kind: "no_bindings" },
-          { id: "a", kind: "no_data", unsynced: ["pagerduty"] },
-          { id: "b", kind: "unsynced", sources: ["pagerduty"] },
-          { id: "pay", kind: "count", open: 0, capped: false, unknown: 0, unsynced: [] },
-        ],
-      },
-      omitted: { services: 0, changeRows: 0, incidents: 0, staleKeys: 0, flagLines: 0 },
-    });
-    expect(out).not.toHaveProperty("agentVersion");
-    expect(out).not.toHaveProperty("latencyMs");
-    expect(out).not.toHaveProperty("gaps");
-    expect(out.query).not.toHaveProperty("service");
-  });
-
   it("is idempotent over its own output", () => {
     const raw = wire({
       services: ids("s", 52).map((id) => ({
@@ -187,58 +51,6 @@ describe("excellenceFindingsFrom", () => {
     expect(twice).toEqual(once);
     expect(parse(twice as unknown as Raw)).toEqual(once);
     expect(parse(wire())).toEqual(parse(parse(wire()) as unknown as Raw));
-  });
-
-  it("treats a wire answer with no omitted record as all zeros", () => {
-    expect(parse(wire()).omitted).toEqual({
-      services: 0,
-      changeRows: 0,
-      incidents: 0,
-      staleKeys: 0,
-      flagLines: 0,
-    });
-  });
-
-  it("rejects a malformed omitted record", () => {
-    expect(excellenceFindingsFrom(wire({ omitted: { services: 1 } }))).toBeUndefined();
-    expect(
-      excellenceFindingsFrom(
-        wire({
-          omitted: { services: -1, changeRows: 0, incidents: 0, staleKeys: 0, flagLines: 0 },
-        }),
-      ),
-    ).toBeUndefined();
-  });
-
-  it("rejects a lane that mixes its arms", () => {
-    expect(excellenceFindingsFrom(wire({ dora: { ok: true, reason: "x" } }))).toBeUndefined();
-    expect(
-      excellenceFindingsFrom(wire({ dora: { ok: true, value: [], reason: "x" } })),
-    ).toBeUndefined();
-    expect(excellenceFindingsFrom(wire({ dora: { ok: false, value: [] } }))).toBeUndefined();
-    expect(
-      excellenceFindingsFrom(wire({ dora: { ok: false, reason: "x", value: [] } })),
-    ).toBeUndefined();
-  });
-
-  it("rejects an unknown ChangeRow / IncidentRow / FlagsSummary kind", () => {
-    expect(excellenceFindingsFrom(wire(okChange([{ id: "x", kind: "loud" }])))).toBeUndefined();
-    expect(excellenceFindingsFrom(wire(incidentsOf([{ id: "x", kind: "loud" }])))).toBeUndefined();
-    expect(
-      excellenceFindingsFrom(wire({ flags: { ok: true, value: { kind: "loud" } } })),
-    ).toBeUndefined();
-  });
-
-  it("accepts the unbound flags arm and failed lanes", () => {
-    const reason = "declared services only: no declared service is in scope";
-    const out = parse(
-      wire({
-        flags: { ok: true, value: { kind: "unbound" } },
-        change: { ok: false, reason },
-      }),
-    );
-    expect(out.flags).toEqual({ ok: true, value: { kind: "unbound" } });
-    expect(out.change).toEqual({ ok: false, reason });
   });
 
   it("keeps a top row that sits past position 50", () => {
@@ -427,28 +239,6 @@ describe("excellenceFindingsFrom", () => {
     expect(parse(out as unknown as Raw)).toEqual(out);
   });
 
-  it("rejects an answer whose service id is 257 characters", () => {
-    const long = "x".repeat(257);
-    expect(
-      excellenceFindingsFrom(wire({ services: [{ id: long, declared: true, owners: [] }] })),
-    ).toBeUndefined();
-    const ok = "x".repeat(256);
-    expect(
-      excellenceFindingsFrom(wire({ services: [{ id: ok, declared: true, owners: [] }] })),
-    ).toBeDefined();
-  });
-
-  it("rejects an over-long token in a top entry, metric unit or owner source", () => {
-    const long = "x".repeat(257);
-    expect(excellenceFindingsFrom(wire(okChange([], [long])))).toBeUndefined();
-    const metric = { name: "m", value: 1, unit: long, gap: null };
-    expect(
-      excellenceFindingsFrom(wire({ dora: { ok: true, value: [{ id: "a", metrics: [metric] }] } })),
-    ).toBeUndefined();
-    const owner = { id: "a", declared: true, owners: [{ value: "v", source: long }] };
-    expect(excellenceFindingsFrom(wire({ services: [owner] }))).toBeUndefined();
-  });
-
   it("cuts a 300-character reason to 280 plus …, idempotently", () => {
     const out = parse(wire({ dora: { ok: false, reason: "r".repeat(300) } }));
     expect(out.dora).toEqual({ ok: false, reason: `${"r".repeat(280)}…` });
@@ -485,13 +275,6 @@ describe("excellenceFindingsFrom", () => {
     }
     expect(out.flags.value.staleKeys).toEqual([cut]);
     expect(out.flags.value.emptyBindings).toEqual([cut]);
-  });
-
-  it("rejects a wrong kind, a non-finite generatedAt and a missing windowDays", () => {
-    expect(excellenceFindingsFrom(wire({ kind: "huddle" }))).toBeUndefined();
-    expect(excellenceFindingsFrom(wire({ generatedAt: Number.NaN }))).toBeUndefined();
-    expect(excellenceFindingsFrom(wire({ query: {} }))).toBeUndefined();
-    expect(excellenceFindingsFrom(wire({ services: "nope" }))).toBeUndefined();
   });
 });
 
