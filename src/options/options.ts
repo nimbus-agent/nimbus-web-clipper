@@ -820,9 +820,17 @@ async function refreshPreviewToggle(): Promise<void> {
   }
 }
 
-function onPreviewChange(): Promise<void> {
+/** A rejected write must not leave the box showing a state storage does not hold. */
+async function onPreviewChange(): Promise<void> {
   const toggle = previewToggle();
-  return toggle === null ? Promise.resolve() : setPreviewEnabled(toggle.checked);
+  if (toggle === null) {
+    return;
+  }
+  try {
+    await setPreviewEnabled(toggle.checked);
+  } catch {
+    await refreshPreviewToggle();
+  }
 }
 
 function indexToggle(): HTMLInputElement | null {
@@ -848,9 +856,17 @@ async function refreshIndexToggle(): Promise<void> {
   }
 }
 
-function onIndexChange(): Promise<void> {
+/** A rejected write must not leave the box showing a state storage does not hold. */
+async function onIndexChange(): Promise<void> {
   const toggle = indexToggle();
-  return toggle === null ? Promise.resolve() : setIndexSearchEnabled(toggle.checked);
+  if (toggle === null) {
+    return;
+  }
+  try {
+    await setIndexSearchEnabled(toggle.checked);
+  } catch {
+    await refreshIndexToggle();
+  }
 }
 
 function prereviewHintToggle(): HTMLInputElement | null {

@@ -38,6 +38,12 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   and every confirmation's Send respond only to a real click or key press, not
   to a click synthesized by a page's script.
 
+### Fixed
+
+- **Settings switches that could not be saved.** If the browser refused to save
+  the clip preview or the index search switch, it stayed in the position you
+  chose although nothing was stored. It now returns to the stored setting.
+
 ## [0.14.0] - 2026-12-15
 
 ### Added
