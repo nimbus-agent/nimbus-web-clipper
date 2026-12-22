@@ -28,10 +28,10 @@ Small, self-contained, and needing nothing from another repo:
   silently under-tested: `BUILT_IN_ORIGINS`, `BUILT_IN_SURFACES`, its
   built-in-row count, and `PRODUCT_SERVICE_ID` (all in
   `recognise-registry.test.ts`); the per-product `pages` fixture in
-  `recognise.test.ts`'s "every surface pattern matches a real page URL" case;
+  `recognise/identity-and-files.test.ts`'s "every surface pattern matches a real page URL" case;
   and, for a self-hostable product, `SELF_HOSTABLE_PRODUCTS`
   (`recognise-registry.test.ts`) and the rendered `<option>` list in
-  `options.test.ts`.
+  `options/surfaces.test.ts`.
 - **A roadmap item tagged `client only` or `reachable`** — each brief's
   **Touches** line says where to start.
 

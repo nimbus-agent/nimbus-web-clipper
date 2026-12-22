@@ -87,7 +87,7 @@ describe("panel-in-page recognition header", () => {
   });
 
   // Closes the gap where `outcome.fetchable` flows from the wire into the header:
-  // every panel-view.test.ts fixture passes `fetchable` as a hardcoded literal, so
+  // every fixture under test/unit/panel-view/ passes `fetchable` as a hardcoded literal, so
   // it alone can't tell a real wire-through from a hardcoded `false`. This drives
   // a genuine ResolveResponse end to end through headerFrom/renderShell.
   test("a fetchable miss offers a fetch button naming the product", async () => {

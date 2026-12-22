@@ -1085,8 +1085,8 @@ Prereq: paired, gateway running, a resolved GitHub pull request available.
 ## Manual verification — Capture as the last resort (C3.2)
 
 Prereq: paired, gateway running. `capture-in-page.ts` — like the popup/options
-DOM and the SW glue — IS unit-tested through jsdom (`test/unit/capture-in-page.test.ts`,
-`popup.test.ts`, `options.test.ts`, `service-worker.test.ts`). What this
+DOM and the SW glue — IS unit-tested through jsdom (`test/unit/capture-in-page/`,
+`test/unit/popup/`, `test/unit/options/`, `service-worker.test.ts`). What this
 checklist covers is what jsdom cannot: the real browser, the real injected
 bundle, and the real extension plumbing.
 
@@ -1164,7 +1164,7 @@ bundle, and the real extension plumbing.
     uses the same resolved value, so it must not disagree about which page
     you are on. **(not yet automated — no suite cross-checks the panel's
     related request against the capture preview's resolved canonical on one
-    live page; `test/unit/panel-in-page.test.ts` covers the panel's own
+    live page; `test/unit/panel-in-page/` covers the panel's own
     resolution in isolation, and `test/e2e/canonical.e2e.ts` only exercises
     the capture preview)**
 12. <!-- e2e:metadata-1 --> On a page carrying `<meta name="author">`,

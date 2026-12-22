@@ -156,7 +156,7 @@ export async function boot(initialConnection: unknown = unpaired): Promise<void>
  * `boot()` above answers EVERY message with one value, which is enough for the
  * connection panel but not for a page that also asks for a discovery result and
  * a disclosure log. `#brief-log` and `#open-brief` are appended rather than
- * added to FIXTURE so the assertions in the rest of this file keep counting the
+ * added to FIXTURE so the assertions of the tests that use `boot()` keep counting the
  * messages they already count.
  */
 export async function bootWithReplies(table: Record<string, unknown>): Promise<void> {

@@ -57,7 +57,7 @@ export function click(id: string): void {
 }
 
 /**
- * The preview defaults ON, so every pre-existing clip test below now lands on
+ * The preview defaults ON, so a clip test lands on
  * the preview instead of sending straight away. This waits for it and clicks
  * through, so those tests keep exercising send()'s behaviour unchanged.
  */
@@ -66,7 +66,7 @@ export async function confirmPreview(): Promise<void> {
   click("preview-confirm");
 }
 
-/** Stubs the two-step capture the way every existing clip test in this file does. */
+/** Stubs the two-step capture the way the clip tests do. */
 export function stubCapture(): void {
   harness.executeScript
     .mockResolvedValueOnce([{ result: "text/html" }])
