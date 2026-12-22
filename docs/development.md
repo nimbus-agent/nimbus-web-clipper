@@ -671,7 +671,7 @@ mock-gateway` makes step 1 reproducible.
    `GET /v1/items/resolve-ids`'s absence is the capability signal (a 404
    `resolve_disabled`), the same pattern C7's `resolve-file` uses: withhold,
    say nothing. This path is pinned at the unit level
-   (`item-urls.test.ts`, `gateway-client.test.ts`) but not by this e2e suite,
+   (`item-urls.test.ts`, `test/unit/gateway-client/`) but not by this e2e suite,
    which only drives a mock that always serves the route.
 
 ## Manual verification — Deploy readiness (C10)
@@ -1086,7 +1086,7 @@ Prereq: paired, gateway running, a resolved GitHub pull request available.
 
 Prereq: paired, gateway running. `capture-in-page.ts` — like the popup/options
 DOM and the SW glue — IS unit-tested through jsdom (`test/unit/capture-in-page/`,
-`test/unit/popup/`, `test/unit/options/`, `service-worker.test.ts`). What this
+`test/unit/popup/`, `test/unit/options/`, `test/unit/service-worker/`). What this
 checklist covers is what jsdom cannot: the real browser, the real injected
 bundle, and the real extension plumbing.
 
