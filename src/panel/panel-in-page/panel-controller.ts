@@ -172,8 +172,7 @@ export function createPanel(body: HTMLElement, heading: HTMLElement): PanelView 
     // answer) — reachable header kinds and knowledge of `subjects.offered` come
     // from the same response. So this line is here for when that ordering someday
     // changes, not because a test can currently tell its absence from its
-    // presence — see the "offered-lanes gate" describe block in
-    // panel-in-page.test.ts for the reasoning trail.
+    // presence — see panel-in-page/offered-lanes.test.ts for the reasoning trail.
     subjects.offered = null;
     // A stale `found` from the previous page would offer lanes on a file the
     // gateway has not placed for THIS one — see this slot's own doc comment.

@@ -6,7 +6,7 @@ import type { AskSectionDeps } from "./ask-section.ts";
 import type { AskView } from "./ask-view.ts";
 
 /** The local read of the worker's stored run — not a gateway poll. */
-export const ASK_POLL_MS = 1_000;
+const ASK_POLL_MS = 1_000;
 
 export function createRunPoller(deps: {
   send: AskSectionDeps["send"];

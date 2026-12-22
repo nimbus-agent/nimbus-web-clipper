@@ -20,11 +20,9 @@ import { el } from "../../shared/dom.ts";
 import { isObject } from "../../shared/is-object.ts";
 import type { ExtensionRequest } from "../../shared/messages.ts";
 import { type AskDraft, composing, listenForGestures } from "./ask-gestures.ts";
-import { ASK_POLL_MS, createRunPoller } from "./ask-poll.ts";
+import { createRunPoller } from "./ask-poll.ts";
 import { announcement, outcomeOf, startOutcome } from "./ask-replies.ts";
 import { type AskPage, type AskView, askDisabled, renderAsk } from "./ask-view.ts";
-
-export { ASK_POLL_MS };
 
 export interface AskSectionDeps {
   readonly send: (msg: ExtensionRequest) => Promise<unknown>;

@@ -25,7 +25,7 @@ import { actionButton } from "./elements.ts";
  * EVERY caller deliberately rather than a parallel pair per caller: each
  * confirms one outbound write before it leaves the browser, and a control
  * that means "yes, send this" should not need its own selector per caller —
- * `panel-in-page.test.ts`'s `clickPreviewSend`/`clickPreviewCancel` test helpers
+ * the panel tests' `clickPreviewSend`/`clickPreviewCancel` helpers
  * find any of them unmodified. Send acts on a trusted click only
  * (`requireTrusted`), on every caller alike. Distinct from `nimbus-related__fetch`
  * (the button that opens a fetch preview) and from the generic

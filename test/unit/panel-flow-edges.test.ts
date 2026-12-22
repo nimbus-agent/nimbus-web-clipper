@@ -1,14 +1,15 @@
 /** @vitest-environment jsdom */
-// Parts of the open panel driven on their own: the Save latch after a queued
-// clip, the PDF clip when the worker cannot be reached or answers nonsense, and
-// where focus goes across a repaint.
+// Parts of the open panel driven on their own: what a queued clip shows, the PDF
+// clip when the worker cannot be reached or answers nonsense, and where focus goes
+// across a repaint.
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createCaptureFlow } from "../../src/panel/panel-in-page/capture-flow.ts";
 import { createCaptureSlot } from "../../src/panel/panel-in-page/capture-slot.ts";
 import { focusKeeper } from "../../src/panel/panel-in-page/focus-keeper.ts";
-import { createHeaderBoard } from "../../src/panel/panel-in-page/header-board.ts";
+import { createHeaderBoard, shownHeader } from "../../src/panel/panel-in-page/header-board.ts";
 import { createPagePin } from "../../src/panel/panel-in-page/page-pin.ts";
 import { createPdfClipFlow } from "../../src/panel/panel-in-page/pdf-clip-flow.ts";
+import { offersCapture } from "../../src/shared/capture-offer.ts";
 import { type ChromeHarness, installChromeMock } from "./helpers/chrome-mock.ts";
 
 let harness: ChromeHarness;
@@ -23,7 +24,7 @@ afterEach(() => {
 });
 
 describe("a clip the gateway could not take yet", () => {
-  test("is queued, and Save can be pressed again", async () => {
+  test("shows its status in place of the Save offer, and frees the slot", async () => {
     const capture = {
       url: "https://wiki.example.com/runbook",
       title: "Runbook",
@@ -39,6 +40,8 @@ describe("a clip the gateway could not take yet", () => {
       ),
     );
     const board = createHeaderBoard();
+    board.header = { kind: "unrecognised" };
+    expect(offersCapture(shownHeader(board))).toBe(true);
     const slot = createCaptureSlot(board);
     const flow = createCaptureFlow({
       page: createPagePin(),
@@ -51,10 +54,12 @@ describe("a clip the gateway could not take yet", () => {
     flow.run();
 
     await vi.waitFor(() =>
-      expect(board.captureState).toMatchObject({
+      expect(shownHeader(board)).toMatchObject({
         message: "Nimbus is busy — queued, will retry shortly.",
       }),
     );
+    // Nothing to retry: the clip was kept, so the offer does not come back.
+    expect(offersCapture(shownHeader(board))).toBe(false);
     expect(slot.busy()).toBe(false);
     expect(slot.refusal()).toBeNull();
   });

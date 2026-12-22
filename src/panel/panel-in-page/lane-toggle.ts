@@ -26,7 +26,7 @@
  * `LaneState`/panel closure state so it is testable one level down from the
  * full panel: build an element with a starting `open` value, attach, and
  * assert whether `onToggle` fires — no panel state, message scripting, or
- * poll required. See its own tests in panel-in-page.test.ts.
+ * poll required. See its own tests in panel-in-page/agent-polling.test.ts.
  */
 export function attachLaneToggle(el: HTMLDetailsElement, onToggle: (open: boolean) => void): void {
   let startedOpen: boolean | null = el.open;
