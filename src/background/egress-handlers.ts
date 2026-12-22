@@ -1,10 +1,8 @@
 // src/background/egress-handlers.ts
 // The egress-ledger reads as pure orchestration over injected deps.
 //
-// A sub-router's worth of work kept out of service-worker.ts on purpose: that
-// router is already at Sonar's cognitive-complexity cap (S3776, 15), which is
-// why the brief protocol lives in brief-handlers.ts too. The worker gains one
-// branch that delegates here.
+// The worker's routes for these messages (service-worker/report-routes.ts) only
+// check the message and delegate here.
 //
 // There is deliberately NO writer on EgressDeps. Nothing in this client may
 // persist a ledger row: a local copy is exactly the private log the design

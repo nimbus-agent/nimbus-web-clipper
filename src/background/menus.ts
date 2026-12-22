@@ -1,9 +1,8 @@
 // Every context-menu entry, its registration, and the id→action mapping.
 //
-// Lifted out of service-worker.ts, which is the largest file in the repo and was
-// carrying this alongside message routing, alarms and the ambient cue. The menu
-// is now one thing in one place, and adding an entry is a table edit plus a
-// `menuAction` arm rather than a change inside the router.
+// The menu is one thing in one place: adding an entry is a table edit plus a
+// `menuAction` arm, and the worker's click listener
+// (service-worker/browser-events.ts) fails to compile until it handles it.
 import type { MenuItem } from "../browser/context-menus.ts";
 
 export const MENU_CLIP_PAGE = "clip-page";
@@ -23,7 +22,7 @@ export const MENU_ADD_PASSAGE = "add-passage";
  * deliberately does NOT match the command name `show_related`. Neither
  * direction should be routed through the other: a menu click reaches
  * `menuAction` here, a command reaches its own listener in
- * `service-worker.ts`, and nothing in either path treats a matching spelling
+ * `service-worker/browser-events.ts`, and nothing in either path treats a matching spelling
  * as meaningful.
  */
 export const MENU_ITEMS: readonly MenuItem[] = Object.freeze([

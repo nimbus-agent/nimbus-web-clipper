@@ -381,14 +381,14 @@ export interface ResolveDeps {
    * NOTE the shape: the store (connector-health-store.ts) exports
    * `readConnectorHealth(deps, origin, nowMs)`, but the dep declared HERE takes the
    * origin alone. The store's own deps and the clock are bound once in
-   * `service-worker.ts`, the single place real implementations are wired, so a
+   * `service-worker/page-reads.ts`, the single place real implementations are wired, so a
    * handler test injects a one-argument fake and never has to know the store exists.
    */
   readonly readConnectorHealth: (
     origin: string,
   ) => Promise<ReadonlyMap<string, ConnectorHealth> | null>;
   /**
-   * What the paired gateway publishes it can do. Bound in `service-worker.ts`;
+   * What the paired gateway publishes it can do. Bound in `service-worker/page-reads.ts`;
    * a handler test injects a fake and never learns the module exists — the same
    * shape `readConnectorHealth` above already takes.
    */
@@ -738,7 +738,7 @@ export interface AgentRunDeps {
   readonly getRun: (subject: RunSubject, lane: AgentLane) => Promise<StoredRun | null>;
   readonly putRun: (run: Omit<StoredRun, "expiresAtMs">) => Promise<void>;
   /**
-   * What the paired gateway publishes it can do. Bound in `service-worker.ts`,
+   * What the paired gateway publishes it can do. Bound in `service-worker/page-reads.ts`,
    * mirroring `ResolveDeps`'s own field of the same shape — a handler test injects
    * a fake and never learns the module exists.
    */
