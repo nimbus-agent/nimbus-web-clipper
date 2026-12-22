@@ -116,7 +116,7 @@ describe("handleAgentRun", () => {
   // upstream's arm name, mutually exclusive with prUrl / topicOrFile / service.
   //
   // A local deps factory rather than a file-level fixture, and the URL is one
-  // `recognise.test.ts` pins: a URL the recogniser rejects would make every one of
+  // the `recognise/` tests pin: a URL the recogniser rejects would make every one of
   // these pass for the wrong reason, failing at `not_resolved` before any param is
   // built.
   //

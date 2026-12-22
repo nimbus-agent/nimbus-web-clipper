@@ -1,4 +1,4 @@
-// Mounts src/brief/brief.ts in jsdom and drives it. `brief-view.test.ts` covers
+// Mounts src/brief/brief.ts in jsdom and drives it. `brief-view/` covers
 // what the DOM looks like; the tests using this cover what the page DOES.
 //
 // The page binds its listeners as a MODULE-EVALUATION side effect, so the

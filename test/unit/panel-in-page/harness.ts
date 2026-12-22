@@ -228,7 +228,7 @@ export function usePanelHooks(): void {
     // vi.resetModules() does not cancel it. Restoring real timers here — rather
     // than as each fake-timer test's own last statement — means a test that fails
     // (and exits before reaching that statement) does not leave setTimeout faked
-    // for every test that runs after it. Mirrors service-worker.test.ts's afterEach.
+    // for every test that runs after it. Mirrors service-worker/worker-harness.ts.
     vi.useRealTimers();
   });
 }

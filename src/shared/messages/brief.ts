@@ -127,7 +127,7 @@ export interface TagHistoryClearResponse {
  *
  * Deliberate: this module is the narrowing boundary every entry point imports,
  * and pulling in the brief module here would drag `types.ts` into it. A test
- * asserts the two agree (`messages.test.ts`), so the duplication is checked
+ * asserts the two agree (`messages/brief.test.ts`), so the duplication is checked
  * rather than trusted.
  */
 const MAX_BRIEF_SOURCES = 20;

@@ -4,7 +4,7 @@
  *
  * `resolveCanonical` (src/shared/canonical.ts) and the two call sites that
  * use it (`capture-in-page.ts`, `panel-in-page.ts`) are already reached by
- * `test/unit/capture-in-page.test.ts` and `test/unit/panel-in-page.test.ts`
+ * `test/unit/capture-in-page/` and `test/unit/panel-in-page/`
  * through jsdom — those cover every rejection reason and the absolutise path
  * in isolation. What jsdom cannot give is a REAL page in a REAL Chromium
  * loading the REAL built extension end to end: this spec drives the whole
