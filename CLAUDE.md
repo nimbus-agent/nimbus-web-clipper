@@ -192,7 +192,8 @@ monorepo's git history.)
   page loads its own captions, the extension fetches nothing — plus the injected
   result toast (`toast-in-page.ts` → `toast.js`, pure `toast-view.ts`)
 - `src/panel/` — the injected related-items + agent-lane panel (`panel-in-page.ts`
-  → `panel.js`, pure `panel-view.ts`), the pure `header-state.ts` (resolve response →
+  → `panel.js`, its parts in `panel-in-page/`; pure `panel-view.ts`, its
+  builders in `panel-view/`), the pure `header-state.ts` (resolve response →
   header) and `lane-input.ts` (`visibleLanes` — the one lane list the panel and the
   palette share), its per-lane typed-answer renderers in `findings/` (C8) and the
   deploy-readiness section in `deploy/` (C10), the Pre-review section in

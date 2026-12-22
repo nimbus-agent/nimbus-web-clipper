@@ -133,7 +133,9 @@ check that constant rather than this diagram when the two could disagree.
   `page-meta.ts` (the page's own author/date/site metadata), plus the injected
   `toast` (result feedback) view.
 - **`src/panel/`** — the other injected surfaces: the related-items + agent-lane
-  panel (`panel-in-page.ts`, pure `panel-view.ts`) with its per-lane findings
+  panel (`panel-in-page.ts`, the entry that toggles it; its parts in
+  `panel-in-page/`, one module per concern, wired by `panel-controller.ts`;
+  pure `panel-view.ts`, its builders in `panel-view/`) with its per-lane findings
   renderers (`findings/`, Phase C8), its deploy-readiness section (`deploy/`,
   Phase C10), its Pre-review section (`prereview/`, N8.1) and Incident record
   section (`incident/`, N8.2) with the scope hint they share (`scope-hint.ts`),
@@ -1458,7 +1460,7 @@ not-indexed, fetchable ─{ click "Fetch this from GitHub" }─►  panel-in-pag
   finished. Nothing was lost.") wires its recovery button to send
   `{kind:"resolve"}`, **not** a second `{kind:"fetch"}`: it re-checks whether the
   item showed up rather than asking the gateway to fetch it again.
-- **One fetch per panel — a latch, not a counter.** `panel-in-page.ts` tracks a
+- **One fetch per panel — a latch, not a counter.** The panel (`panel-in-page/fetch-flow.ts`) tracks a
   boolean, `fetchSent`, that means "an outbound provider request *may currently
   be in flight*", not merely "a fetch message was sent". Once set it stays true
   for the life of that panel instance — the Fetch button never reappears, even
@@ -1598,7 +1600,7 @@ decideAmbient (src/background/ambient.ts) — PURE, the whole decision
 
 - **The cue retracts itself.** Once mounted, `cue-in-page.ts` runs the same
   500ms URL watch the panel already uses (`NAV_CHECK_MS`, mirroring
-  `panel-in-page.ts`) and tears itself down on a URL change — the identical
+  `panel-in-page/navigation-watch.ts`) and tears itself down on a URL change — the identical
   defect the panel-page-context slice (2026-08-11) fixed for the panel,
   paid for once here rather than re-learned. It also tears down if the panel
   appears by any other route (the hotkey, the popup button, the context
@@ -2651,7 +2653,7 @@ unconfigured connector back to answering three times with nothing.
 
 Rendering itself — the exact header lines, and why the note and age line live in
 the `service` arm of `renderHeader` rather than at the lane-gating site in
-`panel-in-page.ts` — is `appendServiceHeader`'s own doc comment (`panel-view.ts`);
+`panel-in-page/shell-painter.ts` — is `appendServiceHeader`'s own doc comment (`panel-view/header-subject.ts`);
 this section does not repeat it.
 
 **Four rules the design turns on, each enforced at the point closest to the risk
@@ -2724,14 +2726,14 @@ each is deliberately narrower than the one before it:
    exactly as wide as the lane needs, no wider.
 3. **Renderer** (`src/panel/findings/<lane>-view.ts`) — a pure module taking a
    typed `<Lane>Findings`, a `Document` and `nowMs`, returning a fragment.
-   `renderFindings` (`panel-view.ts`) is the one place all eleven meet: a
+   `renderFindings` (`panel-view/lane.ts`) is the one place all eleven meet: a
    `switch` on `findings.kind` with a `return` in every arm and **no
    `default`** — exhaustiveness is enforced by the declared return type, so
    adding an arm to `LaneFindings` without a case here is a compile error, not
    a runtime fallthrough. It is deliberately not a `satisfies never` backstop
    either: that pattern adds a line no test can ever execute (the branch is
    unreachable by construction), and this repo's Sonar gate counts permanently
-   uncovered lines — see that switch's own comment in `panel-view.ts`.
+   uncovered lines — see that switch's own comment in `panel-view/lane.ts`.
 
 A payload that fails its guard, or belongs to a lane whose arm does not exist
 yet, is indistinguishable to `renderLaneBody`: both render the `brief`
@@ -3274,7 +3276,7 @@ It renders like a lane, through the same lane views' `findingLink` /
   own exhaustiveness invariant, to serve a single synchronous non-agent read.
 
 **Chosen:** its own panel section — `src/panel/deploy/deploy-section.ts` (the
-in-page controller, mounted from `panel-in-page.ts` via one `mountDeploySection`
+in-page controller, mounted from `panel-in-page/page-sections.ts` via one `mountDeploySection`
 call per repaint, idempotent for an unchanged `(origin, product, scope, itemId)` so
 the ~20 repaints a panel session can go through neither re-ask the gateway nor
 wipe a half-typed bind input) and a pure `deploy-view.ts` — rendering through
@@ -4205,7 +4207,7 @@ the selection only in `mount()`, so a lane intent for `glossary` would run with 
 term. `applySelection(text, "define")` sets the term, opens the lane and asks, and
 behaves the same on an open or a freshly mounted panel.
 
-**Applying one (`applyIntent` in `panel-in-page.ts`):**
+**Applying one (`applyIntent` in `panel-in-page/intent-router.ts`):**
 
 - **Stale pin first, by item.** `samePage(pinnedUrl, location.href)` applies
   directly. Otherwise the panel sends `recognise` for the current URL through
@@ -4518,11 +4520,11 @@ contributions.
 | **I6** | Loopback only — one destination, no `<all_urls>`, no remote host | Client-side, mirrors gateway I6: `src/shared/gateway.ts` origin validation + restricted `host_permissions` |
 | — | Page access is opt-in (configured per origin, granted per host) and never widens the network destination | `optional_host_permissions` (inert at install) + `src/browser/permissions.ts`; `shared/origins.ts` is deliberately a separate validator from `shared/gateway.ts` |
 | **I30** | Pairing is fail-closed — token minted only in an owner-opened window | Gateway; extension redeems, never assumes |
-| **I13** | A targeted fetch is a WRITE (outbound provider request), gated by an explicit click and its own `fetch` scope — never fired on panel open | `src/panel/panel-in-page.ts`'s `sendFetch` (button click only) + the gateway's `fetch` token scope; see [the targeted-fetch path](#the-targeted-fetch-path) |
+| **I13** | A targeted fetch is a WRITE (outbound provider request), gated by an explicit click and its own `fetch` scope — never fired on panel open | `src/panel/panel-in-page/fetch-flow.ts`'s `sendFetch` (button click only) + the gateway's `fetch` token scope; see [the targeted-fetch path](#the-targeted-fetch-path) |
 | — | The bearer token / pairing code is never logged, never in a page DOM, never serialized into the offline queue, and absent from every response type the panel or popup can see | `noConsole` in `src/` (Biome); token held only in the SW + storage; `ConnectionResponse` has no `token` field and `flushQueue` reads it at send time |
 | — | **No declared `content_scripts`.** Every in-page surface — capture, panel, toast, cue — is injected on demand via `chrome.scripting`, so the extension runs on no page until something asks it to | `src/manifest/manifest.ts` declares none; `src/browser/scripting.ts` is the only injection path |
 | — | **Gateway- and page-supplied strings are rendered with `textContent`, never `innerHTML`, and never through a markdown-to-HTML pass.** Every mention of `innerHTML` in `src/` is a comment saying why it is not used; there is not one assignment | `src/shared/dom.ts` is the shared builder every view goes through |
-| — | An outbound link carries `rel="noopener noreferrer"`, and a URL becomes a link at all only after it parses | `src/panel/panel-view.ts`, `src/shared/dom.ts` |
+| — | An outbound link carries `rel="noopener noreferrer"`, and a URL becomes a link at all only after it parses | `src/panel/panel-view/`, `src/shared/dom.ts` |
 | — | Resolution is **at-most-one**. A non-exact match is labelled a closest match, never presented as the page you are on | `resolveItemByUrl` upstream returns one item or none; the panel prints "Closest match — this page's exact URL isn't indexed" rather than silently substituting it |
 | — | No `console.*` in `src/`; strict TypeScript, no `any` | `biome.json` (`noConsole`, `noExplicitAny`) + `tsc --noEmit` |
 | — | The wire contract is not redesigned here | Owned by the Nimbus gateway repo; this repo builds against it |
