@@ -74,6 +74,7 @@ describe("host trust and the toggle", () => {
     fn({ recognition: PR });
     expect(recorded.length).toBeGreaterThan(0);
     expect(recorded.every((r) => r.signal !== undefined)).toBe(true);
+    expect(new Set(recorded.map((r) => r.signal)).size).toBe(1);
   });
 });
 

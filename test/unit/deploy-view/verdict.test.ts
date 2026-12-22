@@ -254,7 +254,8 @@ describe("renderRisk (C11.1)", () => {
   test("nothing in the block ever carries the ok accent, at any level", () => {
     for (const level of [...RISK_LEVELS, "unrecognised"] as const) {
       const el = renderRisk(document, risk({ level }));
-      for (const node of el.querySelectorAll("*")) expect(node.className).not.toMatch(/--ok/);
+      // The markup, so the block's own element counts and not only what is inside it.
+      expect(el.outerHTML).not.toMatch(/--ok/);
     }
   });
 
