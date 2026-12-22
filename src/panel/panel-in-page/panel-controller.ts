@@ -168,7 +168,7 @@ export function createPanel(
    * a second outbound provider request for the SAME item, and this is a different
    * item behind a click. A lane whose new item was already answered still replays
    * from the worker's store on first expand (`agent-run-store` keys by item id),
-   * so resetting `laneState` here costs no re-run.
+   * so resetting lane state here costs no re-run.
    */
   async function reread(): Promise<void> {
     page.generation += 1;
@@ -176,7 +176,7 @@ export function createPanel(
     // opens by carrying over each lane's live open/closed state from the mounted
     // elements — correct on every ordinary repaint, and fatal here: it would
     // restore the very flags this function is clearing, and a lane left expanded
-    // on the old item would reopen EMPTY on the new one (its `laneState` is now
+    // on the old item would reopen EMPTY on the new one (its lane state is now
     // `collapsed`, whose rendered body is deliberately blank, and
     // `attachLaneToggle` swallows the programmatic re-open, so no run starts).
     shellHost.replaceChildren();
@@ -210,7 +210,7 @@ export function createPanel(
     board.chosen = null;
     fetch.reset();
     // A capture in flight (or awaiting confirmation) belonged to the OLD
-    // page, exactly like the fetch state just above —
+    // page, exactly like the fetch state just above;
     // its own `generation` guard already stops it from storing or painting,
     // this just drops the now-stale UI state instead of leaving it stuck on
     // screen under a header describing a different page.

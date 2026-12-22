@@ -16,6 +16,12 @@ import type { RelatedList } from "./related-list.ts";
 const CANT_ANSWER_STILL_USED =
   "Nimbus can't answer “still used?” here — pair this browser with your gateway, or check that your gateway offers it.";
 
+/**
+ * Where an intent other than a lane or a selection lands focus, inside the
+ * panel body. A `Record`, so a new `PanelIntent` arm without a target is a type
+ * error here rather than an intent that silently focuses nothing. Each falls
+ * back to the panel's heading when its target is not on screen.
+ */
 const INTENT_FOCUS: Record<Exclude<PanelIntent["kind"], "selection" | "lane">, string> = {
   deploy: ".nimbus-deploy__title",
   related: laneTitleSelector("related"),

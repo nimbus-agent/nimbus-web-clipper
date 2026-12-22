@@ -7,7 +7,7 @@ import type { HeaderState } from "../panel-view.ts";
 export interface HeaderBoard {
   header: HeaderState;
   // The candidate the user picked out of an `ambiguous` header. Only meaningful
-  // alongside an `ambiguous` header — see the `shown` narrowing in paint() below.
+  // alongside an `ambiguous` header — see the narrowing in `shownHeader` below.
   chosen: ResolveCandidate | null;
   /**
    * Whether an outbound provider request may currently be IN FLIGHT for this
@@ -35,7 +35,7 @@ export interface HeaderBoard {
    *
    * It is set the moment a fetch is sent and cleared only when a resolve lands
    * with something other than a miss (`found`, `ambiguous`, `needs-scope`,
-   * `unrecognised`, or an error) — see `loadHeader` below. A recovery resolve
+   * `unrecognised`, or an error) — see load-header.ts. A recovery resolve
    * that comes back as another miss leaves it untouched: `header` itself would
    * flip back to `not-indexed`, but `paint()` never shows that while this is set,
    * which is what keeps the button from reappearing.
@@ -46,7 +46,7 @@ export interface HeaderBoard {
    * capture is reading the page, saving the clip, or — the ONE terminal
    * outcome this also covers — once it has SUCCEEDED. A REFUSAL is
    * deliberately NOT one of the things this holds; see `captureRefusal`
-   * below for why and where those go instead.
+   * (capture-slot.ts) for why and where those go instead.
    *
    * The success line is sticky on purpose: on the primary target for this
    * feature — a page with no configured connector at all — a post-save
@@ -58,7 +58,7 @@ export interface HeaderBoard {
    * exact list.
    *
    * NOT set while merely awaiting the user's own confirmation — that is
-   * `capturePreview` below, the same split `fetchState`/`fetchPreview` already
+   * `capturePreview` (capture-flow.ts), the same split `fetchState`/`fetchPreview` already
    * draw: confirming an outbound write is not yet attempting it, so there is
    * no network activity for a status line to describe.
    */

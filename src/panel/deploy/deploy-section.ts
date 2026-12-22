@@ -3,7 +3,7 @@
 // verdict on mount, renders one of four states — loading, bound verdict,
 // unbound bind form, refusal — and re-asks after a successful bind. No
 // chrome.*, no fetch: it is handed `send` by its caller, same shape as every
-// other panel-in-page.ts message round trip, so it stays unit-testable in
+// other panel message round trip, so it stays unit-testable in
 // jsdom like the renderer it calls.
 import {
   type DeployRefusal,
@@ -91,7 +91,7 @@ function statusParagraph(doc: Document, className: string, text: string): HTMLEl
 
 /**
  * `mountDeploySection` is **idempotent for an unchanged `ctx`**: `paint()` in
- * panel-in-page.ts calls this on roughly twenty occasions — every ambient
+ * the panel calls this on roughly twenty occasions — every ambient
  * tick, every related load, every lane transition — and a section that re-asked
  * on each one would both spend a request and wipe out whatever the user was
  * typing into the bind input. The key lives ON THE HOST, not in module state,
@@ -127,7 +127,7 @@ export function mountDeploySection(host: HTMLElement, ctx: DeployCtx, send: Send
   /**
    * Is THIS mount still the host's live one — not unmounted, not replaced by a
    * newer mount? Checked after every `await` that could resolve late — the same
-   * `generation`-counter idiom `panel-in-page.ts` uses throughout (see e.g.
+   * `generation`-counter idiom the panel uses throughout (see e.g.
    * `loadHeader`'s own `gen !== generation` guard), kept on the host instead of
    * in module state for the reason `KEY` is.
    *

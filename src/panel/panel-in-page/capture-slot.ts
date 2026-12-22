@@ -10,7 +10,7 @@ export function createCaptureSlot(board: HeaderBoard) {
   /**
    * A capture REFUSAL — `url-changed`, `empty`, `restricted`,
    * `injection-failed`, a connect failure, an unreadable response, or a
-   * non-queued clip failure — kept SEPARATE from `captureState` above.
+   * non-queued clip failure — kept SEPARATE from the board's `captureState`.
    *
    * Unlike `captureState`'s in-flight lines and its terminal success line,
    * a refusal must NOT override the header: `shownHeader()` never reads

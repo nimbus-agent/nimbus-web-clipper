@@ -2,8 +2,8 @@
 // Styles for the structured findings views.
 //
 // Its own module because the panel is a Shadow DOM: external stylesheets do not
-// apply, so all CSS is inline, and `STYLES` in panel-in-page.ts is already
-// carrying a 2,100-line file. Seven renderers' worth of rules belong beside the
+// apply, so all CSS is inline, and `STYLES` in panel-in-page/styles.ts is already
+// long enough. Seven renderers' worth of rules belong beside the
 // renderers.
 export const FINDINGS_CSS = `
   .nimbus-findings { overflow-wrap: anywhere; }

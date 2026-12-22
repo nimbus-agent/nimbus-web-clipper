@@ -213,7 +213,7 @@ export function createFetchFlow(deps: {
       return;
     }
     // The surface KIND (`SurfaceKind`, e.g. "pr") comes from `page.recognition`,
-    // not from `header` — same reasoning as `paint()`'s own `surfaceKind` above:
+    // not from `header`:
     // the `not-indexed` HeaderState carries only the human surface LINE, not the
     // typed kind `FetchTarget` needs.
     const surfaceKind = page.recognition?.ok === true ? page.recognition.kind : null;

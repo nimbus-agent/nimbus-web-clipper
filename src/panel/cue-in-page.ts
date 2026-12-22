@@ -141,7 +141,7 @@ function show(state: CueState): void {
   host.__nimbusNavTimer = setInterval(() => {
     // The page can detach our host directly (host.remove(), or wiping
     // documentElement's children) without going through teardown() — same
-    // precedent as panel-in-page.ts's checkNavigation `!body.isConnected`
+    // precedent as the panel's checkNavigation `!body.isConnected`
     // check. Without this, ownHost stays non-null and this interval would
     // keep firing at 2 Hz forever, with nothing left to tear down or paint
     // into. This runs on other people's pages, so a timer that never

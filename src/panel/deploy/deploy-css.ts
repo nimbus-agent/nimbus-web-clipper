@@ -3,16 +3,16 @@
 //
 // Its own module, beside its renderer, for the reason findings-css.ts states:
 // the panel is a Shadow DOM, so all CSS is inline, and STYLES in
-// panel-in-page.ts is long enough already.
+// panel-in-page/styles.ts is long enough already.
 // The section is a SIBLING of .nimbus-related__shell, not a child of it, so it
 // inherits none of the shell's insets and has to state the panel's conventions
 // itself: a titled block with the lanes' 16px horizontal inset and the same
 // closing border. Without that, the verdict and the bind input sit flush
 // against the panel edge while every line above them is inset — the exact
-// mismatch panel-in-page.ts's .nimbus-related__lane-body comment warns about.
+// mismatch panel-in-page/styles.ts's .nimbus-related__lane-body comment warns about.
 export const DEPLOY_CSS = `
   .nimbus-deploy-section { border-bottom: 1px solid var(--nimbus-border); }
-  /* Mirrors .nimbus-related__lane-title (panel-in-page.ts) minus the pointer:
+  /* Mirrors .nimbus-related__lane-title (panel-in-page/styles.ts) minus the pointer:
      this section is not collapsible, so its heading is not a control. */
   .nimbus-deploy__title { margin: 0; padding: 10px 16px; font-weight: 600; }
   /* The lanes' body inset, .nimbus-related__lane-body, spelled for this section.

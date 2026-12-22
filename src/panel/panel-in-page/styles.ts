@@ -1,4 +1,7 @@
-// The panel's stylesheet, inlined into its shadow root.
+// The panel's stylesheet. Inlined so the panel is fully self-contained:
+// `:host { all: initial }` drops inherited page styles; only our own --nimbus-*
+// tokens are referenced, with a dark set behind prefers-color-scheme (custom
+// props survive `all: initial`).
 
 import { ASK_CSS } from "../ask/ask-css.ts";
 import { DEPLOY_CSS } from "../deploy/deploy-css.ts";
@@ -6,9 +9,30 @@ import { FINDINGS_CSS } from "../findings/findings-css.ts";
 import { INCIDENT_CSS } from "../incident/incident-css.ts";
 import { PREREVIEW_CSS } from "../prereview/prereview-css.ts";
 
-// Inlined so the panel is fully self-contained. `:host { all: initial }` drops
-// inherited page styles; only our own --nimbus-* tokens are referenced, with a
-// dark set behind prefers-color-scheme (custom props survive `all: initial`).
+/**
+ * Notes on the rules below. They live here because the stylesheet is injected
+ * into every page as written, comments included.
+ *
+ * - `__capture-refusal`: a capture refusal is appended BENEATH the header rather
+ *   than replacing it (capture-slot.ts). No border of its own: it reads as a
+ *   continuation of the header/offer above it, not a separate section.
+ * - `__brief`: `:host { all: initial }` gives <pre> no useful defaults (browser UA
+ *   styles for <pre> don't survive it), so the brief's wrapping, font and spacing
+ *   are set explicitly rather than relied on.
+ * - `__lane-body`: the single inset for an agent lane's body: 16px horizontal,
+ *   matching the panel's other insets (`__lane-title`, `__header-state`), plus a
+ *   little room top and bottom. The nested override zeroes `__status`'s OWN 16px
+ *   padding — without it a status line inside a lane body would get 32px while
+ *   the pre and button below it, which have none, would sit flush against the
+ *   panel edge.
+ * - `.preview__*`: the confirm-fetch preview's field rows (shared/preview-view.ts),
+ *   whose classes carry no styling of their own — the popup gets its equivalent
+ *   from popup.css, but this Shadow DOM has no external stylesheet.
+ * - `.preview__pdf`: the PDF confirm (shared/pdf-view.ts) is two paragraphs, which
+ *   `all: initial` leaves with no margin between them.
+ * - `__fetch-actions`: Send and Cancel are stacked full-width, never side by side —
+ *   this is a narrow right-edge overlay, the reason `__candidates` stacks too.
+ */
 export const STYLES = `
 :host {
   all: initial;
@@ -74,9 +98,6 @@ export const STYLES = `
 .nimbus-related__header-state .nimbus-related__status { padding: 4px 0 0; }
 .nimbus-related__navaway { padding: 10px 16px 12px; border-bottom: 1px solid var(--nimbus-border); }
 .nimbus-related__navaway .nimbus-related__status { padding: 2px 0 4px; }
-/* A capture refusal, appended BENEATH the header rather than replacing it —
-   see captureRefusal, above in this file. No border of its own: it reads as
-   a continuation of the header/offer above it, not a separate section. */
 .nimbus-related__capture-refusal { padding: 0 16px 10px; }
 .nimbus-related__capture-refusal .nimbus-related__status { padding: 0; }
 .nimbus-related__navaway-lead { margin: 0; font-weight: 600; }
@@ -97,39 +118,21 @@ export const STYLES = `
 }
 .nimbus-related__action:hover { text-decoration: underline; }
 .nimbus-related__recapture { margin-top: 6px; font-size: 11px; opacity: .75; }
-/* :host { all: initial } gives <pre> no useful defaults (browser UA styles for
-   <pre> don't survive it), so the brief's wrapping/font/spacing is set explicitly
-   here rather than relied on. */
 .nimbus-related__brief {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   font: inherit;
   margin: 0;
 }
-/* The single inset for an agent lane's body (impact/expert): 16px horizontal,
-   matching the panel's other insets (.nimbus-related__lane-title,
-   .nimbus-related__header-state), plus a little breathing room top and bottom.
-   The nested override below zeroes .nimbus-related__status's OWN 16px padding —
-   without it, a status line inside a lane body would get 32px on top of the
-   pre/button below it, which have no padding of their own and would otherwise
-   sit flush against the panel edge instead of lining up with it. */
 .nimbus-related__lane-body { padding: 4px 16px 12px; }
 .nimbus-related__lane-body .nimbus-related__status { padding: 0; }
-/* The confirm-fetch preview (renderFetchPreview, panel-view.ts): field rows
-   from shared/preview-view.ts, whose classes carry no styling of their own —
-   the popup gets its equivalent from popup.css, but this panel is a Shadow
-   DOM with no external stylesheet, so its own copy lives here. */
 .preview__row { display: flex; gap: 8px; padding: 2px 0; overflow-wrap: anywhere; }
 .preview__label { flex: 0 0 5.5em; color: var(--nimbus-muted); }
 .preview__value { word-break: break-all; }
 .preview__body { margin-top: 6px; max-height: 8em; overflow-y: auto; white-space: pre-wrap; color: var(--nimbus-muted); }
 .preview__note { margin: 4px 0 0; font-size: 12px; color: var(--nimbus-muted); }
-/* The PDF confirm (shared/pdf-view.ts): two paragraphs, which :host's
-   all: initial leaves with no margin between them. */
 .preview__pdf p { margin: 0 0 6px; }
 .preview__pdf p:last-child { margin-bottom: 0; }
-/* Send/Cancel: stacked full-width, never side by side — this is a narrow
-   right-edge overlay, the same reason nimbus-related__candidates stacks. */
 .nimbus-related__fetch-actions { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .nimbus-related__fetch-send, .nimbus-related__fetch-cancel {
   all: unset;
