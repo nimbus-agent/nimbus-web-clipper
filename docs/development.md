@@ -1086,7 +1086,7 @@ Prereq: paired, gateway running, a resolved GitHub pull request available.
 
 Prereq: paired, gateway running. `capture-in-page.ts` — like the popup/options
 DOM and the SW glue — IS unit-tested through jsdom (`test/unit/capture-in-page.test.ts`,
-`popup.test.ts`, `options.test.ts`, `service-worker.test.ts`). What this
+`popup.test.ts`, `options.test.ts`, `test/unit/service-worker/`). What this
 checklist covers is what jsdom cannot: the real browser, the real injected
 bundle, and the real extension plumbing.
 

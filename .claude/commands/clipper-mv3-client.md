@@ -228,7 +228,7 @@ lane quietly disappear here rather than fail, and no gate in either repo notices
   `await import(...)` → settle. Seeding after the import means the startup sequence never saw
   it; skipping `resetModules` means you are driving the previous test's listeners.
 - **Know which helper is which — the names do not tell you.** `settle()`
-  (`test/unit/service-worker.test.ts`) and `flush()` (`test/unit/panel-in-page.test.ts`) are
+  (`test/unit/service-worker/worker-harness.ts`) and `flush()` (`test/unit/panel-in-page.test.ts`) are
   **real macrotask ticks**, for letting chained storage/fetch awaits take a turn.
   `advanceTimers()` (`test/unit/panel-in-page.test.ts`) is the **fake**-timer helper —
   `vi.advanceTimersByTimeAsync`, and it requires `vi.useFakeTimers()` already active. It
