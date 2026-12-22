@@ -1433,7 +1433,7 @@ not-indexed, fetchable ─{ click "Fetch this from GitHub" }─►  panel-in-pag
   token scope, distinct from `resolve`. A token that can resolve pages cannot
   fetch one until the owner separately grants `fetch` — repeating `resolve`'s
   scope guidance in that state would be a dead end, so `fetch-blocked` /
-  `needs-fetch-scope` gets its own copy in `panel-view.ts`.
+  `needs-fetch-scope` gets its own copy in `panel-view/header-offers.ts`.
 - **Six wire outcomes collapse to four client-facing ones, deliberately not
   five.** `not_found`, `unsupported_url` and `no_targeted_fetch` differ in *why*
   the gateway declined but are identical in what the user can do about it —

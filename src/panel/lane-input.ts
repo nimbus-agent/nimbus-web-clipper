@@ -281,7 +281,7 @@ export function termRefusal(term: TermState): string {
  * `docs/architecture.md`'s "The agent lanes" section, which is where that
  * reasoning lives now that the design spec has been pruned.
  *
- * `Lane.title` (panel-view.ts) is caller-supplied by design, so the copy lives
+ * `Lane.title` (panel-view/state.ts) is caller-supplied by design, so the copy lives
  * here with the rule that decides which lanes show, not in the shared shell.
  */
 const LANE_TITLES: Record<AgentLane, string> = {

@@ -11,7 +11,7 @@
 // Order matters: a teammate's touch outranks the brief's `idle` flag, so an
 // inconsistent answer can never read as "nobody uses it".
 //
-// Gaps are NOT rendered here: `renderDoneLaneBody` (panel-view.ts) appends them.
+// Gaps are NOT rendered here: `renderDoneLaneBody` (panel-view/lane.ts) appends them.
 import type { JanitorFindings } from "../../shared/findings.ts";
 
 type Touch = JanitorFindings["peersTouched"][number];

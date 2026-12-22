@@ -51,7 +51,7 @@ export function createHeaderLoader(deps: {
       subjects.file = inputs.file;
     }
     // Taken ONCE per repaint here, not re-read per rendered line — see the
-    // `resolved` state's `nowMs` doc comment in panel-view.ts.
+    // `resolved` state's `nowMs` doc comment in panel-view/state.ts.
     board.header = headerFrom(res, Date.now(), board.fetchSent);
     // A settled answer other than "still a miss" replaces whatever fetch state
     // was showing — this is how `indexed` (via `sendFetch` below, which

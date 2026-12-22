@@ -55,7 +55,7 @@ function fetchOutcomeHeader(res: unknown, surface: string, product: Product): He
   if (!res.ok) {
     // `timeout` is not a failure: our client-side timer fired, the gateway may
     // still finish. It gets its own retry state that re-resolves rather than
-    // re-fetching — see `fetch-retry`/`still-working` in panel-view.ts.
+    // re-fetching — see `fetch-retry`/`still-working` in panel-view/state.ts.
     if (res.reason === "timeout") {
       return { kind: "fetch-retry", surface, reason: "still-working" };
     }

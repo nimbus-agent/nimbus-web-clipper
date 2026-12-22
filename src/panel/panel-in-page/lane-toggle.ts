@@ -8,7 +8,7 @@
  * (including a genuine SECOND toggle on the same still-mounted element) to
  * `onToggle`.
  *
- * `renderLane` (panel-view.ts) sets `details.open = lane.expanded` on a
+ * `renderLane` (panel-view/lane.ts) sets `details.open = lane.expanded` on a
  * FRESH element every repaint. Per the HTML spec — confirmed directly in
  * jsdom, including on a still-detached element, regardless of when a
  * listener is attached relative to it — that queues a "toggle" task exactly

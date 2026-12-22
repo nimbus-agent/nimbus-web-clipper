@@ -57,7 +57,7 @@ export function createNavigationWatch(deps: {
    *
    * Paints ONLY when `navAway` actually changes. A `paint()` per tick would make
    * this panel's repaints timer-driven, which `HeaderState.resolved`'s `nowMs`
-   * doc comment (panel-view.ts) explicitly rules out while that value is frozen
+   * doc comment (panel-view/state.ts) explicitly rules out while that value is frozen
    * at response time.
    */
   async function checkNavigation(): Promise<void> {

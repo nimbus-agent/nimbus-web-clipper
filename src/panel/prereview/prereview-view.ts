@@ -212,7 +212,7 @@ export function renderPrereviewBrief(doc: Document, brief: PrereviewBrief): HTML
  * no unreachable backstop line for the coverage gate to count.
  *
  * `unpaired` / `unauthorized` / `unreachable` reuse the panel's existing
- * phrasing (panel-view.ts's lane failures, header-state.ts).
+ * phrasing (panel-view/lane-failure.ts, header-state.ts).
  */
 export const PREREVIEW_FAILURE_COPY: Record<PrereviewOutcome | PrereviewMissReason, string | null> =
   {
