@@ -93,11 +93,7 @@ export function rememberTranscript(
 }
 
 function fits(print: Fingerprint | undefined, pieces: readonly string[]): boolean {
-  return (
-    print !== undefined &&
-    pieces.length === print.count &&
-    print.head.every((t, i) => pieces[i] === t)
-  );
+  return pieces.length === print?.count && print.head.every((t, i) => pieces[i] === t);
 }
 
 function matchesMemory(
