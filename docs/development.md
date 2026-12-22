@@ -671,7 +671,7 @@ mock-gateway` makes step 1 reproducible.
    `GET /v1/items/resolve-ids`'s absence is the capability signal (a 404
    `resolve_disabled`), the same pattern C7's `resolve-file` uses: withhold,
    say nothing. This path is pinned at the unit level
-   (`item-urls.test.ts`, `gateway-client.test.ts`) but not by this e2e suite,
+   (`item-urls.test.ts`, `test/unit/gateway-client/`) but not by this e2e suite,
    which only drives a mock that always serves the route.
 
 ## Manual verification — Deploy readiness (C10)
