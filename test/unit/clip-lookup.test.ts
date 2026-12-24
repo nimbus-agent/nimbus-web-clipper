@@ -107,18 +107,38 @@ describe("handleClipLookup", () => {
   });
 
   test("a refused token is `unauthorized`: the one failure the popup is told", async () => {
-    const d = deps({ ok: false, reason: "unauthorized" });
+    const noteUnauthorized = vi.fn(async () => {});
+    const d = { ...deps({ ok: false, reason: "unauthorized" }), noteUnauthorized };
     expect(await handleClipLookup(d, lookup())).toEqual({
       kind: "clip-lookup",
       state: "unauthorized",
     });
+    // Pinned to the pairing the request was SENT with, so a 401 that lands after a
+    // re-pair cannot flag the new token.
+    expect(noteUnauthorized).toHaveBeenCalledTimes(1);
+    expect(noteUnauthorized).toHaveBeenCalledWith({ origin: conn.origin, token: conn.token });
     // Every other failure is still nothing to say.
     for (const reason of ["insufficient_scope", "unsupported", "unreachable"] as const) {
-      expect(await handleClipLookup(deps({ ok: false, reason }), lookup())).toEqual({
+      const quiet = { ...deps({ ok: false, reason }), noteUnauthorized };
+      expect(await handleClipLookup(quiet, lookup())).toEqual({
         kind: "clip-lookup",
         state: "none",
       });
     }
+    expect(noteUnauthorized).toHaveBeenCalledTimes(1);
+  });
+
+  test("a failing stale-mark write does not lose the answer", async () => {
+    const d = {
+      ...deps({ ok: false, reason: "unauthorized" }),
+      noteUnauthorized: vi.fn(async () => {
+        throw new Error("storage is full");
+      }),
+    };
+    expect(await handleClipLookup(d, lookup())).toEqual({
+      kind: "clip-lookup",
+      state: "unauthorized",
+    });
   });
 
   test("a resolve that throws is `none`, never a rejection", async () => {
