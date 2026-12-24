@@ -32,6 +32,12 @@ export function gatewayUrlProblem(raw: string): string | null {
   } catch {
     return null; // not a URL at all: the pairing answer says so
   }
+  // `localhost:7474` parses with `localhost:` as its scheme, `7474` as its path and no origin, so
+  // it would be answered with an address of "null". Only an http(s) URL has an address to give
+  // back; anything else is left to the pairing answer, which asks for a 127.0.0.1 / localhost URL.
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return null;
+  }
   const extra = url.pathname !== "/" || url.search !== "" || url.hash !== "";
   return extra ? `Enter only the gateway's address, with nothing after it: ${url.origin}` : null;
 }

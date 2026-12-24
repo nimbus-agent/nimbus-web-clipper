@@ -79,6 +79,27 @@ describe("pair()", () => {
     }
   });
 
+  test('an address with no http scheme is left to the pairing answer, never answered with "null"', async () => {
+    // `localhost:7474` parses as scheme `localhost:` and path `7474`, with an origin of "null".
+    for (const typed of ["localhost:7474", "127.0.0.1:7474/v1/health", "ftp://127.0.0.1/x"]) {
+      await boot(unpaired);
+      input("origin").value = typed;
+      input("code").value = "429173";
+      harness.sendMessage.mockClear();
+
+      button("pair").click();
+      await flush();
+
+      expect(el("pairing-status").textContent ?? "").not.toContain("null");
+      expect(el("pairing-status").textContent ?? "").not.toContain("Enter only the gateway");
+      expect(harness.sendMessage).toHaveBeenCalledWith({
+        kind: "pair",
+        origin: typed,
+        code: "429173",
+      });
+    }
+  });
+
   test("a bare address, with or without a trailing slash, is sent as typed", async () => {
     for (const typed of ["http://127.0.0.1:7474", "http://127.0.0.1:7474/"]) {
       await boot(unpaired);

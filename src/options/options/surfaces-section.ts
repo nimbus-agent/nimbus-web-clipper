@@ -10,7 +10,7 @@ import {
   removeConfiguredOrigin,
   upsertOrigin,
 } from "../../shared/origins.ts";
-import { BUILT_IN_SURFACES } from "../../shared/recognise/index.ts";
+import { BUILT_IN_ORIGINS, BUILT_IN_SURFACES } from "../../shared/recognise/index.ts";
 import { RULE_BY_PRODUCT, SELF_HOSTABLE_PRODUCTS } from "../../shared/recognise/registry.ts";
 import type { ConfiguredOrigin, Product } from "../../shared/types.ts";
 import { renderSurfaceList, type SurfaceRow, sharedHostNote } from "../surfaces-view.ts";
@@ -150,7 +150,13 @@ function builtInFor(origin: string): (typeof BUILT_IN_SURFACES)[number] | undefi
   if (url.pathname !== "/" && url.pathname !== "") {
     return undefined; // a path prefix is the user's own instance, not the built-in site
   }
-  return BUILT_IN_SURFACES.find((s) => s.label === url.hostname);
+  // The whole origin, not the host alone: `http://github.com` and `https://github.com:8443` are
+  // not the built-in `https://github.com`, and are the user's to add.
+  const builtIn = BUILT_IN_ORIGINS.find((o) => new URL(o.origin).origin === url.origin);
+  if (builtIn === undefined) {
+    return undefined;
+  }
+  return BUILT_IN_SURFACES.find((s) => s.label === url.hostname && s.product === builtIn.product);
 }
 
 /** What adding an entry did: it was new, it was already there, or it changed product. */
@@ -198,10 +204,18 @@ export async function addSurface(): Promise<void> {
     );
     return;
   }
-  const before = (await getOrigins()).find((o) => o.origin === entry.origin);
-  await mutateOrigins((list) => upsertOrigin(list, entry));
+  // Read inside the queued write, from the list that write changes: read before it, a second Add
+  // overlapping the first saw no entry and reported "Added" for an address the first had listed.
+  const seen: { before?: Product } = {};
+  await mutateOrigins((list) => {
+    const before = list.find((o) => o.origin === entry.origin)?.product;
+    if (before !== undefined) {
+      seen.before = before;
+    }
+    return upsertOrigin(list, entry);
+  });
   originEl.value = "";
-  setSurfaceStatus(addedNote(entry, before?.product));
+  setSurfaceStatus(addedNote(entry, seen.before));
   await refreshSurfaces();
 }
 

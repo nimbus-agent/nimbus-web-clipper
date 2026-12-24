@@ -99,6 +99,43 @@ describe("recognised surfaces", () => {
     ]);
   });
 
+  test("a built-in host on another scheme or port is the user's own, and is added", async () => {
+    // Matched by host alone, both were refused as built in, though the built-in row covers
+    // only https://github.com.
+    await boot();
+    select("surface-product").value = "github";
+    for (const origin of ["http://github.com", "https://github.com:8443"]) {
+      input("surface-origin").value = origin;
+      button("surface-add").click();
+      await flush();
+      expect(el("surface-status").textContent).toBe(`Added ${origin} as GitHub.`);
+    }
+    expect(harness.storage.get("origins")).toEqual([
+      { origin: "http://github.com", product: "github" },
+      { origin: "https://github.com:8443", product: "github" },
+    ]);
+  });
+
+  test("two Add clicks that overlap report what each one's write found", async () => {
+    // The earlier entry was read before the write was queued, so the second click saw none
+    // and said "Added" for an address the first had already listed as something else.
+    await boot();
+    input("surface-origin").value = "https://corp.example/jira";
+    select("surface-product").value = "jira";
+    button("surface-add").click();
+    input("surface-origin").value = "https://corp.example/jira";
+    select("surface-product").value = "confluence";
+    button("surface-add").click();
+    await flush();
+
+    expect(el("surface-status").textContent).toBe(
+      "https://corp.example/jira is now Confluence (it was Jira).",
+    );
+    expect(harness.storage.get("origins")).toEqual([
+      { origin: "https://corp.example/jira", product: "confluence" },
+    ]);
+  });
+
   test("a non-self-hostable product is rejected even if forced past the picker", async () => {
     // The picker only ever renders SELF_HOSTABLE_PRODUCTS (Linear is excluded,
     // per the test above), so this drives the option in directly to pin that
