@@ -422,6 +422,15 @@ describe("a page with no title", () => {
     expect((await getCapture()("selection")).title).toHaveLength(200);
   });
 
+  test("the clip of a long heading never splits a surrogate pair", async () => {
+    document.title = "";
+    document.body.innerHTML = `<h1>${"w".repeat(199)}\u{1F600} and more</h1>`;
+    const title = (await getCapture()("selection")).title;
+    expect(title).toBe("w".repeat(199));
+    // No lone surrogate is left at the end.
+    expect(/[\ud800-\udbff]$/.test(title)).toBe(false);
+  });
+
   test("with no heading either, the address is the title", async () => {
     document.title = "";
     document.body.innerHTML = "<p>only a paragraph</p>";

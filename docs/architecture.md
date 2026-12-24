@@ -927,7 +927,8 @@ no special rule to one.
   metadata, the page's own otherwise.
 - **A page with no title.** The gateway refuses an empty title, so a capture never
   carries one: `pageTitle` (`capture-in-page/page-context.ts`) falls back to the
-  page's first `h1` that has text (whitespace collapsed, 200 characters at most),
+  page's first `h1` that has text (whitespace collapsed, 200 characters at most,
+  never ending in half a surrogate pair),
   then to the address. `buildClipPayload` repeats the last step for a result
   that still has a blank title, since the result comes from the page.
 - **`fallback` never travels.** `CaptureResult.fallback` is `"main" | "page"`;
