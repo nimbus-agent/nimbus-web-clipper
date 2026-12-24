@@ -33,6 +33,12 @@ describe("lookupLine", () => {
     ).toBe("Already in Nimbus, updated 1 day ago.");
   });
 
+  test("a refused token says the pairing is gone, before anything is clipped", () => {
+    expect(lookupLine({ kind: "clip-lookup", state: "unauthorized" }, NOW)).toBe(
+      "Pairing expired — re-pair in Options.",
+    );
+  });
+
   test("nothing to say is no line", () => {
     expect(lookupLine({ kind: "clip-lookup", state: "none" }, NOW)).toBeNull();
   });

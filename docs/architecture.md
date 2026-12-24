@@ -145,7 +145,10 @@ check that constant rather than this diagram when the two could disagree.
   one `clip-lookup` that the worker answers — for a valid http(s) URL on a
   paired browser, and only then — with a single `/v1/items/resolve` read, for
   ANY such page — `resolve` itself declines unrecognised pages —
-  folding every failure into a silent `none`) and the options page (gateway URL + 6-digit
+  folding every failure into a silent `none` but one: a refused token is
+  `unauthorized`, the popup says "Pairing expired — re-pair in Options." before
+  anything is clipped, and the worker marks the pairing as needing re-pairing)
+  and the options page (gateway URL + 6-digit
   pairing form + connection management, plus the surfaces / shortcuts /
   disclosure-log / activity-summary / service-bindings views it composes).
 - **`src/brief/`**, **`src/ledger/`** — the two full-tab extension pages: the

@@ -220,10 +220,12 @@ async function resolveFileSurface(
  * Rejecting those keeps "is this URL in your index?" answerable only from the
  * toolbar, where the user asked.
  *
- * Never throws and never reports a failure. Unpaired, a token without the
- * `resolve` scope, an older gateway, an unreachable one, a miss and an
- * ambiguous match are all `none`: the popup line is a hint, and a hint that
- * cannot be given is simply not shown.
+ * Never throws. Unpaired, a token without the `resolve` scope, an older
+ * gateway, an unreachable one, a miss and an ambiguous match are all `none`:
+ * the popup line is a hint, and a hint that cannot be given is simply not
+ * shown. A refused token is the exception, `unauthorized`: the popup says the
+ * pairing is gone when it opens, not after the clip was previewed and sent.
+ * (`wrapRespond` reads that state and marks the pairing as needing re-pairing.)
  */
 export async function handleClipLookup(
   deps: { readonly getConnection: GetConnection; readonly resolveItem: ResolveItem },
@@ -242,7 +244,10 @@ export async function handleClipLookup(
   const res = await deps
     .resolveItem(conn.origin, conn.token, pageUrl)
     .catch((): { ok: false; reason: ResolveError } => ({ ok: false, reason: "unreachable" }));
-  if (!res.ok || res.outcome.kind !== "found") return none;
+  if (!res.ok) {
+    return res.reason === "unauthorized" ? { kind: "clip-lookup", state: "unauthorized" } : none;
+  }
+  if (res.outcome.kind !== "found") return none;
   const { service, modifiedAt } = res.outcome.item;
   return service === CLIP_SERVICE
     ? { kind: "clip-lookup", state: "clipped", modifiedAt }

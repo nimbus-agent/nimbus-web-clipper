@@ -43,6 +43,15 @@ describe("never-clip-twice", () => {
     expect(document.getElementById("clip-page")?.textContent).toBe("Update clip");
   });
 
+  test("a revoked pairing is said when the popup opens, and the page can still be clipped", async () => {
+    await openWith({ kind: "clip-lookup", state: "unauthorized" });
+    const line = document.getElementById("lookup");
+    await vi.waitFor(() => expect(line?.hidden).toBe(false));
+    expect(line?.textContent).toBe("Pairing expired — re-pair in Options.");
+    // Not "Update clip": nothing was found, and the button is not taken away.
+    expect(document.getElementById("clip-page")?.textContent).toBe("Clip page");
+  });
+
   test("an item a connector indexed says so but keeps Clip page", async () => {
     await openWith({
       kind: "clip-lookup",

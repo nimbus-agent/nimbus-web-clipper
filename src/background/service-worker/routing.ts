@@ -68,7 +68,9 @@ function carriesUnauthorized(res: unknown): boolean {
     typeof res === "object" &&
     res !== null &&
     (res as { kind?: unknown }).kind !== "clip-pdf" &&
-    (res as { reason?: unknown }).reason === "unauthorized"
+    // `clip-lookup` has no `reason`: its refused-token answer is a `state`.
+    ((res as { reason?: unknown }).reason === "unauthorized" ||
+      (res as { state?: unknown }).state === "unauthorized")
   );
 }
 

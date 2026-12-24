@@ -17,7 +17,7 @@ function item(service: string, modifiedAt = 1_760_000_000_000) {
 function deps(
   answer:
     | { ok: true; outcome: ResolveOutcome }
-    | { ok: false; reason: "insufficient_scope" | "unsupported" | "unreachable" },
+    | { ok: false; reason: "insufficient_scope" | "unsupported" | "unreachable" | "unauthorized" },
   connected = true,
 ) {
   const resolveItem = vi.fn(async () => answer);
@@ -104,6 +104,21 @@ describe("handleClipLookup", () => {
       state: "none",
     });
     expect(d.resolveItem).not.toHaveBeenCalled();
+  });
+
+  test("a refused token is `unauthorized`: the one failure the popup is told", async () => {
+    const d = deps({ ok: false, reason: "unauthorized" });
+    expect(await handleClipLookup(d, lookup())).toEqual({
+      kind: "clip-lookup",
+      state: "unauthorized",
+    });
+    // Every other failure is still nothing to say.
+    for (const reason of ["insufficient_scope", "unsupported", "unreachable"] as const) {
+      expect(await handleClipLookup(deps({ ok: false, reason }), lookup())).toEqual({
+        kind: "clip-lookup",
+        state: "none",
+      });
+    }
   });
 
   test("a resolve that throws is `none`, never a rejection", async () => {

@@ -40,6 +40,12 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Fixed
 
+- **A revoked pairing is said when the popup opens.** After `nimbus clip revoke`
+  the popup opened as usual and said "Pairing expired" only after the preview
+  and "Send to Nimbus". It now says so under the page title as soon as it
+  opens, and Options shows "Needs re-pairing" from then on. The clip itself is
+  still not kept: a clip the gateway refuses for a revoked pairing is not put
+  in the offline queue.
 - **A page with no title can be clipped.** A page without a `<title>` (plain
   text, many generated pages, a server's bare "not found") ended in "Couldn't
   save this page." The clip now takes the page's first heading as its title,

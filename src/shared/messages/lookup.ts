@@ -27,9 +27,14 @@ export interface ClipLookupRequest {
 }
 
 /**
- * Three closed states. Every failure — unpaired, no `resolve` scope, an older
+ * Four closed states. Every failure but one — unpaired, no `resolve` scope, an older
  * gateway, an unreachable one, a miss, an ambiguous match — is `none`: the
  * popup line is a hint, never an error, and never blocks a clip.
+ *
+ * The one failure that is said is `unauthorized`: the gateway refused this
+ * browser's token, so the pairing was revoked or has expired. The popup used to
+ * open as usual and say so only after the preview and "Send to Nimbus", when the
+ * clip could no longer be saved. Saying it here still blocks nothing.
  */
 export type ClipLookupResponse =
   | { readonly kind: "clip-lookup"; readonly state: "clipped"; readonly modifiedAt: number }
@@ -39,6 +44,7 @@ export type ClipLookupResponse =
       readonly service: string;
       readonly modifiedAt: number;
     }
+  | { readonly kind: "clip-lookup"; readonly state: "unauthorized" }
   | { readonly kind: "clip-lookup"; readonly state: "none" };
 
 /** A page URL longer than this is not one worth asking about — and a bound keeps a
@@ -58,7 +64,7 @@ export function isClipLookupResponse(v: unknown): v is ClipLookupResponse {
   if (!isObject(v) || v["kind"] !== "clip-lookup") return false;
   const at = v["modifiedAt"];
   const stamped = typeof at === "number" && Number.isFinite(at);
-  if (v["state"] === "none") return true;
+  if (v["state"] === "none" || v["state"] === "unauthorized") return true;
   if (v["state"] === "clipped") return stamped;
   if (v["state"] === "indexed") return stamped && typeof v["service"] === "string";
   return false;
