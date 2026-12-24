@@ -220,13 +220,28 @@ async function resolveFileSurface(
  * Rejecting those keeps "is this URL in your index?" answerable only from the
  * toolbar, where the user asked.
  *
- * Never throws and never reports a failure. Unpaired, a token without the
- * `resolve` scope, an older gateway, an unreachable one, a miss and an
- * ambiguous match are all `none`: the popup line is a hint, and a hint that
- * cannot be given is simply not shown.
+ * Never throws. Unpaired, a token without the `resolve` scope, an older
+ * gateway, an unreachable one, a miss and an ambiguous match are all `none`:
+ * the popup line is a hint, and a hint that cannot be given is simply not
+ * shown. A refused token is the exception, `unauthorized`: the popup says the
+ * pairing is gone when it opens, not after the clip was previewed and sent.
+ *
+ * That answer also marks the pairing as needing re-pairing, HERE and pinned to the
+ * pairing the request was sent with: `wrapRespond`'s own mark is unpinned, so a 401
+ * that lands after a re-pair would flag the new token. The popup is where a revoked
+ * browser is sent to Options, which makes "re-paired while this was in flight" a
+ * likelier order for this request than for any other.
  */
 export async function handleClipLookup(
-  deps: { readonly getConnection: GetConnection; readonly resolveItem: ResolveItem },
+  deps: {
+    readonly getConnection: GetConnection;
+    readonly resolveItem: ResolveItem;
+    /** Marks the pairing that sent a refused request; never the one stored by then. */
+    readonly noteUnauthorized?: (sentWith: {
+      readonly origin: string;
+      readonly token: string;
+    }) => Promise<void>;
+  },
   req: ClipLookupRequest,
   sender: { readonly tabId?: number } = {},
 ): Promise<ClipLookupResponse> {
@@ -242,7 +257,15 @@ export async function handleClipLookup(
   const res = await deps
     .resolveItem(conn.origin, conn.token, pageUrl)
     .catch((): { ok: false; reason: ResolveError } => ({ ok: false, reason: "unreachable" }));
-  if (!res.ok || res.outcome.kind !== "found") return none;
+  if (!res.ok) {
+    if (res.reason !== "unauthorized") return none;
+    // A failed write only means the flag is set by the next 401; the answer does not wait on it.
+    await deps
+      .noteUnauthorized?.({ origin: conn.origin, token: conn.token })
+      .catch(() => undefined);
+    return { kind: "clip-lookup", state: "unauthorized" };
+  }
+  if (res.outcome.kind !== "found") return none;
   const { service, modifiedAt } = res.outcome.item;
   return service === CLIP_SERVICE
     ? { kind: "clip-lookup", state: "clipped", modifiedAt }

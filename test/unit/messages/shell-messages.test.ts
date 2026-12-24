@@ -225,8 +225,9 @@ describe("clip-lookup guards", () => {
     expect(isClipLookupRequest({ kind: "clip-lookup", pageUrl: "x".repeat(8193) })).toBe(false);
   });
 
-  test("the reply is one of three closed states, each with its own fields", () => {
+  test("the reply is one of four closed states, each with its own fields", () => {
     expect(isClipLookupResponse({ kind: "clip-lookup", state: "none" })).toBe(true);
+    expect(isClipLookupResponse({ kind: "clip-lookup", state: "unauthorized" })).toBe(true);
     expect(isClipLookupResponse({ kind: "clip-lookup", state: "clipped", modifiedAt: 1 })).toBe(
       true,
     );

@@ -226,6 +226,53 @@ describe("N8.2 incident-record routing", () => {
     expect((harness.storage.get(CONNECTION_KEY) as Connection).stale).toBe(true);
   });
 
+  test("a 401 on the popup's opening lookup says so and marks the pairing stale", async () => {
+    // The first request a revoked browser makes when its popup opens: it used to answer `none`,
+    // so the pairing looked fine until a clip had been previewed and sent.
+    globalThis.fetch = vi.fn(async () => jsonRes(401, { error: "unauthorized" }));
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    const res = await harness.emitMessage({
+      kind: "clip-lookup",
+      pageUrl: "https://blog.example.com/post",
+    });
+    expect(res).toEqual({ kind: "clip-lookup", state: "unauthorized" });
+    await settle();
+    expect((harness.storage.get(CONNECTION_KEY) as Connection).stale).toBe(true);
+  });
+
+  test("a lookup 401 that lands after a re-pair leaves the new pairing unmarked", async () => {
+    // The popup sends a revoked browser to Options, so "re-paired while the lookup was in
+    // flight" is a real order. The mark is pinned to the token the request was sent with.
+    const fresh = { ...conn, token: "tok-new", pairedAt: 2 };
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    globalThis.fetch = vi.fn(async () => {
+      harness.storage.set(CONNECTION_KEY, fresh);
+      return jsonRes(401, { error: "unauthorized" });
+    });
+    const res = await harness.emitMessage({
+      kind: "clip-lookup",
+      pageUrl: "https://blog.example.com/post",
+    });
+    expect(res).toEqual({ kind: "clip-lookup", state: "unauthorized" });
+    await settle();
+    expect(harness.storage.get(CONNECTION_KEY)).toEqual(fresh);
+  });
+
+  test("a lookup the gateway cannot answer for another reason leaves the pairing alone", async () => {
+    globalThis.fetch = vi.fn(async () => jsonRes(403, { error: "insufficient_scope" }));
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    const res = await harness.emitMessage({
+      kind: "clip-lookup",
+      pageUrl: "https://blog.example.com/post",
+    });
+    expect(res).toEqual({ kind: "clip-lookup", state: "none" });
+    await settle();
+    expect((harness.storage.get(CONNECTION_KEY) as Connection).stale).toBeUndefined();
+  });
+
   test("a malformed incident request is refused, not routed", async () => {
     await load();
     expect(await harness.emitMessage({ kind: "incident", pageUrl: "" })).toBeUndefined();

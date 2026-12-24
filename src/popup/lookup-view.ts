@@ -2,6 +2,7 @@
 // The popup's never-clip-twice line (architecture.md). Pure: a lookup reply and a
 // clock in, one sentence (or nothing) out.
 
+import { UNAUTHORIZED_TEXT } from "../shared/clip-messages.ts";
 import { formatAge } from "../shared/freshness.ts";
 import type { ClipLookupResponse } from "../shared/messages.ts";
 import { PRODUCT_RULES } from "../shared/recognise/registry.ts";
@@ -19,6 +20,7 @@ function productNameFor(service: string): string | null {
 
 export function lookupLine(res: ClipLookupResponse, nowMs: number): string | null {
   if (res.state === "none") return null;
+  if (res.state === "unauthorized") return UNAUTHORIZED_TEXT;
   const age = formatAge(res.modifiedAt, nowMs);
   if (res.state === "clipped") return `You clipped this ${age}.`;
   const name = productNameFor(res.service);

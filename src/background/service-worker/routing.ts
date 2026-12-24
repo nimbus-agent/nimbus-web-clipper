@@ -61,7 +61,9 @@ export function answers<M>(
  *
  * Except `clip-pdf`: `postClipPdfTracked` has already noted its 401 against the
  * pairing the request was sent with, and an unpinned mark here would flag a
- * pairing made while the PDF was downloading.
+ * pairing made while the PDF was downloading. `clip-lookup` notes its own 401 the
+ * same pinned way (`handleClipLookup`); its refused-token answer is a `state`, not
+ * a `reason`, so it never matches here.
  */
 function carriesUnauthorized(res: unknown): boolean {
   return (

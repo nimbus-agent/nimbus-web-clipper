@@ -10,7 +10,7 @@ import {
   isResolveRequest,
 } from "../../shared/messages.ts";
 import type { AgentLane } from "../../shared/types.ts";
-import { getConnection } from "../connection-store.ts";
+import { getConnection, markStale } from "../connection-store.ts";
 import { fetchItem, postRelated, resolveItem } from "../gateway-client.ts";
 import {
   handleAgentRun,
@@ -35,11 +35,16 @@ function failedLaneReply({ lane }: { readonly lane: AgentLane }): AgentStateResp
 export const pageRoutes: RoutesFor<
   "clip-lookup" | "related" | "recognise" | "resolve" | "fetch" | "agent-run" | "agent-state"
 > = {
-  // Never-clip-twice. The handler folds every failure into `none`; the fallback
-  // only covers it throwing anyway, with the same answer.
+  // Never-clip-twice. The handler folds every failure but a refused token into `none`;
+  // the fallback only covers it throwing anyway, with `none`.
   "clip-lookup": answers(
     isClipLookupRequest,
-    (message, sender) => handleClipLookup({ getConnection, resolveItem }, message, sender),
+    (message, sender) =>
+      handleClipLookup(
+        { getConnection, resolveItem, noteUnauthorized: markStale },
+        message,
+        sender,
+      ),
     () => ({ kind: "clip-lookup", state: "none" }),
   ),
   related: answers(
