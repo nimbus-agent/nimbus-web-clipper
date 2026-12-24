@@ -1,11 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, test } from "vitest";
 import {
+  emptyNotice,
   FOOTNOTE,
+  NO_BINDINGS_NOTICE,
+  NOT_PAIRED_NOTICE,
   renderActivityRow,
   renderDeliveryRow,
   renderFootnote,
   TREND_FAILED,
+  UNREACHABLE_NOTICE,
 } from "../../src/dora/dora-view.ts";
 import { DAY_MS, RANGES, type StatsPoint, type StatsSeries } from "../../src/shared/dora.ts";
 
@@ -26,6 +30,34 @@ const pt = (value: number | null, gap: StatsPoint["gap"] = null, unit = "merges"
   unit,
   sample: value ?? 0,
   gap,
+});
+
+describe("the notice of a page with no service to show", () => {
+  const paired = { kind: "connection", paired: true, reachable: true };
+
+  test("says to bind a service only when the gateway is there to bind one on", () => {
+    expect(emptyNotice(paired)).toEqual({ text: NO_BINDINGS_NOTICE, offerPairing: false });
+  });
+
+  test("says the gateway cannot be reached when it cannot", () => {
+    expect(emptyNotice({ ...paired, reachable: false })).toEqual({
+      text: UNREACHABLE_NOTICE,
+      offerPairing: false,
+    });
+  });
+
+  test("says the browser is not paired, and offers pairing", () => {
+    expect(emptyNotice({ kind: "connection", paired: false })).toEqual({
+      text: NOT_PAIRED_NOTICE,
+      offerPairing: true,
+    });
+  });
+
+  test("an answer that is not a connection state changes nothing", () => {
+    for (const odd of [undefined, null, "x", 7, {}, { kind: "other", paired: false }]) {
+      expect(emptyNotice(odd)).toEqual({ text: NO_BINDINGS_NOTICE, offerPairing: false });
+    }
+  });
 });
 
 describe("a delivery row", () => {

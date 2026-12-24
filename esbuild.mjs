@@ -68,11 +68,14 @@ function jsOptions(target) {
   };
 }
 
-// Written into dist/<target>/ (git-ignored, alongside the bundles it describes)
-// so scripts/check-build.mjs can inspect what esbuild actually pulled into each
-// target's bundles, not just what the minified output text happens to contain.
+// Written to dist/meta/<target>.json (git-ignored) so scripts/check-build.mjs
+// can inspect what esbuild actually pulled into each target's bundles, not just
+// what the minified output text happens to contain. Beside the target folders,
+// not inside them: everything in dist/<target>/ is zipped and shipped, and the
+// extension loads none of this.
 function writeMetafile(target, metafile) {
-  writeFileSync(`dist/${target}/meta.json`, JSON.stringify(metafile));
+  mkdirSync("dist/meta", { recursive: true });
+  writeFileSync(`dist/meta/${target}.json`, JSON.stringify(metafile));
 }
 
 function copyAssets(target) {

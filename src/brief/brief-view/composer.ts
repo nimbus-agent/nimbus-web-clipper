@@ -290,7 +290,7 @@ export function renderComposer(root: HTMLElement, model: ComposerModel): void {
     root.appendChild(
       el(
         "p",
-        `${n} open ${n === 1 ? "tab is" : "tabs are"} on sites you haven't granted page access to. Grant it in Options to include them.`,
+        `${n} other open ${n === 1 ? "tab is" : "tabs are"} not listed: ${n === 1 ? "it is" : "they are"} on sites you haven't granted page access to (grant it in Options to include them), or ${n === 1 ? "a browser page" : "browser pages"} such as a new tab.`,
         "brief__note",
       ),
     );

@@ -10,6 +10,16 @@ import type { ConnectionResponse } from "../../src/shared/messages.ts";
 import { type ChromeHarness, installChromeMock } from "./helpers/chrome-mock.ts";
 
 const unpaired: ConnectionResponse = { kind: "connection", paired: false };
+const paired: ConnectionResponse = {
+  kind: "connection",
+  paired: true,
+  label: "MacBook",
+  origin: "http://127.0.0.1:7474",
+  pairedAt: 1_782_518_400_000,
+  queueDepth: 0,
+  reachable: true,
+  stale: false,
+};
 
 let harness: ChromeHarness;
 
@@ -81,7 +91,8 @@ describe("a control that is missing or is the wrong element", () => {
   });
 
   test("Unpair arms without a cancel control on the page", async () => {
-    await bootWith(`<button id="unpair" type="button">Unpair this browser</button>`);
+    // Paired: Unpair is offered only while there is a pairing to remove.
+    await bootWith(`<button id="unpair" type="button">Unpair this browser</button>`, paired);
     const unpair = document.getElementById("unpair") as HTMLButtonElement;
     unpair.click();
     await flush();

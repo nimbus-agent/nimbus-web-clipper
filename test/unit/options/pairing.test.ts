@@ -58,6 +58,45 @@ describe("pair()", () => {
     expect(harness.sendMessage).not.toHaveBeenCalled();
   });
 
+  test("a gateway URL with anything after the address is refused with the address to type, and nothing is sent", async () => {
+    for (const [typed, address] of [
+      ["http://127.0.0.1:7474/v1/health", "http://127.0.0.1:7474"],
+      ["http://localhost:7474/?x=1", "http://localhost:7474"],
+      ["http://127.0.0.1:7474/#top", "http://127.0.0.1:7474"],
+    ] as const) {
+      await boot(unpaired);
+      input("origin").value = typed;
+      input("code").value = "429173";
+      harness.sendMessage.mockClear();
+
+      button("pair").click();
+      await flush();
+
+      expect(el("pairing-status").textContent).toBe(
+        `Enter only the gateway's address, with nothing after it: ${address}`,
+      );
+      expect(harness.sendMessage).not.toHaveBeenCalled();
+    }
+  });
+
+  test("a bare address, with or without a trailing slash, is sent as typed", async () => {
+    for (const typed of ["http://127.0.0.1:7474", "http://127.0.0.1:7474/"]) {
+      await boot(unpaired);
+      input("origin").value = typed;
+      input("code").value = "429173";
+      harness.sendMessage.mockClear();
+
+      button("pair").click();
+      await flush();
+
+      expect(harness.sendMessage).toHaveBeenCalledWith({
+        kind: "pair",
+        origin: typed,
+        code: "429173",
+      });
+    }
+  });
+
   test("successful pair clears the code, clears status, and refreshes to the paired panel", async () => {
     await boot(unpaired);
     input("origin").value = "http://127.0.0.1:7474";
@@ -185,9 +224,22 @@ describe("onUnpairClick() / disarmUnpair()", () => {
     expect(el("stage-connect").dataset["state"]).toBe("active");
     expect(el("stage-connection").dataset["state"]).toBe("locked");
     expect(button("unpair").textContent).toBe("Unpair this browser");
-    expect(button("unpair").disabled).toBe(false);
+    // Nothing is left to unpair, so the button is not offered again.
+    expect(button("unpair").disabled).toBe(true);
     expect(button("unpair-cancel").hidden).toBe(true);
     expect(button("unpair-cancel").disabled).toBe(false);
+  });
+
+  test("Unpair is offered only while this browser is paired", async () => {
+    await boot(unpaired);
+    expect(button("unpair").disabled).toBe(true);
+    button("unpair").click();
+    await flush();
+    expect(button("unpair").textContent).toBe("Unpair this browser");
+    expect(harness.sendMessage).not.toHaveBeenCalledWith({ kind: "unpair" });
+
+    await boot(paired);
+    expect(button("unpair").disabled).toBe(false);
   });
 
   test("cancel disarms without sending a request", async () => {

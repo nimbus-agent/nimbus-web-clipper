@@ -65,22 +65,27 @@ for (const target of TARGETS) {
   // does not typecheck.
   //
   // This reads esbuild's own metafile (`metafile: true` in esbuild.mjs, written
-  // to `dist/<target>/meta.json`) and asserts none of its `inputs` resolved to a
+  // to `dist/meta/<target>.json`) and asserts none of its `inputs` resolved to a
   // path under `node_modules/@nimbus-dev`. That inspects what esbuild actually
   // pulled into the bundle, not the output text: `esbuild.mjs` builds with
   // `bundle: true` and `format: "iife"`, which INLINES a dependency's code
   // without necessarily preserving its package specifier as a string anywhere
   // in the minified output — so grepping the built JS for "nimbus-dev" would
   // not reliably catch a value import once esbuild renamed/minified past it.
-  const metaPath = `${dir}/meta.json`;
+  // The metafile is a build record, not part of the extension: it must not be in
+  // the folder that is zipped and shipped.
+  if (existsSync(`${dir}/meta.json`)) {
+    failures.push(`${target}: meta.json is inside the shipped folder; it belongs in dist/meta/`);
+  }
+  const metaPath = `dist/meta/${target}.json`;
   if (!existsSync(metaPath)) {
-    failures.push(`${target}: missing meta.json (did you run \`bun run build\`?)`);
+    failures.push(`${target}: missing ${metaPath} (did you run \`bun run build\`?)`);
   } else {
     let metafile;
     try {
       metafile = JSON.parse(readFileSync(metaPath, "utf8"));
     } catch (err) {
-      failures.push(`${target}: meta.json is not valid JSON (${err.message})`);
+      failures.push(`${target}: ${metaPath} is not valid JSON (${err.message})`);
     }
     if (metafile !== undefined) {
       const sdkInputs = Object.keys(metafile.inputs ?? {}).filter((input) =>

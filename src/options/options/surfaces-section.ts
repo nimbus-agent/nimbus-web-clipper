@@ -12,7 +12,7 @@ import {
 } from "../../shared/origins.ts";
 import { BUILT_IN_SURFACES } from "../../shared/recognise/index.ts";
 import { RULE_BY_PRODUCT, SELF_HOSTABLE_PRODUCTS } from "../../shared/recognise/registry.ts";
-import type { ConfiguredOrigin } from "../../shared/types.ts";
+import type { ConfiguredOrigin, Product } from "../../shared/types.ts";
 import { renderSurfaceList, type SurfaceRow, sharedHostNote } from "../surfaces-view.ts";
 
 function setSurfaceStatus(text: string): void {
@@ -139,6 +139,32 @@ export function fillProductPicker(): void {
   }
 }
 
+/** The built-in row for a bare site address, when there is one. */
+function builtInFor(origin: string): (typeof BUILT_IN_SURFACES)[number] | undefined {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return undefined;
+  }
+  if (url.pathname !== "/" && url.pathname !== "") {
+    return undefined; // a path prefix is the user's own instance, not the built-in site
+  }
+  return BUILT_IN_SURFACES.find((s) => s.label === url.hostname);
+}
+
+/** What adding an entry did: it was new, it was already there, or it changed product. */
+export function addedNote(entry: ConfiguredOrigin, before: Product | undefined): string {
+  const name = RULE_BY_PRODUCT[entry.product].name;
+  if (before === undefined) {
+    return `Added ${entry.origin} as ${name}.`;
+  }
+  if (before === entry.product) {
+    return `${entry.origin} is already listed as ${name}.`;
+  }
+  return `${entry.origin} is now ${name} (it was ${RULE_BY_PRODUCT[before].name}).`;
+}
+
 export async function addSurface(): Promise<void> {
   const originEl = document.getElementById("surface-origin");
   const productEl = document.getElementById("surface-product");
@@ -164,9 +190,18 @@ export async function addSurface(): Promise<void> {
     setSurfaceStatus("Enter the full URL, including https://");
     return;
   }
+  const builtIn = builtInFor(entry.origin);
+  if (builtIn !== undefined) {
+    // Storing it would add a second, hidden entry for a site that already has a row.
+    setSurfaceStatus(
+      `${builtIn.label} is built in as ${RULE_BY_PRODUCT[builtIn.product].name}. Use its row above.`,
+    );
+    return;
+  }
+  const before = (await getOrigins()).find((o) => o.origin === entry.origin);
   await mutateOrigins((list) => upsertOrigin(list, entry));
   originEl.value = "";
-  setSurfaceStatus("");
+  setSurfaceStatus(addedNote(entry, before?.product));
   await refreshSurfaces();
 }
 

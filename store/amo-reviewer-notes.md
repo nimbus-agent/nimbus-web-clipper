@@ -52,9 +52,10 @@ into the submitted zip).
 
 `manifest.json` is generated from `src/manifest/manifest.ts` at build time. The
 `popup`, `options`, `brief`, `ledger` and `dora` pages' HTML and CSS, and the icons
-under `src/icons/`, are copied verbatim. `meta.json` is esbuild's build
-metafile, read only by the repository's build check
-(`scripts/check-build.mjs`); nothing in the add-on loads it.
+under `src/icons/`, are copied verbatim. The build also writes esbuild's
+metafile to `dist/meta/<target>.json`, read only by the repository's build
+check (`scripts/check-build.mjs`); it is outside the add-on folder and is not
+in the package.
 
 ## Network behaviour
 

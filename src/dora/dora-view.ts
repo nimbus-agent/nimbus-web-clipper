@@ -41,6 +41,28 @@ export const ACTIVITY_LABEL: Record<ActivityMetricId, string> = {
 
 export const UNREACHABLE_NOTICE = "Can't reach your Nimbus gateway.";
 export const NOT_PAIRED_NOTICE = "This browser isn't paired with a Nimbus gateway yet.";
+export const NO_BINDINGS_NOTICE =
+  "No services bound yet. Open a pull request in a repository Nimbus knows, open the Nimbus panel, and bind it under Deploy readiness.";
+
+/**
+ * What the page says when it has no service to show, from the connection state.
+ *
+ * "No services bound yet" tells the reader to go and bind one. With no pairing,
+ * or a gateway that does not answer, that is the wrong next step, so those two
+ * are said instead. An answer that is not a connection state changes nothing.
+ */
+export function emptyNotice(connection: unknown): { text: string; offerPairing: boolean } {
+  if (typeof connection === "object" && connection !== null) {
+    const c = connection as { kind?: unknown; paired?: unknown; reachable?: unknown };
+    if (c.kind === "connection" && c.paired === false) {
+      return { text: NOT_PAIRED_NOTICE, offerPairing: true };
+    }
+    if (c.kind === "connection" && c.paired === true && c.reachable === false) {
+      return { text: UNREACHABLE_NOTICE, offerPairing: false };
+    }
+  }
+  return { text: NO_BINDINGS_NOTICE, offerPairing: false };
+}
 export const UNSUPPORTED_NOTICE = "Trends need a newer Nimbus gateway.";
 export const TREND_FAILED = "Couldn't load this trend.";
 export const HEADLINE_FAILED = "Couldn't load this figure.";

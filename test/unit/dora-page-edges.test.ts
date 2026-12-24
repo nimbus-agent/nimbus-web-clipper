@@ -212,6 +212,43 @@ describe("replies that are malformed or absent", () => {
     expect(document.getElementById("dora-notice")?.textContent).toContain("No services bound yet");
     expect(sent("dora-metrics")).toHaveLength(0);
   });
+
+  test("with no service bound and a gateway that does not answer, the page says so instead of asking to bind one", async () => {
+    harness.sendMessage.mockImplementation(
+      replies(listOf(), {
+        "connection-status": async () => ({
+          kind: "connection",
+          paired: true,
+          label: "MacBook",
+          origin: "http://127.0.0.1:7474",
+          pairedAt: 0,
+          queueDepth: 0,
+          reachable: false,
+          stale: false,
+        }),
+      }),
+    );
+    await loadPage(FULL);
+    await vi.waitFor(() => expect(document.getElementById("dora-notice")?.hidden).toBe(false));
+    expect(document.getElementById("dora-notice")?.textContent).toBe(
+      "Can't reach your Nimbus gateway.",
+    );
+    expect(document.getElementById("dora-pair")?.hidden).toBe(true);
+  });
+
+  test("with no service bound and no pairing, the page says so and offers to pair", async () => {
+    harness.sendMessage.mockImplementation(
+      replies(listOf(), {
+        "connection-status": async () => ({ kind: "connection", paired: false }),
+      }),
+    );
+    await loadPage(FULL);
+    await vi.waitFor(() => expect(document.getElementById("dora-notice")?.hidden).toBe(false));
+    expect(document.getElementById("dora-notice")?.textContent).toBe(
+      "This browser isn't paired with a Nimbus gateway yet.",
+    );
+    expect(document.getElementById("dora-pair")?.hidden).toBe(false);
+  });
 });
 
 describe("a stale trend reply", () => {

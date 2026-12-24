@@ -17,6 +17,25 @@ const PAIR_MESSAGES: Record<string, string> = {
   server_error: "Nimbus had an error during pairing.",
 };
 
+/**
+ * What is wrong with a gateway URL that carries more than an address, or null.
+ *
+ * `http://127.0.0.1:7474/v1/health` passes the loopback check and then fails at
+ * the gateway as a route that does not exist, which read "Nimbus had an error
+ * during pairing". The fault is in what was typed, so it is said here, with the
+ * address to type instead.
+ */
+export function gatewayUrlProblem(raw: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return null; // not a URL at all: the pairing answer says so
+  }
+  const extra = url.pathname !== "/" || url.search !== "" || url.hash !== "";
+  return extra ? `Enter only the gateway's address, with nothing after it: ${url.origin}` : null;
+}
+
 function isPairResponse(v: unknown): v is PairResponse {
   return typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "pair";
 }
@@ -29,6 +48,16 @@ function setStatus(text: string): void {
 }
 
 let unpairArmed = false;
+/** Whether the last connection read said this browser is paired. */
+let paired = false;
+
+/** Unpair is offered only while there is a pairing to remove. */
+function syncUnpairEnabled(): void {
+  const unpair = document.getElementById("unpair");
+  if (unpair instanceof HTMLButtonElement) {
+    unpair.disabled = !paired;
+  }
+}
 
 export function disarmUnpair(): void {
   unpairArmed = false;
@@ -56,6 +85,8 @@ function renderConnection(res: unknown): void {
     // Stage 2's detail line stays as it was; healthLine above carries the state.
     status.textContent = res.paired ? `Paired as "${res.label}".` : "";
   }
+  paired = res.paired;
+  syncUnpairEnabled();
   if (!res.paired) {
     disarmUnpair();
   }
@@ -114,6 +145,11 @@ export async function pair(): Promise<void> {
   const code = codeEl.value.trim();
   if (origin === "" || code === "") {
     setStatus("Enter both the gateway URL and the pairing code.");
+    return;
+  }
+  const problem = gatewayUrlProblem(origin);
+  if (problem !== null) {
+    setStatus(problem);
     return;
   }
   setStatus("Pairing…");
@@ -202,9 +238,8 @@ export async function onUnpairClick(): Promise<void> {
     // sticking on a disabled "Unpairing…".
     disarmUnpair();
   } finally {
-    if (unpair instanceof HTMLButtonElement) {
-      unpair.disabled = false;
-    }
+    // Back to what the pairing state says: enabled again only if still paired.
+    syncUnpairEnabled();
     if (cancel instanceof HTMLButtonElement) {
       cancel.disabled = false;
     }
