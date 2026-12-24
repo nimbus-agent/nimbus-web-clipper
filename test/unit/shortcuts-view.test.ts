@@ -33,6 +33,20 @@ describe("shortcutRows", () => {
     expect(row?.shortcut).toBe("Not set");
   });
 
+  test("the browser's own toolbar command is named for what it does, not by its reserved name", () => {
+    // Chrome lists `_execute_action` (Firefox MV2: `_execute_browser_action`) with no description.
+    for (const name of ["_execute_action", "_execute_browser_action"]) {
+      expect(shortcutRows([{ name, description: "", shortcut: "" }])).toEqual([
+        { label: "Open the Nimbus popup", shortcut: "Not set", bound: false },
+      ]);
+    }
+    // A description the browser does give still wins.
+    const [described] = shortcutRows([
+      { name: "_execute_action", description: "Clip this page", shortcut: "Alt+Shift+N" },
+    ]);
+    expect(described?.label).toBe("Clip this page");
+  });
+
   test("a command with no description falls back to its name, never an empty label", () => {
     const [row] = shortcutRows([{ name: "show_related", description: "", shortcut: "" }]);
     expect(row?.label).toBe("show_related");

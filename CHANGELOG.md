@@ -40,6 +40,20 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Fixed
 
+- **Options says what happened.** "Add surface" now says whether the address
+  was added, was already listed, or changed what it is, and points to the
+  built-in row instead of storing a built-in site a second time. A gateway URL
+  with a path after the address gets the address to type instead of "Nimbus had
+  an error during pairing." "Unpair this browser" is offered only while the
+  browser is paired, and the shortcuts list names the toolbar button's shortcut
+  "Open the Nimbus popup" instead of `_execute_action`.
+- **The research brief no longer sends you to grant a blank tab.** The count of
+  tabs that are not listed says they may be browser pages such as a new tab.
+- **Delivery metrics with the gateway stopped.** With no service to show, the
+  page says the gateway cannot be reached, or that the browser is not paired,
+  instead of asking you to bind a service.
+- **Smaller packages.** The build's own record (`meta.json`, 80 KB) is no
+  longer inside the extension packages.
 - **A revoked pairing is said when the popup opens.** After `nimbus clip revoke`
   the popup opened as usual and said "Pairing expired" only after the preview
   and "Send to Nimbus". It now says so under the page title as soon as it

@@ -2782,7 +2782,7 @@ inlines a dependency's code without necessarily preserving its specifier as a
 string anywhere in the minified output, so a text search could miss a value
 import once esbuild renamed or minified past it. Instead `check-build.mjs`
 reads esbuild's own metafile (`metafile: true` in `esbuild.mjs`, written to
-each target's `dist/<target>/meta.json`) and asserts none of its `inputs`
+`dist/meta/<target>.json`, outside the folder that is zipped) and asserts none of its `inputs`
 resolved to a path under `node_modules/@nimbus-dev` — that inspects what
 esbuild actually pulled into the bundle, not the output text. A value import
 anywhere in `src/` fails `bun run check-build` for both targets, not just

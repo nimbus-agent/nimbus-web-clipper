@@ -18,11 +18,26 @@ export interface ShortcutRow {
  * them otherwise — Alt+Shift+R failing to bind in Chrome is exactly how the
  * defect behind this slice was found.
  */
+/**
+ * The browser's own command for the toolbar button. It comes with a reserved
+ * name and no description, so without this its row read `_execute_action`.
+ */
+const TOOLBAR_COMMANDS: ReadonlySet<string> = new Set([
+  "_execute_action",
+  "_execute_browser_action",
+]);
+const TOOLBAR_LABEL = "Open the Nimbus popup";
+
+function labelOf(c: CommandBinding): string {
+  if (c.description !== "") return c.description;
+  // Never an empty label: a row with no text is indistinguishable from a
+  // rendering bug, and the name is at least identifying.
+  return TOOLBAR_COMMANDS.has(c.name) ? TOOLBAR_LABEL : c.name;
+}
+
 export function shortcutRows(commands: readonly CommandBinding[]): ShortcutRow[] {
   return commands.map((c) => ({
-    // Never an empty label: a row with no text is indistinguishable from a
-    // rendering bug, and the name is at least identifying.
-    label: c.description === "" ? c.name : c.description,
+    label: labelOf(c),
     shortcut: c.shortcut === "" ? "Not set" : c.shortcut,
     bound: c.shortcut !== "",
   }));

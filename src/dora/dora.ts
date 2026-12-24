@@ -32,6 +32,7 @@ import {
 } from "../shared/messages.ts";
 import type { ServiceBinding } from "../shared/services.ts";
 import {
+  emptyNotice,
   type HeadlineState,
   NOT_PAIRED_NOTICE,
   renderActivityRow,
@@ -43,8 +44,6 @@ import {
 } from "./dora-view.ts";
 
 const RANGE_KEY = "nimbus.dora.range";
-const NO_BINDINGS =
-  "No services bound yet. Open a pull request in a repository Nimbus knows, open the Nimbus panel, and bind it under Deploy readiness.";
 const CHOOSE = "Choose a service";
 
 const picker = document.getElementById("service-picker") as HTMLSelectElement | null;
@@ -266,7 +265,15 @@ async function main(): Promise<void> {
   } else if (distinct.length === 1 && distinct[0] !== undefined) {
     select(distinct[0]);
   } else if (distinct.length === 0) {
-    setNotice(NO_BINDINGS);
+    let connection: unknown;
+    try {
+      connection = await sendMessage({ kind: "connection-status" });
+    } catch {
+      // The state is unknown: the notice below then says what it always said.
+    }
+    const empty = emptyNotice(connection);
+    setNotice(empty.text);
+    if (pairButton !== null) pairButton.hidden = !empty.offerPairing;
   }
   paint();
 }
