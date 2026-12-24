@@ -10,9 +10,9 @@ import {
   removeConfiguredOrigin,
   upsertOrigin,
 } from "../../shared/origins.ts";
-import { BUILT_IN_SURFACES } from "../../shared/recognise/index.ts";
+import { BUILT_IN_ORIGINS, BUILT_IN_SURFACES } from "../../shared/recognise/index.ts";
 import { RULE_BY_PRODUCT, SELF_HOSTABLE_PRODUCTS } from "../../shared/recognise/registry.ts";
-import type { ConfiguredOrigin } from "../../shared/types.ts";
+import type { ConfiguredOrigin, Product } from "../../shared/types.ts";
 import { renderSurfaceList, type SurfaceRow, sharedHostNote } from "../surfaces-view.ts";
 
 function setSurfaceStatus(text: string): void {
@@ -139,6 +139,38 @@ export function fillProductPicker(): void {
   }
 }
 
+/** The built-in row for a bare site address, when there is one. */
+function builtInFor(origin: string): (typeof BUILT_IN_SURFACES)[number] | undefined {
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return undefined;
+  }
+  if (url.pathname !== "/" && url.pathname !== "") {
+    return undefined; // a path prefix is the user's own instance, not the built-in site
+  }
+  // The whole origin, not the host alone: `http://github.com` and `https://github.com:8443` are
+  // not the built-in `https://github.com`, and are the user's to add.
+  const builtIn = BUILT_IN_ORIGINS.find((o) => new URL(o.origin).origin === url.origin);
+  if (builtIn === undefined) {
+    return undefined;
+  }
+  return BUILT_IN_SURFACES.find((s) => s.label === url.hostname && s.product === builtIn.product);
+}
+
+/** What adding an entry did: it was new, it was already there, or it changed product. */
+export function addedNote(entry: ConfiguredOrigin, before: Product | undefined): string {
+  const name = RULE_BY_PRODUCT[entry.product].name;
+  if (before === undefined) {
+    return `Added ${entry.origin} as ${name}.`;
+  }
+  if (before === entry.product) {
+    return `${entry.origin} is already listed as ${name}.`;
+  }
+  return `${entry.origin} is now ${name} (it was ${RULE_BY_PRODUCT[before].name}).`;
+}
+
 export async function addSurface(): Promise<void> {
   const originEl = document.getElementById("surface-origin");
   const productEl = document.getElementById("surface-product");
@@ -164,9 +196,26 @@ export async function addSurface(): Promise<void> {
     setSurfaceStatus("Enter the full URL, including https://");
     return;
   }
-  await mutateOrigins((list) => upsertOrigin(list, entry));
+  const builtIn = builtInFor(entry.origin);
+  if (builtIn !== undefined) {
+    // Storing it would add a second, hidden entry for a site that already has a row.
+    setSurfaceStatus(
+      `${builtIn.label} is built in as ${RULE_BY_PRODUCT[builtIn.product].name}. Use its row above.`,
+    );
+    return;
+  }
+  // Read inside the queued write, from the list that write changes: read before it, a second Add
+  // overlapping the first saw no entry and reported "Added" for an address the first had listed.
+  const seen: { before?: Product } = {};
+  await mutateOrigins((list) => {
+    const before = list.find((o) => o.origin === entry.origin)?.product;
+    if (before !== undefined) {
+      seen.before = before;
+    }
+    return upsertOrigin(list, entry);
+  });
   originEl.value = "";
-  setSurfaceStatus("");
+  setSurfaceStatus(addedNote(entry, seen.before));
   await refreshSurfaces();
 }
 

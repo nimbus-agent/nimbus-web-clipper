@@ -47,6 +47,93 @@ describe("recognised surfaces", () => {
       { origin: "https://corp.example/jenkins", product: "jenkins" },
     ]);
     expect(el("surface-list").textContent).toContain("https://corp.example/jenkins");
+    expect(el("surface-status").textContent).toBe("Added https://corp.example/jenkins as Jenkins.");
+  });
+
+  test("adding an address already listed says so, and says when it changed what the address is", async () => {
+    await boot();
+    const add = async (origin: string, product: string): Promise<string | null> => {
+      input("surface-origin").value = origin;
+      select("surface-product").value = product;
+      button("surface-add").click();
+      await flush();
+      return el("surface-status").textContent;
+    };
+
+    expect(await add("https://corp.example/jira", "jira")).toBe(
+      "Added https://corp.example/jira as Jira.",
+    );
+    // The same address with a trailing slash is the same entry.
+    expect(await add("https://corp.example/jira/", "jira")).toBe(
+      "https://corp.example/jira is already listed as Jira.",
+    );
+    expect(await add("https://corp.example/jira/", "confluence")).toBe(
+      "https://corp.example/jira is now Confluence (it was Jira).",
+    );
+    expect(harness.storage.get("origins")).toEqual([
+      { origin: "https://corp.example/jira", product: "confluence" },
+    ]);
+  });
+
+  test("a built-in site is not stored a second time: its own row is pointed to", async () => {
+    await boot();
+    input("surface-origin").value = "https://github.com";
+    select("surface-product").value = "github";
+
+    button("surface-add").click();
+    await flush();
+
+    expect(el("surface-status").textContent).toBe(
+      "github.com is built in as GitHub. Use its row above.",
+    );
+    expect(harness.storage.get("origins") ?? []).toEqual([]);
+    // What was typed stays in the box: nothing was done with it.
+    expect(input("surface-origin").value).toBe("https://github.com");
+
+    // A path under a built-in host is the user's own instance, and is added.
+    input("surface-origin").value = "https://github.com/enterprise";
+    button("surface-add").click();
+    await flush();
+    expect(harness.storage.get("origins")).toEqual([
+      { origin: "https://github.com/enterprise", product: "github" },
+    ]);
+  });
+
+  test("a built-in host on another scheme or port is the user's own, and is added", async () => {
+    // Matched by host alone, both were refused as built in, though the built-in row covers
+    // only https://github.com.
+    await boot();
+    select("surface-product").value = "github";
+    for (const origin of ["http://github.com", "https://github.com:8443"]) {
+      input("surface-origin").value = origin;
+      button("surface-add").click();
+      await flush();
+      expect(el("surface-status").textContent).toBe(`Added ${origin} as GitHub.`);
+    }
+    expect(harness.storage.get("origins")).toEqual([
+      { origin: "http://github.com", product: "github" },
+      { origin: "https://github.com:8443", product: "github" },
+    ]);
+  });
+
+  test("two Add clicks that overlap report what each one's write found", async () => {
+    // The earlier entry was read before the write was queued, so the second click saw none
+    // and said "Added" for an address the first had already listed as something else.
+    await boot();
+    input("surface-origin").value = "https://corp.example/jira";
+    select("surface-product").value = "jira";
+    button("surface-add").click();
+    input("surface-origin").value = "https://corp.example/jira";
+    select("surface-product").value = "confluence";
+    button("surface-add").click();
+    await flush();
+
+    expect(el("surface-status").textContent).toBe(
+      "https://corp.example/jira is now Confluence (it was Jira).",
+    );
+    expect(harness.storage.get("origins")).toEqual([
+      { origin: "https://corp.example/jira", product: "confluence" },
+    ]);
   });
 
   test("a non-self-hostable product is rejected even if forced past the picker", async () => {

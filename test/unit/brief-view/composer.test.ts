@@ -71,8 +71,9 @@ describe("renderComposer", () => {
       passages: [],
       useIndex: false,
     });
-    expect(root.textContent).toContain("3 open tabs");
-    expect(root.textContent).toContain("page access");
+    expect(root.textContent).toContain(
+      "3 other open tabs are not listed: they are on sites you haven't granted page access to (grant it in Options to include them), or browser pages such as a new tab.",
+    );
   });
 
   it("speaks of ONE ungranted tab in the singular", () => {
@@ -84,8 +85,10 @@ describe("renderComposer", () => {
       passages: [],
       useIndex: false,
     });
+    // A blank tab is counted too: its address is withheld like an ungranted site's,
+    // so the line must not claim there is a site to grant.
     expect(root.textContent).toContain(
-      "1 open tab is on sites you haven't granted page access to.",
+      "1 other open tab is not listed: it is on sites you haven't granted page access to (grant it in Options to include them), or a browser page such as a new tab.",
     );
     expect(root.textContent).not.toContain("tabs are");
   });
