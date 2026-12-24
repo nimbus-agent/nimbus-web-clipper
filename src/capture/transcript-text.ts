@@ -1,5 +1,6 @@
 // src/capture/transcript-text.ts
-import { capFullPageText, cleanText } from "./full-page.ts";
+import { cleanText } from "../shared/body-cap.ts";
+import { capFullPageText } from "./full-page.ts";
 
 /** A paragraph this long ends at the next sentence end. */
 const SOFT_BREAK = 600;

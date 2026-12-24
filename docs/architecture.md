@@ -385,7 +385,11 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
   so re-clipping a page in the other shape *updates the same item* — one page, one
   clip, the latest shape wins. `shape` is never in `ClipPayload`;
   `buildClipPayload` does not copy it.
-- **Capped at 200,000 characters** (`MAX_FULL_PAGE_CHARS`, `src/shared/types/capture.ts`).
+- **Capped at 200,000 characters** (`MAX_FULL_PAGE_CHARS`, `src/shared/types/capture.ts`),
+  and so is every other clip body: `buildClipPayload` (`src/shared/clip.ts`) cleans and
+  caps the body of every mode and shape with the same two functions
+  (`src/shared/body-cap.ts`), because a long readable article, a long selection or a
+  long transcript met the same `413` after the preview had said "All of it is sent."
   The gateway answers a request over 1 MiB with a terminal, unqueued `413`; 200,000
   UTF-16 units is at most ~600 KB at 3 UTF-8 bytes each (a surrogate pair is two
   units for four bytes), and the normaliser strips control characters and turns
@@ -393,7 +397,8 @@ text. It exists for the pages Readability keeps the wrong block of or nothing fr
   for metadata, and far more than the store keeps. The cap never splits a
   surrogate pair (it keeps the pair whole, one unit over), and a capped body ends
   with `…`; so a capped body is always longer than the cap and an uncapped one
-  never is, which is how the preview's "Cut" row tells them apart.
+  never is, which is how the preview's "Cut" row tells them apart. The row names
+  what was cut: the page's text, the selection or the transcript.
 - **The worker sets the shape, not the page.** `runCapture(tabId, mode, shape, opts?)`
   attaches the shape it *requested* to an `article` result and omits it on
   `selection`. There is one `isCaptureResult` (`src/shared/messages/capture.ts`), imported
@@ -920,6 +925,12 @@ no special rule to one.
 - **Title and source.** A main-section or page-text clip takes its title and
   `source` the way an article clip does: Readability's when the parse produced
   metadata, the page's own otherwise.
+- **A page with no title.** The gateway refuses an empty title, so a capture never
+  carries one: `pageTitle` (`capture-in-page/page-context.ts`) falls back to the
+  page's first `h1` that has text (whitespace collapsed, 200 characters at most,
+  never ending in half a surrogate pair),
+  then to the address. `buildClipPayload` repeats the last step for a result
+  that still has a blank title, since the result comes from the page.
 - **`fallback` never travels.** `CaptureResult.fallback` is `"main" | "page"`;
   `isCaptureResult` accepts only those and refuses a result carrying both
   `fallback` and `transcript`; `runCapture` drops it from a selection and a

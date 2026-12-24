@@ -3,7 +3,7 @@
 import type { CaptureResult, TranscriptSource } from "../../shared/types.ts";
 import { chooseTrack, mainVideo, preferredTrack, readTrack, trackSeam } from "../html5-track.ts";
 import { cleanCueText, joinTranscript } from "../transcript-text.ts";
-import { hasMoved, type PageContext, readPageContext } from "./page-context.ts";
+import { hasMoved, type PageContext, pageTitle, readPageContext } from "./page-context.ts";
 import { fallbackFor, pageOnly, sourcePart } from "./results.ts";
 
 /** The most one transcript attempt may wait, in ms. */
@@ -35,8 +35,9 @@ export function afterTranscriptWait(
     url: start.url,
     ...start.canonicalPart,
     ...sourcePart(pageOnly(lang === undefined ? start.pageMeta : { ...start.pageMeta, lang })),
-    // The page's own title (YouTube's "<video> - YouTube"), as for every page.
-    title: document.title,
+    // The page's own title (YouTube's "<video> - YouTube"), as for every page: read now,
+    // after the wait, and never empty.
+    title: pageTitle(document, start.url),
     mode: "article",
     body,
     readableFound: true,

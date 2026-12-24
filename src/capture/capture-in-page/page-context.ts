@@ -75,16 +75,46 @@ export interface PageContext {
   readonly pageMeta: ClipSource;
 }
 
+/** The most of a heading that stands in for a missing title. */
+const HEADING_TITLE_MAX = 200;
+
+/**
+ * The first `HEADING_TITLE_MAX` units of a heading, one fewer when the cut would split a
+ * surrogate pair: the title stays within the limit and is never left with half a character.
+ */
+function clipHeading(text: string): string {
+  if (text.length <= HEADING_TITLE_MAX) return text;
+  const last = text.charCodeAt(HEADING_TITLE_MAX - 1);
+  const splitsPair = last >= 0xd800 && last <= 0xdbff;
+  return text.slice(0, splitsPair ? HEADING_TITLE_MAX - 1 : HEADING_TITLE_MAX).trim();
+}
+
+/**
+ * The page's title, and for a page that has none (plain text, many generated
+ * pages, a server's bare "not found") its first heading that has text, else
+ * its address. The gateway refuses a clip with an empty title, so a capture
+ * never carries one.
+ */
+export function pageTitle(doc: Document, url: string): string {
+  if (doc.title.trim() !== "") return doc.title;
+  for (const h of doc.querySelectorAll("h1")) {
+    const text = (h.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (text !== "") return clipHeading(text);
+  }
+  return url;
+}
+
 export function readPageContext(): PageContext {
   const url = location.href;
   const pageMeta = readPageMeta(document, url);
+  const title = pageTitle(document, url);
   if (staleWatchHead(document, url)) {
     // No canonical at all: the clip falls back to the address bar.
-    return { url, title: document.title, canonicalPart: {}, pageMeta: siteWide(pageMeta) };
+    return { url, title, canonicalPart: {}, pageMeta: siteWide(pageMeta) };
   }
   return {
     url,
-    title: document.title,
+    title,
     canonicalPart: canonicalPartOf(resolveCanonical(declaredCanonicalHref(document), url)),
     pageMeta,
   };

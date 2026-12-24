@@ -40,6 +40,16 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Fixed
 
+- **A page with no title can be clipped.** A page without a `<title>` (plain
+  text, many generated pages, a server's bare "not found") ended in "Couldn't
+  save this page." The clip now takes the page's first heading as its title,
+  or the address when there is none.
+- **A very long page is no longer refused after the preview.** A long readable
+  article, selection or transcript was previewed as "All of it is sent" and
+  then refused as "Too large for Nimbus to save." Every clip's text is now cut
+  at 200,000 characters, as a full-page clip's already was, and the preview's
+  "Cut" row says so. Nimbus keeps the first 16,384 characters of a clip, so
+  nothing it would have kept is lost.
 - **Settings switches that could not be saved.** If the browser refused to save
   the clip preview or the index search switch, it stayed in the position you
   chose although nothing was stored. It now returns to the stored setting.

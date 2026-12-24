@@ -105,10 +105,25 @@ describe("buildClipPreview — the capture shape", () => {
     expect(rows({ ...payload, body: exact }, "full").has("Cut")).toBe(false);
   });
 
-  test("no Cut row for an uncapped body, a readable body, or a short one ending in …", () => {
+  test("no Cut row for an uncapped body, or a short one ending in …", () => {
     expect(rows(payload, "full").has("Cut")).toBe(false);
-    expect(rows({ ...payload, body: capped }, "readable").has("Cut")).toBe(false);
+    expect(rows(payload, "readable").has("Cut")).toBe(false);
     expect(rows({ ...payload, body: "and so on…" }, "full").has("Cut")).toBe(false);
+  });
+
+  test("a capped readable article says it was cut too: every shape is capped now", () => {
+    expect(rows({ ...payload, body: capped }, "readable").get("Cut")).toBe(
+      "The page's text was cut at 200,000 characters.",
+    );
+    expect(rows({ ...payload, body: capped }).get("Cut")).toBe(
+      "The page's text was cut at 200,000 characters.",
+    );
+  });
+
+  test("a capped selection is called a selection", () => {
+    expect(rows({ ...payload, mode: "selection", body: capped }).get("Cut")).toBe(
+      "The selection was cut at 200,000 characters.",
+    );
   });
 });
 
@@ -277,11 +292,18 @@ describe("buildClipPreview — a video transcript", () => {
     expect(over.keepsChars).toBe(16_384);
   });
 
-  it("never shows a Cut row, even for a capped body under shape full", () => {
-    const body = `${long(MAX_FULL_PAGE_CHARS + 1)}…`;
+  it("a capped transcript says the transcript was cut, never the page's text", () => {
+    const body = `${long(MAX_FULL_PAGE_CHARS)}…`;
     const p = buildClipPreview({ ...payload, body }, undefined, "full", "youtube");
-    expect(p.fields.some((f) => f.label === "Cut")).toBe(false);
+    expect(p.fields.find((f) => f.label === "Cut")?.value).toBe(
+      "The transcript was cut at 200,000 characters.",
+    );
     expect(modeOf(p)).toBe("article (transcript)");
+  });
+
+  it("no Cut row for a transcript under the cap", () => {
+    const p = buildClipPreview({ ...payload, body: long(20_000) }, undefined, "full", "youtube");
+    expect(p.fields.some((f) => f.label === "Cut")).toBe(false);
   });
 
   it("leaves a non-transcript preview exactly as before", () => {

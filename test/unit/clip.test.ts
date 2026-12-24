@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { buildClipPayload, buildClipSource, parseTags } from "../../src/shared/clip.ts";
 import type { CaptureResult, ClipSource } from "../../src/shared/types.ts";
+import { MAX_FULL_PAGE_CHARS } from "../../src/shared/types.ts";
 
 describe("parseTags", () => {
   test("splits on commas, trims, drops empties, dedupes case-sensitively", () => {
@@ -71,6 +72,92 @@ describe("buildClipPayload", () => {
     const out = buildClipPayload({ ...cap, source }, [], 1);
     expect(out.source).not.toBe(source);
     expect(out.source).toEqual({ author: "Ada" });
+  });
+});
+
+// The gateway refuses a request over 1 MiB. Only the full-page shape was capped, so a long
+// readable article was previewed as "All of it is sent" and then refused: "Too large for
+// Nimbus to save." The cap now sits where every clip passes, whatever its mode or shape.
+describe("buildClipPayload — the body cap", () => {
+  const base: CaptureResult = {
+    url: "https://ex.com/long",
+    title: "Long",
+    mode: "article",
+    body: "",
+    readableFound: true,
+  };
+  const over = "x".repeat(1_330_915);
+
+  test("a readable article over the cap is cut to the cap, with a trailing …", () => {
+    const body = buildClipPayload({ ...base, body: over, shape: "readable" }, [], 1).body;
+    expect(body).toHaveLength(MAX_FULL_PAGE_CHARS + 1);
+    expect(body.endsWith("…")).toBe(true);
+    expect(body.startsWith("xxxx")).toBe(true);
+  });
+
+  test("so is a selection, and a transcript", () => {
+    const selection = buildClipPayload({ ...base, mode: "selection", body: over }, [], 1).body;
+    const transcript = buildClipPayload({ ...base, body: over, transcript: "youtube" }, [], 1).body;
+    expect(selection).toHaveLength(MAX_FULL_PAGE_CHARS + 1);
+    expect(transcript).toHaveLength(MAX_FULL_PAGE_CHARS + 1);
+  });
+
+  test("a body at the cap, or under it, is sent as it is", () => {
+    const exact = "y".repeat(MAX_FULL_PAGE_CHARS);
+    expect(buildClipPayload({ ...base, body: exact }, [], 1).body).toBe(exact);
+    expect(buildClipPayload({ ...base, body: "short…" }, [], 1).body).toBe("short…");
+  });
+
+  test("a body the capture already capped is not cut again", () => {
+    const capped = `${"z".repeat(MAX_FULL_PAGE_CHARS)}…`;
+    expect(buildClipPayload({ ...base, body: capped, shape: "full" }, [], 1).body).toBe(capped);
+  });
+
+  test("the cut never splits a surrogate pair", () => {
+    const body = buildClipPayload(
+      { ...base, body: `${"x".repeat(MAX_FULL_PAGE_CHARS - 1)}\u{1F600}${"x".repeat(50)}` },
+      [],
+      1,
+    ).body;
+    expect(body).toBe(`${"x".repeat(MAX_FULL_PAGE_CHARS - 1)}\u{1F600}…`);
+  });
+
+  test("characters that would cost a six-byte escape are removed, so the size holds", () => {
+    // A control character or a lone surrogate is `\\uXXXX` in JSON: 200,000 of them is 1.2 MB.
+    const controls = buildClipPayload({ ...base, body: "\u0001".repeat(190_000) }, [], 1);
+    expect(controls.body).toBe("");
+    const lone = buildClipPayload({ ...base, body: `a\ud800b${"\u0002"}c\tD\nE` }, [], 1);
+    expect(lone.body).toBe("a\ufffdbc\tD\nE");
+    const surrogates = buildClipPayload({ ...base, body: "\ud800".repeat(300_000) }, [], 1);
+    expect(new TextEncoder().encode(JSON.stringify(surrogates)).length).toBeLessThan(1024 * 1024);
+  });
+
+  test("the request then fits the gateway's 1 MiB, also for three-byte characters", () => {
+    const cjk = buildClipPayload({ ...base, body: "\u4e2d".repeat(1_000_000) }, [], 1);
+    expect(new TextEncoder().encode(JSON.stringify(cjk)).length).toBeLessThan(1024 * 1024);
+  });
+});
+
+// A page with no <title> was refused by the gateway (a title must not be empty) and the
+// popup said only "Couldn't save this page."
+describe("buildClipPayload — the title", () => {
+  const base: CaptureResult = {
+    url: "https://ex.com/nometa",
+    title: "",
+    mode: "article",
+    body: "text",
+    readableFound: true,
+  };
+
+  test("an empty or blank title becomes the address, so the gateway accepts the clip", () => {
+    expect(buildClipPayload(base, [], 1).title).toBe("https://ex.com/nometa");
+    expect(buildClipPayload({ ...base, title: " \n\t " }, [], 1).title).toBe(
+      "https://ex.com/nometa",
+    );
+  });
+
+  test("a real title is sent as it is", () => {
+    expect(buildClipPayload({ ...base, title: " Kept " }, [], 1).title).toBe(" Kept ");
   });
 });
 
