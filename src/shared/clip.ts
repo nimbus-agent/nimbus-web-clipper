@@ -1,3 +1,4 @@
+import { capBodyText, cleanText } from "./body-cap.ts";
 import { safeHttpUrl } from "./safe-url.ts";
 import type { CaptureResult, ClipSource } from "./types.ts";
 
@@ -154,14 +155,22 @@ export function parseTags(input: string): string[] {
   return out;
 }
 
+/**
+ * The gateway's two refusals this builder rules out, for every mode and shape, because every
+ * clip passes here before it is previewed, sent or queued. An empty title is a `400`: the
+ * address stands in (the capture already tried the page's first heading). A request over
+ * 1 MiB is a `413`: the body is cleaned of the characters that cost a six-byte JSON escape
+ * and cut at `MAX_FULL_PAGE_CHARS`, far more than the 16,384 characters the gateway keeps
+ * of a clip, and the preview's `Cut` row says so.
+ */
 export function buildClipPayload(c: CaptureResult, tags: string[], nowMs: number): ClipPayload {
   const source = buildClipSource(c.source);
   return {
     url: c.url,
     ...(c.canonicalUrl !== undefined ? { canonicalUrl: c.canonicalUrl } : {}),
-    title: c.title,
+    title: c.title.trim() === "" ? c.url : c.title,
     mode: c.mode,
-    body: c.body,
+    body: capBodyText(cleanText(c.body)),
     tags,
     capturedAt: nowMs,
     ...(source === undefined ? {} : { source }),

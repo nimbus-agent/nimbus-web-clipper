@@ -3,6 +3,7 @@
 // Pure and shared so the two previews cannot drift from each other or from the
 // requests they describe: both are built from exactly the data the caller is
 // about to send, not from a second description of it.
+import { isCappedBody } from "./body-cap.ts";
 import type { CanonicalRejection } from "./canonical.ts";
 import type { ClipPayload } from "./clip.ts";
 import { FALLBACK_MODE, FALLBACK_NOTICE } from "./fallback-wording.ts";
@@ -102,27 +103,25 @@ function modeValue(
 }
 
 /** Locale-pinned, so what a test asserts is what every reader sees. */
-const CUT_NOTICE = `The page's text was cut at ${MAX_FULL_PAGE_CHARS.toLocaleString("en-US")} characters.`;
+const CUT_AT = `was cut at ${MAX_FULL_PAGE_CHARS.toLocaleString("en-US")} characters.`;
 
 /**
- * A full-page body that hit `MAX_FULL_PAGE_CHARS`. A capped body is the cap (or
- * the cap plus one, keeping a surrogate pair whole) followed by "…", so it is
- * always longer than the cap; an uncapped body never is — even one that ends in
- * a literal "…".
+ * What to say of a body that hit `MAX_FULL_PAGE_CHARS`, or `undefined` for one
+ * that did not. Every clip body is capped when its request is built
+ * (`buildClipPayload`), whatever its mode or shape, so this asks only the body:
+ * a capped one is the cap (or the cap plus one, keeping a surrogate pair whole)
+ * followed by "…", so it is always longer than the cap; an uncapped body never
+ * is — even one that ends in a literal "…". The wording names what was cut: a
+ * transcript or a selection is not "the page's text".
  */
-function wasCut(
+function cutNotice(
   body: string,
-  shape: CaptureShape | undefined,
+  mode: ClipPayload["mode"],
   transcript: TranscriptSource | undefined,
-  fallback: CaptureFallback | undefined,
-): boolean {
-  // A transcript is never "the page's text": its cap is Nimbus's, said in a notice.
-  return (
-    transcript === undefined &&
-    (shape === "full" || fallback !== undefined) &&
-    body.length > MAX_FULL_PAGE_CHARS &&
-    body.endsWith("…")
-  );
+): string | undefined {
+  if (!isCappedBody(body)) return undefined;
+  if (transcript !== undefined) return `The transcript ${CUT_AT}`;
+  return mode === "selection" ? `The selection ${CUT_AT}` : `The page's text ${CUT_AT}`;
 }
 
 /**
@@ -192,6 +191,7 @@ export function buildClipPreview(
   // below is about POSITION — "directly beneath URL", "after Tags" — and row order
   // is the thing a reader has to be able to check at a glance. Conditional rows
   // spread in place so they cannot drift out of sequence.
+  const cut = cutNotice(payload.body, payload.mode, transcript);
   const fields: PreviewField[] = [
     { label: "Title", value: payload.title },
     { label: "URL", value: payload.url },
@@ -208,9 +208,7 @@ export function buildClipPreview(
       ? [{ label: "Note", value: CANONICAL_NOTICE[canonicalRejected] }]
       : []),
     { label: "Mode", value: modeValue(payload.mode, shape, transcript, fallback) },
-    ...(wasCut(payload.body, shape, transcript, fallback)
-      ? [{ label: "Cut", value: CUT_NOTICE }]
-      : []),
+    ...(cut === undefined ? [] : [{ label: "Cut", value: cut }]),
     // The word "none", not an empty string: a blank cell reads as a rendering bug,
     // and the same reasoning already governs the shortcuts readout's "Not set".
     { label: "Tags", value: payload.tags.length === 0 ? "none" : payload.tags.join(", ") },

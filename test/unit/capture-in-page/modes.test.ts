@@ -403,3 +403,39 @@ describe("selection mode without a selection object", () => {
     }
   });
 });
+
+// `document.title` is empty on a page with no <title>: plain text, many generated pages,
+// a server's bare "not found". The gateway refuses an empty title, so the clip was lost.
+describe("a page with no title", () => {
+  test("the first heading is the title", async () => {
+    setArticleDocument();
+    document.title = "";
+    const selection = await getCapture()("selection");
+    expect(selection.title).toBe("How Nimbus Captures Pages");
+  });
+
+  test("a heading's whitespace is collapsed, and a long one is clipped", async () => {
+    document.title = "   ";
+    document.body.innerHTML = `<h1>  A   heading\n over  two lines </h1><p>text</p>`;
+    expect((await getCapture()("selection")).title).toBe("A heading over two lines");
+    document.body.innerHTML = `<h1>${"w".repeat(500)}</h1>`;
+    expect((await getCapture()("selection")).title).toHaveLength(200);
+  });
+
+  test("with no heading either, the address is the title", async () => {
+    document.title = "";
+    document.body.innerHTML = "<p>only a paragraph</p>";
+    expect((await getCapture()("selection")).title).toBe("http://localhost:3000/");
+  });
+
+  test("an empty heading is passed over for the next one", async () => {
+    document.title = "";
+    document.body.innerHTML = "<h1> </h1><h1>Second</h1>";
+    expect((await getCapture()("selection")).title).toBe("Second");
+  });
+
+  test("a page that has a title keeps it, untouched", async () => {
+    setArticleDocument();
+    expect((await getCapture()("selection")).title).toBe("Document Title");
+  });
+});
