@@ -20,7 +20,8 @@ type Layout = "old" | "new";
 export function segmentHtml(text: string, layout: Layout): string {
   return layout === "old"
     ? `<ytd-transcript-segment-renderer><div class="segment-timestamp">0:01</div><yt-formatted-string class="segment-text">${text}</yt-formatted-string></ytd-transcript-segment-renderer>`
-    : `<transcript-segment-view-model><div class="ytwTranscriptSegmentViewModelTimestamp">0:01</div><span class="yt-core-attributed-string">${text}</span></transcript-segment-view-model>`;
+    : // The newer layout as the live watch page had it on 2026-12-25: two timestamp elements, then the text.
+      `<transcript-segment-view-model class="ytwTranscriptSegmentViewModelHost"><div aria-hidden="true" class="ytwTranscriptSegmentViewModelTimestamp">0:01</div><div class="ytwTranscriptSegmentViewModelTimestampA11yLabel">1 second</div><span class="ytAttributedStringHost ytAttributedStringLinkInheritColor" role="text">${text}</span></transcript-segment-view-model>`;
 }
 
 interface PageInit {

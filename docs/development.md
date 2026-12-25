@@ -1210,6 +1210,16 @@ markup, which goes stale as fast as the selectors do)**. When one fails because
 YouTube changed its markup, the fix is the `YT_SELECTORS` table in
 `src/capture/youtube-transcript/panel.ts`, with the new check date.
 
+Before the steps below, and before every release, run `bun run check:youtube`
+(`scripts/check-youtube-live.mjs`; add `-- --channel=chromium` for the other
+headless mode, and run each a few times: YouTube serves more than one layout).
+It runs the reader itself against a live watch page in a headless Chromium and
+covers the default read of steps 2 and 5, a re-clip, and a research brief
+reading an open panel. It does not load the extension, so the popup wording,
+the preview and Firefox stay with the steps below. It found, on 2026-12-25,
+that YouTube had moved the transcript to another panel and every YouTube clip
+was a bookmark.
+
 1. <!-- e2e:video-transcript --> On a page whose only content is a `<video>`
    with a same-origin captions `<track>` (no article text), clip the page: the
    clip is `article` mode and its body is the cue text, with no VTT markup
@@ -1234,10 +1244,12 @@ YouTube changed its markup, the fix is the `YT_SELECTORS` table in
    button`) is present and laid out. If the button only appears later, the
    capture finds none and saves a bookmark — that is a selector or timing fix.
 4. Segment selector: in DevTools, inside the open transcript panel, check which
-   of the two segment selectors matches — `ytd-transcript-segment-renderer
-   .segment-text` or the newer layout's `transcript-segment-view-model
-   .yt-core-attributed-string` (the newer one has never been seen live; if
-   neither matches, update the table).
+   of the two segment selectors matches — the newer layout's
+   `transcript-segment-view-model .ytAttributedStringHost` (the one live on
+   2026-12-25) or `ytd-transcript-segment-renderer .segment-text` (last seen
+   live on 2026-12-15); if neither matches, update the table. Note the panel's
+   `target-id` too: `PAmodern_transcript_view`, none ("In this video") or
+   `engagement-panel-searchable-transcript`.
 5. With the transcript panel already open before clipping: the clip reads it,
    and the panel stays open afterwards.
 6. A video with no transcript (transcripts disabled, or captions only in the
@@ -1289,10 +1301,15 @@ YouTube changed its markup, the fix is the `YT_SELECTORS` table in
     sets the preference through extension storage and saves through the panel's
     Save a copy, in Chromium only.]**
 14. **(human-only)** On a live YouTube video with a second caption language,
-    and Transcript language set to that language: the clip is in that
-    language; the panel's language menu and the panel are back as found; a
-    re-clip of the same video works; and with the panel already open, it stays
-    open in its language.
+    and Transcript language set to that language: note which panel the
+    transcript opens in. In the panels live on 2026-12-25 (the newer one and
+    "In this video") there is no language menu inside the panel, so the clip
+    is in the language YouTube shows, the panel is closed again, and nothing
+    else on the page has moved: no settings list is left open. Only if YouTube
+    shows the older panel, with a language menu in its footer: the clip is in
+    the wanted language; the menu and the panel are back as found; a re-clip
+    of the same video works; and with the panel already open, it stays open in
+    its language.
 
 ## Manual verification — Hard pages
 
