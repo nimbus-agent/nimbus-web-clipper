@@ -8,17 +8,19 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+## [0.15.1] - 2026-12-25
+
 ### Changed
 
 - **Clipping a page again keeps its tags.** The popup shows the tags the saved copy has, so you can
   add to them; empty the box to remove them. Clips that never had a tag box (the shortcut, the
-  panel) leave the tags alone. Needs a gateway newer than 12.19.2; an older one still replaces them.
+  panel) leave the tags alone. Needs gateway 12.20.0 or later; an older one still replaces them.
 
 ### Fixed
 
 - **"Related" leaves out the page you are on.** A page you had clipped could be listed as related to
-  itself, or show "No related items found" because everything from its site was left out. Needs a
-  gateway newer than 12.19.2.
+  itself, or show "No related items found" because everything from its site was left out. Needs
+  gateway 12.20.0 or later.
 
 - **A captioned video inside a web component or a same-origin frame** is saved
   with its transcript, like one placed directly in the page. It was saved as a
@@ -1134,7 +1136,8 @@ silently or showing an empty result.
   extension storage; never logged, never placed in the page or popup/options
   DOM, and never returned to the UI. The pairing code is likewise never logged.
 
-[Unreleased]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.15.1...HEAD
+[0.15.1]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/nimbus-agent/nimbus-web-clipper/compare/v0.13.0...v0.13.1
