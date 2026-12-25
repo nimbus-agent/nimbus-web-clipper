@@ -1,6 +1,6 @@
 # Privacy Policy — Nimbus Companion
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-25_
 
 Nimbus Companion is a local-first browser extension. It does not collect,
 transmit, sell, or share any personal data, and it contains no analytics or
@@ -72,7 +72,7 @@ shared.
   asked on your behalf. You can clear it from the Options page.
 - **Your settings.** The sites you configured for recognition, which of them may
   show the ambient cue, your preview / index-search preferences, your remembered capture shape (Readable or Full
-  page), and the
+  page), the language you chose for video transcripts, the
   repositories you have bound to a Nimbus service for the deploy-readiness
   check, and your last-chosen range on the delivery metrics page.
 
