@@ -25,7 +25,7 @@ import { hidePreview, pendingConfirm, showPdfConfirm, showPreview } from "./popu
 import { onQueueClick, refreshQueue, renderQueue } from "./popup/queue-section.ts";
 import { send, sendPdf } from "./popup/send.ts";
 import { markClipped, setClipButtonsDisabled, setStatus } from "./popup/status.ts";
-import { showSavedTags, startTagBox, tagsToSend } from "./popup/tag-box.ts";
+import { showLateTags, showSavedTags, startTagBox, tagsToSend } from "./popup/tag-box.ts";
 
 /**
  * Never-clip-twice (architecture.md, "never-clip-twice"): ask, once, whether this page is already in
@@ -105,7 +105,7 @@ async function onClipAsPdf(): Promise<void> {
 
 async function runClipAsPdf(): Promise<void> {
   resetClipStart();
-  const tags = tagsToSend();
+  const tags = tagsToSend("article");
   let tab: Awaited<ReturnType<typeof activeTab>>;
   try {
     tab = await activeTab();
@@ -166,7 +166,7 @@ async function handlePdfDetection(
 async function runClip(mode: "article" | "selection"): Promise<void> {
   resetClipStart();
   setStatus("Clipping…");
-  const tags = tagsToSend();
+  const tags = tagsToSend(mode);
   let tab: Awaited<ReturnType<typeof activeTab>>;
   try {
     if (mode === "article") {
@@ -247,6 +247,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   document.getElementById("preview-cancel")?.addEventListener("click", () => {
     hidePreview();
+    showLateTags();
     setStatus("Cancelled — nothing was sent.");
   });
   document.getElementById("queue-list")?.addEventListener("click", (event) => {

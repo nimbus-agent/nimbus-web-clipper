@@ -166,9 +166,12 @@ function sourceFields(source: ClipSource | undefined): PreviewField[] {
   return fields;
 }
 
-/** "none" only when that is what the saved copy ends up with; a clip that names no tags keeps them. */
+/**
+ * "none" only when that is what the saved copy ends up with. A clip that names no tags says only
+ * that: a current gateway then keeps the saved copy's tags, and an older one drops them.
+ */
 function tagsValue(tags: readonly string[] | undefined): string {
-  if (tags === undefined) return "none added (a saved copy keeps its tags)";
+  if (tags === undefined) return "none added";
   return tags.length === 0 ? "none" : tags.join(", ");
 }
 

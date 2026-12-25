@@ -10,7 +10,7 @@ import type { CaptureResult, ScopeGap } from "../../shared/types.ts";
 import { scopeGuidance } from "../pdf-view.ts";
 import { refreshQueue } from "./queue-section.ts";
 import { markClipped, setClipButtonsDisabled, setStatus } from "./status.ts";
-import { noteTagsSaved } from "./tag-box.ts";
+import { noteTagsSaved, whileSending } from "./tag-box.ts";
 
 function savedStatusMessage(
   res: Extract<ClipResponse, { ok: true }>,
@@ -41,7 +41,11 @@ function failedStatusMessage(res: Extract<ClipResponse, { ok: false }>): string 
   return CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page.";
 }
 
-export async function send(
+export function send(capture: CaptureResult, tags: readonly string[] | undefined): Promise<void> {
+  return whileSending(() => sendCapture(capture, tags));
+}
+
+async function sendCapture(
   capture: CaptureResult,
   tags: readonly string[] | undefined,
 ): Promise<void> {
@@ -56,7 +60,7 @@ export async function send(
   }
   if (res.ok) {
     setStatus(savedStatusMessage(res, capture));
-    noteTagsSaved(tags);
+    noteTagsSaved(capture.mode, tags);
     markClipped();
   } else {
     setStatus(failedStatusMessage(res));
@@ -73,7 +77,15 @@ function showScopeGuidance(gap: ScopeGap | undefined): void {
   box.hidden = false;
 }
 
-export async function sendPdf(
+export function sendPdf(
+  tabId: number,
+  expectedUrl: string,
+  tags: readonly string[] | undefined,
+): Promise<void> {
+  return whileSending(() => downloadPdf(tabId, expectedUrl, tags));
+}
+
+async function downloadPdf(
   tabId: number,
   expectedUrl: string,
   tags: readonly string[] | undefined,
@@ -99,7 +111,7 @@ export async function sendPdf(
   }
   if (res.ok) {
     setStatus(pdfSuccessLine(res.success));
-    noteTagsSaved(tags);
+    noteTagsSaved("article", tags);
     markClipped();
     return;
   }
