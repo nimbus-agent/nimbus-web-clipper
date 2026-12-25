@@ -1,7 +1,7 @@
 // The offline retry queue's data model and pure operations. Every op is a
 // QueuedClip[] -> QueuedClip[] transform so it composes as a mutator passed to the
 // serialized updateQueue in clip-queue-store (each write applies to fresh state).
-import { type ClipPayload, isSourceShape } from "./clip.ts";
+import { type ClipPayload, isSourceShape, isTagsField } from "./clip.ts";
 import { isObject } from "./is-object.ts";
 import { stripFragment } from "./pdf.ts";
 import type { ClipError } from "./types.ts";
@@ -76,8 +76,7 @@ function isClipPayload(v: unknown): v is ClipPayload {
     typeof v["title"] === "string" &&
     (v["mode"] === "article" || v["mode"] === "selection") &&
     typeof v["body"] === "string" &&
-    Array.isArray(v["tags"]) &&
-    v["tags"].every((t) => typeof t === "string") &&
+    isTagsField(v["tags"]) &&
     typeof v["capturedAt"] === "number" &&
     // Shallow, and here that is load-bearing rather than merely consistent:
     // `clip-queue-store.ts` reads the queue as `value.filter(isQueuedClip)`, so

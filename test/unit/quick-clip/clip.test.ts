@@ -82,7 +82,7 @@ describe("quickClip", () => {
   test("captures, clips, and shows the success toast", async () => {
     const { d, clip, feedback } = deps();
     await quickClip(d, "article");
-    expect(clip).toHaveBeenCalledWith({ kind: "clip", capture: CAPTURE, tags: [] });
+    expect(clip).toHaveBeenCalledWith({ kind: "clip", capture: CAPTURE });
     expect(feedback).toHaveBeenCalledWith(1, { variant: "success", text: "Saved to Nimbus." });
   });
 

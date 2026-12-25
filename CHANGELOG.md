@@ -8,7 +8,17 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+### Changed
+
+- **Clipping a page again keeps its tags.** The popup shows the tags the saved copy has, so you can
+  add to them; empty the box to remove them. Clips that never had a tag box (the shortcut, the
+  panel) leave the tags alone. Needs a gateway newer than 12.19.2; an older one still replaces them.
+
 ### Fixed
+
+- **"Related" leaves out the page you are on.** A page you had clipped could be listed as related to
+  itself, or show "No related items found" because everything from its site was left out. Needs a
+  gateway newer than 12.19.2.
 
 - **A captioned video inside a web component or a same-origin frame** is saved
   with its transcript, like one placed directly in the page. It was saved as a

@@ -17,6 +17,12 @@
 export const RESOLVE_MATCH_KINDS = ["exact", "query_stripped", "path_trimmed"] as const;
 export type ResolveMatchKind = (typeof RESOLVE_MATCH_KINDS)[number];
 
+/** What the gateway says of a saved clip of this page. */
+export interface SavedClip {
+  readonly mode: "article" | "selection";
+  readonly tags: readonly string[];
+}
+
 /** One indexed item, metadata only. Resolve is a resolver — reading is a separate route. */
 export interface ResolveCandidate {
   readonly id: string;
@@ -24,6 +30,8 @@ export interface ResolveCandidate {
   readonly type: string;
   readonly title: string;
   readonly url: string | null;
+  /** Set when the row is a clip of exactly the page asked about; an older gateway never sends it. */
+  readonly clip?: SavedClip;
 }
 
 /**

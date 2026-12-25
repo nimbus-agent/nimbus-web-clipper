@@ -1,5 +1,6 @@
 /** Sending a clip: the captured page, or the PDF the tab shows. */
 
+import { isTagsField } from "../clip.ts";
 import { isObject } from "../is-object.ts";
 import {
   isPdfClipError,
@@ -14,7 +15,8 @@ import { isScopeGap } from "./shared-guards.ts";
 export interface ClipRequest {
   readonly kind: "clip";
   readonly capture: CaptureResult;
-  readonly tags: string[];
+  /** Absent: the clip names no tags, and the gateway keeps the ones the saved copy has. Empty: remove them. */
+  readonly tags?: readonly string[];
 }
 
 export interface ClipPdfRequest {
@@ -22,7 +24,8 @@ export interface ClipPdfRequest {
   readonly tabId: number;
   /** The fragment-free URL the user confirmed; the worker refuses a tab that has moved. */
   readonly expectedUrl: string;
-  readonly tags: string[];
+  /** Absent: the clip names no tags, and the gateway keeps the ones the saved copy has. Empty: remove them. */
+  readonly tags?: readonly string[];
 }
 
 /**
@@ -61,11 +64,7 @@ export type ClipPdfResponse =
 
 export function isClipRequest(v: unknown): v is ClipRequest {
   return (
-    isObject(v) &&
-    v["kind"] === "clip" &&
-    isCaptureResult(v["capture"]) &&
-    Array.isArray(v["tags"]) &&
-    v["tags"].every((t) => typeof t === "string")
+    isObject(v) && v["kind"] === "clip" && isCaptureResult(v["capture"]) && isTagsField(v["tags"])
   );
 }
 
@@ -93,8 +92,7 @@ export function isClipPdfRequest(v: unknown): v is ClipPdfRequest {
     typeof v["tabId"] === "number" &&
     Number.isInteger(v["tabId"]) &&
     typeof v["expectedUrl"] === "string" &&
-    Array.isArray(v["tags"]) &&
-    v["tags"].every((t) => typeof t === "string")
+    isTagsField(v["tags"])
   );
 }
 

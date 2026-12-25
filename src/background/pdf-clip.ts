@@ -88,13 +88,17 @@ async function saveBookmark(
   reason: PdfClipError,
   url: string,
   title: string,
-  tags: string[],
+  tags: readonly string[] | undefined,
   scopeGap?: ClipPdfScopeGap,
 ): Promise<ClipPdfResponse> {
   let bookmark: ClipResponse | undefined;
   if (PDF_CLIP_ERRORS[reason].bookmark) {
     bookmark = await deps
-      .clip({ kind: "clip", capture: bookmarkCapture(url, title), tags })
+      .clip({
+        kind: "clip",
+        capture: bookmarkCapture(url, title),
+        ...(tags === undefined ? {} : { tags }),
+      })
       .catch(() => undefined);
   }
   return {
@@ -111,7 +115,7 @@ type ClipPdfScopeGap = NonNullable<Extract<ClipPdfResponse, { ok: false }>["scop
 export async function clipPdf(
   deps: PdfClipDeps,
   tabId: number,
-  tags: string[],
+  tags: readonly string[] | undefined,
   rememberTags: boolean,
   expectedUrl?: string,
 ): Promise<ClipPdfResponse> {
@@ -135,11 +139,11 @@ export async function clipPdf(
   const result = await deps.postClipPdf(conn.origin, conn.token, {
     url,
     capturedAt: deps.nowMs(),
-    ...(tags.length > 0 ? { tags } : {}),
+    ...(tags === undefined ? {} : { tags: [...tags] }),
     ...(title === undefined ? {} : { title }),
   });
   if (result.ok) {
-    if (rememberTags && tags.length > 0) {
+    if (rememberTags && tags !== undefined && tags.length > 0) {
       await deps.recordTags(tags).catch(() => undefined);
     }
     return { kind: "clip-pdf", ok: true, success: result.value };

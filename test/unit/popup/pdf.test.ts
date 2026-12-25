@@ -90,7 +90,6 @@ describe("PDF clips", () => {
       kind: "clip-pdf",
       tabId: 7,
       expectedUrl: PDF_URL,
-      tags: [],
     });
   });
 

@@ -18,8 +18,8 @@ import { setStatus } from "./status.ts";
  * the preview would be a lie about the one field the user most likely changed.
  */
 type PendingConfirm =
-  | { kind: "capture"; capture: CaptureResult; tags: string[] }
-  | { kind: "pdf"; tabId: number; expectedUrl: string; tags: string[] };
+  | { kind: "capture"; capture: CaptureResult; tags: readonly string[] | undefined }
+  | { kind: "pdf"; tabId: number; expectedUrl: string; tags: readonly string[] | undefined };
 
 let pending: PendingConfirm | null = null;
 
@@ -61,7 +61,7 @@ export function hidePreview(): void {
   setComposerEnabled(true);
 }
 
-export function showPreview(capture: CaptureResult, tags: string[]): void {
+export function showPreview(capture: CaptureResult, tags: readonly string[] | undefined): void {
   const section = document.getElementById("preview");
   const body = document.getElementById("preview-body");
   if (!(section instanceof HTMLElement) || body === null) {
@@ -90,7 +90,11 @@ export function showPreview(capture: CaptureResult, tags: string[]): void {
 }
 
 /** The PDF twin of `showPreview`: a short confirm instead of a clip preview. */
-export function showPdfConfirm(tabId: number, expectedUrl: string, tags: string[]): void {
+export function showPdfConfirm(
+  tabId: number,
+  expectedUrl: string,
+  tags: readonly string[] | undefined,
+): void {
   const section = document.getElementById("preview");
   const body = document.getElementById("preview-body");
   if (!(section instanceof HTMLElement) || body === null) {

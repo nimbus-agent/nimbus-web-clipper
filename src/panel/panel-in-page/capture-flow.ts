@@ -173,7 +173,7 @@ export function createCaptureFlow(deps: {
     paint();
     let res: unknown;
     try {
-      res = await sendMessage({ kind: "clip", capture, tags: [] });
+      res = await sendMessage({ kind: "clip", capture });
     } catch {
       if (gen !== page.generation) {
         return;

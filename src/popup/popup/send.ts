@@ -10,6 +10,7 @@ import type { CaptureResult, ScopeGap } from "../../shared/types.ts";
 import { scopeGuidance } from "../pdf-view.ts";
 import { refreshQueue } from "./queue-section.ts";
 import { markClipped, setClipButtonsDisabled, setStatus } from "./status.ts";
+import { noteTagsSaved, whileSending } from "./tag-box.ts";
 
 function savedStatusMessage(
   res: Extract<ClipResponse, { ok: true }>,
@@ -40,14 +41,26 @@ function failedStatusMessage(res: Extract<ClipResponse, { ok: false }>): string 
   return CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page.";
 }
 
-export async function send(capture: CaptureResult, tags: string[]): Promise<void> {
-  const res = await sendMessage({ kind: "clip", capture, tags });
+export function send(capture: CaptureResult, tags: readonly string[] | undefined): Promise<void> {
+  return whileSending(() => sendCapture(capture, tags));
+}
+
+async function sendCapture(
+  capture: CaptureResult,
+  tags: readonly string[] | undefined,
+): Promise<void> {
+  const res = await sendMessage({
+    kind: "clip",
+    capture,
+    ...(tags === undefined ? {} : { tags }),
+  });
   if (!isClipResponse(res)) {
     setStatus("Unexpected response.");
     return;
   }
   if (res.ok) {
     setStatus(savedStatusMessage(res, capture));
+    noteTagsSaved(capture.mode, tags);
     markClipped();
   } else {
     setStatus(failedStatusMessage(res));
@@ -64,12 +77,29 @@ function showScopeGuidance(gap: ScopeGap | undefined): void {
   box.hidden = false;
 }
 
-export async function sendPdf(tabId: number, expectedUrl: string, tags: string[]): Promise<void> {
+export function sendPdf(
+  tabId: number,
+  expectedUrl: string,
+  tags: readonly string[] | undefined,
+): Promise<void> {
+  return whileSending(() => downloadPdf(tabId, expectedUrl, tags));
+}
+
+async function downloadPdf(
+  tabId: number,
+  expectedUrl: string,
+  tags: readonly string[] | undefined,
+): Promise<void> {
   setClipButtonsDisabled(true);
   setStatus(PDF_DOWNLOADING_TEXT);
   let res: unknown;
   try {
-    res = await sendMessage({ kind: "clip-pdf", tabId, expectedUrl, tags });
+    res = await sendMessage({
+      kind: "clip-pdf",
+      tabId,
+      expectedUrl,
+      ...(tags === undefined ? {} : { tags }),
+    });
   } catch {
     res = undefined;
   } finally {
@@ -81,6 +111,7 @@ export async function sendPdf(tabId: number, expectedUrl: string, tags: string[]
   }
   if (res.ok) {
     setStatus(pdfSuccessLine(res.success));
+    noteTagsSaved("article", tags);
     markClipped();
     return;
   }

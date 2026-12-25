@@ -78,10 +78,10 @@ export async function handlePair(deps: PairDeps, req: PairRequest): Promise<Pair
  */
 async function maybeRecordTags(
   deps: ClipDeps,
-  tags: readonly string[],
+  tags: readonly string[] | undefined,
   rememberTags: boolean,
 ): Promise<void> {
-  if (!rememberTags || tags.length === 0) {
+  if (!rememberTags || tags === undefined || tags.length === 0) {
     return;
   }
   await deps.recordTags(tags).catch(() => undefined);

@@ -474,9 +474,15 @@ most recent first, capped at 50; at most 8 are offered.
   and lower-cased with `toLowerCase`, is empty or a prefix of the tag). The popup
   reads history once per `DOMContentLoaded`, discards a stale read by generation,
   renders from the live field value, and disables the chips with the composer.
-- **Why not tags from related items.** `POST /v1/clips/related` returns no tags
-  and no other route the client may call exposes an item's, so that half waits for
-  the gateway ([ROADMAP](../ROADMAP.md)).
+- **The saved copy's tags** ([`tag-box.ts`](../src/popup/popup/tag-box.ts)): the
+  `clip-lookup` answer carries `savedTags`, the tags of a page clip of exactly this
+  address, and the popup puts them in the box. A clip then names the box's tags; an
+  empty box sends `[]` (remove them) only when saved tags were shown in it, and
+  otherwise names none, which the gateway reads as "keep what the copy has". Tags the
+  box could not send back unchanged (one with a comma, one the gateway masked) are not
+  shown. The quick clip and the panel have no tag box and never name tags.
+- **Why not tags from related items.** `POST /v1/clips/related` returns no tags,
+  so that half waits for the gateway ([ROADMAP](../ROADMAP.md)).
 
 ### Video transcripts
 

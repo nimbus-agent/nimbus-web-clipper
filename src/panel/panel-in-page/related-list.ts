@@ -15,22 +15,25 @@ const RELATED_MESSAGES: Record<string, string> = {
   server_error: "Nimbus had an error fetching related items.",
 };
 
-function readContext(): { title: string; canonicalUrl?: string; selection: string } {
+function readContext(): {
+  title: string;
+  canonicalUrl?: string;
+  selection: string;
+  pageUrl: string;
+} {
   // The SAME reading of the DOM and the SAME judgement the capture path makes,
   // so that
   // WHEN a canonical is accepted, the panel's related-items query names the
   // same address the clip will be filed under. That guarantee is one-sided:
-  // on a rejection the clip still gets an identity (ClipPayload.url is the
-  // address bar), but `RelatedQuery` (shared/related.ts) has no `url` field
-  // at all, so the query below goes out with title and selection and no URL
-  // context. Sending `location.href` as a fallback there is a deliberate open
-  // question for the repo owner, not something this reads decides on its own.
+  // on a rejection the clip is filed under the address bar, which `pageUrl`
+  // carries: the gateway leaves out the page's own clips under either address.
   const canonical = resolveCanonical(declaredCanonicalHref(document), location.href);
   const selection = window.getSelection()?.toString() ?? "";
   return {
     title: document.title,
     ...(canonical.kind === "resolved" ? { canonicalUrl: canonical.url } : {}),
     selection,
+    pageUrl: location.href,
   };
 }
 

@@ -87,6 +87,7 @@ describe("panel-in-page readContext()", () => {
       title: "My Page",
       canonicalUrl: "http://localhost:3000/canon",
       selection: "selected text",
+      pageUrl: location.href,
     });
   });
 
@@ -100,6 +101,7 @@ describe("panel-in-page readContext()", () => {
       kind: "related",
       title: "Untitled",
       selection: "",
+      pageUrl: location.href,
     });
   });
 
@@ -118,6 +120,7 @@ describe("panel-in-page readContext()", () => {
       kind: "related",
       title: "My Page",
       selection: "",
+      pageUrl: location.href,
     });
   });
 
@@ -137,6 +140,7 @@ describe("panel-in-page readContext()", () => {
           kind: "related",
           title: "Framed",
           selection: "",
+          pageUrl: location.href,
         });
       });
       expect(shadow()?.querySelector('details[data-lane="glossary"]')).toBeNull();

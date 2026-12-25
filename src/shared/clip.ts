@@ -8,7 +8,8 @@ export interface ClipPayload {
   readonly title: string;
   readonly mode: "article" | "selection";
   readonly body: string;
-  readonly tags: readonly string[];
+  /** Absent: the clip names no tags, and the gateway keeps the ones the saved copy has. Empty: remove them. */
+  readonly tags?: readonly string[];
   readonly capturedAt: number;
   readonly source?: ClipSource;
 }
@@ -143,6 +144,11 @@ export function buildClipSource(raw: unknown): ClipSource | undefined {
   return Object.keys(source).length === 0 ? undefined : source;
 }
 
+/** An optional `tags` field from another context: absent, or all strings. */
+export function isTagsField(v: unknown): boolean {
+  return v === undefined || (Array.isArray(v) && v.every((t) => typeof t === "string"));
+}
+
 /** Comma-split, trim, drop empties, dedupe (case-sensitive, multi-word kept). */
 export function parseTags(input: string): string[] {
   const out: string[] = [];
@@ -163,7 +169,11 @@ export function parseTags(input: string): string[] {
  * and cut at `MAX_FULL_PAGE_CHARS`, far more than the 16,384 characters the gateway keeps
  * of a clip, and the preview's `Cut` row says so.
  */
-export function buildClipPayload(c: CaptureResult, tags: string[], nowMs: number): ClipPayload {
+export function buildClipPayload(
+  c: CaptureResult,
+  tags: readonly string[] | undefined,
+  nowMs: number,
+): ClipPayload {
   const source = buildClipSource(c.source);
   return {
     url: c.url,
@@ -171,7 +181,7 @@ export function buildClipPayload(c: CaptureResult, tags: string[], nowMs: number
     title: c.title.trim() === "" ? c.url : c.title,
     mode: c.mode,
     body: capBodyText(cleanText(c.body)),
-    tags,
+    ...(tags === undefined ? {} : { tags }),
     capturedAt: nowMs,
     ...(source === undefined ? {} : { source }),
   };

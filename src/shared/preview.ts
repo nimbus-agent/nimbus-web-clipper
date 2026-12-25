@@ -167,6 +167,15 @@ function sourceFields(source: ClipSource | undefined): PreviewField[] {
 }
 
 /**
+ * "none" only when that is what the saved copy ends up with. A clip that names no tags says only
+ * that: a current gateway then keeps the saved copy's tags, and an older one drops them.
+ */
+function tagsValue(tags: readonly string[] | undefined): string {
+  if (tags === undefined) return "none added";
+  return tags.length === 0 ? "none" : tags.join(", ");
+}
+
+/**
  * The clip payload, field by field.
  *
  * FIELDS ARE LISTED EXPLICITLY, never derived by iterating the object's keys.
@@ -211,7 +220,7 @@ export function buildClipPreview(
     ...(cut === undefined ? [] : [{ label: "Cut", value: cut }]),
     // The word "none", not an empty string: a blank cell reads as a rendering bug,
     // and the same reasoning already governs the shortcuts readout's "Not set".
-    { label: "Tags", value: payload.tags.length === 0 ? "none" : payload.tags.join(", ") },
+    { label: "Tags", value: tagsValue(payload.tags) },
     // AFTER Tags, never between URL and Note — same "used the address above"
     // reasoning as the Note row.
     ...sourceFields(payload.source),

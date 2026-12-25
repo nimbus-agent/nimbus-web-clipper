@@ -42,7 +42,6 @@ describe("clip(article)", () => {
     expect(harness.sendMessage).toHaveBeenCalledWith({
       kind: "clip",
       capture: { ...ARTICLE_CAPTURE, shape: "readable" },
-      tags: [],
     });
   });
 
@@ -176,7 +175,6 @@ describe("clip(selection)", () => {
     expect(harness.sendMessage).toHaveBeenCalledWith({
       kind: "clip",
       capture: selectionCapture,
-      tags: [],
     });
   });
 });
