@@ -73,6 +73,11 @@ export function segments(panel: Element | null): Element[] {
   return panel === null ? [] : Array.from(panel.querySelectorAll(YT_SELECTORS.segmentText));
 }
 
+/** The engagement panels that are open, whatever they show. */
+export function openPanels(doc: Document): Element[] {
+  return Array.from(doc.querySelectorAll(YT_SELECTORS.anyPanel)).filter((panel) => isOpen(panel));
+}
+
 /**
  * Every segment in the page, in whichever panel: what is stale before a click.
  * The click may open another panel than the one found before it.

@@ -70,10 +70,21 @@ async function read(page, interactive) {
     return {
       ms: Math.round(performance.now() - started),
       pieces: r.pieces.length,
+      // The whole read, so two reads are compared by text and order, not by count.
+      texts: r.pieces,
       first: (r.pieces[0] ?? "").slice(0, 60),
       timestamps: r.pieces.filter((s) => /^\d+:\d\d/.test(s)).length,
     };
   }, interactive);
+}
+
+/** Two reads with the same texts in the same order, and at least one. */
+function sameRead(a, b) {
+  return (
+    a.texts.length > 0 &&
+    a.texts.length === b.texts.length &&
+    a.texts.every((t, i) => t === b.texts[i])
+  );
 }
 
 const failures = [];
@@ -128,7 +139,7 @@ try {
   await page.waitForTimeout(800);
   check(
     "a re-clip reads the same transcript",
-    again.pieces === first.pieces,
+    sameRead(again, first),
     `${again.pieces} segments in ${again.ms} ms`,
   );
   check(
@@ -152,8 +163,8 @@ try {
   const open = await read(page, true);
   const afterOpen = await page.evaluate(pageState);
   check(
-    "a panel opened by hand is read",
-    open.pieces === first.pieces,
+    "a panel opened by hand is read, the same transcript",
+    sameRead(open, first),
     `${open.pieces} segments in ${open.ms} ms`,
   );
   check(
@@ -162,8 +173,8 @@ try {
   );
   const brief = await read(page, false);
   check(
-    "a research brief reads the open panel",
-    brief.pieces === first.pieces,
+    "a research brief reads the open panel, the same transcript",
+    sameRead(brief, first),
     `${brief.pieces} segments`,
   );
 } catch (err) {

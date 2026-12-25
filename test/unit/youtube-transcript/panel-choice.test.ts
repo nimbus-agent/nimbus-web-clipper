@@ -126,6 +126,39 @@ describe("the panel the transcript is read from", () => {
     expectNoLeaks();
   });
 
+  test("a panel the user opened, still loading, is read once it fills and is left open", async () => {
+    const log: string[] = [];
+    const made = panels([{ id: MODERN_ID }, { id: null, open: true }, { id: OLD_ID }], log);
+    showButton(() => made[1], ["loaded late"], log);
+    const read = await readWithin(1000);
+    expect(read.pieces).toEqual(["loaded late"]);
+    // The click was this capture's; the panel was the user's, so no close.
+    expect(log).toEqual(["show"]);
+    expect(made[1]?.getAttribute("visibility")).toBe(EXPANDED);
+    expectNoLeaks();
+  });
+
+  test("a panel open before the capture is left open when YouTube swaps its element", async () => {
+    const log: string[] = [];
+    const made = panels([{ id: MODERN_ID, open: true }, { id: OLD_ID }], log);
+    showButton(
+      () => {
+        const next = made[0]?.cloneNode(true) as Element;
+        next.querySelector("#visibility-button button")?.addEventListener("click", () => {
+          log.push("close swapped");
+        });
+        made[0]?.replaceWith(next);
+        return next;
+      },
+      ["after the swap"],
+      log,
+    );
+    const read = await readWithin(1000);
+    expect(read.pieces).toEqual(["after the swap"]);
+    expect(log).toEqual(["show"]);
+    expectNoLeaks();
+  });
+
   test("an open panel that holds no transcript is not taken for it", async () => {
     const log: string[] = [];
     const [modern] = panels([{ id: MODERN_ID }, { id: "comments", open: true }], log);

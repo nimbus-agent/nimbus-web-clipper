@@ -543,7 +543,10 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
   open panel holding segments; else an open panel that is the transcript's own
   by id (still loading); else a closed panel still holding segments; else the
   first of the transcript's own. A segment's text is read from the element
-  beside its timestamp in both layouts. `bun run check:youtube`
+  beside its timestamp in both layouts. Because the panel is known only by
+  what it comes to hold, the restore closes it only when no panel with that
+  element or that `target-id` was open before the capture: a panel the user
+  opened a moment ago, still loading, is read and left open. `bun run check:youtube`
   ([`scripts/check-youtube-live.mjs`](../scripts/check-youtube-live.mjs)) runs
   the reader against the live page in a headless Chromium; it is not part of
   CI.
