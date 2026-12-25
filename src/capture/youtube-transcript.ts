@@ -15,6 +15,7 @@ import {
 } from "./youtube-transcript/language-menu.ts";
 import { isOtherVideos, matchesMemory } from "./youtube-transcript/memory.ts";
 import {
+  everySegment,
   findPanel,
   fresh,
   isOpen,
@@ -80,7 +81,7 @@ async function readDefaultTranscript(
       }
     }
     if (button === null) return [];
-    const stale = new Set(segments(findPanel(doc)));
+    const stale = new Set(everySegment(doc));
     // Stale segments are this video's when they are what this document last
     // read for this same `v`: accept them rather than wait for new ones.
     const reusable = (panel: Element): boolean =>

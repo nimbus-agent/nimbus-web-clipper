@@ -30,6 +30,7 @@
     "screenshots": "node scripts/screenshots/capture.ts",
     "test:e2e": "playwright test",
     "verify:setup": "node scripts/verify-setup.ts",
+    "check:youtube": "node scripts/check-youtube-live.mjs",
     "promo": "node scripts/gen-promo.ts"
   },
   "devDependencies": {

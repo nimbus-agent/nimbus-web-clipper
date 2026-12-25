@@ -149,7 +149,7 @@ describe("transcript language select", () => {
     expect(sel).not.toBeNull();
     expect(doc.querySelector('label[for="transcript-lang"]')).not.toBeNull();
     expect(doc.getElementById("transcript-lang-hint")?.textContent?.trim()).toBe(
-      "Used only when the video has captions in that language. Nothing is translated.",
+      "Used only when the video has captions in that language. Nothing is translated. Not yet applied to YouTube's current transcript panel: a YouTube transcript is saved in the language YouTube shows it in.",
     );
     expect(sel?.hasAttribute("title")).toBe(false);
   });
