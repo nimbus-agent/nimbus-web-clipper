@@ -151,3 +151,46 @@ describe("handleClipLookup", () => {
     expect(await handleClipLookup(d, lookup())).toEqual({ kind: "clip-lookup", state: "none" });
   });
 });
+
+describe("the saved clip's tags", () => {
+  const row = (mode: "article" | "selection", tags: string[]) => ({
+    id: mode,
+    service: "nimbus",
+    type: "web_clip",
+    title: "T",
+    url: PAGE,
+    clip: { mode, tags },
+  });
+  const savedTags = async (outcome: ResolveOutcome) =>
+    (await handleClipLookup(deps({ ok: true, outcome }), lookup())).savedTags;
+  const found = (tags: string[]): ResolveOutcome => ({
+    kind: "found",
+    item: { ...row("article", tags), modifiedAt: 1 },
+    matchKind: "exact",
+  });
+
+  test("come with a page clip, alone or beside a selection clip of the page", async () => {
+    expect(await savedTags(found(["billing", "on call"]))).toEqual(["billing", "on call"]);
+    expect(
+      await savedTags({
+        kind: "ambiguous",
+        fetchable: false,
+        truncated: false,
+        candidates: [row("selection", ["x"]), row("article", ["billing"])],
+      }),
+    ).toEqual(["billing"]);
+  });
+
+  test("are left out for a selection clip, or when the box could not send them back", async () => {
+    expect(
+      await savedTags({
+        kind: "found",
+        item: { ...row("selection", ["x"]), modifiedAt: 1 },
+        matchKind: "exact",
+      }),
+    ).toBeUndefined();
+    expect(await savedTags(found(["a, b"]))).toBeUndefined();
+    expect(await savedTags(found(["<customer-email-1>"]))).toBeUndefined();
+    expect(await savedTags(found([]))).toBeUndefined();
+  });
+});

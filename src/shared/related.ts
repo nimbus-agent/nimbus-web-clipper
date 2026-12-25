@@ -7,6 +7,7 @@ export interface RelatedQuery {
   readonly canonicalUrl?: string;
   readonly selection?: string;
   readonly itemId?: string;
+  readonly pageUrl?: string;
   readonly limit: number;
 }
 
@@ -19,13 +20,20 @@ export const RELATED_LIMIT = 10;
  * an absent field is omitted, never set to undefined), and attach the limit.
  */
 export function buildRelatedQuery(
-  ctx: { title?: string; canonicalUrl?: string; selection?: string; itemId?: string },
+  ctx: {
+    title?: string;
+    canonicalUrl?: string;
+    selection?: string;
+    itemId?: string;
+    pageUrl?: string;
+  },
   limit: number = RELATED_LIMIT,
 ): RelatedQuery {
   const title = ctx.title?.trim();
   const canonicalUrl = ctx.canonicalUrl?.trim();
   const selection = ctx.selection?.trim();
   const itemId = ctx.itemId?.trim();
+  const pageUrl = ctx.pageUrl?.trim();
   const haveItem = itemId !== undefined && itemId !== "";
   return {
     // `title` is sent even alongside `itemId`, and that is load-bearing: a
@@ -40,6 +48,9 @@ export function buildRelatedQuery(
     ...(!haveItem && canonicalUrl !== undefined && canonicalUrl !== "" ? { canonicalUrl } : {}),
     ...(selection !== undefined && selection !== "" ? { selection } : {}),
     ...(haveItem ? { itemId } : {}),
+    // The gateway leaves out every row filed under this address (a page clip and any selection
+    // clips) and, given it, no longer leaves out the whole host. An older gateway ignores it.
+    ...(pageUrl !== undefined && pageUrl !== "" ? { pageUrl } : {}),
     limit,
   };
 }

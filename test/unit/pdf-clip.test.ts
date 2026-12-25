@@ -132,11 +132,13 @@ describe("clipPdf", () => {
     });
   });
 
-  test("omits tags when empty and title when blank", async () => {
+  test("omits tags when none are named and title when blank, and sends an empty list", async () => {
     const d = makeDeps({ tabInfo: () => Promise.resolve({ url: URL_, title: " " }) });
+    await clipPdf(d, 1, undefined, true);
     await clipPdf(d, 1, [], true);
-    const body = d.postClipPdf.mock.calls[0]?.[2] as Record<string, unknown>;
-    expect(Object.keys(body).sort()).toEqual(["capturedAt", "url"]);
+    const [unnamed, cleared] = d.postClipPdf.mock.calls.map((c) => c[2] as Record<string, unknown>);
+    expect(Object.keys(unnamed ?? {}).sort()).toEqual(["capturedAt", "url"]);
+    expect(cleared?.["tags"]).toEqual([]);
   });
 
   test("success records tags when rememberTags and there are tags", async () => {

@@ -1,5 +1,6 @@
 /** Placing the current page: recognise, lookup, resolve and fetch. */
 
+import { parseTags } from "../../shared/clip.ts";
 import type { ConnectorHealth } from "../../shared/connector-health.ts";
 import type {
   ClipLookupRequest,
@@ -22,7 +23,9 @@ import {
   type FetchError,
   type FetchOutcome,
   type FileResolution,
+  type ResolveCandidate,
   type ResolveError,
+  type ResolveOutcome,
   type SurfaceKind,
 } from "../../shared/types.ts";
 import { type AgentRoster, offeredLanes, offeredOnAnyPage } from "../agents-capability.ts";
@@ -206,6 +209,25 @@ async function resolveFileSurface(
   };
 }
 
+/** What the gateway shows an agent in place of a customer's e-mail, phone or name. */
+const STAND_IN = /<customer-[a-z]+-\d+>/i;
+
+/**
+ * The tags of the saved page clip, for the popup's tag box. Left out when the box could not send
+ * them back as they are: a tag holding a comma, or one the gateway masked.
+ */
+function savedTagsOf(outcome: ResolveOutcome): { savedTags?: readonly string[] } {
+  let rows: readonly ResolveCandidate[] = [];
+  if (outcome.kind === "found") rows = [outcome.item];
+  if (outcome.kind === "ambiguous") rows = outcome.candidates;
+  const tags = rows.find((row) => row.clip?.mode === "article")?.clip?.tags ?? [];
+  const again = parseTags(tags.join(","));
+  const holds = again.length === tags.length && again.every((tag, i) => tag === tags[i]);
+  return tags.length > 0 && holds && !tags.some((tag) => STAND_IN.test(tag))
+    ? { savedTags: tags }
+    : {};
+}
+
 /**
  * Never-clip-twice (architecture.md, "never-clip-twice"): is this page already in Nimbus?
  *
@@ -265,11 +287,12 @@ export async function handleClipLookup(
       .catch(() => undefined);
     return { kind: "clip-lookup", state: "unauthorized" };
   }
-  if (res.outcome.kind !== "found") return none;
+  const saved = savedTagsOf(res.outcome);
+  if (res.outcome.kind !== "found") return { ...none, ...saved };
   const { service, modifiedAt } = res.outcome.item;
   return service === CLIP_SERVICE
-    ? { kind: "clip-lookup", state: "clipped", modifiedAt }
-    : { kind: "clip-lookup", state: "indexed", service, modifiedAt };
+    ? { kind: "clip-lookup", state: "clipped", modifiedAt, ...saved }
+    : { kind: "clip-lookup", state: "indexed", service, modifiedAt, ...saved };
 }
 
 /**

@@ -65,6 +65,27 @@ describe("resolveItem", () => {
   // `item.branch` (gateway v10.13.0+) is the page's own branch — what the deploy
   // verdict sends as `target_ref`. Optional on the wire, so a bad one is dropped,
   // never a reason to refuse the whole resolve answer.
+  test("a saved clip's tags are kept, and a malformed one is dropped with the item still read", async () => {
+    const clipFrom = async (clip: unknown) => {
+      const doFetch = async () =>
+        jsonRes(200, {
+          found: true,
+          matchKind: "exact",
+          item: { id: "i", service: "s", type: "t", title: "T", url: null, modified_at: 1, clip },
+        });
+      const r = await resolveItem("http://127.0.0.1:8765", "tok", "https://x.example/", doFetch);
+      expect(r.ok && r.outcome.kind).toBe("found");
+      return r.ok && r.outcome.kind === "found" ? r.outcome.item.clip : null;
+    };
+    expect(await clipFrom({ mode: "article", tags: ["a"] })).toEqual({
+      mode: "article",
+      tags: ["a"],
+    });
+    for (const bad of [undefined, { mode: "page", tags: [] }, { mode: "article", tags: [7] }]) {
+      expect(await clipFrom(bad)).toBeUndefined();
+    }
+  });
+
   describe("item.branch", () => {
     const resolveWith = async (branch: unknown) => {
       const doFetch = async () =>

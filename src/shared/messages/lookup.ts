@@ -1,5 +1,6 @@
 /** What the index already holds: related items and the popup's never-clip-twice read. */
 
+import { isTagsField } from "../clip.ts";
 import { isObject } from "../is-object.ts";
 import { isRelatedHit } from "../related.ts";
 import type { RelatedError, RelatedHit } from "../types.ts";
@@ -13,6 +14,8 @@ export interface RelatedRequest {
    *  it arrives from a content script — so it is guarded here like every other
    *  cross-boundary value. */
   readonly itemId?: string;
+  /** The page's own address, so its own clips can be left out of the answer. */
+  readonly pageUrl?: string;
 }
 
 /**
@@ -36,7 +39,10 @@ export interface ClipLookupRequest {
  * open as usual and say so only after the preview and "Send to Nimbus", when the
  * clip could no longer be saved. Saying it here still blocks nothing.
  */
-export type ClipLookupResponse =
+export type ClipLookupResponse = {
+  /** The tags of the saved clip of this page, when it has any the tag box can hold unchanged. */
+  readonly savedTags?: readonly string[];
+} & (
   | { readonly kind: "clip-lookup"; readonly state: "clipped"; readonly modifiedAt: number }
   | {
       readonly kind: "clip-lookup";
@@ -45,7 +51,8 @@ export type ClipLookupResponse =
       readonly modifiedAt: number;
     }
   | { readonly kind: "clip-lookup"; readonly state: "unauthorized" }
-  | { readonly kind: "clip-lookup"; readonly state: "none" };
+  | { readonly kind: "clip-lookup"; readonly state: "none" }
+);
 
 /** A page URL longer than this is not one worth asking about — and a bound keeps a
  *  page-sized string from crossing into the worker's request. */
@@ -61,7 +68,7 @@ export function isClipLookupRequest(v: unknown): v is ClipLookupRequest {
 }
 
 export function isClipLookupResponse(v: unknown): v is ClipLookupResponse {
-  if (!isObject(v) || v["kind"] !== "clip-lookup") return false;
+  if (!isObject(v) || v["kind"] !== "clip-lookup" || !isTagsField(v["savedTags"])) return false;
   const at = v["modifiedAt"];
   const stamped = typeof at === "number" && Number.isFinite(at);
   if (v["state"] === "none" || v["state"] === "unauthorized") return true;
@@ -81,7 +88,8 @@ export function isRelatedRequest(v: unknown): v is RelatedRequest {
     (v["title"] === undefined || typeof v["title"] === "string") &&
     (v["canonicalUrl"] === undefined || typeof v["canonicalUrl"] === "string") &&
     (v["selection"] === undefined || typeof v["selection"] === "string") &&
-    (v["itemId"] === undefined || typeof v["itemId"] === "string")
+    (v["itemId"] === undefined || typeof v["itemId"] === "string") &&
+    (v["pageUrl"] === undefined || typeof v["pageUrl"] === "string")
   );
 }
 

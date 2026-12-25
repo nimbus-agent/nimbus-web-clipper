@@ -57,5 +57,6 @@ export {
   type ResolveError,
   type ResolveMatchKind,
   type ResolveOutcome,
+  type SavedClip,
 } from "./types/resolve.ts";
 export type { CueState, ToastState, ToastVariant } from "./types/surfaces.ts";

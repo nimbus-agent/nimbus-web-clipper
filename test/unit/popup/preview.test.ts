@@ -175,7 +175,6 @@ describe("popup with partial markup", () => {
     expect(harness.sendMessage).toHaveBeenCalledWith({
       kind: "clip",
       capture: { ...ARTICLE_CAPTURE, shape: "readable" },
-      tags: [],
     });
   });
 

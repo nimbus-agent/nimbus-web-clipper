@@ -3,7 +3,6 @@ import { isPreviewEnabled } from "../background/preview-pref.ts";
 import { sendMessage } from "../browser/runtime.ts";
 import { injectPanel, probeContentType, runCapture } from "../browser/scripting.ts";
 import { activeTab, openExtensionPage } from "../browser/tabs.ts";
-import { parseTags } from "../shared/clip.ts";
 import { isClipLookupResponse } from "../shared/messages.ts";
 import {
   classifyPdf,
@@ -26,6 +25,7 @@ import { hidePreview, pendingConfirm, showPdfConfirm, showPreview } from "./popu
 import { onQueueClick, refreshQueue, renderQueue } from "./popup/queue-section.ts";
 import { send, sendPdf } from "./popup/send.ts";
 import { markClipped, setClipButtonsDisabled, setStatus } from "./popup/status.ts";
+import { showSavedTags, startTagBox, tagsToSend } from "./popup/tag-box.ts";
 
 /**
  * Never-clip-twice (architecture.md, "never-clip-twice"): ask, once, whether this page is already in
@@ -42,6 +42,7 @@ async function showLookup(): Promise<void> {
   if (!pageUrl.startsWith("http://") && !pageUrl.startsWith("https://")) return;
   const res = await sendMessage({ kind: "clip-lookup", pageUrl }).catch(() => undefined);
   if (!isClipLookupResponse(res)) return;
+  if (res.savedTags !== undefined) showSavedTags(res.savedTags);
   const text = lookupLine(res, Date.now());
   const line = document.getElementById("lookup");
   if (text === null || line === null) return;
@@ -59,11 +60,6 @@ function setHidden(id: string, hidden: boolean): void {
   }
 }
 
-function currentTags(): string[] {
-  const tagsInput = document.getElementById("tags");
-  return tagsInput instanceof HTMLInputElement ? parseTags(tagsInput.value) : [];
-}
-
 /** Every new clip starts with no leftover "Clip as PDF" and no leftover grant guidance. */
 function resetClipStart(): void {
   setHidden("clip-as-pdf", true);
@@ -71,7 +67,11 @@ function resetClipStart(): void {
 }
 
 /** The PDF path both "Clip page" and "Clip as PDF" run: confirm if previewing, then send. */
-async function startPdf(tabId: number, tabUrl: string, tags: string[]): Promise<void> {
+async function startPdf(
+  tabId: number,
+  tabUrl: string,
+  tags: readonly string[] | undefined,
+): Promise<void> {
   // Unchecked for length on purpose: an over-long URL still reaches the worker,
   // which answers `url_too_long`.
   const expectedUrl = stripFragment(tabUrl);
@@ -105,7 +105,7 @@ async function onClipAsPdf(): Promise<void> {
 
 async function runClipAsPdf(): Promise<void> {
   resetClipStart();
-  const tags = currentTags();
+  const tags = tagsToSend();
   let tab: Awaited<ReturnType<typeof activeTab>>;
   try {
     tab = await activeTab();
@@ -138,7 +138,7 @@ async function handlePdfDetection(
   detection: PdfDetection,
   mode: "article" | "selection",
   tab: { id: number; url: string },
-  tags: string[],
+  tags: readonly string[] | undefined,
 ): Promise<boolean> {
   if (detection === "local-pdf") {
     setStatus(PDF_LOCAL_TEXT);
@@ -166,7 +166,7 @@ async function handlePdfDetection(
 async function runClip(mode: "article" | "selection"): Promise<void> {
   resetClipStart();
   setStatus("Clipping…");
-  const tags = currentTags();
+  const tags = tagsToSend();
   let tab: Awaited<ReturnType<typeof activeTab>>;
   try {
     if (mode === "article") {
@@ -218,6 +218,7 @@ async function showRelated(): Promise<void> {
 
 document.addEventListener("DOMContentLoaded", () => {
   startShapeChoice();
+  startTagBox();
   startSuggestions();
   document.getElementById("tags")?.addEventListener("input", renderSuggestions);
   document.getElementById("tag-suggestions")?.addEventListener("click", onSuggestionClick);

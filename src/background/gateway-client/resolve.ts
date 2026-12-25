@@ -12,12 +12,24 @@ import {
   type ResolveError,
   type ResolveMatchKind,
   type ResolveOutcome,
+  type SavedClip,
 } from "../../shared/types.ts";
 import { type RawScopeGap, readJson, scopedRouteFailure } from "../http-json.ts";
 import { type FetchLike, getJson, RESOLVE_TIMEOUT_MS } from "./transport.ts";
 
 function isMatchKind(v: unknown): v is ResolveMatchKind {
   return typeof v === "string" && (RESOLVE_MATCH_KINDS as readonly string[]).includes(v);
+}
+
+/** Optional on the wire, so a malformed one is dropped, never a reason to refuse the row. */
+function parseSavedClip(v: unknown): SavedClip | undefined {
+  if (!isObject(v) || (v["mode"] !== "article" && v["mode"] !== "selection")) {
+    return undefined;
+  }
+  const tags = v["tags"];
+  return Array.isArray(tags) && tags.every((t): t is string => typeof t === "string")
+    ? { mode: v["mode"], tags }
+    : undefined;
 }
 
 /** The wire's candidate shape. Metadata only — resolve never returns a body. */
@@ -32,12 +44,14 @@ function parseCandidate(v: unknown): ResolveCandidate | null {
   ) {
     return null;
   }
+  const clip = parseSavedClip(v["clip"]);
   return {
     id: v["id"],
     service: v["service"],
     type: v["type"],
     title: v["title"],
     url: v["url"],
+    ...(clip === undefined ? {} : { clip }),
   };
 }
 

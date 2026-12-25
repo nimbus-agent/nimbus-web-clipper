@@ -254,7 +254,7 @@ export async function quickClip(
   // SW's wrapper, say) must still produce a toast — the hotkey has no other channel.
   let res: ClipResponse;
   try {
-    res = await deps.clip({ kind: "clip", capture, tags: [] });
+    res = await deps.clip({ kind: "clip", capture });
   } catch {
     res = { kind: "clip", ok: false, reason: "server_error" };
   }

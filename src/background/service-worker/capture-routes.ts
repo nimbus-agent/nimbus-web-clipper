@@ -112,7 +112,7 @@ function clipPdfPageThenReply(
   probeContentType(tabId)
     .then((probe): Promise<ClipPdfResponse> | ClipPdfResponse =>
       contentScriptPdfAllowed(sender, probe)
-        ? clipPdf(pdfClipDeps(false), tabId, [], false, message.expectedUrl)
+        ? clipPdf(pdfClipDeps(false), tabId, undefined, false, message.expectedUrl)
         : { kind: "clip-pdf", ok: false, reason: "tab_changed" },
     )
     .then(respond)
