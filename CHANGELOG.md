@@ -8,6 +8,12 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+### Fixed
+
+- **A captioned video inside a web component or a same-origin frame** is saved
+  with its transcript, like one placed directly in the page. It was saved as a
+  bookmark.
+
 ## [0.15.0] - 2026-12-25
 
 ### Added

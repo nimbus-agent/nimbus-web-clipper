@@ -86,3 +86,31 @@ test("Save a copy on a two-language video sends the preferred language's caption
     await h.close();
   }
 });
+
+test("Save a copy finds a captioned video inside a web component", async () => {
+  const sent: FedClip[] = [];
+  const h = await launchExtension({ scenario: { onClipIngest: (b) => sent.push(b) } });
+  try {
+    const page = await h.context.newPage();
+    const url = `${h.origin}/sample-video`;
+    await page.goto(url);
+    await page.bringToFront();
+    // The page's own video, moved into an open shadow root as a player component holds it.
+    await page.evaluate(() => {
+      const video = document.querySelector("video") as HTMLVideoElement;
+      const player = document.createElement("x-player");
+      video.replaceWith(player);
+      player.attachShadow({ mode: "open" }).append(video);
+    });
+
+    await togglePanel(h.sw, url);
+    await page.locator(".nimbus-related__capture").click();
+    await page.locator(".nimbus-related__fetch-send").click();
+
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]?.mode).toBe("article");
+    expect(String(sent[0]?.body)).toContain("CUE-TWO the network can go away.");
+  } finally {
+    await h.close();
+  }
+});

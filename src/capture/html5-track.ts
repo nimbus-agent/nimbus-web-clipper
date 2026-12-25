@@ -4,6 +4,14 @@
 // `mode` so the browser loads it (and puts the mode back afterwards).
 
 import { primarySubtag } from "../shared/transcript-lang.ts";
+import { composedChildrenOf, newFrameBudget } from "./composed-tree.ts";
+import {
+  documentElementOf,
+  isElementNode,
+  isHTMLElement,
+  isOwnHost,
+  localNameOf,
+} from "./dom-read.ts";
 
 const READY_LOADED = 2;
 /**
@@ -61,11 +69,28 @@ function usableTracks(video: HTMLVideoElement): HTMLTrackElement[] {
   return Array.from(video.querySelectorAll("track")).filter(isUsableTrack);
 }
 
-/** The largest laid-out video that has a usable track; document order breaks ties. */
+/** Every `<video>` the page shows, in rendered order: open shadow roots and same-origin frames too. */
+function* videosOf(doc: Document): Generator<HTMLVideoElement> {
+  const budget = newFrameBudget();
+  const root = documentElementOf(doc);
+  const stack: Node[] = root === null ? [] : [root];
+  for (let node = stack.pop(); node !== undefined; node = stack.pop()) {
+    if (!isElementNode(node) || isOwnHost(node)) continue;
+    if (isHTMLElement(node) && localNameOf(node) === "video") {
+      yield node as HTMLVideoElement;
+      continue;
+    }
+    // Last child first, so the first is popped next. Not a spread: a list can hold 100,000 rows.
+    const children = composedChildrenOf(node, budget);
+    for (let i = children.length - 1; i >= 0; i--) stack.push(children[i] as Node);
+  }
+}
+
+/** The largest laid-out video that has a usable track; rendered order breaks ties. */
 export function mainVideo(doc: Document): HTMLVideoElement | null {
   let best: HTMLVideoElement | null = null;
   let bestArea = 0;
-  for (const video of doc.querySelectorAll("video")) {
+  for (const video of videosOf(doc)) {
     const rect = video.getBoundingClientRect();
     const area = rect.width * rect.height;
     if (area <= 0 || usableTracks(video).length === 0) continue;

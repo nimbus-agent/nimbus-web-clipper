@@ -56,6 +56,25 @@ describe("mainVideo", () => {
     size(doc.querySelector("#b") as Element, 200, 100);
     expect(mainVideo(doc)?.id).toBe("b");
   });
+  test("a video in an open shadow root, nested ones included, is found", () => {
+    const outer = document.createElement("div");
+    const inner = document.createElement("div");
+    outer.attachShadow({ mode: "open" }).append(inner);
+    inner.attachShadow({ mode: "open" }).innerHTML = `<video id="s">${withTrack}</video>`;
+    document.body.append(outer);
+    size(inner.shadowRoot?.querySelector("video") as Element, 100, 100);
+    expect(mainVideo(document)?.id).toBe("s");
+    outer.remove();
+  });
+  test("a video in a closed shadow root is not looked for", () => {
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "closed" });
+    root.innerHTML = `<video>${withTrack}</video>`;
+    document.body.append(host);
+    size(root.querySelector("video") as Element, 100, 100);
+    expect(mainVideo(document)).toBeNull();
+    host.remove();
+  });
   test("a tie goes to the first in document order", () => {
     const doc = html(`<video id="a">${withTrack}</video><video id="b">${withTrack}</video>`);
     for (const v of doc.querySelectorAll("video")) size(v, 100, 100);
