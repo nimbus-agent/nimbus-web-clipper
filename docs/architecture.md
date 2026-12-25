@@ -524,13 +524,32 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
 - **YouTube reads only an open panel's new segments.** YouTube keeps a closed
   transcript panel, with the previous video's segments, in the DOM, so the panel
   is open only when its `visibility` is `ENGAGEMENT_PANEL_VISIBILITY_EXPANDED`, and
-  after the click only segments not present before it count. The wait watches the
-  panel with a `MutationObserver` (a background tab's timers are throttled, so no
-  timer poll), and the panel's parent too, so a panel YouTube swaps for a new
-  element is followed rather than waited out; it reads once the segment count has
+  after the click only segments not present before it, in any panel, count. The
+  wait watches what holds the page's engagement panels (their parents) with a
+  `MutationObserver` (a background tab's timers are throttled, so no timer
+  poll), so a transcript that opens in another panel than the one found before
+  the click, and a panel YouTube swaps for a new element, are followed rather
+  than waited out; it reads once the segment count has
   held for 300 ms. A panel that closes, or empties, mid-wait starts that settle
   over, so a replacement batch gets its own 300 ms; the 5 s deadline stands. The selectors are YouTube's, not a contract: they live in one
   table, `YT_SELECTORS`, with the date they were checked.
+- **Which panel is the transcript's.** A watch page holds several engagement
+  panels, and on 2026-12-25 the live page showed a transcript in three: the
+  older one (`engagement-panel-searchable-transcript`, in the page but closed
+  and empty), the newer one (`PAmodern_transcript_view`) and one with no
+  `target-id` at all ("In this video", with a Transcript tab). Which of the last
+  two a click on *Show transcript* opens varied from one page load to the next.
+  So `findPanel` chooses by what a panel holds before what it is called: an
+  open panel holding segments; else an open panel that is the transcript's own
+  by id (still loading); else a closed panel still holding segments; else the
+  first of the transcript's own. A segment's text is read from the element
+  beside its timestamp in both layouts. Because the panel is known only by
+  what it comes to hold, the restore closes it only when no panel with that
+  element or that `target-id` was open before the capture: a panel the user
+  opened a moment ago, still loading, is read and left open. `bun run check:youtube`
+  ([`scripts/check-youtube-live.mjs`](../scripts/check-youtube-live.mjs)) runs
+  the reader against the live page in a headless Chromium; it is not part of
+  CI.
 - **A re-clip of the same video is not stale.** Our own restore closes the panel,
   and YouTube keeps the closed panel's segment elements, so reopening it for the
   same video may show only elements that were there before the click. The
@@ -616,10 +635,16 @@ transcript panel), [`html5-track.ts`](../src/capture/html5-track.ts) (a page's
     `pt` are one language; `zh-Hans` and `zh-Hant` cannot be told apart), and a
     UI language whose name for a language differs from every name tried misses it
     and falls back to the default read.
-  - **The menu selectors are a guess.** `YT_SELECTORS.languageMenu` and the three
-    after it are inferred from YouTube's JSON names (dated 2026-12-20) and **not**
-    live-verified; development.md's manual step checks them. A wrong guess finds
-    no menu and the clip is the default read.
+  - **The menu selectors are a guess, and the live page has no such menu.**
+    `YT_SELECTORS.languageMenu` and the three after it are inferred from
+    YouTube's JSON names (dated 2026-12-20) for the older panel and were never
+    seen live. The panels the live page showed on 2026-12-25 have no menu inside
+    them: the newer panel's header has a *Transcript settings* button that opens
+    a list in the page's popup container (a *Language* row, then one
+    `menuitemradio` per language), and the id-less panel has none at all.
+    Nothing drives that list, so on those panels phase 2 finds no menu and the
+    clip is the default read: a YouTube transcript is in the language YouTube
+    shows it in.
   - **Memory, two fingerprints.** The last-successful-read memory (see *A re-clip
     of the same video is not stale*) holds the default read's fingerprint and,
     after a switch, a second one (`alt`) for the chosen-language clip, so it

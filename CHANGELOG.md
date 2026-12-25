@@ -15,9 +15,13 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **PDF text from the panel and the palette.** On a web PDF in Chrome, the
   panel's Save and the command palette's clip now save the PDF's text, as the
   toolbar button and shortcuts do.
-- **Video transcripts in your language.** Video transcripts come out in your
-  language when the video has captions in it: choose Transcript language in
-  Options (default: your browser's languages). Nothing is translated.
+- **Video transcripts in your language.** A page's captioned video is saved in
+  your language when the video has captions in it: choose Transcript language
+  in Options (default: your browser's languages). Nothing is translated. On
+  YouTube this does not apply yet: the transcript panel YouTube shows now
+  (checked 2026-12-25) chooses its language from a settings list the clipper
+  does not drive, so a YouTube transcript is saved in the language YouTube
+  shows it in.
 - **Pages built from web components.** Apps that draw their screens inside
   shadow DOM — ServiceNow's Next Experience, Salesforce Lightning in orgs that
   use native shadow DOM, Home
@@ -41,6 +45,13 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
   to a click synthesized by a page's script.
 
 ### Fixed
+
+- **YouTube transcripts with YouTube's current page.** YouTube now opens a
+  video's transcript in a different panel from the one the clipper read. A clip
+  of a YouTube video waited five seconds, saved a bookmark and left the
+  transcript panel open. The clip is the transcript again, read from whichever
+  panel YouTube opens it in, and the panel is closed again afterwards (checked
+  against the live page on 2026-12-25).
 
 - **Options says what happened.** "Add surface" now says whether the address
   was added, was already listed, or changed what it is, and points to the

@@ -15,9 +15,11 @@ import {
 } from "./youtube-transcript/language-menu.ts";
 import { isOtherVideos, matchesMemory } from "./youtube-transcript/memory.ts";
 import {
+  everySegment,
   findPanel,
   fresh,
   isOpen,
+  openPanels,
   rendered,
   restore,
   segments,
@@ -42,7 +44,8 @@ export { YT_SELECTORS } from "./youtube-transcript/panel.ts";
 
 /** What phase 1 did to the page, for the restore. */
 interface PageState {
-  wasOpen: boolean;
+  /** The engagement panels open before the capture touched the page, whatever they showed. */
+  openBefore: Element[];
   clicked: boolean;
   expanded: boolean;
 }
@@ -58,8 +61,8 @@ async function readDefaultTranscript(
   page: PageState,
 ): Promise<string[]> {
   const before = findPanel(doc);
-  page.wasOpen = isOpen(before);
-  if (page.wasOpen) {
+  page.openBefore = openPanels(doc);
+  if (isOpen(before)) {
     const open = texts(segments(before));
     // An open panel still holding what this document last read for ANOTHER
     // video is that video's transcript, not this one's: not usable as it is.
@@ -80,7 +83,7 @@ async function readDefaultTranscript(
       }
     }
     if (button === null) return [];
-    const stale = new Set(segments(findPanel(doc)));
+    const stale = new Set(everySegment(doc));
     // Stale segments are this video's when they are what this document last
     // read for this same `v`: accept them rather than wait for new ones.
     const reusable = (panel: Element): boolean =>
@@ -98,6 +101,22 @@ async function readDefaultTranscript(
 }
 
 /**
+ * Whether the panel the transcript is in now was opened by this capture's
+ * click: only then is it closed again. A panel open before the capture stays
+ * open, whatever it held then — the user may have opened it a moment ago,
+ * with its segments still loading, and it is not the transcript's panel by
+ * anything but what it comes to hold. Known by the element, or by its
+ * `target-id` (none included) when YouTube swapped the element meanwhile.
+ */
+function openedByCapture(doc: Document, page: PageState): boolean {
+  if (!page.clicked) return false;
+  const panel = findPanel(doc);
+  if (panel === null) return false;
+  const id = panel.getAttribute("target-id");
+  return !page.openBefore.some((open) => open === panel || open.getAttribute("target-id") === id);
+}
+
+/**
  * The panel's transcript, in the first wanted language it offers when the
  * capture is interactive. Phase 1 reads the panel as found; phase 2 switches
  * its language menu. Every exit puts the page back — the menu's language and
@@ -110,7 +129,7 @@ export async function readYoutubeTranscript(
   opts: ReadYoutubeOptions,
 ): Promise<YoutubeRead> {
   const startV = currentVideo(doc);
-  const page: PageState = { wasOpen: false, clicked: false, expanded: false };
+  const page: PageState = { openBefore: [], clicked: false, expanded: false };
   const lang: LanguageState = { menuOpened: false };
   let base: string[] = [];
   try {
@@ -122,6 +141,6 @@ export async function readYoutubeTranscript(
     } catch {
       // A language restore that throws leaves the panel's restore to run.
     }
-    restore(doc, page.clicked && !page.wasOpen, page.expanded);
+    restore(doc, openedByCapture(doc, page), page.expanded);
   }
 }

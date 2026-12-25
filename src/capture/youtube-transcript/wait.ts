@@ -1,6 +1,6 @@
 /** Waiting for the panel's segments, and for their text to change. */
 
-import { findPanel, fresh, isOpen, segments, texts, YT_SELECTORS } from "./panel.ts";
+import { findPanel, fresh, isOpen, panelHolders, segments, texts, YT_SELECTORS } from "./panel.ts";
 
 const OBSERVE: MutationObserverInit = {
   childList: true,
@@ -13,23 +13,23 @@ const OBSERVE: MutationObserverInit = {
 const OBSERVE_TEXT: MutationObserverInit = { ...OBSERVE, characterData: true };
 
 /**
- * Points `observer` at the panel, or at the body until the panel exists, and
- * returns what it now watches. A panel YouTube swaps for a new element leaves
- * the watched one detached; its parent sees the swap, and the next check
- * retargets.
+ * Points `observer` at what holds the engagement panels, or at the body until
+ * the page has one, and returns what it now watches. Watching the holders, not
+ * one panel, sees the transcript open in another panel than the one found
+ * before the click, and a panel YouTube swaps for a new element.
  */
 function follow(
   observer: MutationObserver,
   doc: Document,
-  panel: Element | null,
-  watched: Node | null,
+  watched: readonly Node[],
   init: MutationObserverInit,
-): Node {
-  const want: Node = panel ?? doc.body;
-  if (want === watched) return want;
+): readonly Node[] {
+  const want = panelHolders(doc);
+  if (want.length === watched.length && want.every((node, i) => node === watched[i])) {
+    return watched;
+  }
   observer.disconnect();
-  observer.observe(want, init);
-  if (panel?.parentNode) observer.observe(panel.parentNode, { childList: true });
+  for (const node of want) observer.observe(node, init);
   return want;
 }
 
@@ -47,7 +47,7 @@ export function waitForSegments(
   timing: { timeoutMs: number; settleMs: number },
 ): Promise<void> {
   return new Promise<void>((resolve) => {
-    let target: Node | null = null;
+    let target: readonly Node[] = [];
     let lastCount = 0;
     let settle: ReturnType<typeof setTimeout> | undefined;
     let deadline: ReturnType<typeof setTimeout> | undefined;
@@ -65,8 +65,8 @@ export function waitForSegments(
       lastCount = 0;
     };
     const check = (): void => {
+      target = follow(observer, doc, target, OBSERVE);
       const panel = findPanel(doc);
-      target = follow(observer, doc, panel, target, OBSERVE);
       if (!isOpen(panel)) {
         disarm();
         return;
@@ -104,7 +104,7 @@ export function waitForTexts(
   timing: { timeoutMs: number; settleMs: number },
 ): Promise<string[] | null> {
   return new Promise<string[] | null>((resolve) => {
-    let target: Node | null = null;
+    let target: readonly Node[] = [];
     let snapshot: string | undefined;
     let held: string[] = [];
     let settle: ReturnType<typeof setTimeout> | undefined;
@@ -121,8 +121,8 @@ export function waitForTexts(
       snapshot = undefined;
     };
     const check = (): void => {
+      target = follow(observer, doc, target, OBSERVE_TEXT);
       const panel = findPanel(doc);
-      target = follow(observer, doc, panel, target, OBSERVE_TEXT);
       const now = isOpen(panel) ? texts(segments(panel)) : [];
       if (!isOpen(panel) || !done(now)) {
         disarm();
