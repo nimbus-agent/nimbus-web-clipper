@@ -104,6 +104,10 @@ describe("chooseTrack", () => {
     const w = video('<track id="a" src="a" srclang="fr"><track id="b" src="b" srclang="de">');
     expect(ids(chooseTrack(w, "en"))).toBe("a");
   });
+  test("a video with no usable track has none to choose", () => {
+    expect(chooseTrack(video('<track src="a" kind="metadata">'), "en")).toBeNull();
+    expect(chooseTrack(video(""), "en")).toBeNull();
+  });
   test("skips unusable tracks", () => {
     const v = video('<track id="m" src="a" srclang="en" kind="metadata"><track id="a" src="b">');
     expect(ids(chooseTrack(v, "en"))).toBe("a");
@@ -186,6 +190,19 @@ describe("readTrack", () => {
     await vi.advanceTimersByTimeAsync(5000);
     expect(await p).toEqual([]);
     expect(seam.mode).toBe("disabled");
+  });
+
+  test("a track that refuses to be switched yields nothing and is not waited on", async () => {
+    const seam = fake({ mode: "disabled", readyState: 2, cues: [{ text: "a" }] });
+    Object.defineProperty(seam, "mode", {
+      get: (): TextTrackMode => "disabled",
+      set() {
+        throw new Error("denied");
+      },
+    });
+    expect(await readTrack(seam, opts)).toEqual([]);
+    expect(seam.listeners).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   test("an error yields nothing and restores", async () => {

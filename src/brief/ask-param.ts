@@ -14,6 +14,6 @@ export function parseAskTab(search: string): number | null {
   if (raw === null || !CANONICAL_TAB_ID.test(raw)) {
     return null;
   }
-  const id = Number(raw);
-  return id <= Number.MAX_SAFE_INTEGER ? id : null;
+  // At most ten digits, so always a safe integer.
+  return Number(raw);
 }

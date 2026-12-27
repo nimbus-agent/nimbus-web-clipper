@@ -30,14 +30,6 @@ function readPreviewEnabled(deps: CaptureDeps): Promise<boolean> {
   return deps.previewEnabled().catch(() => true);
 }
 
-function schemeOf(url: string): string | null {
-  try {
-    return new URL(url).protocol;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The top-frame half of the panel's save (architecture.md § PDF capture, the
  * sender gate's exception): when the tab's own document is exactly
@@ -62,7 +54,8 @@ async function capturePdfTab(
   if (!strictPdf(await deps.probe(tabId))) {
     return null;
   }
-  const scheme = schemeOf(url);
+  // Parses: `isRestrictedUrl` refuses any address that does not.
+  const scheme = new URL(url).protocol;
   if (scheme === "file:") {
     return { kind: "capture", ok: false, reason: "local-pdf" };
   }

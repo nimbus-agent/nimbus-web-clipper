@@ -86,6 +86,10 @@ describe("originOf", () => {
     expect(originOf(windowWith(() => "https://example.com"))).toBe("https://example.com");
   });
 
+  it("is null for a window object with no origin of its own or inherited", () => {
+    expect(originOf({} as Window)).toBeNull();
+  });
+
   it.each([
     ["is not a string", () => 7],
     ["throws", throwing],
