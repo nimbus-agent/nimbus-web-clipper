@@ -3,7 +3,7 @@
 How the Nimbus Companion is built today. This is a reference for *what is* —
 the roadmap ([`../ROADMAP.md`](../ROADMAP.md)) is *what's next*. It is also
 where a shipped slice's reasoning lives: each per-feature design spec under
-[`superpowers/specs/`](./superpowers/specs/) is pruned once its feature ships,
+`docs/superpowers/specs/` is pruned once its feature ships,
 after what still holds has moved here, so a spec survives there only while its
 work is in flight. When code and this document disagree, the code wins — fix
 the document.
@@ -49,8 +49,8 @@ token is the *only* secret, revocation is simple — unpair locally, or
 ### 3. Bundled, no runtime dependencies
 
 [`esbuild.mjs`](../esbuild.mjs) bundles each entry point (`background`, `popup`,
-`options`, `capture`, the injected panel/toast/cue, and the `brief` and `ledger`
-pages) into `dist/<target>/` as a fully-inlined IIFE. `@mozilla/readability` is
+`options`, `capture`, the injected panel/toast/cue/palette, and the `brief`, `ledger`
+and `dora` pages) into `dist/<target>/` as a fully-inlined IIFE. `@mozilla/readability` is
 a *devDependency* inlined into the capture bundle. The shipped extension has **no `node_modules`** — which keeps it
 bundle-size-honest and auditable, the same discipline the proposed Nimbus SDK is
 expected to inherit.
@@ -77,8 +77,8 @@ in a node environment.
 │                                                                   │
 │  popup/        options/        capture.js      panel.js           │
 │  clip · tags   pair · connms   (injected)      cue.js · toast.js  │
-│  brief/        ledger/                         (injected)         │
-│  briefs page   activity page                                      │
+│  brief/        ledger/         dora/           (injected)         │
+│  briefs page   activity page   DORA page                          │
 │     │              │                    │                 │       │
 │     └──────────────┴─── chrome.runtime messaging ─────────┘       │
 │                              │                                     │
@@ -151,9 +151,9 @@ check that constant rather than this diagram when the two could disagree.
   and the options page (gateway URL + 6-digit
   pairing form + connection management, plus the surfaces / shortcuts /
   disclosure-log / activity-summary / service-bindings views it composes).
-- **`src/brief/`**, **`src/ledger/`** — the two full-tab extension pages: the
-  research-briefs composer + report, and the activity page over the gateway's
-  egress ledger. Each is an HTML/CSS pair copied verbatim by `esbuild.mjs` plus a
+- **`src/brief/`**, **`src/ledger/`**, **`src/dora/`** — the full-tab extension
+  pages: the research-briefs composer + report, the activity page over the
+  gateway's egress ledger, and the delivery-metrics page. Each is an HTML/CSS pair copied verbatim by `esbuild.mjs` plus a
   bundle and a pure view module.
 A large module in any of these is a file plus a folder of the same name: the
 file stays the path everything imports, and the parts are private to it.
@@ -177,9 +177,9 @@ that boundary is **`unknown` until a type guard narrows it** — never `any`.
 unions (`ExtensionRequest` / `ExtensionResponse`) and a guard per request kind
 (`isClipRequest`, `isPairRequest`, `isRelatedRequest`, the queue trio,
 `isConnectionStatusRequest`, `isUnpairRequest`, and their later siblings) —
-with one exception: five of the six `brief-*` kinds carry at most an `id`, and
-`isBriefShaped` in `service-worker/brief-routes.ts` narrows them together; the sixth,
-`brief-start`, gets `isBriefStartRequest`.
+with one exception: most `brief-*` kinds carry at most an `id`, and
+`isBriefShaped` in `service-worker/brief-routes.ts` narrows them together;
+`brief-start` and the panel's two (`brief-panel-*`) get guards of their own.
 
 The worker's listener is a dispatcher over a table typed by request kind
 (`service-worker/router.ts`), so a kind without a route does not compile. Each
@@ -462,7 +462,7 @@ most recent first, capped at 50; at most 8 are offered.
   not suspend first) inside `.catch(() => undefined)`, so it can never fail a
   clip. Validation errors, 413, other failures and a throwing queue write record
   nothing.
-- **Only extension pages record or clear.** The message seam's `SenderInfo` carries
+- **Only extension pages record or clear.** The message seam's `MessageSender` carries
   `isExtensionPage` next to `tabId`: the sender's URL starts with
   `chrome.runtime.getURL("")`. A tab id cannot tell the two apart, because Options
   opens in a tab and its messages carry one. A `clip` from a content script (the
@@ -1181,8 +1181,8 @@ manifest key changed.
 
 ## Showing what leaves (Phase 1.3 / C4.2)
 
-Two different outbound requests get a confirm step: the popup's clip, and the
-panel's targeted fetch. They share **one pure builder module**
+Several outbound requests get a confirm step, among them the popup's clip and
+the panel's targeted fetch. They share **one pure builder module**
 ([`shared/preview.ts`](../src/shared/preview.ts)) and **one pure renderer**
 ([`shared/preview-view.ts`](../src/shared/preview-view.ts)); the popup and the
 panel each supply only their own DOM around them.
@@ -1211,7 +1211,7 @@ FetchTarget  ──► buildFetchPreview ──┘
   the user is agreeing to send the whole body. A preview that quietly reported
   only the part it displayed would understate what leaves — the same failure
   mode as no preview at all, wearing a preview's clothes.
-- **Only the popup gets an off switch, and only for clips.** `preview-pref.ts`
+- **Only clips get an off switch** (the popup's and the panel's Save). `preview-pref.ts`
   stores `preview-enabled` and **defaults to on, including when the read fails**
   — fail safe, not fail quiet: showing a preview the user turned off is an
   annoyance, while sending without one because storage returned something odd is
@@ -1373,7 +1373,7 @@ recognition, which Phase C2 is the first to need.
 
 An injected panel captures `window.location.href` at mount, and re-pins it only
 on an explicit re-read — the notice's own **Re-read page** button, described
-below. The pinned URL is sent with the five messages that carry it: resolve,
+below. The pinned URL is sent with the messages that carry it, among them resolve,
 fetch, `capture` (C3.2), `agent-run` and `agent-state`. Two messages
 deliberately do not carry it: `related` carries no URL at all, and `recognise` — the watcher's own
 probe, described next — deliberately carries the LIVE `window.location.href`,
@@ -1787,7 +1787,7 @@ refusal it could never retry past. `agent-run` now carries the picked id; see
 "Lanes that take an input" below for how it is checked before it is trusted.
 
 `impact` receives `recognition.resolveUrl` as
-`fileOrPrUrl`; `expert` receives the resolved item's `title` as `topicOrFile`;
+`fileOrPrUrl`; `expert` receives it as `itemUrl` (below the version floor, the item's `title` as `topicOrFile`);
 `why` receives the same `recognition.resolveUrl` as `prUrl` — all three request
 bodies pass through to the gateway's validator verbatim, so the client sends
 exactly the shape each agent's own scope expects, no more.
@@ -1806,10 +1806,11 @@ exactly the shape each agent's own scope expects, no more.
   `unreachable`/`server_error`/`stale` are transport blips, `agent_failed`
   reached the agent and may answer differently next time, and `not_paired` is
   fixed in Options but retried here — its copy names pairing first, so the
-  button is never the whole instruction. The remaining five (`unauthorized`,
-  `insufficient_scope`, `unsupported`, `not_resolved`, `no_term`) get guidance
+  button is never the whole instruction. The remaining six (`unauthorized`,
+  `insufficient_scope`, `unsupported`, `not_resolved`, `no_term`, `no_resource`)
+  get guidance
   and no button: each needs re-authentication, a scope grant, a different
-  gateway, a different page or a selected term before any retry could do
+  gateway, a different page or a selection before any retry could do
   anything but fail identically.
 - **`chrome.alarms` is the EVICTION NET, not the poll cadence.** The real
   cadence is an in-worker `setTimeout` loop (`tickAgentPoll`/`scheduleAgentPoll`
@@ -1884,7 +1885,7 @@ exactly the shape each agent's own scope expects, no more.
   above is unchanged; it now applies **per field** rather than to one blob — a
   `findings` string (`why`'s `title` and `detail`, `glossary`'s `definition`,
   `decisions`' `statement` and `rationale`, and every string field the other
-  four arms add) is exactly as attacker-adjacent as the paragraph it used to be
+  arms add) is exactly as attacker-adjacent as the paragraph it used to be
   flattened into, and a URL inside `findings` goes through `safeHttpUrl` before
   it is ever allowed to become an `href`, rendering as plain text on rejection
   rather than being dropped. A lane whose `findings` payload fails its guard —
@@ -1894,7 +1895,7 @@ exactly the shape each agent's own scope expects, no more.
   widening what a malformed payload could break.
 - **No `busy` `AgentError` member.** A 429 from the invoke route never
   reaches the panel as a failure. `invokeAgent` (`gateway-client/agent-runs.ts`) reports
-  it as `{ ok: false, reason: "busy", retryAfterMs }`; `handlers.ts`'s
+  it as `{ ok: false, reason: "busy", retryAfterMs }`; `handlers/agent-lanes.ts`'s
   `invokeWithRetry` is what absorbs it — backing off for the gateway's own
   `Retry-After` (sized at ~1s, because a slot frees when some other run
   finishes) and retrying exactly once. A second `busy` within that window
@@ -1976,7 +1977,8 @@ refused. The carried item is typed `ResolveCandidate`, not `ResolvedItem`, so
 nothing downstream can read a `modifiedAt` that a picked candidate does not have.
 
 **Known limitation: the URL-parametrised lanes still ask about the page.** The
-picked id is honoured by the client and is `expert`'s title source on a PR, but
+picked id is honoured by the client and is `expert`'s title source on a PR only below the
+version floor (at or above it, `expert` sends the page URL too), but
 every lane whose request carries a URL sends the **page's** `resolveUrl`: `impact`
 and `why` on a PR (`{ prUrl }` / `fileOrPrUrl`), and `why`, `expert` and
 `ownership` on an `issue` or an `incident` (`{ itemUrl }`). The gateway
@@ -2259,7 +2261,7 @@ prefix; CircleCI `/pipelines` and `/home`; a Linear workspace's `/inbox` and
 `*.atlassian.net`; PagerDuty's `/incidents`, and nothing else).
 
 **A service lane makes no resolve call.** `Recognition.product` already IS the
-gateway's connector id — the ten `Product` values are exactly upstream's
+gateway's connector id — the `Product` values are exactly upstream's
 per-connector `SERVICE_ID` constants — so `resolveForAgent` (`handlers/lane-subject.ts`)
 branches on `recognition.kind === "home"` before ever calling `resolveItem`,
 and returns a `service`-scoped result straight from the recogniser. There is no
@@ -2399,8 +2401,8 @@ a Jira issue, a Linear issue, a PagerDuty incident — with the `item` scope,
 answering about the one indexed item the page resolves to rather than about a
 whole connector. Each sends the gateway's `itemUrl` arm, not the `prUrl` arm
 `why` sends on a PR or the title-based `topicOrFile` arm `expert` still sends
-there (see the `agentParams` comment in `handlers/agent-params.ts` for why that hold is
-deliberate). Because a lane can now answer the same question with different
+there to a gateway below the version floor (see `agentParams` in
+`handlers/agent-params.ts`). Because a lane can now answer the same question with different
 wording depending on where it is asked, the item surfaces get their own lane
 titles — "How did we get here", "Who should I talk to", "Who owns this"
 (`ITEM_SURFACE_TITLES` in `lane-input.ts`) — rather than the PR-flavoured
@@ -2434,7 +2436,7 @@ rendered before this feature existed. An empty `offeredLanes: []` would withhold
 every lane on a gateway that simply could not be asked, which is the
 connector-health gate's own lesson applied a second time: a gateway that cannot
 answer a capability question is not a gateway with no capabilities. `offeredFor`
-(`handlers.ts`) spreads the field in only when `offeredLanes` produced a set,
+(`handlers/resolve.ts`) spreads the field in only when `offeredLanes` produced a set,
 using `exactOptionalPropertyTypes` to keep an explicit `offeredLanes: undefined`
 — a different type from an absent key — off the wire.
 
@@ -2539,9 +2541,9 @@ nothing"); a global "some lane is existence-required" test would break that.
 `offeredLanes` itself never applies `LANE_RULES`, so on `issue` an unavailable
 roster still lists `oncall`; `lanesFor` drops it there.
 
-**The brief type is local, the one lane that is an exception to the SDK seam.**
-Every other lane takes its answer type from `@nimbus-dev/sdk`; this one does not
-yet, although the SDK publishes `OncallBrief`. (The Pre-review section's `PrereviewBrief` is the other
+**The brief type is local: `oncall` and `excellence` are exceptions to the SDK seam.**
+The other lanes take their answer types from `@nimbus-dev/sdk`; these two do not
+yet, although the SDK publishes `OncallBrief` and `ExcellenceBrief`. (The Pre-review section's `PrereviewBrief` is the other
 hand-mirrored type, and the Incident record's `IncidentView` the third; neither is
 a lane — see [Pre-review (N8.1)](#pre-review-n81) and
 [Incident records](#incident-records-n82-n87-n88).)
@@ -3055,12 +3057,11 @@ read and its `GATEWAY_PATHS` entry are gone. Holding `data` was rejected then an
 still is: it opens every item's full body, `/v1/people` and `/v1/audit`.
 
 Validation needs no new route either: the client cannot list services, and it
-does not have to. An unknown service id does not error — `unconfiguredEnvelope`
-upstream (`packages/gateway/src/ipc/preflight-rpc.ts`) returns a normal envelope
-with `verdict: "warn"` and `gap: "unknown_service"` on all three checks. So
+does not have to. Since gateway v11.23.2 an unknown service id is refused with a 400
+(an older gateway answers `warn` with `gap: "unknown_service"` on all three checks). So
 binding **validates by asking**: `handleServiceBind` (`deploy-handlers.ts`)
-fires one preflight call with the typed id and refuses to save it only when
-every check reports `unknown_service` (`isUnknownService`, `src/shared/deploy.ts`)
+fires one preflight call with the typed id and saves nothing when that call fails or every
+check reports `unknown_service` (`isUnknownService`, `src/shared/deploy.ts`)
 — a service that exists with no repos bound is a different, more fixable
 problem (upstream separated the two gaps deliberately), and the client saves
 that binding and shows the gap rather than refusing it. `resolve` never
@@ -3509,8 +3510,7 @@ it.
 floor.** The status ladder maps 404 to `unsupported`, and the page then shows
 "Trends need a newer Nimbus gateway." once and hides **every** trend of that
 selection — including any that had already loaded — while the headlines stay.
-A 400 is `refused` and shows nothing extra (the headline already says
-`unknown_service`; the gateway's 400 text names `nimbus.toml` internals and is
+A 400 is `refused` and shows nothing extra (the gateway's 400 text names `nimbus.toml` internals and is
 never shown). A thrown fetch, a timeout, another non-2xx or a malformed body
 fails only that row.
 
@@ -3525,7 +3525,8 @@ the route opens the tab and returns `false`, the panel sends it as
 shape no caller reads. The DORA and deploy kinds are entries of the report routes
 (`service-worker/report-routes.ts`). A service id in `?service=` is honoured even when no
 binding names it: a binding is a convenience for the picker, not a permission,
-and the gateway answers an unknown service with `unknown_service`.
+and the gateway refuses an unknown service (a 400 on every DORA route since
+v11.23.2; before that the headline route answered `unknown_service` gaps).
 
 ## Pre-review (N8.1)
 
@@ -3732,7 +3733,7 @@ only `pageUrl`; `handleIncident` re-runs `recognise` and only a recognition
 `hasIncidentRecord` admits (a PagerDuty `incident`, a Sentry or Monte Carlo `issue`) reaches
 the gateway, sending its `resolveUrl`. Anything else answers
 `not_an_incident_page` with no request. The kinds route through their own
-`routeIncident` slice, beside `routePrereview`.
+`incidentRoutes` slice, beside `prereviewRoutes`.
 
 **The third hand-mirrored type, behind two parsers.** `IncidentRecordV1` is
 gateway-local upstream (`packages/gateway/src/incident/incident-record-types.ts`).
@@ -4058,7 +4059,8 @@ names a caller.** `partitionRows` (`src/shared/egress.ts`) splits a window into
 *ours* / *other clients* / *not attributable*. What `sourceId` holds depends on
 the row's `sourceType`: a client label (`http`, `sync`), an MCP client id
 (`mcp`), a session or an outside agent's `agent:<captureId>` (`task`) — or, for
-every other type, something that is not a caller at all (a model name, a salted
+every other type but `clip_fetch` (a PDF clip's token label, not read here yet), something that
+is not a caller at all (a model name, a salted
 chat-channel hash, a tool id, a coverage vector, a boundary hash). So: a row whose
 type bears no caller is in *others*, even with a null `sourceId` (*not
 attributable* presumes someone asked); and **only `http` and `sync` rows can be
@@ -4068,10 +4070,11 @@ browser, and a browser labelled `agent:…` keeps its own rows — the `agent:` 
 is read only on `task` rows, the only ones the gateway writes it on. Timing,
 destination and action class are deliberately ignored — any of them would let the
 page claim a row the ledger does not attribute. The label comes from the stored `Connection`, never from the
-requesting page. Today every targeted fetch lands in *not attributable*, because
-the gateway hardcodes `sourceId: null` for them; `actionClass` reads `method`
-instead (`items.fetch` versus `sync.run`), which is how the page can still say a
-fetch was asked for by *someone* without guessing who.
+requesting page. A current gateway writes the asking browser's label on a targeted fetch's
+`sync` row. A fetch from an older gateway, with `sourceId: null`, is *not
+attributable*; `actionClass` reads `method` (`items.fetch` versus `sync.run`),
+which is how the page can still say a fetch was asked for by *someone* without
+guessing who.
 
 **Verification is claimed, never assumed.** "Chain verified." appears only after
 `GET /v1/egress/verify` answers intact. A failed verify *request* stays distinct
@@ -4098,7 +4101,7 @@ partition through `countActions`, which also drops the `boot`, `prune` and
 is a truncated view of the window.
 
 **Every row is named, by what it is and who it is about.** `actionClass` maps
-each of the gateway's fifteen source types to a class (`Map`, not an object
+the gateway's source types it knows to a class (`Map`, not an object
 literal, so a gateway string like `constructor` finds nothing); `actionLabel`
 names it, and an unknown type is shown as `Other (<type>)`, never a bare "Other".
 The CSS modifier class comes only from the closed `ActionClass`, never from
@@ -4128,7 +4131,7 @@ write behind the C4.2 preview and stays a panel gesture.
              |- restricted URL -> badge "!" (showFeedback), stop
              |- recognise(tab.url, origins) -> PaletteInit
              '- inject palette.js -> __nimbusPalette(init)
-                    |- instant rows (from init): Deploy readiness, Related, Clip page, Clip selection
+                    |- instant rows (from init): Deploy readiness, Related, Ask about this page, Clip page, Clip selection
                     |- send resolve -> add lane rows (glossary included)
                     '- Enter on a row (restore selection, remove host)
                          |- lane / deploy / related / candidates / define
@@ -4571,7 +4574,7 @@ contributions.
 | **I30** | Pairing is fail-closed — token minted only in an owner-opened window | Gateway; extension redeems, never assumes |
 | **I13** | A targeted fetch is a WRITE (outbound provider request), gated by an explicit click and its own `fetch` scope — never fired on panel open | `src/panel/panel-in-page/fetch-flow.ts`'s `sendFetch` (button click only) + the gateway's `fetch` token scope; see [the targeted-fetch path](#the-targeted-fetch-path) |
 | — | The bearer token / pairing code is never logged, never in a page DOM, never serialized into the offline queue, and absent from every response type the panel or popup can see | `noConsole` in `src/` (Biome); token held only in the SW + storage; `ConnectionResponse` has no `token` field and `flushQueue` reads it at send time |
-| — | **No declared `content_scripts`.** Every in-page surface — capture, panel, toast, cue — is injected on demand via `chrome.scripting`, so the extension runs on no page until something asks it to | `src/manifest/manifest.ts` declares none; `src/browser/scripting.ts` is the only injection path |
+| — | **No declared `content_scripts`.** Every in-page surface — capture, panel, toast, cue, palette — is injected on demand via `chrome.scripting`, so the extension runs on no page until something asks it to | `src/manifest/manifest.ts` declares none; `src/browser/scripting.ts` is the only injection path |
 | — | **Gateway- and page-supplied strings are rendered with `textContent`, never `innerHTML`, and never through a markdown-to-HTML pass.** Every mention of `innerHTML` in `src/` is a comment saying why it is not used; there is not one assignment | `src/shared/dom.ts` is the shared builder every view goes through |
 | — | An outbound link carries `rel="noopener noreferrer"`, and a URL becomes a link at all only after it parses | `src/panel/panel-view/`, `src/shared/dom.ts` |
 | — | Resolution is **at-most-one**. A non-exact match is labelled a closest match, never presented as the page you are on | `resolveItemByUrl` upstream returns one item or none; the panel prints "Closest match — this page's exact URL isn't indexed" rather than silently substituting it |

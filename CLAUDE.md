@@ -309,8 +309,8 @@ bun run clean         # remove dist/ + dist-zip/
 bun run test:e2e      # playwright test (needs `bun run build` + browsers first)
 ```
 
-CI runs `typecheck` / `lint` / `test` / `build` / `check-build` in the
-`build-test` job **and** `test:e2e` in a second `e2e` job — see `ci.yml`.
+CI runs `typecheck` / `lint` / `test` / `build` / `check-build` and
+`web-ext lint` on the Firefox build in the `build-test` job **and** `test:e2e` in a second `e2e` job — see `ci.yml`.
 
 Dependencies have no update bot: a maintainer bumps them in periodic bulk PRs.
 `CONTRIBUTING.md` § Updating dependencies has the procedure, the versions that

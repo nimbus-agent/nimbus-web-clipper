@@ -135,3 +135,25 @@ describe("workflow hygiene", () => {
     expect(cancels).toEqual([]);
   });
 });
+
+// A reviewer rebuilds the add-on from source, so they need the Bun that built it.
+describe("one Bun version", () => {
+  const read = (path: string): string => readFileSync(resolve(ROOT, path), "utf8");
+  const pins = (): string[] =>
+    workflows().flatMap((wf) =>
+      [...wf.text.matchAll(/^\s*bun-version:\s*(\S+)\s*$/gm)].map((m) => m[1] as string),
+    );
+
+  test("every setup-bun step names a version", () => {
+    const steps = workflows().flatMap((wf) => [...wf.text.matchAll(/uses: oven-sh\/setup-bun@/g)]);
+    expect(steps.length).toBeGreaterThan(0);
+    expect(pins()).toHaveLength(steps.length);
+  });
+
+  test("workflows, the GitLab image and the reviewer notes name the same exact version", () => {
+    const image = /^image: oven\/bun:(\S+)$/m.exec(read(".gitlab-ci.yml"))?.[1];
+    const notes = /\bBun (\d+\.\d+\.\d+)\b/.exec(read("store/amo-reviewer-notes.md"))?.[1];
+    expect(image).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(new Set([...pins(), image, notes])).toEqual(new Set([image]));
+  });
+});

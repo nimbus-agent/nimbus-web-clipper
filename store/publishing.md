@@ -90,8 +90,8 @@ and fails at the CLI).
 
 ```bash
 # update CHANGELOG.md [Unreleased] heading to the new version first, then:
-git tag v0.1.0
-git push origin v0.1.0
+git tag vX.Y.Z
+git push origin vX.Y.Z
 ```
 
 CI stamps the version into the manifest, builds, attaches the zips to a GitHub

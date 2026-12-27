@@ -8,7 +8,7 @@
 # its shared libraries here would cost more than a standby pipeline is worth.
 # Nothing checks this file against ci.yml, so a gate added there and not here is
 # silent drift; that is the known cost of the mirror.
-image: oven/bun:latest
+image: oven/bun:1.4.5
 
 stages:
   - verify
@@ -40,3 +40,4 @@ build-test:
     - bun run test
     - bun run build
     - bun run check-build
+    - bunx --bun web-ext lint --source-dir dist/firefox

@@ -23,7 +23,7 @@ reason to open.
 
 ## The gate set
 
-CI (`.github/workflows/ci.yml`, `ubuntu-24.04`) has **two** jobs. `build-test` runs five
+CI (`.github/workflows/ci.yml`, `ubuntu-24.04`) has **two** jobs. `build-test` runs six
 checks, in order, after `bun install --frozen-lockfile` (so a `package.json` change without
 its `bun.lock` fails before any of them):
 
@@ -33,6 +33,7 @@ bun run lint        # biome check .   (src + test + scripts + esbuild.mjs)
 bun run test        # bunx vitest run
 bun run build       # bun esbuild.mjs → dist/chrome + dist/firefox
 bun run check-build # scripts/check-build.mjs
+bunx web-ext lint --source-dir dist/firefox  # Mozilla's addons-linter
 ```
 
 The whole unit suite runs in about twenty seconds. `bun run lint` is a real gate for behaviour,
@@ -40,11 +41,11 @@ not style: `noConsole` is `"error"` inside `src/` (`biome.json`), so a debug `co
 left in an extension source file fails CI.
 
 The second job is `e2e`: `bunx playwright install chromium` → `bun run build` →
-`bun run test:e2e`. It runs on every PR and is a required part of the gate set, so **five
+`bun run test:e2e`. It runs on every PR and is a required part of the gate set, so **six
 green steps is not "CI is green"**. Locally it needs a browser download and a build first,
 which is why it is the step most often skipped before pushing.
 
-**Three PR checks those five steps cannot reproduce**, and they are the usual answer to
+**Three PR checks those six steps cannot reproduce**, and they are the usual answer to
 "local was green, why did CI fail":
 
 - the `e2e` job above, whenever you did not run it locally.
@@ -59,10 +60,10 @@ sets `sonar.qualitygate.wait=true`, so a gate ERROR fails the PR. But the analys
 `if: env.SONAR_TOKEN != ''` — absent the secret it skips and the check goes green having
 scanned nothing.
 
-`.gitlab-ci.yml` is a **hand-maintained warm-standby mirror** of those same five steps — and
+`.gitlab-ci.yml` is a **hand-maintained warm-standby mirror** of those same six steps — and
 of `build-test` only: it has no e2e job, because the `oven/bun` image carries no browser.
-Nothing checks the two against each other — adding a gate to `ci.yml` and not to
-`.gitlab-ci.yml` is silent drift. Its `before_script` encodes a real trap: the `oven/bun` image ships
+Only the Firefox lint step is checked in both (`publish-workflow.test.ts`); adding any other
+gate to `ci.yml` and not to `.gitlab-ci.yml` is silent drift. Its `before_script` encodes a real trap: the `oven/bun` image ships
 without `git`, and Biome's `vcs.useIgnoreFile: true` needs it or the run scans
 `node_modules`.
 
@@ -125,7 +126,7 @@ grant the owner simply has not made.
 Also upstream, and deliberately paired constants (`http-write-routes.ts`): `POST /v1/clips`
 carries `MAX_BODY_BYTES_ARTICLE` (1 MiB) *because* it is held to
 `MAX_REQUESTS_PER_WINDOW_CLIP` (20/min) rather than the 60/min default — the abuse bound is
-cap × rate. This client never truncates (`buildClipPayload` sends the whole body), so 413 →
+cap × rate. This client cuts the body at `MAX_FULL_PAGE_CHARS` (`buildClipPayload`), and a 413 →
 `payload_too_large` is terminal and, correctly, **not queued** (`handlers.ts` queues only
 `unreachable` / `server_error` / `rate_limited`).
 
@@ -177,7 +178,8 @@ lane quietly disappear here rather than fail, and no gate in either repo notices
 - **A new injected surface is five files:** `src/<area>/<x>-in-page.ts` (set
   `globalThis.__nimbusX`) → `ENTRIES` in `esbuild.mjs` → `REQUIRED_FILES` in
   `scripts/check-build.mjs` → a two-step wrapper in `src/browser/scripting.ts` → inline
-  styles in a shadow root. Only steps 1–2 fail visibly if you skip the rest.
+  styles in a shadow root. Skipping step 3 fails
+  `build-artifacts.test.ts`; skipping 4 or 5 fails nothing by itself.
 - **Editing a workflow can fail a unit test.** `test/unit/publish-workflow.test.ts` asserts
   the literal text and job ordering of `.github/workflows/publish.yml` (including that the
   source archive is built *after* the Release is attached);
@@ -204,8 +206,8 @@ lane quietly disappear here rather than fail, and no gate in either repo notices
 - **The manifest is TypeScript.** `esbuild.mjs` imports `composeManifest` directly, which is
   why the build runs `bun esbuild.mjs` and never `node esbuild.mjs`.
 - **`keyed-store.ts` is the single-writer lock's named home, not its only copy.** The two
-  run stores import `createWriteChain` / `readGuarded`, and `service-binding-store` imports
-  `createWriteChain` alone; `brief-log-store`,
+  run stores import `createWriteChain` / `readGuarded`, while `service-binding-store` and
+  `tag-history-store` import `createWriteChain` alone; `brief-log-store`,
   `clip-queue-store` and `passage-store` keep their own chain on purpose, because each has
   a different write-failure policy (evict / drop-oldest / refuse) and persists an array
   rather than a keyed record. So grepping `createWriteChain` does **not** enumerate every
@@ -215,7 +217,7 @@ lane quietly disappear here rather than fail, and no gate in either repo notices
 
 - **Zero `vi.mock()` calls in the whole suite.** The convention is dependency injection —
   `handlers.ts`, `queue-flush.ts`, `quick-clip.ts`, `ambient.ts` take their deps as an
-  object; `service-worker.ts` is the one place the real `chrome.*`-backed implementations
+  object; the `service-worker/` modules are where the real `chrome.*`-backed implementations
   are wired. Reach for a dep parameter, not a module mock.
 - **Two chrome fakes, and they are not interchangeable.** `test/unit/chrome-stub.ts` is a
   minimal storage/tabs/scripting fake for store modules. `test/unit/helpers/chrome-mock.ts`
@@ -238,18 +240,18 @@ lane quietly disappear here rather than fail, and no gate in either repo notices
   is node. Readability tests need genuinely long multi-paragraph prose or its scoring
   heuristic finds no article (`test/unit/capture-in-page/`).
 
-## The three Playwright scripts
+## The Playwright scripts
 
-`screenshots`, `verify:setup` and `promo` are the only scripts in `package.json` that invoke
-**`node`, not `bun`** — Playwright drives Chromium over `--remote-debugging-pipe`,
+`screenshots`, `verify:setup`, `promo` and `check:youtube` are the scripts in `package.json`
+that invoke **`node`, not `bun`** — Playwright drives Chromium over `--remote-debugging-pipe`,
 which needs stdio fds 3/4, and Bun on Windows does not wire them up, so every launch hangs
 until timeout. Do not "fix" them to `bun`.
 
 Two more that cost real time to rediscover:
 
 - **`headless: true` silently loads no extension.** It resolves to Playwright's separate
-  headless-shell binary and the MV3 service worker never appears. Every script uses
-  `headless: false` plus `args: ["--headless=new"]` to force the regular Chromium binary.
+  headless-shell binary and the MV3 service worker never appears. Every script that loads
+  the extension uses `headless: false` plus `args: ["--headless=new"]` to force the regular Chromium binary.
 - **`server.close()` is not "the gateway stopped."** It stops accepting new connections but
   leaves established keep-alive sockets serving, and Chromium holds one — `verify-setup.ts`
   calls `closeAllConnections()` first, or step 6 reports a false PASS.
@@ -264,19 +266,18 @@ prove the popup button).
 
 - **`// NOSONAR` must be a trailing comment on the reported line.** Sonar anchors it to the
   issue's own line; a block comment above is ignored — learned twice (issue #20, and again
-  on `void runStartupSequence();`). The four live markers are `src/manifest/manifest.ts`
-  (`optional_host_permissions`, S5332) and three S7785 fire-and-forget entry calls: the last
-  line of `src/background/service-worker.ts`, `void start()` in `src/brief/brief.ts` and
-  `void loadWindow()` in `src/ledger/ledger.ts`. None of the three can become a top-level
+  on `void runStartupSequence();`). The live markers are `src/manifest/manifest.ts`
+  (`optional_host_permissions`, S5332) and the S7785 fire-and-forget entry calls: the last
+  line of `src/background/service-worker.ts`, `void start()` in `src/brief/brief.ts`, `void main()`
+  in `src/dora/dora.ts` and `void loadWindow()` in `src/ledger/ledger.ts`.
+  None of them can become a top-level
   `await`: `esbuild.mjs` bundles every entry with `format: "iife"`, which rejects one at
   build time — and the worker's has an MV3 reason besides, stated in its own comment.
 - **Cognitive complexity S3776 caps at 15** and has forced extractions repeatedly:
   `parseAgentRunBody` out of `getAgentRun`, `openPanelForCue` out of the message router,
-  and then the router itself into nine order-preserving slices (`routeCapturePair` /
-  `routeIndexReads` / `routeQueueAndConnection` / `routeDeploy` / `routePrereview` / `routeIncident` / `routeDora` /
-  `routePalette` / `routeSubRouters`, a couple of dozen branches between them). Order is load-bearing there: the guards are not
-  disjoint by construction, only by the sequence they run in, so a new branch goes in its
-  slice — not at the top.
+  and then the router itself, now one table keyed by request kind
+  (`service-worker/router.ts`, its entries in the `*-routes.ts` modules): a new message kind
+  gets an entry in its route module, and the table does not compile without one.
 - **A complexity refactor strands the comments that described the old shape.** The router
   split left three comments in two files still calling it "a fourteen-branch function",
   including one sitting directly above the code that says it is now four. Sonar does not

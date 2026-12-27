@@ -158,8 +158,9 @@ the context menus are re-registered.
    page, the `activeTab` grant did not apply for that entry point and `tab.url` came
    back empty — the manifest declares `activeTab` but deliberately not `tabs`, so
    this is the one thing unit tests (which fake `chrome.tabs.query`) cannot catch.
-2. **Context menu — page:** right-click a page (no selection) → only "Clip page to
-   Nimbus" is offered → click it → "Saved to Nimbus." toast; re-clip → "Updated
+2. **Context menu — page:** right-click a page (no selection) → "Clip page to
+   Nimbus" and "Show related in Nimbus" are offered → click
+   the first → "Saved to Nimbus." toast; re-clip → "Updated
    in Nimbus.". Confirm it also lands in Nimbus (`nimbus search`).
 3. **Context menu — selection:** select text → right-click → "Clip selection to
    Nimbus" → toast; the clipped body is the selection, not the whole article.
@@ -178,8 +179,8 @@ the context menus are re-registered.
 9. **Toast lifecycle:** clip twice quickly → a single toast (not two stacked), its
    dismiss timer reset; the toast never appears in the page's own DOM tree
    (Shadow DOM) and does not shift page layout.
-10. **No duplicate menus:** reload the extension a few times → still exactly two
-    Nimbus items in the context menu.
+10. **No duplicate menus:** reload the extension a few times → each Nimbus
+    item still appears only once in the context menu.
 11. **Clicked tab wins:** open two windows; with window B focused, right-click a page
     in window A → the clip and its toast belong to the page in window A.
 12. Repeat 1–10 in Firefox (`about:debugging` → reload the temporary add-on; check
@@ -230,7 +231,7 @@ resolved path reproducibly, run `bun run mock-gateway` and pair against
    → *"Not a recognised Nimbus surface"*, and **the Related lane still renders**.
 4. **Gateway down:** stop the gateway and repeat step 1. → The surface line still
    shows (recognition is local); the header reports it can't reach Nimbus.
-5. **Self-hosted with a path prefix:** in Options → **Recognised surfaces**, add
+5. **Self-hosted with a path prefix:** in Options → **Your sites**, add
    `https://corp.example/jira` as *Jira*. → A page at `/jira/browse/PLAT-9` is
    recognised as `Jira issue · PLAT-9`; a page at `/wiki/Home` on the same host
    is not — the built-in `/wiki` prefix belongs to Confluence on
@@ -260,9 +261,8 @@ resolved path reproducibly, run `bun run mock-gateway` and pair against
 
 **Known limitation, confirm rather than fix:** on a client-side (SPA) navigation
 — clicking from one PR to another without a page load — an open panel keeps
-describing the page it was opened on. Close and reopen to correct it.
-Recognition does not follow navigation in this phase; doing so needs the
-gesture-free access Phase C2 is the first to require.
+describing the page it was opened on, and says "You've moved on." with a
+**Re-read page** button. Press it to correct the panel.
 
 ## Manual verification — Targeted fetch (C3.1)
 
@@ -274,7 +274,8 @@ the gateway.
 
 1. **Recognised, unindexed, fetchable:** open a GitHub PR the gateway's index
    has never seen and press `Alt+Shift+O`. → The header reads "Not indexed."
-   with a **"Fetch this from GitHub"** button. Click it. → The header shows
+   with a **"Fetch this from GitHub"** button. Click it, then **Send** on
+   the preview. → The header shows
    "Fetching from GitHub…", then settles into the `resolved` state naming the
    item once the gateway answers `indexed` and the panel re-resolves. Reopen the
    same page's panel — the item now resolves without a fetch button.
@@ -283,7 +284,7 @@ the gateway.
    gateway." with **no button** — this is terminal, unlike a retryable error.
 3. **403 with only `resolve` granted:** scope a token with `resolve` but not
    `fetch` (`nimbus clip scopes <label> --set clip,briefs,resolve`), open a
-   recognised, unindexed page, and click Fetch. → "This pairing can't fetch
+   recognised, unindexed page, click Fetch, then **Send**. → "This pairing can't fetch
    pages yet." plus a pasteable `nimbus clip scopes <label> --set
    clip,briefs,resolve,fetch` command built from the gateway's own 403 response
    (your real device label and full scope set) — not the `resolve`-scope
@@ -297,7 +298,7 @@ the gateway.
    fetch route is itself rate-limited (e.g. fire several fetches back to back,
    or use `bun run mock-gateway` if it can simulate a `rate_limited` status) →
    the header reads "Rate limited — try again shortly." with a **Try again**
-   button. Click it. → A second fetch goes out and, once the gateway allows it,
+   button. Click it, then **Send**. → A second fetch goes out and, once the gateway allows it,
    settles normally (Fetching… → resolved). This is the one path where a second
    outbound fetch is deliberately permitted: `rate_limited` means nothing was
    sent the first time, unlike `timeout` (step 4's recovery), so retrying here
@@ -316,17 +317,17 @@ and report the run `done` immediately with a fixed brief, so a lane never sits
 in "Working…" long enough to make a manual pass flaky.
 
 1. **Expand a lane on a resolved PR:** open a GitHub PR the gateway resolves
-   (e.g. via the mock gateway's `/sample`, or a real recognised, indexed PR)
+   (a github.com PR: any one with the mock gateway, else an indexed one)
    and press `Alt+Shift+O`. → Below Related, three collapsed lanes read *"What
    breaks if it lands"*, *"Who should review it"* and *"Why does this change
    exist"*. Expand *What breaks if it lands* or *Who should review it*. → It
-   shows "Working…" briefly, then the brief as plain text (no bold, no links,
+   shows "Working…" briefly, then, against the mock, the brief as plain text (no bold, no links,
    no headings — even if the brief contains something that looks like
    markup). Collapse and re-expand it → the same brief reappears with no
    second "Working…" flash and no second network call (confirm in the
    gateway's own log, or DevTools' Network panel, that only one
-   `POST /v1/agents/<lane>` fired). *Why does this change exist* is the one
-   lane with a structured renderer this phase — see the next step.
+   `POST /v1/agents/<lane>` fired). The mock's fixture is `why`-shaped, so only
+   *Why does this change exist* renders structured there — see the next step.
 2. **The `why` lane's structured findings (C8.1):** against the mock gateway,
    expand *Why does this change exist* on the same PR. → "Working…" briefly,
    then a **timeline**, not a plain-text paragraph: a subject heading linking
@@ -553,7 +554,7 @@ page and a CircleCI pipeline, also indexed.
    item arm (Nimbus#1421, in v7.5.0) but predates the version field
    (Nimbus#1428, in v7.7.0), so `GET /v1/agents` reports no version and
    `meetsFloor` fails closed. Open the Jira issue. → header, freshness,
-   Related, glossary — and none of the three new lanes (*How did we get
+   Related — and none of the three new lanes (*How did we get
    here*, *Who should I talk to*, *Who owns this*). The PR page is unaffected
    by any of this: `impact`, `expert` and `why` are all still offered there
    and still work.
@@ -576,10 +577,10 @@ page and a CircleCI pipeline, also indexed.
    whose URL resolves to more than one indexed row — optional if you cannot
    produce one). Pick a candidate from the chooser and run the three lanes. →
    a **gap**, not an answer: upstream `itemEntityFor`
-   (`packages/gateway/src/agents/expert.ts:277`) calls `resolveItemByUrl` and
+   (`packages/gateway/src/agents/expert/authorship-lanes.ts`) calls `resolveItemByUrl` and
    returns `null` on anything that is not `found`, and an ambiguous resolve is
-   not found — so each lane reports "does not resolve to an indexed item with
-   a graph entity" under a header naming the item you just picked. This is a
+   not found — so each lane reports a gap that the URL is not
+   an item it can answer about, under a header naming the item you just picked. This is a
    known limitation, not fixed here — see
    `docs/architecture.md`'s "Item lanes on an issue or an incident (Phase C6)". Record what you actually see; do not change client code
    to hide it.
@@ -658,7 +659,7 @@ Prereq: paired, gateway running, a token scoped with `resolve` (the same scope
 mock-gateway` makes step 1 reproducible.
 
 1. <!-- e2e:item-links-1 --> On a dashboard, expand *What happened while I was
-   away* (or *Who should review it*, `expert`'s own lane). Once the run lands,
+   away* (or, on a pull request, *Who should review it*). Once the run lands,
    an item whose id `GET /v1/items/resolve-ids` resolves becomes a clickable
    link a moment later — the resolve call is a second, unawaited write after
    the brief itself, so the title starts as plain text and turns into a link
@@ -1021,9 +1022,9 @@ more than one indexed item (the panel shows a chooser when it does).
    **collapsed and unrun** — no agent run is spent on a question nobody asked.
 7. <!-- e2e:input-lanes-7 --> Open the panel with no selection anywhere: **no
    glossary lane at all**.
-8. <!-- e2e:input-lanes-8 --> On an ambiguous page, pick a candidate. The two
-   pull-request lanes now appear under the chosen header and answer **about
-   that item** — never *"Nimbus couldn't pin this page to one indexed item."*
+8. <!-- e2e:input-lanes-8 --> On an ambiguous pull request, pick a candidate. The
+   pull-request lanes now appear under the chosen header and answer —
+   never *"Nimbus couldn't pin this page to one indexed item."*
 9. <!-- e2e:input-lanes-9 --> Navigate away within an SPA and re-read: the
    glossary lane is gone, because the selection belonged to the page the panel
    has stopped describing.
@@ -1120,9 +1121,9 @@ bundle, and the real extension plumbing.
    *then* click the capture offer → the panel refuses with `url-changed`
    before ever injecting `capture.js`, rather than filing the new page's
    content under the old address. **[This is the PRE-injection guard
-   (`captureTab`, `capture-tab.ts:74`) — the tab has already moved by the time
+   (`captureTab`, `capture-tab.ts`) — the tab has already moved by the time
    the click reaches the worker. The separate MID-capture guard
-   (`capture-tab.ts:93`, catching a route change *during* the injected
+   (the second check in `capture-tab.ts`, catching a route change *during* the injected
    capture's own round trip) is not reachable this way; it is covered by
    `test/unit/capture-tab.test.ts` instead.]**
 7. <!-- e2e:capture-7 --> In Options stage 4, switch the 1.3 preview off, then
@@ -1470,7 +1471,7 @@ gateway's briefs seam first for those.
 9. Turn the gateway's briefs seam **off**; confirm the page reports it using the
    gateway's own hint rather than a generic error.
 10. Start a fourth concurrent brief; confirm `briefs_busy` reads as "already
-    running three" and does **not** auto-retry (there is no `Retry-After`).
+    writing three briefs" and does **not** auto-retry (there is no `Retry-After`).
 11. Save a finished brief. Confirm Options stage 4 lists the run, marks it saved,
     and that a report over the 64 KB metadata ceiling says its quotes were
     dropped from the saved copy.
