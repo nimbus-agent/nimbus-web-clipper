@@ -382,12 +382,11 @@ stitched clip. A single stitched clip was deliberately not built.*
   Upgrades to the gateway's suggestions when the ingest ask above lands.
 
 ### Ecosystem
-- **Move the on-call, pre-review, incident-record and excellence answer types into the SDK** —
-  `@nimbus-dev/sdk` has no `OncallBrief`, no `PrereviewBrief`, no incident
-  record and no `ExcellenceBrief`, so `findings-guards.ts`, `src/shared/prereview.ts`,
-  `src/shared/incident.ts` (`IncidentView`, the rendered parts of
-  `IncidentRecordV1`) and `src/shared/excellence.ts` copy the gateway's types by hand. Move
-  them upstream, then replace the local copies with the SDK types.
+- **Take the on-call, pre-review, incident-record and excellence answer types from the SDK** —
+  `findings-guards.ts`, `src/shared/prereview.ts`, `src/shared/incident.ts` (`IncidentView`, the
+  rendered parts of `IncidentRecordV1`) and `src/shared/excellence.ts` copy the gateway's types by
+  hand. `@nimbus-dev/sdk` publishes `OncallBrief` and `ExcellenceBrief`, so those two copies can be
+  replaced now. `PrereviewBrief` and the incident record have to move upstream first.
 - **Adopt an SDK gateway client** — replace `gateway-client.ts`, `handlers.ts` and
   `connection-store.ts` with SDK calls, identical behaviour. Waits on a
   browser-capable HTTP client in the Nimbus SDK, which its roadmap does not carry

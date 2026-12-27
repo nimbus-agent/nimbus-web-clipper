@@ -7,7 +7,7 @@
       "devDependencies": {
         "@biomejs/biome": "^2.6.9",
         "@mozilla/readability": "^0.6.0",
-        "@nimbus-dev/sdk": "^2.3.0",
+        "@nimbus-dev/sdk": "^4.1.0",
         "@playwright/test": "^1.65.1",
         "@types/chrome": "^0.3.8",
         "@types/node": "^26.6.6",
@@ -161,7 +161,7 @@
 
     "@mozilla/readability": ["@mozilla/readability@0.6.0", "", {}, "sha512-juG5VWh4qAivzTAeMzvY9xs9HY5rAcr2E4I7tiSSCokRFi7XIZCAu92ZkSTsIj1OPceCifL3cpfteP3pDT9/QQ=="],
 
-    "@nimbus-dev/sdk": ["@nimbus-dev/sdk@2.3.0", "", {}, "sha512-HWmjNMfEbTkhwsfdL+CkX7mF88qDGoz9AiGpjKvoQT40hwUFjCF78tObki2INC2B1oXBpf/awFdT5IC9qwignA=="],
+    "@nimbus-dev/sdk": ["@nimbus-dev/sdk@4.1.0", "", {}, "sha512-542rkKMlr86iYXUMNmg/DWu0RvUltzkhhhgLKHbgeGpjOxK92TJDZYH/8tgh3cfdkWSxulp7yj5bGo/H4ly27Q=="],
 
     "@oxc-project/types": ["@oxc-project/types@0.152.0", "", {}, "sha512-oM/5rLBm2tPkg0iBgkH/FOeR3PCDpY19GTgAZjMFM8h9WI9VW7cLgzp6nwtarYKmovavIQZ+Fe/RKX/8C8O/Rw=="],
 

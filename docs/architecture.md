@@ -2540,8 +2540,8 @@ nothing"); a global "some lane is existence-required" test would break that.
 roster still lists `oncall`; `lanesFor` drops it there.
 
 **The brief type is local, the one lane that is an exception to the SDK seam.**
-Every other lane takes its answer type from `@nimbus-dev/sdk`; the SDK has no
-`OncallBrief`. (The Pre-review section's `PrereviewBrief` is the other
+Every other lane takes its answer type from `@nimbus-dev/sdk`; this one does not
+yet, although the SDK publishes `OncallBrief`. (The Pre-review section's `PrereviewBrief` is the other
 hand-mirrored type, and the Incident record's `IncidentView` the third; neither is
 a lane — see [Pre-review (N8.1)](#pre-review-n81) and
 [Incident records](#incident-records-n82-n87-n88).)
@@ -2550,7 +2550,7 @@ what the renderer reads, validated by a guard in `findings-guards.ts` that
 checks closed unions (`status`, `reason`, `source`) against literal arrays and
 is idempotent over its own projection, since state sanitising re-runs it on the
 stored one. The cost is a copy that can drift; the mitigation is the usual one —
-any mismatch falls back to the prose `brief`. Moving `OncallBrief` into the SDK
+any mismatch falls back to the prose `brief`. Taking `OncallBrief` from the SDK
 is a recorded follow-up (`ROADMAP.md` § Not tied to a gateway phase). `itemIdsOf` returns `[]` for it:
 its findings carry their own URLs, never item ids to resolve.
 
@@ -3591,8 +3591,9 @@ instead of passing the input through, and requires `kind: "pr_prereview"` and
 `agentVersion: 1` — an unknown version is `malformed`, not best effort. `GapNote`
 still comes type-only through `findings.ts`, validated with `gapNotesFrom`, so
 the SDK keeps one import site. It is the second hand-mirrored type after
-`oncall`'s (N8.2's `IncidentView` is the third); moving them into the SDK is a
-`ROADMAP.md` ecosystem item.
+`oncall`'s (N8.2's `IncidentView` is the third). Taking them from the SDK is a
+`ROADMAP.md` ecosystem item: the SDK publishes `OncallBrief` already, while this
+type and the incident record have to move there first.
 
 **Untrusted text, linked only through the link rule.** Review-note bodies are
 set with `textContent`, whitespace-collapsed and capped at `PREREVIEW_NOTE_MAX`
@@ -3744,8 +3745,8 @@ half-rendered one); `parseIncidentView` guards the message boundary
 rebuild the view rather than return their input. Closed unions are enforced
 only where they change rendered text (trigger status, time basis,
 `unboundReason`, each lane's `skipped` reason); `GapNote` still comes type-only
-through `findings.ts`. Moving it into the SDK is the same `ROADMAP.md` ecosystem
-item as `OncallBrief` and `PrereviewBrief`.
+through `findings.ts`. Moving it into the SDK is part of the `ROADMAP.md` ecosystem
+item on these hand-mirrored types.
 
 **Honest about what it did not see.** A lane the gateway skipped says why
 (`unbound` → needs a bound service; `no_open_time` → the open time is unknown),
