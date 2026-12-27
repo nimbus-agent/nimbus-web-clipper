@@ -23,7 +23,7 @@ reason to open.
 
 ## The gate set
 
-CI (`.github/workflows/ci.yml`, `ubuntu-24.04`) has **two** jobs. `build-test` runs five
+CI (`.github/workflows/ci.yml`, `ubuntu-24.04`) has **two** jobs. `build-test` runs six
 checks, in order, after `bun install --frozen-lockfile` (so a `package.json` change without
 its `bun.lock` fails before any of them):
 
@@ -33,6 +33,7 @@ bun run lint        # biome check .   (src + test + scripts + esbuild.mjs)
 bun run test        # bunx vitest run
 bun run build       # bun esbuild.mjs → dist/chrome + dist/firefox
 bun run check-build # scripts/check-build.mjs
+bunx web-ext lint --source-dir dist/firefox  # Mozilla's addons-linter
 ```
 
 The whole unit suite runs in about twenty seconds. `bun run lint` is a real gate for behaviour,
@@ -40,11 +41,11 @@ not style: `noConsole` is `"error"` inside `src/` (`biome.json`), so a debug `co
 left in an extension source file fails CI.
 
 The second job is `e2e`: `bunx playwright install chromium` → `bun run build` →
-`bun run test:e2e`. It runs on every PR and is a required part of the gate set, so **five
+`bun run test:e2e`. It runs on every PR and is a required part of the gate set, so **six
 green steps is not "CI is green"**. Locally it needs a browser download and a build first,
 which is why it is the step most often skipped before pushing.
 
-**Three PR checks those five steps cannot reproduce**, and they are the usual answer to
+**Three PR checks those six steps cannot reproduce**, and they are the usual answer to
 "local was green, why did CI fail":
 
 - the `e2e` job above, whenever you did not run it locally.
@@ -59,7 +60,7 @@ sets `sonar.qualitygate.wait=true`, so a gate ERROR fails the PR. But the analys
 `if: env.SONAR_TOKEN != ''` — absent the secret it skips and the check goes green having
 scanned nothing.
 
-`.gitlab-ci.yml` is a **hand-maintained warm-standby mirror** of those same five steps — and
+`.gitlab-ci.yml` is a **hand-maintained warm-standby mirror** of those same six steps — and
 of `build-test` only: it has no e2e job, because the `oven/bun` image carries no browser.
 Nothing checks the two against each other — adding a gate to `ci.yml` and not to
 `.gitlab-ci.yml` is silent drift. Its `before_script` encodes a real trap: the `oven/bun` image ships

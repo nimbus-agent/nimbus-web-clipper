@@ -6,7 +6,7 @@ here is how to reproduce the exact submitted build from the accompanying source.
 
 ## Toolchain
 
-- Bun (https://bun.sh) — used to run the build. Any recent Bun (1.x) works.
+- Bun 1.4.5 (https://bun.sh) — the version CI uses to build the submitted add-on.
 - No global tools required; all build dependencies are dev dependencies in
   `package.json` and are installed by `bun install`.
 

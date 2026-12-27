@@ -64,7 +64,8 @@ accepted, however good the feature.
 - **Strict TypeScript, no `any`.** Cross-boundary data is `unknown`, narrowed by a
   guard.
 
-Every PR runs `typecheck`, `lint`, `test`, `build`, and `check-build`, and the
+Every PR runs `typecheck`, `lint`, `test`, `build`, `check-build` and
+`web-ext lint` on the Firefox build, and the
 Playwright suite (`test:e2e`) in a second job (see
 [`CLAUDE.md`](./CLAUDE.md#commands)). Green is the bar.
 
@@ -158,15 +159,15 @@ pick up a rebuild.
 ## Pull requests
 
 - Keep PRs focused; include tests for behavior changes.
-- `bun run typecheck && bun run lint && bun run test && bun run build && bun run check-build`
+- `bun run typecheck && bun run lint && bun run test && bun run build && bun run check-build && bunx web-ext lint --source-dir dist/firefox`
   must pass (CI's `build-test` job runs exactly that on Ubuntu). CI also runs a
-  second `e2e` job — `bun run test:e2e` — which those five do not cover.
+  second `e2e` job — `bun run test:e2e` — which those do not cover.
 
 ## Updating dependencies
 
 No bot updates dependencies here. A maintainer does it in periodic bulk PRs:
 `bun outdated`, edit the ranges in `package.json`, `bun install`, then run the full
-checks — the five commands under [Pull requests](#pull-requests) plus
+checks — the commands under [Pull requests](#pull-requests) plus
 `bun run test:e2e`.
 
 - **Commit `bun.lock` with `package.json`.** CI installs with
@@ -184,7 +185,7 @@ checks — the five commands under [Pull requests](#pull-requests) plus
   satisfies its range, even after a newer release inside that range fixes an
   advisory. So when `bun audit` still names a transitive package and
   `bun why <package>` shows a range that already admits the patched release:
-  - **On Bun 1.4 or later** (CI runs `bun-version: latest`), run
+  - **On Bun 1.4 or later**, run
     `bun audit fix --dry-run` to see the change, then `bun audit fix`. It moves
     each vulnerable package to the lowest safe version every dependent's range
     still allows, in `bun.lock` and `node_modules`, and leaves everything else
@@ -204,6 +205,8 @@ checks — the five commands under [Pull requests](#pull-requests) plus
   (`^0.3.4` never reaches `0.4.0`). For those packages the minor *is* the breaking
   change: move the range by hand and expect type fixes. `@types/chrome` is one.
 - **These move together:**
+  - The Bun version — `bun-version` in every workflow, the image in
+    `.gitlab-ci.yml` and `store/amo-reviewer-notes.md` name one exact version.
   - `vitest` and `@vitest/coverage-v8` — the coverage provider peer-depends on
     exactly its own version of `vitest`.
   - `playwright` and `@playwright/test` — the latter depends on exactly its own
@@ -223,11 +226,10 @@ checks — the five commands under [Pull requests](#pull-requests) plus
   `gh api repos/<owner>/<repo>/commits/<tag> --jq .sha`, which returns the commit
   even for an annotated tag — whose own object SHA, the one
   `git ls-remote --tags <url> <tag>` prints, is not a commit.
-- **The store CLIs first run on a release.** `web-ext` and
-  `chrome-webstore-upload-cli` are invoked only by `publish.yml`, on a `v*` tag,
-  so a changed flag passes PR CI unnoticed. Read their changelogs against the
-  flags `publish.yml` passes; `bunx web-ext lint --source-dir dist/firefox`,
-  after `bun run build`, runs its Firefox lint step locally.
+- **The store uploads first run on a release.** `web-ext sign` and
+  `chrome-webstore-upload` run only in `publish.yml`, on a `v*` tag, so a changed
+  flag passes PR CI unnoticed. Read their changelogs against what `publish.yml`
+  passes. CI runs only `web-ext lint`.
 - **Turning Dependabot back on takes more than a `dependabot.yml`.** Its runs get
   no Actions secrets, even under `pull_request_target`, so `cla.yml`'s token mint
   fails and the required `cla` check blocks every Dependabot PR — the guard that

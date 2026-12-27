@@ -32,6 +32,15 @@ describe("publish workflow — publish job", () => {
     expect(workflow()).toContain("bunx web-ext lint --source-dir dist/firefox");
   });
 
+  test("the same linter runs on every pull request, and in the GitLab mirror", () => {
+    const read = (path: string): string => readFileSync(resolve(ROOT, path), "utf8");
+    expect(read(".github/workflows/ci.yml")).toContain(
+      "run: bunx web-ext lint --source-dir dist/firefox",
+    );
+    // The mirror's image has no Node, so web-ext has to run on Bun there.
+    expect(read(".gitlab-ci.yml")).toContain("- bunx --bun web-ext lint --source-dir dist/firefox");
+  });
+
   test("builds the AMO source archive from tracked files", () => {
     expect(workflow()).toContain("git archive --format=zip");
   });
@@ -100,6 +109,16 @@ describe("publish workflow — store-firefox job", () => {
     expect(wf).toContain("bunx web-ext sign");
     expect(wf).toContain("--channel listed");
     expect(wf).toContain("--upload-source-code");
+  });
+
+  // A command-line argument is visible to every process on the runner.
+  test("hands web-ext the AMO credentials in the environment, never as arguments", () => {
+    const wf = workflow();
+    expect(wf).not.toContain("--api-key");
+    expect(wf).not.toContain("--api-secret");
+    const job = jobBlocks(wf).get("store-firefox");
+    expect(job).toContain("WEB_EXT_API_KEY: ${{ secrets.AMO_JWT_ISSUER }}");
+    expect(job).toContain("WEB_EXT_API_SECRET: ${{ secrets.AMO_JWT_SECRET }}");
   });
 
   // Listed review is human-gated and takes days; web-ext's default is a 15-minute
