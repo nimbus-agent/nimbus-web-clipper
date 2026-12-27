@@ -287,6 +287,20 @@ describe("YouTube watch page", () => {
     expect(result.body).toBe("This video.");
   });
 
+  test("a stale head still says which language the site is in", async () => {
+    document.documentElement.setAttribute("lang", "de");
+    headTag("link", { rel: "canonical", href: "https://www.youtube.com/watch?v=previous" });
+    headTag("meta", { name: "author", content: "Previous Channel" });
+    watchPage({ panel: "open", segments: ["This video."], button: true });
+    try {
+      const result = await settle(getCapture()("article"));
+
+      expect(result.source).toEqual({ lang: "de" });
+    } finally {
+      document.documentElement.removeAttribute("lang");
+    }
+  });
+
   test("an og:url left over from the previous video drops the page meta too", async () => {
     headTag("meta", { property: "og:url", content: "https://www.youtube.com/watch?v=previous" });
     headTag("meta", { name: "author", content: "Previous Channel" });

@@ -439,3 +439,32 @@ describe("review fixes", () => {
     }
   });
 });
+
+describe("an element with no box of its own, read on its own", () => {
+  // `checkVisibility` answers false for a slot or a `display: contents` element
+  // though what it places renders: only `display: none` on the way up hides it.
+  function boxless(): { wrapper: HTMLElement; el: HTMLElement } {
+    const wrapper = document.createElement("div");
+    const el = host("x-boxless", leaf("p", "shadow words"));
+    el.style.display = "contents";
+    wrapper.append(el);
+    document.body.append(wrapper);
+    return { wrapper, el };
+  }
+
+  test("its text is read when nothing above it is display: none", () => {
+    const { el } = boxless();
+    const stub = installCheckVisibility((target) => target !== el);
+    try {
+      expect(readVisibleText(el)).toBe("shadow words");
+    } finally {
+      stub.restore();
+    }
+  });
+
+  test("it reads as empty inside a display: none ancestor", () => {
+    const { wrapper, el } = boxless();
+    wrapper.style.display = "none";
+    expect(readVisibleText(el)).toBe("");
+  });
+});

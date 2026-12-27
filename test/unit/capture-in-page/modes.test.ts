@@ -25,6 +25,19 @@ describe("__nimbusCapture registration", () => {
   });
 });
 
+describe("a readable page whose article is thin", () => {
+  test("is not clipped as that article", async () => {
+    // The paragraph is rendered, so the page reads as an article; Readability
+    // leaves `aria-hidden` content out of the article it extracts.
+    const prose = "A rendered sentence, hidden from readers. ".repeat(20);
+    document.body.innerHTML = `<p aria-hidden="true">${prose}</p>`;
+    const result = await captureSettled("article");
+
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(result.readableFound).toBe(false);
+  });
+});
+
 describe("article mode", () => {
   test("extracts a readable article via Readability", async () => {
     setArticleDocument();
