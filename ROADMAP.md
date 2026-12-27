@@ -268,14 +268,14 @@ Bigeye document no page URL for an alert or issue.
 > **Why** The bump is reviewed on its PR page; the strongest browser fit in this
 > phase.
 > **Depends** Nimbus Phase 12's `nimbus deps update`; `reachable` if it ships as a
-> served `agents.*` method.
+> served `agents.*` method (shipped 2026-12-20, on the local socket only).
 
 ### N12.2 Security findings on scanner and repo pages · needs a route
 > **What** Recognise a finding page in Semgrep, SonarQube, GitGuardian, Wiz or
 > Prisma Cloud, and show the owner and related items; on a repository page, the
 > ranked findings of `nimbus security`.
-> **Depends** Nimbus Phase 12's scanner connectors and `nimbus security`, plus
-> read routes.
+> **Depends** Nimbus Phase 12's scanner connectors and `nimbus security` (the command
+> shipped, local socket only), plus read routes.
 
 ### N12.3 FireHydrant and Rootly incident pages · needs a route
 > **What** The on-call lane, and the incident record N8.2 shows on PagerDuty, on
@@ -343,7 +343,7 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | A service-catalog entity read (owner, on-call, repo, dashboards) | N8.4 | 8 | the *Backstage* row exists; it names no route |
 | Security-finding reads (scanner findings, `nimbus security`) | N12.2 | 12 | the scanner rows exist; they name no route |
 | Model- and RAG-health reads, or serving those briefs as `agents.*` | N13.1 | 13 | the rows exist; they name no route |
-| `deps update`, `maintainer` and `onboard` briefs served as `agents.*` | N12.1, N15.1, N19.2 | 12, 15, 19 | the rows exist; whether they will be HTTP-served is open |
+| `deps update`, `maintainer` and `onboard` briefs served as `agents.*` | N12.1, N15.1, N19.2 | 12, 15, 19 | the rows exist; `deps update` shipped local-socket only, the others are open |
 
 "Proposed" means this roadmap's suggestion of where the row fits; Nimbus decides.
 

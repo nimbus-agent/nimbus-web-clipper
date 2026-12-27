@@ -152,7 +152,7 @@ pick up a rebuild.
   and targeted fetch, `/v1/agents/*`, `/v1/briefs*`, `/v1/egress*`,
   `/v1/services/resolve`, `/v1/preflight/deploy`, `/v1/connectors` and
   `/v1/health`, `/v1/metrics/dora` and `/v1/metrics/stats` (the DORA page),
-  `/v1/prereview` and `/v1/incidents`. Most sit behind their own gateway token
+  `/v1/prereview`, `/v1/incidents` and `/v1/clips/pdf`. Most sit behind their own gateway token
   scope; `/v1/health`, `/v1/connectors`, `/v1/preflight/deploy` and the two
   metrics routes are on the gateway's public read-only table and carry no token.
 

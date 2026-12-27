@@ -27,9 +27,9 @@ searchable alongside your Drive files, email, and bookmarks.
   file** (GitHub / GitLab / Bitbucket / Jenkins / Jira / Linear / Confluence /
   PagerDuty / Sentry / Monte Carlo / CircleCI, self-hosted included) and names the indexed item behind
   the page you are on.
-- **Run the agents from the page** — seven of the gateway's own agents answer
+- **Run the agents from the page** — the gateway's own agents answer
   about that item as panel lanes (impact, expert, why, catchup, decisions,
-  ownership, glossary).
+  ownership, on-call), and glossary defines a selected term.
 - **Ask about the file you are reading** — on a source file, *what breaks if this
   changes*, *who knows this file* and *who owns this*, answered against your own
   checkout. Needs a gateway that serves the file-resolve route.
@@ -101,7 +101,8 @@ every library clipped into them went with them. Each was a cloud service that
 owned your reading. Local-first is the durable answer, and the only one that can
 make privacy something you can *see* rather than a promise: the extension talks
 to one origin on `127.0.0.1`, keeps its one secret out of every page, previews
-what a clip or a targeted fetch will send before it sends it (automatic page
+what a toolbar clip (unless you turn
+that off) or a targeted fetch will send before it sends it (automatic page
 recognition, on the hosts you opt into, sends its lookup without one), and
 reads back the gateway's own ledger
 of what it went and fetched on your behalf — the fetch-and-index route is
@@ -142,8 +143,8 @@ The rename covers the `name`, UI headings and store copy — nothing deeper:
 Those three are the clip path. The later phases added more loopback routes —
 item resolve and targeted fetch, the agent runs, briefs, the egress-ledger
 reads and the deploy-readiness reads. Most sit behind their own gateway token
-scope; liveness, connector health and the deploy verdict are on the gateway's
-public read-only table and carry no token. `GATEWAY_PATHS` in
+scope; liveness, connector health, the deploy verdict and the DORA metrics are on
+the gateway's public read-only table and carry no token. `GATEWAY_PATHS` in
 [`src/shared/gateway.ts`](./src/shared/gateway.ts) is the complete list.
 
 Pairing is owner-consented: you run `nimbus clip pair` on the machine running the
