@@ -18,7 +18,7 @@ Small, self-contained, and needing nothing from another repo:
 
 - **Add a surface recogniser** — a new product module under
   `src/shared/recognise/`, its entry in `RULE_BY_PRODUCT` in `registry.ts`, its
-  id in `PRODUCT_IDS` in `src/shared/types.ts`, and fixtures. The module's own
+  id in `PRODUCT_IDS` in `src/shared/types/recognition.ts`, and fixtures. The module's own
   `ProductRule` carries its display name, its dashboard-scope noun (`corpus`) and
   its self-hosted-picker eligibility (`selfHostable`). For an `origin`-kind host
   (a SaaS product recognised on a fixed hostname — every shipped product except
