@@ -61,7 +61,7 @@ export function renderHeader(
       line(
         doc,
         "nimbus-related__status",
-        "Add this site under Recognised surfaces in Options to recognise it.",
+        "Add this site under Your sites in Options to recognise it.",
       ),
     );
     appendCaptureOffer(doc, box, state, onCapture);

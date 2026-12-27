@@ -143,8 +143,8 @@ export const PREFLIGHT_ESCALATED = {
 } as const;
 
 /**
- * The `unconfiguredEnvelope` shape upstream sends for a service id it has never
- * heard of (`preflight-rpc.ts`): `verdict: "warn"`, `count: 0` on every check,
+ * The shape a gateway older than v11.23.2 sends for a service id it has never
+ * heard of (a newer one answers 400 instead): `verdict: "warn"`, `count: 0` on every check,
  * `gap: "unknown_service"` on all three — what `isUnknownService`
  * (src/shared/deploy.ts) detects, and what the bind flow's validate-by-asking
  * (design spec §3.2) refuses to save.

@@ -90,6 +90,9 @@ export type ActionClass =
   | "browser-request"
   | "generated-tool"
   | "registry-fetch"
+  | "pdf-download"
+  | "cost-estimate"
+  | "credential-request"
   | "federated-send"
   | "gateway-housekeeping"
   | "gateway-started"
@@ -203,18 +206,25 @@ export function parseEgressWindow(v: unknown): EgressWindow | null {
 
 /**
  * The source types whose `sourceId` names WHO asked: a client label (`http`,
- * `sync`), an MCP client id (`mcp`), or a session / outside agent (`task`).
+ * `sync`, `clip_fetch`), an MCP client id (`mcp`), or a session / outside agent (`task`).
  * Every other type stores something else there — a model name, a hashed chat
  * channel, a tool id, a coverage vector — that is not a caller at all.
  */
-const CALLER_BEARING_TYPES: ReadonlySet<string> = new Set(["http", "sync", "mcp", "task"]);
+const CALLER_BEARING_TYPES: ReadonlySet<string> = new Set([
+  "http",
+  "sync",
+  "clip_fetch",
+  "mcp",
+  "task",
+]);
 
 /**
  * The only transports this browser originates: it reaches the gateway over HTTP
- * with its bearer token, which records agent briefs as `http` and targeted
- * fetches as `sync` — both with the token's label as `sourceId`.
+ * with its bearer token, which records agent briefs as `http`, targeted fetches
+ * as `sync` and the downloads for a PDF clip as `clip_fetch` — all with the
+ * token's label as `sourceId`.
  */
-const OUR_TRANSPORTS: ReadonlySet<string> = new Set(["http", "sync"]);
+const OUR_TRANSPORTS: ReadonlySet<string> = new Set(["http", "sync", "clip_fetch"]);
 
 /** Does this row's `sourceId` name a caller (see `CALLER_BEARING_TYPES`)? */
 export function isCallerBearing(row: EgressRow): boolean {
@@ -224,7 +234,7 @@ export function isCallerBearing(row: EgressRow): boolean {
 /**
  * Split a window by who caused each row.
  *
- * Membership is an exact label match on the two transports this browser uses,
+ * Membership is an exact label match on the transports this browser uses,
  * and nothing else. A `task`, `mcp` or `model` row whose `sourceId` happens to
  * equal our label is a session, an MCP client or a model of that name — not
  * this browser. Timing, destination and action class are all deliberately
@@ -410,6 +420,9 @@ const CLASS_BY_SOURCE_TYPE: ReadonlyMap<string, ActionClass> = new Map([
   ["browser", "browser-request"],
   ["tool", "generated-tool"],
   ["registry", "registry-fetch"],
+  ["clip_fetch", "pdf-download"],
+  ["iac_cost", "cost-estimate"],
+  ["credential", "credential-request"],
   ["peer", "federated-send"],
   ["session", "gateway-housekeeping"],
   ["boot", "gateway-started"],

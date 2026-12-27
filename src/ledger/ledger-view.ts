@@ -74,6 +74,9 @@ const ACTION_LABELS: Record<Exclude<ActionClass, "other">, string> = {
   "browser-request": "Browser request",
   "generated-tool": "Generated tool request",
   "registry-fetch": "Extension registry fetch",
+  "pdf-download": "PDF download",
+  "cost-estimate": "Infrastructure cost estimate",
+  "credential-request": "AWS credential request",
   "federated-send": "Federated send",
   "gateway-housekeeping": "Gateway housekeeping",
   "gateway-started": "Gateway started",
@@ -209,6 +212,7 @@ function attribution(
   switch (row.sourceType) {
     case "http":
     case "sync":
+    case "clip_fetch":
       // In the All scope, "yours" and "another client's" rendered identically,
       // so the view showed WHETHER a row was attributed without saying to WHOM.
       return ourLabel !== null && id !== ourLabel ? el("span", "ledger__client", id) : null;

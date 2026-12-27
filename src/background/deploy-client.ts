@@ -25,6 +25,7 @@ import {
   type StatsSeries,
 } from "../shared/dora.ts";
 import { endpointUrl } from "../shared/gateway.ts";
+import { isObject } from "../shared/is-object.ts";
 import { MAX_BRANCH_LEN, MAX_SERVICE_ID_LEN } from "../shared/services.ts";
 import { type RawScopeGap, readJson, scopedGet, withTimeout } from "./http-json.ts";
 
@@ -39,11 +40,27 @@ const DEPLOY_TIMEOUT_MS = 10_000;
  *  by construction, not by two files happening to say 64. */
 const DEFAULT_MAX_FINDINGS = 10;
 
-export type DeployError = "unreachable" | "server_error" | "malformed";
+export type DeployError = "unreachable" | "server_error" | "malformed" | "unknown_service";
 
 export type DeployResult<T> = { ok: true; value: T } | { ok: false; reason: DeployError };
 
 type FetchLike = typeof fetch;
+
+/**
+ * How the gateway's "unknown service" refusal starts (gateway v11.23.2+, a 400
+ * with `{ error }`). The routes answer 400 for other reasons too and send no
+ * code, so the start of the message is what tells this one apart. The id that
+ * follows is not compared: the gateway may trim or mask it.
+ */
+const UNKNOWN_SERVICE_PREFIX = 'unknown service "';
+
+function isUnknownServiceRefusal(body: unknown): boolean {
+  return (
+    isObject(body) &&
+    typeof body["error"] === "string" &&
+    body["error"].startsWith(UNKNOWN_SERVICE_PREFIX)
+  );
+}
 
 /** The timer bounds the body read too, exactly as `scopedGet`'s does. */
 async function getJson(url: string, doFetch: FetchLike): Promise<DeployResult<unknown>> {
@@ -53,6 +70,9 @@ async function getJson(url: string, doFetch: FetchLike): Promise<DeployResult<un
       res = await doFetch(url, { method: "GET", signal });
     } catch {
       return { ok: false, reason: "unreachable" };
+    }
+    if (res.status === 400 && isUnknownServiceRefusal(await readJson(res))) {
+      return { ok: false, reason: "unknown_service" };
     }
     if (!res.ok) {
       return { ok: false, reason: "server_error" };
@@ -126,8 +146,9 @@ export async function fetchServiceResolution(
 
 /**
  * The headline envelope for one range (C10.2). Public route, so `getJson`'s
- * three-outcome ladder is the whole vocabulary — an unknown service is not a
- * 400 here but a 200 whose metrics all carry `unknown_service`.
+ * ladder is the whole vocabulary. An unknown service is a 400 here
+ * (`unknown_service`); a gateway older than v11.23.2 answers 200 with that gap
+ * on every metric instead.
  */
 export async function fetchDoraMetrics(
   origin: string,

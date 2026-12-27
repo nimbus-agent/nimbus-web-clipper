@@ -8,7 +8,13 @@ import {
   type ServiceResolutionOutcome,
 } from "../../shared/messages.ts";
 import type { DeployCtx, Send } from "./deploy-section.ts";
-import { renderBindForm, renderDeployBody, renderDoraLink } from "./deploy-view.ts";
+import {
+  couldNotEvaluateLine,
+  GAP_NOTE,
+  renderBindForm,
+  renderDeployBody,
+  renderDoraLink,
+} from "./deploy-view.ts";
 
 /** Single-sourced from `ServiceBindResponse`'s refusal arm rather than a second
  *  hand-typed literal list — the drift class `PRODUCT_IDS`'s doc comment warns
@@ -26,7 +32,10 @@ const BIND_REFUSAL_NOTE: Record<BindRefusal, (serviceId: string) => string> = {
   malformed: () => MALFORMED_NOTE,
 };
 
-const PREFLIGHT_REFUSAL_NOTE: Record<Exclude<DeployRefusal, "unbound">, string> = {
+const PREFLIGHT_REFUSAL_NOTE: Record<
+  Exclude<DeployRefusal, "unbound" | "unknown_service">,
+  string
+> = {
   unreachable: "Nimbus could not reach the deploy checks for this service.",
   server_error: "Nimbus hit an error checking deploy readiness.",
   malformed: MALFORMED_NOTE,
@@ -54,7 +63,7 @@ export function showDeployVerdict(mount: {
     body.replaceChildren(statusParagraph(doc, "nimbus-deploy__gap", MALFORMED_NOTE));
   }
 
-  function renderRefusal(reason: Exclude<DeployRefusal, "unbound">): void {
+  function renderRefusal(reason: Exclude<DeployRefusal, "unbound" | "unknown_service">): void {
     body.replaceChildren(
       statusParagraph(doc, "nimbus-deploy__gap", PREFLIGHT_REFUSAL_NOTE[reason]),
     );
@@ -124,6 +133,18 @@ export function showDeployVerdict(mount: {
           ? res.resolution.serviceId
           : res.guessServiceId;
       renderBindFormState(seed, res.resolution);
+      return;
+    }
+    if (res.reason === "unknown_service") {
+      // The two sentences an older gateway's all-`unknown_service` answer draws.
+      body.replaceChildren(
+        statusParagraph(
+          doc,
+          "nimbus-deploy__verdict nimbus-deploy__verdict--warn",
+          couldNotEvaluateLine(res.serviceId),
+        ),
+        statusParagraph(doc, "nimbus-deploy__gap", GAP_NOTE.unknown_service),
+      );
       return;
     }
     renderRefusal(res.reason);

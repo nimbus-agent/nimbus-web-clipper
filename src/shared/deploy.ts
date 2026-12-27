@@ -22,8 +22,11 @@ export type PreflightVerdict = "ok" | "warn";
  * `RESOLVE_MATCH_KINDS` exists to prevent.
  *
  * It is an open set upstream: the union has already been split once (F24, which
- * separated `unknown_service` from `no_repos`). See `UNRECOGNISED_GAP` for what
- * happens the day a seventh member arrives.
+ * separated `unknown_service` from `no_repos`), and grown since. See
+ * `UNRECOGNISED_GAP` for what happens to a member this list does not have.
+ *
+ * A gap does not mean the check found nothing: `unknown_mergeable_state` and
+ * `ci_not_evaluable` ride beside real findings when only part of it could run.
  */
 export const PREFLIGHT_GAPS = [
   "unknown_service",
@@ -31,6 +34,7 @@ export const PREFLIGHT_GAPS = [
   "no_repos",
   "unknown_mergeable_state",
   "pagerduty_urgency_without_priority",
+  "ci_not_evaluable",
 ] as const;
 
 /**
@@ -410,7 +414,8 @@ export function parseDeployPreflight(v: unknown): DeployPreflightResult | null {
 }
 
 /**
- * Did the gateway say it has never heard of this service?
+ * Did a gateway older than v11.23.2 say it has never heard of this service?
+ * (A newer one refuses with a 400, which the client reports before parsing.)
  *
  * EVERY check must report it. Upstream separated `unknown_service` from
  * `no_repos` deliberately (F24): a service that exists with no repos bound is a

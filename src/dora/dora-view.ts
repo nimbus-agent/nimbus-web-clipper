@@ -18,6 +18,8 @@ import { renderSparkline } from "./sparkline.ts";
 export type HeadlineState =
   | { readonly kind: "loading" }
   | { readonly kind: "failed" }
+  /** The gateway refused the service id (v11.23.2+), so there is no figure. */
+  | { readonly kind: "unknown_service" }
   | { readonly kind: "loaded"; readonly value: MetricValue };
 
 export type TrendState =
@@ -107,6 +109,11 @@ function headlineInto(
   if (state.kind === "failed") {
     head.append(el(doc, "span", "dora-row__value", "—"));
     notes.append(el(doc, "li", "dora-row__failed", HEADLINE_FAILED));
+    return;
+  }
+  if (state.kind === "unknown_service") {
+    head.append(el(doc, "span", "dora-row__value", "—"));
+    notes.append(el(doc, "li", "dora-row__headgap", GAP_SENTENCE.unknown_service));
     return;
   }
   const v = state.value;

@@ -107,9 +107,10 @@ const servicesResolve: ReadRoute = (url, _scenario, req) => {
  * verdict (C10). On the gateway's PUBLIC read-only table, same as `health`: no
  * bearer, no scope, no separate auth check here. Keyed by the exact `service`
  * param, same shape as `resolve` — except `service=unknown` is hardcoded to the
- * all-unknown_service envelope, mirroring the real gateway's
- * `unconfiguredEnvelope` for any id it has never heard of, so the bind flow's
- * validate-by-asking has something deterministic to refuse.
+ * all-unknown_service envelope, which a gateway older than v11.23.2 sends for
+ * an id it has never heard of (a newer one answers 400, which this mock does
+ * not model), so the bind flow's validate-by-asking has something
+ * deterministic to refuse.
  */
 const preflightDeploy: ReadRoute = (url, scenario) => {
   const service = url.searchParams.get("service") ?? "";

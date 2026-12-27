@@ -37,6 +37,8 @@ export const GAP_NOTE: Record<Exclude<PreflightGap, null>, string> = {
   unknown_mergeable_state: "The forge has not reported a mergeable state for these pull requests.",
   pagerduty_urgency_without_priority:
     "PagerDuty reported urgency but no priority, so severity could not be judged.",
+  ci_not_evaluable:
+    "Nimbus can't judge the runs of at least one CI system of this service, so failures there don't show here.",
   // Not a wire value: the gateway named a reason newer than this extension.
   // It still has to say SOMETHING, because the alternative — silence under a
   // count of zero — is exactly the "all clear" §4.4 forbids.
@@ -62,10 +64,14 @@ function someCheckGapped(r: DeployPreflightResult): boolean {
   );
 }
 
-function everyCheckGapped(r: DeployPreflightResult): boolean {
+/** No check found anything, and none of them ran in full. */
+function nothingEvaluated(r: DeployPreflightResult): boolean {
   const { active_p1_incidents, failing_ci_runs, merge_conflicts } = r.checks;
   return (
-    active_p1_incidents.gap !== null && failing_ci_runs.gap !== null && merge_conflicts.gap !== null
+    totalCount(r) === 0 &&
+    active_p1_incidents.gap !== null &&
+    failing_ci_runs.gap !== null &&
+    merge_conflicts.gap !== null
   );
 }
 
@@ -90,19 +96,23 @@ function escalationLine(r: DeployPreflightResult, risk: DeployRisk, basis: RefBa
   return `No blockers found for ${r.service}${ci}${ESCALATED_RISK_PHRASE[risk.level]} — your gateway is set to warn ${threshold}.`;
 }
 
+/** No check ran for this service; the reason is drawn right below. */
+export function couldNotEvaluateLine(service: string): string {
+  return `Could not evaluate ${service} — see below.`;
+}
+
 /**
- * `warn` carries THREE meanings and they must never be rendered the same way.
+ * The verdict counts findings; whether a check could run at all travels in its
+ * gap. So a zero count with gaps everywhere is "could not evaluate" — never "all
+ * clear", and never "0 problems found" — and that arm comes first, whatever the
+ * verdict: a service with nothing but a Jenkins pipeline answers `ok` with three
+ * gaps, and a gateway older than v11.23.2 answers `warn` for an unknown service.
  *
- * Upstream returns `warn` for "found problems" and for "could not evaluate",
- * because `warn` is the only value that fails closed in every consumer; the
- * reason travels in the gap instead. So a zero count with gaps everywhere is
- * "could not evaluate" — never "all clear", and never "0 problems found".
- *
- * The third (C11.1): the owner set `[preflight.risk] fail_at` and the risk
- * reached it, so the gateway turned a clean `ok` into `warn` and said so in
- * `risk.verdictEscalated`. The arms run in a fixed order — counted problems,
- * then every-check-gapped, then escalation — because "no blockers found" is a
- * claim about checks, and it is only true when they ran and found nothing.
+ * `warn` has a second meaning (C11.1): the owner set `[preflight.risk] fail_at`
+ * and the risk reached it, so the gateway turned a clean `ok` into `warn` and
+ * said so in `risk.verdictEscalated`. The arms run in a fixed order — counted
+ * problems before escalation — because "no blockers found" is a claim about
+ * checks, and it is only true when they ran and found nothing.
  * After escalation, a gap on SOME checks reads "could not fully evaluate" —
  * the reason is the gap note right below. A
  * `warn` with none of those reasons readable gets its own sentence: the
@@ -114,6 +124,9 @@ function escalationLine(r: DeployPreflightResult, risk: DeployRisk, basis: RefBa
  * its `ok` cannot be repeated as "clear". Escalation repeats that caveat.
  */
 export function verdictLine(r: DeployPreflightResult, basis: RefBasis): string {
+  if (nothingEvaluated(r)) {
+    return couldNotEvaluateLine(r.service);
+  }
   if (r.verdict === "ok") {
     return basis === "none"
       ? `No blockers found for ${r.service}, but CI was not checked.`
@@ -122,9 +135,6 @@ export function verdictLine(r: DeployPreflightResult, basis: RefBasis): string {
   const total = totalCount(r);
   if (total > 0) {
     return `${total} thing${total === 1 ? "" : "s"} to look at before deploying ${r.service}.`;
-  }
-  if (everyCheckGapped(r)) {
-    return `Could not evaluate ${r.service} — see below.`;
   }
   if (r.risk?.verdictEscalated === true) {
     return escalationLine(r, r.risk, basis);
@@ -170,16 +180,19 @@ function renderCheck(
 
   const head = doc.createElement("p");
   head.className = "nimbus-deploy__check-head";
-  head.textContent = check.gap === null && !options.unmeasured ? `${label}: ${check.count}` : label;
+  // A gap beside real findings says the check is incomplete, not that it is
+  // empty: its count and findings are shown. A gap alone never shows its zero.
+  const counted = !options.unmeasured && (check.gap === null || check.count > 0);
+  head.textContent = counted ? `${label}: ${check.count}` : label;
   box.append(head);
 
-  // The gateway's own reason wins over a note about branches: a gapped check
-  // never ran the query that note would describe.
   if (check.gap !== null) {
     box.append(gapNote(doc, GAP_NOTE[check.gap]));
-    return box;
   }
-  if (options.note !== undefined) {
+  // The gateway's own reason wins over a note about branches: a gapped check
+  // never ran the query that note would describe. `ci_not_evaluable` is the
+  // exception: the query ran, for the CI systems the gateway can judge.
+  if (options.note !== undefined && (check.gap === null || check.gap === "ci_not_evaluable")) {
     box.append(gapNote(doc, options.note));
   }
 
@@ -298,7 +311,7 @@ export function renderDeployBody(
   root.className = "nimbus-deploy";
 
   const verdict = doc.createElement("p");
-  const tone = basis === "none" ? "warn" : r.verdict;
+  const tone = basis === "none" || nothingEvaluated(r) ? "warn" : r.verdict;
   verdict.className = `nimbus-deploy__verdict nimbus-deploy__verdict--${tone}`;
   verdict.textContent = verdictLine(r, basis);
   root.append(verdict);

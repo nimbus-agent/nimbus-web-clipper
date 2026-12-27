@@ -121,11 +121,16 @@ export const DORA_GAPS = [
   "no_deployment_data",
   "low_sample",
   "approximate_lead_time",
+  "incomplete_merge_data",
+  "incomplete_resolution_data",
+  "pr_labels_unavailable",
   "mixed_source",
+  "ci_not_evaluable",
 ] as const;
 
 export const STATS_GAPS = [
   ...DORA_GAPS,
+  // What an older gateway sent for `incomplete_merge_data`.
   "github_only_merge_data",
   "incidents_missing_opened_at",
 ] as const;
@@ -267,12 +272,14 @@ export function parseStatsSeries(
 }
 
 /**
- * What a failed headline read becomes — `getJson`'s ladder, plus `not_paired`:
+ * What a failed headline read becomes — `getJson`'s ladder (with its
+ * `unknown_service` refusal), plus `not_paired`:
  * with no pairing there is no gateway address to ask, and the remedy is to pair,
  * not to check whether the gateway is running.
  */
 export const DORA_READ_FAILURES = [
   "not_paired",
+  "unknown_service",
   "unreachable",
   "server_error",
   "malformed",

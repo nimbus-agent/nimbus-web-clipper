@@ -203,6 +203,28 @@ describe("the DORA page", () => {
     expect(document.querySelectorAll(".dora-row")).toHaveLength(0);
   });
 
+  test("a service id the gateway refuses is called unknown on each delivery row", async () => {
+    harness.sendMessage.mockImplementation(
+      replies([binding("web")], {
+        "dora-metrics": async () => ({
+          kind: "dora-metrics",
+          ok: false,
+          reason: "unknown_service",
+        }),
+        "metrics-stats": async () => ({ kind: "metrics-stats", ok: false, reason: "refused" }),
+      }),
+    );
+    await loadPage("?service=web");
+    const rows = () => [...document.querySelectorAll("#delivery-rows .dora-row")];
+    await vi.waitFor(() => {
+      expect(rows()).toHaveLength(4);
+      for (const r of rows()) {
+        expect(r.textContent).toContain("Nimbus has no service with this id configured.");
+        expect(r.textContent).not.toContain("Couldn't load this figure.");
+      }
+    });
+  });
+
   test("the pair button stays hidden while the gateway answers", async () => {
     harness.sendMessage.mockImplementation(replies([binding("web")]));
     await loadPage("?service=web");

@@ -153,7 +153,9 @@ export async function handleDeployPreflight(
   const { ref, basis } = targetRefFor(req, binding);
   const res = await fetchPreflight(conn.origin, binding.serviceId, ref, deps.doFetch);
   if (!res.ok) {
-    return { kind: "deploy-preflight", ok: false, reason: res.reason };
+    return res.reason === "unknown_service"
+      ? { kind: "deploy-preflight", ok: false, reason: res.reason, serviceId: binding.serviceId }
+      : { kind: "deploy-preflight", ok: false, reason: res.reason };
   }
   return {
     kind: "deploy-preflight",
@@ -168,8 +170,9 @@ export async function handleDeployPreflight(
 
 /**
  * Bind by ASKING. There is no route that lists services, and none is needed:
- * an id the gateway does not know comes back as a normal envelope reporting
- * `unknown_service` on every check.
+ * an id the gateway does not know is refused with a 400, which `fetchPreflight`
+ * reports as `unknown_service`. A gateway older than v11.23.2 answers 200 with
+ * that gap on every check instead.
  *
  * A binding is never saved unverified. An unreachable gateway refuses rather
  * than storing something that may be wrong — the user can retry, and a stored

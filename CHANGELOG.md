@@ -13,6 +13,22 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **Firefox 128 or later is required** (it was 121). Granting page access to a site, built-in or your
   own, never worked on an older one.
 
+### Fixed
+
+- **A service id your gateway does not know is called unknown again**, in the bind form, under Deploy
+  readiness and on the delivery-metrics page. With gateway 11.23.2 or later it showed as a server
+  error.
+- **Deploy readiness shows a merge conflict or a failing run also when the check could only run in
+  part.** With some pull requests in an unknown state, or one CI system Nimbus can't judge, the panel
+  counted the problem in its first line and hid which one it was.
+- **A service Nimbus could check nothing for is no longer called "Clear to deploy"**, for example one
+  with only a Jenkins pipeline.
+- **Deploy readiness and the delivery-metrics page explain four more reasons for missing data**
+  instead of saying that this version doesn't know them.
+- **The PDF downloads this browser asked for show as yours on the Activity page**, as "PDF download".
+  Infrastructure cost estimates and AWS credential requests are named too.
+- **The panel points at the right Options section** ("Your sites") on a page it does not recognise.
+
 ## [0.15.1] - 2026-12-25
 
 ### Changed

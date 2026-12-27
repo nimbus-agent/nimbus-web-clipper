@@ -138,7 +138,8 @@ async function readHeadline(gen: number, svc: string): Promise<Outcome> {
   }
   if (gen !== generation) return "other";
   if (!isDoraMetricsResponse(raw, svc) || !raw.ok) {
-    for (const k of DELIVERY_KEYS) headline[k] = { kind: "failed" };
+    const unknown = isDoraMetricsResponse(raw, svc) && !raw.ok && raw.reason === "unknown_service";
+    for (const k of DELIVERY_KEYS) headline[k] = { kind: unknown ? "unknown_service" : "failed" };
     paint();
     // Only no answer at all, or the worker's own "unreachable", counts toward
     // the page-level state; a malformed reply is a failed row, not a dead gateway.

@@ -52,8 +52,8 @@ export interface Scenario {
    * Keyed by the exact `service` query param `GET /v1/preflight/deploy`
    * receives — the same keyed-by-exact-request shape as `resolve` above. A
    * `service=unknown` request is hardcoded to {@link PREFLIGHT_UNKNOWN_SERVICE}
-   * regardless of this map, mirroring the real gateway's `unconfiguredEnvelope`
-   * for any id it does not know; key a DIFFERENT service to unknown-service
+   * regardless of this map, as a gateway older than v11.23.2 answers for any id
+   * it does not know; key a DIFFERENT service to unknown-service
    * behaviour by putting {@link PREFLIGHT_UNKNOWN_SERVICE} in this map instead.
    */
   readonly preflight?: Readonly<Record<string, unknown>>;

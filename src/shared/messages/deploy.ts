@@ -15,7 +15,13 @@ import { isScopeGap } from "./shared-guards.ts";
 
 /** The reasons the worker can refuse a deploy-readiness request. Closed, and
  *  single-sourced so the guard reads this rather than a second literal list. */
-export const DEPLOY_REFUSALS = ["unbound", "unreachable", "server_error", "malformed"] as const;
+export const DEPLOY_REFUSALS = [
+  "unbound",
+  "unknown_service",
+  "unreachable",
+  "server_error",
+  "malformed",
+] as const;
 export type DeployRefusal = (typeof DEPLOY_REFUSALS)[number];
 
 export interface DeployPreflightRequest {
@@ -101,7 +107,14 @@ export type DeployPreflightResponse =
   | {
       readonly kind: "deploy-preflight";
       readonly ok: false;
-      readonly reason: Exclude<DeployRefusal, "unbound">;
+      /** The bound id is not one the gateway has configured. */
+      readonly reason: "unknown_service";
+      readonly serviceId: string;
+    }
+  | {
+      readonly kind: "deploy-preflight";
+      readonly ok: false;
+      readonly reason: Exclude<DeployRefusal, "unbound" | "unknown_service">;
     };
 
 export function isDeployPreflightRequest(v: unknown): v is DeployPreflightRequest {
@@ -196,6 +209,9 @@ export function isDeployPreflightResponse(v: unknown): v is DeployPreflightRespo
   }
   if (v["reason"] === "unbound") {
     return typeof v["guessServiceId"] === "string" && isServiceResolutionOutcome(v["resolution"]);
+  }
+  if (v["reason"] === "unknown_service") {
+    return typeof v["serviceId"] === "string";
   }
   return true;
 }

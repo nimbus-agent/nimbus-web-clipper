@@ -59,8 +59,16 @@ export const GAP_SENTENCE: Record<NonNullable<StatsGap>, string> = {
   low_sample: "Too few events to report a value (none, or fewer than three).",
   approximate_lead_time:
     "Some lead times are approximate: not every change could be matched exactly to the deployment that shipped it.",
+  incomplete_merge_data:
+    "Some merged pull requests may have no recorded merge time, and those aren't counted.",
+  incomplete_resolution_data:
+    "Some resolved incidents have no recorded resolution time and aren't counted.",
+  pr_labels_unavailable:
+    "Some pull requests have no stored labels, so your label filter couldn't be applied to them.",
   mixed_source:
     "Deployments are counted from two kinds of record: annotated deploys and pattern-matched CI runs.",
+  ci_not_evaluable:
+    "Nimbus can't read deployments from at least one CI system of this service, so some may be missing.",
   github_only_merge_data:
     "Only GitHub records merge times, so this service's other repositories aren't counted.",
   incidents_missing_opened_at: "Some incidents have no recorded opening time and aren't counted.",
