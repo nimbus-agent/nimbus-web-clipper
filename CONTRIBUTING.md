@@ -98,7 +98,7 @@ instead — please don't post it publicly.
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) v1.2+
+- [Bun](https://bun.sh) 1.4 (CI pins 1.4.5)
 - Chrome 110+ and/or Firefox 121+ (for loading the extension)
 - A running [Nimbus gateway](https://nimbus-agent.dev/user-guide/install/) with the
   web-clipper surface, for manual testing
