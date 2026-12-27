@@ -79,7 +79,7 @@ export function createPainter(
               runLane(visible.lane),
               visible.lane,
             )
-          : renderError(doc, visible.refusal ?? ""),
+          : renderError(doc, visible.refusal),
     }));
     const drawn: Lane[] = showsRelated(laneCtx) ? [related.lane(), ...agentLanes] : agentLanes;
     const navAwayState = nav.away()

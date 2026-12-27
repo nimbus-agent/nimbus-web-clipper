@@ -25,6 +25,19 @@ describe("__nimbusCapture registration", () => {
   });
 });
 
+describe("a readable page whose article is thin", () => {
+  test("is not clipped as that article", async () => {
+    // The paragraph is rendered, so the page reads as an article; Readability
+    // leaves `aria-hidden` content out of the article it extracts.
+    const prose = "A rendered sentence, hidden from readers. ".repeat(20);
+    document.body.innerHTML = `<p aria-hidden="true">${prose}</p>`;
+    const result = await captureSettled("article");
+
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(result.readableFound).toBe(false);
+  });
+});
+
 describe("article mode", () => {
   test("extracts a readable article via Readability", async () => {
     setArticleDocument();
@@ -429,6 +442,21 @@ describe("a page with no title", () => {
     expect(title).toBe("w".repeat(199));
     // No lone surrogate is left at the end.
     expect(/[\ud800-\udbff]$/.test(title)).toBe(false);
+  });
+
+  // Where the 200-unit cut falls against a surrogate, one row per side of it.
+  test.each([
+    ["a pair that ends on the limit is kept", `${"w".repeat(198)}\u{1F600}tail`, 200],
+    ["a high surrogate with no partner on the limit goes", `${"w".repeat(199)}\uD800tail`, 199],
+    ["a low surrogate with no partner on the limit stays", `${"w".repeat(199)}\uDC00tail`, 200],
+    ["a pair that starts past the limit changes nothing", `${"w".repeat(200)}\u{1F600}`, 200],
+    ["a heading of exactly the limit is not cut", `${"w".repeat(199)}\uD800`, 200],
+  ])("%s", async (_name, heading, kept) => {
+    document.title = "";
+    document.body.innerHTML = "<h1></h1><p>text</p>";
+    const h1 = document.querySelector("h1");
+    if (h1 !== null) h1.textContent = heading;
+    expect((await getCapture()("selection")).title).toBe(heading.slice(0, kept));
   });
 
   test("with no heading either, the address is the title", async () => {

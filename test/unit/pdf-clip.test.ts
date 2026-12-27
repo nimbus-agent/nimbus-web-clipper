@@ -93,6 +93,7 @@ describe("clipPdf", () => {
     ["closed tab", null],
     ["moved to a non-web scheme", { url: "chrome://settings", title: "" }],
     ["moved to file:", { url: "file:///a.pdf", title: "" }],
+    ["has no readable address", { url: "not an address", title: "" }],
   ])("tab_changed when the %s", async (_n, info) => {
     const d = makeDeps({ tabInfo: () => Promise.resolve(info) });
     const r = await clipPdf(d, 1, [], true);

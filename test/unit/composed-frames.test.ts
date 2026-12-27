@@ -211,6 +211,14 @@ describe("a frame that is not readable is skipped", () => {
     expectSkipped(frame);
   });
 
+  test("a frame document that no window shows", () => {
+    const { frame } = sandwich();
+    const orphan = document.implementation.createHTMLDocument("t");
+    fill(orphan, "inside");
+    frames.setFrameDoc(frame, orphan);
+    expectSkipped(frame);
+  });
+
   test("an opaque origin on both sides (sandboxed)", () => {
     const { frame, doc } = sandwich();
     fill(doc, "inside");

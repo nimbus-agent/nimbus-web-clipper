@@ -365,3 +365,11 @@ describe("frames", () => {
     expect(mainSection(document)).toBeNull();
   });
 });
+
+describe("a document with no root element", () => {
+  test("has no landmarks and no main section", () => {
+    const empty = document.implementation.createDocument(null, null);
+    expect(gatherLandmarks(empty)).toEqual({ mains: [], articles: [] });
+    expect(mainSection(empty)).toBeNull();
+  });
+});

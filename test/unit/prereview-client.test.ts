@@ -46,6 +46,14 @@ describe("postPrereview", () => {
     });
   });
 
+  test.each([
+    ["a list", []],
+    ["a bare string", "brief"],
+    ["null", null],
+  ])("200 whose body is %s is malformed", async (_name, body) => {
+    expect(await post(jsonFetch(200, body))).toEqual({ ok: false, reason: "malformed" });
+  });
+
   test.each([404, 409, 422, 400])("%i with an unresolved body is a miss", async (status) => {
     expect(
       await post(jsonFetch(status, { error: "unresolved", reason: "not_indexed", detail: "x" })),

@@ -239,6 +239,21 @@ function passageRow(
   return item;
 }
 
+/**
+ * The line for the open tabs that are not listed.
+ *
+ * A COUNT, never a name. Without host permission the url is withheld, so there
+ * is nothing honest to print — and an inline permissions.request would need
+ * exactly those origins.
+ */
+function hiddenTabsNote(count: number): HTMLElement {
+  return el(
+    "p",
+    `${count} other open ${count === 1 ? "tab is" : "tabs are"} not listed: ${count === 1 ? "it is" : "they are"} on sites you haven't granted page access to (grant it in Options to include them), or ${count === 1 ? "a browser page" : "browser pages"} such as a new tab.`,
+    "brief__note",
+  );
+}
+
 export function renderComposer(root: HTMLElement, model: ComposerModel): void {
   root.replaceChildren();
 
@@ -282,18 +297,8 @@ export function renderComposer(root: HTMLElement, model: ComposerModel): void {
     );
   }
 
-  // A COUNT, never a name. Without host permission the url is withheld, so there
-  // is nothing honest to print — and an inline permissions.request would need
-  // exactly those origins.
   if (model.hiddenCount > 0) {
-    const n = model.hiddenCount;
-    root.appendChild(
-      el(
-        "p",
-        `${n} other open ${n === 1 ? "tab is" : "tabs are"} not listed: ${n === 1 ? "it is" : "they are"} on sites you haven't granted page access to (grant it in Options to include them), or ${n === 1 ? "a browser page" : "browser pages"} such as a new tab.`,
-        "brief__note",
-      ),
-    );
+    root.appendChild(hiddenTabsNote(model.hiddenCount));
   }
 
   // Both kinds count against ONE cap: the gateway's source cap is about sources,

@@ -142,7 +142,7 @@ export async function handleBriefStart(
       kind: "failed",
       id,
       reason: "no_sources_captured",
-      ...(fed.skipped.length === 0 ? {} : { skipped: fed.skipped }),
+      skipped: fed.skipped,
     });
   }
 

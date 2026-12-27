@@ -165,6 +165,32 @@ describe("HTML5 caption track", () => {
     expect(result.body).toBe("http://localhost:3000/");
   });
 
+  /** A laid-out video whose `<track>`s have no `TextTrack` behind them, as jsdom leaves them. */
+  function addBareTracks(...srclangs: string[]): void {
+    const video = document.createElement("video");
+    video.getBoundingClientRect = () => ({ width: 640, height: 360 }) as DOMRect;
+    for (const srclang of srclangs) {
+      const el = document.createElement("track");
+      el.setAttribute("src", `${srclang}.vtt`);
+      el.setAttribute("srclang", srclang);
+      video.append(el);
+    }
+    document.body.append(video);
+  }
+
+  test.each([
+    ["the wanted track and the page's", ["en", "he"]],
+    ["the only track", ["en"]],
+  ])("%s with no TextTrack behind it: the page's bookmark", async (_name, srclangs) => {
+    setSparseDocument();
+    addBareTracks(...srclangs);
+    const result = await captureSettled("article", "readable", { transcriptLang: "he" });
+
+    expect(result.body).toBe("http://localhost:3000/");
+    expect(result.readableFound).toBe(false);
+    expect("transcript" in result).toBe(false);
+  });
+
   test("transcriptLang page gives today's track", async () => {
     setSparseDocument();
     addTracks(TWO_TRACKS);
