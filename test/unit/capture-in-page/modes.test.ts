@@ -444,6 +444,21 @@ describe("a page with no title", () => {
     expect(/[\ud800-\udbff]$/.test(title)).toBe(false);
   });
 
+  // Where the 200-unit cut falls against a surrogate, one row per side of it.
+  test.each([
+    ["a pair that ends on the limit is kept", `${"w".repeat(198)}\u{1F600}tail`, 200],
+    ["a high surrogate with no partner on the limit goes", `${"w".repeat(199)}\uD800tail`, 199],
+    ["a low surrogate with no partner on the limit stays", `${"w".repeat(199)}\uDC00tail`, 200],
+    ["a pair that starts past the limit changes nothing", `${"w".repeat(200)}\u{1F600}`, 200],
+    ["a heading of exactly the limit is not cut", `${"w".repeat(199)}\uD800`, 200],
+  ])("%s", async (_name, heading, kept) => {
+    document.title = "";
+    document.body.innerHTML = "<h1></h1><p>text</p>";
+    const h1 = document.querySelector("h1");
+    if (h1 !== null) h1.textContent = heading;
+    expect((await getCapture()("selection")).title).toBe(heading.slice(0, kept));
+  });
+
   test("with no heading either, the address is the title", async () => {
     document.title = "";
     document.body.innerHTML = "<p>only a paragraph</p>";

@@ -79,8 +79,10 @@ const HEADING_TITLE_MAX = 200;
  */
 function clipHeading(text: string): string {
   if (text.length <= HEADING_TITLE_MAX) return text;
-  const last = text.charCodeAt(HEADING_TITLE_MAX - 1);
-  const splitsPair = last >= 0xd800 && last <= 0xdbff;
+  // Read at the last unit kept: a whole pair starting there reads above the basic plane, and
+  // a high surrogate with no partner reads as itself. Either way the cut moves back one.
+  const last = text.codePointAt(HEADING_TITLE_MAX - 1) ?? 0;
+  const splitsPair = last > 0xffff || (last >= 0xd800 && last <= 0xdbff);
   return text.slice(0, splitsPair ? HEADING_TITLE_MAX - 1 : HEADING_TITLE_MAX).trim();
 }
 
