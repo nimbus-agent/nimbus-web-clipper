@@ -3591,8 +3591,9 @@ instead of passing the input through, and requires `kind: "pr_prereview"` and
 `agentVersion: 1` — an unknown version is `malformed`, not best effort. `GapNote`
 still comes type-only through `findings.ts`, validated with `gapNotesFrom`, so
 the SDK keeps one import site. It is the second hand-mirrored type after
-`oncall`'s (N8.2's `IncidentView` is the third); moving them into the SDK is a
-`ROADMAP.md` ecosystem item.
+`oncall`'s (N8.2's `IncidentView` is the third). Taking them from the SDK is a
+`ROADMAP.md` ecosystem item: the SDK publishes `OncallBrief` already, while this
+type and the incident record have to move there first.
 
 **Untrusted text, linked only through the link rule.** Review-note bodies are
 set with `textContent`, whitespace-collapsed and capped at `PREREVIEW_NOTE_MAX`
