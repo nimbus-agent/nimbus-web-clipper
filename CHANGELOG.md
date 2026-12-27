@@ -10,8 +10,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Changed
 
-- **Firefox 128 or later is required** (it was 121). Page access for your own hosts never worked on
-  an older one.
+- **Firefox 128 or later is required** (it was 121). Granting page access to a site, built-in or your
+  own, never worked on an older one.
 
 ## [0.15.1] - 2026-12-25
 
