@@ -1022,7 +1022,7 @@ more than one indexed item (the panel shows a chooser when it does).
    **collapsed and unrun** — no agent run is spent on a question nobody asked.
 7. <!-- e2e:input-lanes-7 --> Open the panel with no selection anywhere: **no
    glossary lane at all**.
-8. <!-- e2e:input-lanes-8 --> On an ambiguous page, pick a candidate. The
+8. <!-- e2e:input-lanes-8 --> On an ambiguous pull request, pick a candidate. The
    pull-request lanes now appear under the chosen header and answer —
    never *"Nimbus couldn't pin this page to one indexed item."*
 9. <!-- e2e:input-lanes-9 --> Navigate away within an SPA and re-read: the

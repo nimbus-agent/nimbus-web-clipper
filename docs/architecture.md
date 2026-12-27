@@ -3525,7 +3525,8 @@ the route opens the tab and returns `false`, the panel sends it as
 shape no caller reads. The DORA and deploy kinds are entries of the report routes
 (`service-worker/report-routes.ts`). A service id in `?service=` is honoured even when no
 binding names it: a binding is a convenience for the picker, not a permission,
-and the gateway refuses an unknown service.
+and the gateway refuses an unknown service (a 400 on every DORA route since
+v11.23.2; before that the headline route answered `unknown_service` gaps).
 
 ## Pre-review (N8.1)
 

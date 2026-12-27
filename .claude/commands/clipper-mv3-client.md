@@ -62,8 +62,8 @@ scanned nothing.
 
 `.gitlab-ci.yml` is a **hand-maintained warm-standby mirror** of those same six steps — and
 of `build-test` only: it has no e2e job, because the `oven/bun` image carries no browser.
-Nothing checks the two against each other — adding a gate to `ci.yml` and not to
-`.gitlab-ci.yml` is silent drift. Its `before_script` encodes a real trap: the `oven/bun` image ships
+Only the Firefox lint step is checked in both (`publish-workflow.test.ts`); adding any other
+gate to `ci.yml` and not to `.gitlab-ci.yml` is silent drift. Its `before_script` encodes a real trap: the `oven/bun` image ships
 without `git`, and Biome's `vcs.useIgnoreFile: true` needs it or the run scans
 `node_modules`.
 
