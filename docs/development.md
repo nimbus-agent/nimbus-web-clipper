@@ -434,7 +434,7 @@ checklists above.
 13. Repeat steps 1–4 in Firefox.
 
 **C1.4 note:** before this slice, `github.com`, `gitlab.com`, `bitbucket.org`
-and Jira Cloud had no row in **Recognised surfaces** at all — only the user's
+and Jira Cloud had no row in **Your sites** at all — only the user's
 own self-hosted entries did — and since the Grant button lives on a row, there
 was no way to grant page access to them. They're now listed alongside the
 user's entries, each with its own grant/revoke and toggle, and no Remove
@@ -701,7 +701,8 @@ keeps its guess until the owner grants it.
    renders an editable input seeded with a guess — the repo's last path
    segment — never a silent auto-bind. Typing a Nimbus service id and
    submitting saves the binding **only if the gateway recognises it**: an id
-   that comes back `unknown_service` on every check is refused, with the input
+   the gateway calls unknown (a 400, or `unknown_service` on every check from a
+   gateway older than v11.23.2) is refused, with the input
    left in place to retype. On success, the same section repaints in place
    with the verdict — no page refresh, no re-opening the panel.
 2. <!-- e2e:deploy-verdict --> On a repo that already has a binding, the

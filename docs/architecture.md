@@ -1670,7 +1670,7 @@ The Options prerequisite this slice discovered — that `github.com`,
 `gitlab.com`, `bitbucket.org` and Jira Cloud had no row at all, and so no way
 to be granted page access, because the Grant button lives on a row — is C1.4's
 gap, not this feature's. C1.4 closed it with built-in rows in the
-**Recognised surfaces** list, which carry grant and revoke but no Remove.
+**Your sites** list, which carry grant and revoke but no Remove.
 
 ## A second way into the panel (Phase C1.5)
 
@@ -3058,9 +3058,12 @@ still is: it opens every item's full body, `/v1/people` and `/v1/audit`.
 
 Validation needs no new route either: the client cannot list services, and it
 does not have to. Since gateway v11.23.2 an unknown service id is refused with a 400
-(an older gateway answers `warn` with `gap: "unknown_service"` on all three checks). So
+whose body has a message and no code, so `deploy-client.ts` tells it from any other 400 by
+how the message starts (`unknown service "`) and reports `unknown_service`; an older gateway
+answers `warn` with `gap: "unknown_service"` on all three checks. So
 binding **validates by asking**: `handleServiceBind` (`deploy-handlers.ts`)
-fires one preflight call with the typed id and saves nothing when that call fails or every
+fires one preflight call with the typed id and saves nothing when that call fails, when the
+gateway refuses the id, or when every
 check reports `unknown_service` (`isUnknownService`, `src/shared/deploy.ts`)
 — a service that exists with no repos bound is a different, more fixable
 problem (upstream separated the two gaps deliberately), and the client saves
@@ -3342,20 +3345,26 @@ to `ref: ""` by construction and has nothing to key a binding by, `file` has
 the coordinates but a pre-deploy verdict on a single source file is judged
 noise rather than a missing feature.
 
-### The `warn` rule: a zero count with a gap is not "all clear"
+### The gap rule: a zero count with a gap is not "all clear"
 
-`PreflightVerdict` has two values, `"ok" | "warn"` — there is no third. `warn`
-is returned for "found problems" and for "could not evaluate", because it
-is the only value that fails closed in every consumer old and new; the reason
-travels in each check's `gap` instead. (Since C11.1 it has a third meaning —
-"the deploy risk reached the owner's threshold" — covered in the next
-section.) So **`count: 0` with `gap:
-"unknown_service"` (or any other gap) on a check means "could not evaluate" —
-never "all clear", and never "0 problems found".** `verdictLine`
-(`src/panel/deploy/deploy-view.ts`) renders the gap sentence, never the bare
-count, whenever a check carries one: an all-gapped, zero-count response reads
-as *"Could not evaluate `<service>` — see below,"* never a checkmark. Every
-`PreflightGap` member renders through `GAP_NOTE`, a `Record` rather than a
+`PreflightVerdict` has two values, `"ok" | "warn"` — there is no third. The
+gateway counts findings: `warn` means that a check found something, or (since
+C11.1) that the deploy risk reached the owner's threshold, covered in the next
+section. Whether a check could run at all travels in its `gap` instead, and an
+`ok` can sit on top of three of them: a service with only a Jenkins pipeline
+and no PagerDuty mapping gets exactly that. So **`count: 0` with any gap on a
+check means "could not evaluate" — never "all clear", and never "0 problems
+found".** `verdictLine` (`src/panel/deploy/deploy-view.ts`) asks this first,
+whatever the verdict: when every check is gapped and none found anything, the
+line reads *"Could not evaluate `<service>` — see below,"* never a checkmark. A
+gap on some checks leaves the gateway's `ok` standing, with the reason below it.
+
+**A gap beside findings hides nothing.** `unknown_mergeable_state` and
+`ci_not_evaluable` say that a check could run only in part: one pull request
+conflicts, others have no known state. `renderCheck` then shows the count, the
+gap sentence and the findings; only a gap with a zero count replaces the count.
+
+Every `PreflightGap` member renders through `GAP_NOTE`, a `Record` rather than a
 switch with a `satisfies never` backstop: a `Record` is provably exhaustive by
 deleting an arm and watching the build go red, and it leaves no permanently
 unreachable line for the coverage gate to count against the change — a
@@ -3367,7 +3376,7 @@ The gap union is open upstream — it has already been split once (F24) — so
 (`src/shared/deploy.ts`), a client-only member that is never on the wire and is
 kept distinct from `null`. Rejecting the whole envelope instead, which is what
 a strict parse does, would take the entire verdict dark the day the gateway
-adds a seventh reason — including the two checks that answered perfectly well.
+adds another reason — including the two checks that answered perfectly well.
 A gap of the wrong *type* is a different thing: that is a shape violation, not
 a newer vocabulary, and still rejects the check. `GAP_NOTE` carries a sentence
 for the unrecognised member like any other, because a gapped check that says
@@ -3412,7 +3421,7 @@ not rewritten, not parsed, never linked.
 **The verdict is the gateway's.** The client never derives a verdict from the
 risk. When `verdict_escalated` is true the gateway has already turned a clean
 `ok` into `warn`, and `verdictLine` says so. Its arms run in a fixed order —
-`ok`, then counted problems, then every-check-gapped, then escalation, then
+every-check-gapped, then `ok`, then counted problems, then escalation, then
 some-check-gapped ("could not fully evaluate"), then a "sent no reason this
 version can read" line — because "no blockers found" is a
 claim about checks and is only true when they ran clean. The old fall-through,
@@ -3511,7 +3520,8 @@ floor.** The status ladder maps 404 to `unsupported`, and the page then shows
 "Trends need a newer Nimbus gateway." once and hides **every** trend of that
 selection — including any that had already loaded — while the headlines stay.
 A 400 is `refused` and shows nothing extra (the gateway's 400 text names `nimbus.toml` internals and is
-never shown). A thrown fetch, a timeout, another non-2xx or a malformed body
+never shown). On the headline route the 400 for an unknown service is `unknown_service`, which
+every delivery row says. A thrown fetch, a timeout, another non-2xx or a malformed body
 fails only that row.
 
 **`open-dora`, not a link to `dora.html`.** The panel is a content script: it
@@ -4057,14 +4067,14 @@ quietly disagree with the gateway's own `nimbus prove`.
 **Attribution is exact label match, never inference — and only where `sourceId`
 names a caller.** `partitionRows` (`src/shared/egress.ts`) splits a window into
 *ours* / *other clients* / *not attributable*. What `sourceId` holds depends on
-the row's `sourceType`: a client label (`http`, `sync`), an MCP client id
+the row's `sourceType`: a client label (`http`, `sync`, `clip_fetch`), an MCP client id
 (`mcp`), a session or an outside agent's `agent:<captureId>` (`task`) — or, for
 every other type but `clip_fetch` (a PDF clip's token label, not read here yet), something that
 is not a caller at all (a model name, a salted
 chat-channel hash, a tool id, a coverage vector, a boundary hash). So: a row whose
 type bears no caller is in *others*, even with a null `sourceId` (*not
-attributable* presumes someone asked); and **only `http` and `sync` rows can be
-ours**, because those are the only transports this browser originates. A session,
+attributable* presumes someone asked); and **only `http`, `sync` and `clip_fetch`
+rows can be ours**, because those are the only transports this browser originates. A session,
 MCP client or model that happens to share this browser's label is not this
 browser, and a browser labelled `agent:…` keeps its own rows — the `agent:` prefix
 is read only on `task` rows, the only ones the gateway writes it on. Timing,
@@ -4106,7 +4116,7 @@ literal, so a gateway string like `constructor` finds nothing); `actionLabel`
 names it, and an unknown type is shown as `Other (<type>)`, never a bare "Other".
 The CSS modifier class comes only from the closed `ActionClass`, never from
 `sourceType`. The attribution cell is chosen by type: another client's label
-(`http`/`sync`), `MCP client · id`, `Outside agent · <its own label>` (read from
+(`http`/`sync`/`clip_fetch`), `MCP client · id`, `Outside agent · <its own label>` (read from
 the payload head, never the capture id), `Model · name`, `Tool · id`, or nothing
 — a session id, a chat hash and a marker's id name nobody the reader knows.
 `parsePayloadHead` reads the head the gateway writes first on `task` rows —
