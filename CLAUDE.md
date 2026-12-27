@@ -279,13 +279,13 @@ one spec-driven, multi-language package that every surface consumes via small
 per-runtime adapters. It is still only a proposal: `@nimbus-dev/sdk` itself
 ships today — it is the connector/extension authoring contract, and this repo
 takes the agents' answer types from it, type-only. Four local exceptions mirror
-a gateway type by hand because the SDK does not carry it yet: `oncall`'s
+a gateway type by hand: `oncall`'s
 `OncallBrief` (in `findings-guards/oncall.ts`), N8.1's `PrereviewBrief` (in
 `src/shared/prereview.ts`) and N8.2's `IncidentView` (in
 `src/shared/incident.ts` — only the parts of the gateway's `IncidentRecordV1`
 the panel renders) and N8.5's `ExcellenceBrief` (in
-`src/shared/excellence.ts`); the last three are gateway-local upstream — but the SDK repo's own
-roadmap carries no gateway client yet. This repo would be its first consumer
+`src/shared/excellence.ts`). The SDK publishes `OncallBrief` and `ExcellenceBrief`, not the
+other two, and its repo's roadmap carries no gateway client yet. This repo would be its first consumer
 and proof surface:
 once such a client lands, `gateway-client.ts` / `handlers.ts` / `connection-store.ts`
 get replaced by SDK calls, keeping identical behavior and invariants. Until then,

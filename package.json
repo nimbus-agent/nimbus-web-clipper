@@ -36,7 +36,7 @@
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@mozilla/readability": "^0.6.0",
-    "@nimbus-dev/sdk": "^2.3.0",
+    "@nimbus-dev/sdk": "^4.1.0",
     "@playwright/test": "^1.65.1",
     "@types/chrome": "^0.3.8",
     "@types/node": "^26.6.6",

@@ -230,9 +230,8 @@ export interface OncallShiftWire {
 /**
  * Wire shape of the `oncall` lane's structured brief, exactly as the gateway's
  * `OncallBrief` sends it (`packages/gateway/src/agents/_lib/oncall-types.ts`,
- * Nimbus repo). `@nimbus-dev/sdk` carries no `OncallBrief`, so — like the
- * client's own guard (`oncallFindingsFrom`, findings-guards.ts) — this mirrors
- * the gateway file by hand. The WHOLE wire object, not the client's
+ * Nimbus repo). Like the client's own guard (`oncallFindingsFrom`,
+ * findings-guards.ts), this mirrors the gateway file by hand. The WHOLE wire object, not the client's
  * `OncallFindings` projection: fields the projection drops (`selection`,
  * `otherActiveIncidents`, the incident's title/status, the deploy's sha, …) are
  * here on purpose, so the e2e proves the guard narrows a real payload rather

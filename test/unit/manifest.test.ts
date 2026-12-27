@@ -40,6 +40,15 @@ describe("composeManifest", () => {
     expect(m.browser_specific_settings?.gecko.id).toBe(FIREFOX_ADDON_ID);
   });
 
+  // Firefox ignores `optional_host_permissions` before 128, so page access could not be granted there.
+  test("firefox: the minimum version has the optional_host_permissions the manifest declares", () => {
+    const m = composeManifest("firefox", "0.0.1");
+    expect(m.optional_host_permissions.length).toBeGreaterThan(0);
+    expect(
+      Number.parseInt(m.browser_specific_settings?.gecko.strict_min_version ?? "", 10),
+    ).toBeGreaterThanOrEqual(128);
+  });
+
   test("firefox declares no data collection (AMO requires the disclosure)", () => {
     // The `none` keyword = collects/transmits no user data — matches the
     // loopback-only posture. AMO rejects a submission that omits this key.

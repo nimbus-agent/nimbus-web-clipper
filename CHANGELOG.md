@@ -8,6 +8,11 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+### Changed
+
+- **Firefox 128 or later is required** (it was 121). Page access for your own hosts never worked on
+  an older one.
+
 ## [0.15.1] - 2026-12-25
 
 ### Changed

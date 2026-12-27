@@ -3,9 +3,8 @@
 //
 // Source of truth: Nimbus `packages/gateway/src/agents/_lib/excellence-types.ts`
 // (`ExcellenceBrief`; the owner shape is `Sourced<string>` from
-// `servicecatalog/service-view.ts`). `@nimbus-dev/sdk` 2.3.0 carries no
-// `ExcellenceBrief`, so — like the `oncall` mirror in `findings-guards.ts` — the
-// type is mirrored here by hand and guarded at the boundary.
+// `servicecatalog/service-view.ts`). Like the `oncall` mirror in `findings-guards.ts`,
+// the type is mirrored here by hand and guarded at the boundary.
 //
 // The projection keeps the wire's nesting, so `excellenceFindingsFrom` is
 // idempotent: `sanitiseState` re-runs it over its own output on every store

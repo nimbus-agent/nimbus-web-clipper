@@ -4,7 +4,7 @@ import type { OncallFindings, OncallLink, OncallNow, OncallShiftView } from "../
 import { isObject } from "../is-object.ts";
 import { isNullableNumber, isNullableString, isOneOf, isStringArray } from "./values.ts";
 
-// The `oncall` guard is local: `@nimbus-dev/sdk` 2.3.0 carries no `OncallBrief`.
+// The `oncall` guard and its types are local.
 // Source of truth: Nimbus `packages/gateway/src/agents/_lib/oncall-types.ts`.
 // It validates exactly the projection `OncallFindings` keeps (never `id`, `selection`,
 // `truncatedCount`, ...) and rebuilds each object field by field, so it is idempotent

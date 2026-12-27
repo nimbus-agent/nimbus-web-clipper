@@ -2,7 +2,7 @@
 // The gateway's `pr_prereview` brief (N8.1) — the second hand-mirrored gateway
 // type, after `oncall` (findings-guards.ts). Source of truth, in the Nimbus
 // monorepo: `packages/gateway/src/agents/_lib/prreview-types.ts`. Mirrored here
-// because @nimbus-dev/sdk 2.3.0 publishes no such type. Field-for-field; the
+// because @nimbus-dev/sdk publishes no such type. Field-for-field; the
 // only change is `gaps: readonly GapNote[]`, whose `GapNote` comes type-only
 // through `./findings.ts` (the single SDK import site).
 //

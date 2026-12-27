@@ -16,8 +16,8 @@ export const BROWSER_TARGETS: readonly BrowserTarget[] = ["chrome", "firefox"];
 /** Gecko add-on id — required by Firefox to install a self-distributed MV3 add-on. */
 export const FIREFOX_ADDON_ID = "web-clipper@nimbus-agent.dev";
 
-/** Oldest Firefox that ships MV3 + the host-permission posture we rely on. */
-export const FIREFOX_MIN_VERSION = "121.0";
+/** The first Firefox with `optional_host_permissions`, which the manifest declares. */
+export const FIREFOX_MIN_VERSION = "128.0";
 
 interface ManifestAction {
   readonly default_popup: string;
