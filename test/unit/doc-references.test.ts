@@ -30,13 +30,18 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
  */
 const INTENTIONALLY_PRUNED = new Set<string>([]);
 
+/** Every Markdown page under `docs/`, the pages in its folders (`docs/architecture/`) included. */
+function docsPages(): string[] {
+  const docsDir = resolve(ROOT, "docs");
+  return readdirSync(docsDir, { recursive: true, encoding: "utf8" })
+    .filter((entry) => entry.endsWith(".md"))
+    .map((entry) => join(docsDir, entry));
+}
+
 /** Files that cite specs: the roadmap, the architecture reference, and source comments. */
 function filesThatCiteSpecs(): string[] {
   const out: string[] = [resolve(ROOT, "ROADMAP.md")];
-  const docsDir = resolve(ROOT, "docs");
-  for (const entry of readdirSync(docsDir)) {
-    if (entry.endsWith(".md")) out.push(join(docsDir, entry));
-  }
+  out.push(...docsPages());
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir)) {
       const full = join(dir, entry);
@@ -111,10 +116,7 @@ function headingSlugs(markdown: string): Set<string> {
 /** The roadmap is linked into by anchor from several docs, and links into itself. */
 function filesThatLinkIntoTheRoadmap(): string[] {
   const out = ["README.md", "CONTRIBUTING.md", "CLAUDE.md"].map((f) => resolve(ROOT, f));
-  const docsDir = resolve(ROOT, "docs");
-  for (const entry of readdirSync(docsDir)) {
-    if (entry.endsWith(".md")) out.push(join(docsDir, entry));
-  }
+  out.push(...docsPages());
   return out.filter((f) => existsSync(f));
 }
 

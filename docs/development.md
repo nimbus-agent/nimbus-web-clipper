@@ -471,7 +471,7 @@ see their own notes below.
 
 Prereq: paired, gateway running, a token scoped with `agents` (`resolve` and
 `fetch` are not required — a service lane needs neither, see
-`docs/architecture.md`'s "Item lanes vs. service lanes"). `bun run mock-gateway`
+"Item lanes vs. service lanes" in [The agent lanes](./architecture/agent-lanes.md)). `bun run mock-gateway`
 (pair against `http://127.0.0.1:8765`) makes steps 1–5 reproducible, the same as
 the checklists above — its mock agent routes always return a fixed run id and
 report the run `done` immediately with a fixed brief (see the C2.1 section
@@ -582,7 +582,7 @@ page and a CircleCI pipeline, also indexed.
    not found — so each lane reports a gap that the URL is not
    an item it can answer about, under a header naming the item you just picked. This is a
    known limitation, not fixed here — see
-   `docs/architecture.md`'s "Item lanes on an issue or an incident (Phase C6)". Record what you actually see; do not change client code
+   "Item lanes on an issue or an incident (Phase C6)" in [`lanes-by-page.md`](./architecture/lanes-by-page.md). Record what you actually see; do not change client code
    to hide it.
 5. **The miss:** open a Jira issue that is NOT indexed. → one honest "this
    page is not in your index" per lane, from the existing `not_resolved`
@@ -590,7 +590,7 @@ page and a CircleCI pipeline, also indexed.
 6. **The negative check — Confluence and CircleCI:** open the Confluence page,
    then separately the CircleCI pipeline. → neither offers any item lane:
    Confluence by design (upstream F8 — no graph entity for a `type: "page"`
-   item; see `docs/architecture.md`'s "Item lanes on an issue or an incident"),
+   item; see "Item lanes on an issue or an incident" in [`lanes-by-page.md`](./architecture/lanes-by-page.md)),
    CircleCI because it is not an item surface `LANE_RULES` names at all.
 7. **The file surface — the suite covers the client half; this step is the
    other half.** `GET /v1/items/resolve-file` landed upstream in Nimbus#1447
@@ -1082,7 +1082,7 @@ Prereq: paired, gateway running, a resolved GitHub pull request available.
    are mostly one row each: if they are, the headings are noise and grouping
    should be dropped from the lane rather than tuned (see "Grouping by service
    never reorders relevance" under "What the related lane asks about" in
-   [`architecture.md`](./architecture.md)).
+   [`recognition.md`](./architecture/recognition.md)).
 
 ## Manual verification — Capture as the last resort (C3.2)
 

@@ -27,7 +27,7 @@ gateway's incident record (N8.2), which it also shows on a Sentry issue page
 services are doing (`excellence`, N8.5). From the popup, the hotkeys and the
 clip menu — and, in Chrome, the in-page panel's Save and the command palette's
 clip — a tab showing a web PDF is clipped as the PDF's text, the gateway
-downloading it (`docs/architecture.md` § PDF capture). It is a **thin client**: it
+downloading it (`docs/architecture/pdf-capture.md`). It is a **thin client**: it
 talks only to a Nimbus gateway on `127.0.0.1` over a locked HTTP contract. No
 cloud calls, no telemetry.
 
@@ -117,7 +117,7 @@ monorepo's git history.)
   self-hosted Jira/Jenkins/Bitbucket hostnames cannot be enumerated in advance.
   A grant lets recognition read a tab's URL without a gesture; it never changes
   where the extension *sends* anything. See
-  [`docs/architecture.md` § Page access is a different axis from network access](./docs/architecture.md).
+  [Page access is a different axis from network access](./docs/architecture/recognition.md#page-access-is-a-different-axis-from-network-access).
 - **The bearer token is the only secret.** It lives in extension storage
   (`chrome.storage`), is held by the background service worker, and is **never
   logged** and never put in the page DOM. The pairing code is likewise never
@@ -251,11 +251,11 @@ everything imports, and the parts live in `x/`, private to it.
   `mock-gateway.ts`, its routes under `mock-gateway/`, its canned replies under
   `gateway-fixtures/`)
 - `docs/` — `architecture.md` is the how-it's-built reference (load-bearing
-  decisions, layer map, clip pipeline, the offline-queue + rate-limit-pause state
-  machines) and is where a durable decision LIVES; `docs/superpowers/` is a
+  decisions, layer map, the offline-queue + rate-limit-pause state machines, and
+  an index of the one-subject pages in `docs/architecture/`) and is where a durable decision LIVES; `docs/superpowers/` is a
   workspace for work in flight — specs, plans and review notes are all **pruned
   once the feature ships** and live on in git history, so anything still true
-  after delivery must be written into `architecture.md` (or this file) BEFORE
+  after delivery must be written into `architecture.md` or its page (or this file) BEFORE
   its spec is deleted, never left only in the spec (between features the
   directory is empty);
   `development.md` is the dev-load guide plus the per-feature
