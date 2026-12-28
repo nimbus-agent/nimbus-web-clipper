@@ -117,28 +117,37 @@ async function surfaceRows(): Promise<SurfaceRow[]> {
   return [...builtIn, ...configured];
 }
 
-export async function refreshSurfaces(): Promise<void> {
+/** textContent, never innerHTML — what it names are user-supplied origins. */
+function setTrustHosts(text: string): void {
   const hosts = document.getElementById("trust-hosts");
-  let rows: SurfaceRow[];
+  if (hosts !== null) {
+    hosts.textContent = text;
+  }
+}
+
+/** The rows, or null once the page says that they could not be read. */
+async function readSurfaceRows(): Promise<SurfaceRow[] | null> {
   try {
-    rows = await surfaceRows();
+    return await surfaceRows();
   } catch {
     setSurfaceStatus("Couldn't read your sites — please reload this page.");
-    if (hosts !== null) {
-      // "no sites yet", the page's first text, would deny access that was granted.
-      hosts.textContent = "unknown, because your sites couldn't be read";
-    }
+    // "no sites yet", the page's first text, would deny access that was granted.
+    setTrustHosts("unknown, because your sites couldn't be read");
+    return null;
+  }
+}
+
+export async function refreshSurfaces(): Promise<void> {
+  const rows = await readSurfaceRows();
+  if (rows === null) {
     return;
   }
   const list = document.getElementById("surface-list");
   if (list !== null) {
     list.replaceChildren(renderSurfaceList(document, rows));
   }
-  if (hosts !== null) {
-    const granted = rows.filter((r) => r.granted).map((r) => r.origin);
-    // textContent, never innerHTML — these strings are user-supplied origins.
-    hosts.textContent = granted.length === 0 ? "no sites yet" : granted.join(", ");
-  }
+  const granted = rows.filter((r) => r.granted).map((r) => r.origin);
+  setTrustHosts(granted.length === 0 ? "no sites yet" : granted.join(", "));
 }
 
 /**
@@ -274,8 +283,12 @@ async function revokeAccess(pattern: string, origin: string): Promise<void> {
   // toggle handler writes, so it must go through the same chain.
   const refusal =
     "Page access was revoked, but the change to “Surface automatically” couldn't be saved.";
-  if (await saved(mutateAmbient(pattern, false), refusal)) {
-    setSurfaceStatus(sharedHostNote(await surfaceRows(), origin) ?? "");
+  if (!(await saved(mutateAmbient(pattern, false), refusal))) {
+    return;
+  }
+  const rows = await readSurfaceRows();
+  if (rows !== null) {
+    setSurfaceStatus(sharedHostNote(rows, origin) ?? "");
   }
 }
 

@@ -133,4 +133,24 @@ describe("sites that cannot be read", () => {
     expect(el("surface-list").childNodes).toHaveLength(0);
     expect(el("trust-hosts").textContent).toBe("unknown, because your sites couldn't be read");
   });
+
+  test("after a revoke are not shown as they were", async () => {
+    freshChrome();
+    harness.grantedOrigins.add(GITHUB);
+    await bootOptions();
+    expect(el("trust-hosts").textContent).toBe("github.com");
+
+    // The revoke's own write reads the stored cues first; what fails is the read after it.
+    harness.storageSet.mockImplementationOnce(async () => {
+      harness.storageGet.mockRejectedValue(new Error("storage is locked"));
+    });
+    clickFor("revoke", "github.com");
+    await flush();
+
+    expect(harness.grantedOrigins.has(GITHUB)).toBe(false);
+    expect(el("surface-status").textContent).toBe(
+      "Couldn't read your sites — please reload this page.",
+    );
+    expect(el("trust-hosts").textContent).toBe("unknown, because your sites couldn't be read");
+  });
 });
