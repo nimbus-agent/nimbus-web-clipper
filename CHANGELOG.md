@@ -35,6 +35,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **The panel points at the right Options section** ("Your sites") on a page it does not recognise.
 - **Options says when a change to your sites was not saved.** When the browser refused to store it, the
   page looked as if the site was added, removed or switched on.
+- **In Firefox the popup closes when it opens a page** (Options, or a brief from your open tabs). It
+  stayed open and covered part of the page.
 - **Options keeps the newest list of your sites.** After two quick clicks an older list could come back,
   so a site whose page access you had just granted showed "Grant" again.
 

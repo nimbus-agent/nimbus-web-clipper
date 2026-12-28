@@ -221,38 +221,26 @@ describe("popup with partial markup", () => {
     expect(clipKinds()).toEqual([]);
   });
 
-  test("Open brief opens the brief page in a tab of its own", async () => {
-    const opened: string[] = [];
+  test.each([
+    ["Brief from open tabs", "open-brief", "brief.html"],
+    ["Options", "options-btn", "options.html"],
+  ])("%s opens its page in a new tab, and then the popup closes", async (_name, id, page) => {
+    const did: string[] = [];
     const chromeLike = globalThis as unknown as {
       chrome: { tabs: Record<string, unknown>; runtime: Record<string, unknown> };
     };
     chromeLike.chrome.tabs["create"] = async (props: { url: string }) => {
-      opened.push(props.url);
+      did.push(props.url);
       return {};
     };
     chromeLike.chrome.runtime["getURL"] = (path: string) => `chrome-extension://abc/${path}`;
-    await rebootWith(`<button id="open-brief" type="button">Open brief</button>`);
+    await rebootWith(`<button id="${id}" type="button">Open</button>`);
+    const close = vi.spyOn(window, "close").mockImplementation(() => void did.push("closed"));
 
-    click("open-brief");
+    click(id);
 
-    expect(opened).toEqual(["chrome-extension://abc/brief.html"]);
-  });
-
-  test("Options opens the options page in a tab of its own", async () => {
-    const opened: string[] = [];
-    const chromeLike = globalThis as unknown as {
-      chrome: { tabs: Record<string, unknown>; runtime: Record<string, unknown> };
-    };
-    chromeLike.chrome.tabs["create"] = async (props: { url: string }) => {
-      opened.push(props.url);
-      return {};
-    };
-    chromeLike.chrome.runtime["getURL"] = (path: string) => `chrome-extension://abc/${path}`;
-    await rebootWith(`<button id="options-btn" type="button">Options</button>`);
-
-    click("options-btn");
-
-    expect(opened).toEqual(["chrome-extension://abc/options.html"]);
+    expect(did).toEqual([`chrome-extension://abc/${page}`, "closed"]);
+    close.mockRestore();
   });
 });
 

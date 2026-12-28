@@ -216,6 +216,12 @@ async function showRelated(): Promise<void> {
   }
 }
 
+/** Chrome closes the popup when the new tab takes over. Firefox leaves it open, over the page. */
+function leaveFor(page: string): void {
+  openExtensionPage(page);
+  window.close();
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   startShapeChoice();
   startTagBox();
@@ -233,12 +239,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // brief run outlives it, so composing here would lose the run on the first
   // click away. Click-driven rather than a `commands` entry — C1.5 exists
   // because `suggested_key` is a suggestion the browser may silently decline.
-  document.getElementById("open-brief")?.addEventListener("click", () => {
-    openExtensionPage("brief.html");
-  });
-  document.getElementById("options-btn")?.addEventListener("click", () => {
-    openExtensionPage("options.html");
-  });
+  document.getElementById("open-brief")?.addEventListener("click", () => leaveFor("brief.html"));
+  document.getElementById("options-btn")?.addEventListener("click", () => leaveFor("options.html"));
   document.getElementById("preview-confirm")?.addEventListener("click", () => {
     const p = pendingConfirm();
     hidePreview();

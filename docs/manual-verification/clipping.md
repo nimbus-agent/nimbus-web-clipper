@@ -7,7 +7,8 @@ How to read these steps: [Development](../development.md#how-to-read-the-checkli
 Prereq: a Nimbus gateway running with `NIMBUS_HTTP_PORT` set; run `nimbus clip pair`
 to get a code.
 
-1. **Pair:** Options → enter `http://127.0.0.1:<port>` + the code → "Paired as …".
+1. **Pair:** popup → **Options** (the page opens in a new tab and the popup is gone) →
+   enter `http://127.0.0.1:<port>` + the code → "Paired as …".
    - Wrong code → "Code wrong or expired".
    - Non-loopback URL → "Enter a 127.0.0.1 / localhost URL".
 2. **Clip article:** open a news/blog article → popup → add a tag → Clip page →
