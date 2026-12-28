@@ -137,28 +137,28 @@ function makeKey(subject: RunSubject, lane: AgentLane): string {
   return `${subject.kind}${KEY_SEP}${subjectValue(subject)}${KEY_SEP}${lane}`;
 }
 
-function isRunSubject(v: unknown): v is RunSubject {
-  if (!isObject(v)) {
-    return false;
-  }
-  if (v["kind"] === "summoned") {
-    return true;
-  }
-  if (v["kind"] === "resource") {
-    return typeof v["ref"] === "string";
-  }
-  if (v["kind"] === "item") {
-    return typeof v["id"] === "string";
-  }
-  if (v["kind"] === "term") {
-    return typeof v["term"] === "string";
-  }
+/**
+ * What a stored subject of each kind must hold. A record over every kind, so a kind added to
+ * `RunSubject` does not compile without its check: every run of a kind missing here would be
+ * dropped as it is read.
+ */
+const SUBJECT_CHECKS: Record<RunSubject["kind"], (v: Record<string, unknown>) => boolean> = {
+  summoned: () => true,
+  resource: (v) => typeof v["ref"] === "string",
+  item: (v) => typeof v["id"] === "string",
+  term: (v) => typeof v["term"] === "string",
   // Both halves, matching `subjectValue`'s key: a row missing either would key
   // differently on write than it validates on read.
-  if (v["kind"] === "file") {
-    return typeof v["repo"] === "string" && typeof v["refAndPath"] === "string";
-  }
-  return v["kind"] === "service" && typeof v["service"] === "string";
+  file: (v) => typeof v["repo"] === "string" && typeof v["refAndPath"] === "string",
+  service: (v) => typeof v["service"] === "string",
+};
+
+function isSubjectKind(v: unknown): v is RunSubject["kind"] {
+  return typeof v === "string" && Object.hasOwn(SUBJECT_CHECKS, v);
+}
+
+function isRunSubject(v: unknown): v is RunSubject {
+  return isObject(v) && isSubjectKind(v["kind"]) && SUBJECT_CHECKS[v["kind"]](v);
 }
 
 function isAgentLane(v: unknown): v is AgentLane {
