@@ -10,7 +10,6 @@
 
 import { sendMessage } from "../browser/runtime.ts";
 import { openExtensionPage } from "../browser/tabs.ts";
-import { sendableId } from "../shared/deploy.ts";
 import {
   ACTIVITY_METRICS,
   type ActivityMetricId,
@@ -30,7 +29,7 @@ import {
   isMetricsStatsResponse,
   isServiceBindingsListResponse,
 } from "../shared/messages.ts";
-import type { ServiceBinding } from "../shared/services.ts";
+import { type ServiceBinding, sendableId } from "../shared/services.ts";
 import {
   emptyNotice,
   type HeadlineState,

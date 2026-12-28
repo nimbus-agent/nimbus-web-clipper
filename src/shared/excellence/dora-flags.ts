@@ -1,16 +1,8 @@
 /** Reading the DORA lane and the feature-flag lane. */
 
-import { nullable, num } from "../guard-primitives.ts";
+import { isCount, nullable, num } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
-import {
-  capped,
-  EXCELLENCE_LIMITS,
-  isCount,
-  isToken,
-  type Tally,
-  textOf,
-  tokenOf,
-} from "./values.ts";
+import { capped, EXCELLENCE_LIMITS, isToken, type Tally, textOf, tokenOf } from "./values.ts";
 import type { DoraMetricView, DoraServiceView, FlagsView } from "./views.ts";
 
 function doraMetricFrom(v: unknown): DoraMetricView | undefined {

@@ -1,13 +1,12 @@
 /** Reading the service header and the change lane's rows. */
 
-import { bool, nullable } from "../guard-primitives.ts";
+import { bool, isCount, nullable } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
 import {
   type Capped,
   capped,
   cutMark,
   EXCELLENCE_LIMITS,
-  isCount,
   isToken,
   rowList,
   type Tally,

@@ -14,12 +14,10 @@ import {
 } from "../../../src/panel/deploy/deploy-view.ts";
 import {
   type DeployPreflightResult,
-  type DeployRisk,
   PREFLIGHT_GAPS,
-  RISK_FACTOR_IDS,
-  RISK_LEVELS,
   UNRECOGNISED_GAP,
 } from "../../../src/shared/deploy.ts";
+import { type DeployRisk, RISK_FACTOR_IDS, RISK_LEVELS } from "../../../src/shared/deploy-risk.ts";
 import { result } from "./result.ts";
 
 describe("GAP_NOTE", () => {

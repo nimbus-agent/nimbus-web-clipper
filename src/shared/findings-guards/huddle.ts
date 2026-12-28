@@ -1,8 +1,9 @@
 /** Guards for the `huddle` lane's answer, and the bounds on what it shows. */
 
 import type { HuddleFindings, HuddleItem, HuddleOmitted } from "../findings.ts";
+import { isCount } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
-import { isCount, isNullableString } from "./values.ts";
+import { isNullableString } from "./values.ts";
 
 // The `huddle` guard rebuilds every object field by field, so a contribution's
 // `peerId` - and anything else the wire carries - never reaches the projection,

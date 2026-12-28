@@ -12,8 +12,7 @@
 // be a contradiction, and one shared union would make that unrepresentable
 // difference invisible.
 
-import type { DeployPreflightResult, ServiceResolution } from "../shared/deploy.ts";
-import { parseDeployPreflight, parseServiceResolution, sendableId } from "../shared/deploy.ts";
+import { type DeployPreflightResult, parseDeployPreflight } from "../shared/deploy.ts";
 import {
   type DoraMetricsResult,
   type DoraRangeId,
@@ -26,7 +25,8 @@ import {
 } from "../shared/dora.ts";
 import { endpointUrl } from "../shared/gateway.ts";
 import { isObject } from "../shared/is-object.ts";
-import { MAX_BRANCH_LEN, MAX_SERVICE_ID_LEN } from "../shared/services.ts";
+import { parseServiceResolution, type ServiceResolution } from "../shared/service-resolution.ts";
+import { MAX_BRANCH_LEN, sendableId } from "../shared/services.ts";
 import { type RawScopeGap, readJson, scopedGet, withTimeout } from "./http-json.ts";
 
 /** Reads over a local index; short enough that a wedged gateway does not hang
@@ -88,7 +88,7 @@ export async function fetchPreflight(
   doFetch: FetchLike,
   maxFindings: number = DEFAULT_MAX_FINDINGS,
 ): Promise<DeployResult<DeployPreflightResult>> {
-  if (service.length < 1 || service.length > MAX_SERVICE_ID_LEN) {
+  if (!sendableId(service)) {
     return { ok: false, reason: "malformed" };
   }
   if (targetRef.length < 1 || targetRef.length > MAX_BRANCH_LEN) {

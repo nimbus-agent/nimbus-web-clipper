@@ -1,14 +1,14 @@
 // The finding parsers and the preflight's risk block.
 
 import { describe, expect, test } from "vitest";
+import { parseDeployPreflight } from "../../../src/shared/deploy.ts";
 import {
-  parseDeployPreflight,
   RISK_FACTOR_IDS,
   RISK_FACTORS_MAX,
   RISK_ID_MAX,
   RISK_LEVELS,
   RISK_TEXT_MAX,
-} from "../../../src/shared/deploy.ts";
+} from "../../../src/shared/deploy-risk.ts";
 import { check, envelope } from "./envelope-fixtures.ts";
 
 // Each finding parser is exercised the same way: a well-formed finding sits

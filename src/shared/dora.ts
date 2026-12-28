@@ -6,8 +6,10 @@
 // is the point: the range the page labels and the range the worker requests
 // are one table, so they cannot disagree.
 
-import { sendableId, UNRECOGNISED_GAP } from "./deploy.ts";
+import { UNRECOGNISED_GAP } from "./deploy.ts";
+import { num } from "./guard-primitives.ts";
 import { isObject } from "./is-object.ts";
+import { sendableId } from "./services.ts";
 
 export const DAY_MS = 86_400_000;
 
@@ -178,19 +180,15 @@ export interface StatsSeries {
   readonly points: readonly StatsPoint[];
 }
 
-function finite(v: unknown): v is number {
-  return typeof v === "number" && Number.isFinite(v);
-}
-
 function parseMetricValue(v: unknown): MetricValue | null {
   if (!isObject(v)) return null;
   const value = v["value"];
   const unit = v["unit"];
   const sample = v["sample"];
   const gap = parseGap(v["gap"]);
-  if (value !== null && !finite(value)) return null;
+  if (value !== null && !num(value)) return null;
   if (typeof unit !== "string") return null;
-  if (!finite(sample) || sample < 0) return null;
+  if (!num(sample) || sample < 0) return null;
   if (gap === undefined) return null;
   return { value, unit, sample, gap };
 }
@@ -202,7 +200,7 @@ export function parseDoraMetrics(v: unknown, service: string): DoraMetricsResult
   const sinceMs = v["since_ms"];
   const computedAt = v["computed_at"];
   const metrics = v["metrics"];
-  if (!finite(sinceMs) || typeof computedAt !== "string" || !isObject(metrics)) return null;
+  if (!num(sinceMs) || typeof computedAt !== "string" || !isObject(metrics)) return null;
   if (Number.isNaN(Date.parse(computedAt))) return null;
   const out: Partial<Record<DoraMetricKey, MetricValue>> = {};
   for (const key of DELIVERY_KEYS) {
@@ -231,7 +229,7 @@ function parsePoint(v: unknown): StatsPoint | null {
   if (!isObject(v)) return null;
   const start = v["start_ms"];
   const end = v["end_ms"];
-  if (!finite(start) || !finite(end) || start >= end) return null;
+  if (!num(start) || !num(end) || start >= end) return null;
   const mv = parseMetricValue(v);
   if (mv === null) return null;
   return {
@@ -253,8 +251,8 @@ export function parseStatsSeries(
   const win = v["window"];
   const bucketMs = v["bucket_ms"];
   const points = v["points"];
-  if (!isObject(win) || !finite(win["since_ms"]) || !finite(win["until_ms"])) return null;
-  if (!finite(bucketMs) || bucketMs <= 0) return null;
+  if (!isObject(win) || !num(win["since_ms"]) || !num(win["until_ms"])) return null;
+  if (!num(bucketMs) || bucketMs <= 0) return null;
   if (!Array.isArray(points) || points.length > MAX_BUCKETS) return null;
   const parsed: StatsPoint[] = [];
   for (const p of points) {

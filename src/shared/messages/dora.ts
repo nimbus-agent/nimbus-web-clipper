@@ -1,6 +1,5 @@
 /** The DORA page's metric and trend reads, and the message that opens it. */
 
-import { sendableId } from "../deploy.ts";
 import {
   DORA_READ_FAILURES,
   type DoraMetricsResult,
@@ -16,6 +15,7 @@ import {
   type StatsSeries,
 } from "../dora.ts";
 import { isObject } from "../is-object.ts";
+import { sendableId } from "../services.ts";
 
 // ── The DORA page (C10.2) ─────────────────────────────────────────────────
 

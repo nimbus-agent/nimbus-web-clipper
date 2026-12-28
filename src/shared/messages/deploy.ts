@@ -2,14 +2,14 @@
 
 import {
   type DeployPreflightResult,
-  isDeployRisk,
   isRefBasis,
   parseDeployPreflight,
   type RefBasis,
-  sendableId,
 } from "../deploy.ts";
+import { isDeployRisk } from "../deploy-risk.ts";
 import { isObject } from "../is-object.ts";
 import { isProduct } from "../origins.ts";
+import { sendableId } from "../services.ts";
 import type { Product, ScopeGap } from "../types.ts";
 import { isScopeGap } from "./shared-guards.ts";
 
@@ -138,12 +138,12 @@ export function isDeployPreflightRequest(v: unknown): v is DeployPreflightReques
 const RESOLUTION_KINDS = ["resolved", "ambiguous", "unclaimed", "forbidden", "silent"] as const;
 
 /**
- * The SAME contract `parseServiceResolution` (`./deploy.ts`) enforces on the
+ * The SAME contract `parseServiceResolution` (`../service-resolution.ts`) enforces on the
  * `GET /v1/services/resolve` body this outcome is derived from — one shape, two
  * boundaries, and they must not disagree.
  *
- * Every id is bounded by `MAX_SERVICE_ID_LEN` through the parser's own
- * `sendableId`, never a second inline spelling of the bound: an id longer than
+ * Every id is bounded by `MAX_SERVICE_ID_LEN` through the same `sendableId`
+ * the parser uses, never a second inline spelling of the bound: an id longer than
  * the gateway's limit can never be sent back to it, so it must not be readable
  * back as though it could. `ambiguous` additionally asserts what the word
  * means — at least two candidates, and the nominated `serviceId` among them.

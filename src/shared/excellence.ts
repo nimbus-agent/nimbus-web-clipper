@@ -17,9 +17,9 @@
 import { changeValueFrom, serviceFrom } from "./excellence/changes.ts";
 import { doraValueFrom, flagsValueFrom } from "./excellence/dora-flags.ts";
 import { incidentsValueFrom } from "./excellence/incidents.ts";
-import { capped, EXCELLENCE_LIMITS, isCount, type Tally, textOf } from "./excellence/values.ts";
+import { capped, EXCELLENCE_LIMITS, type Tally, textOf } from "./excellence/values.ts";
 import type { ExcellenceFindings, LaneResult } from "./excellence/views.ts";
-import { num } from "./guard-primitives.ts";
+import { isCount, num } from "./guard-primitives.ts";
 import { isObject } from "./is-object.ts";
 
 export { EXCELLENCE_ID_MAX, EXCELLENCE_LIMITS, EXCELLENCE_TEXT_MAX } from "./excellence/values.ts";

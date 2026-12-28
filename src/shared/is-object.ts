@@ -8,10 +8,13 @@
  * here wants: each goes on to check named fields, and an array has none.
  *
  * Deliberately NOT the rule for a value that must be a plain record and nothing
- * else. Those guards refuse arrays and keep their own predicate, because a
- * different rule is not a duplicate: `connector-health.ts`'s `isObject`,
- * `deploy.ts`'s `isObj`, and `clip.ts`'s `isSourceShape`.
+ * else: that is `isPlainObject`, below.
  */
 export function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === "object" && v !== null;
+}
+
+/** True for a non-null object that is not an array. */
+export function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return isObject(v) && !Array.isArray(v);
 }

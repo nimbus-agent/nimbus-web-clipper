@@ -1,6 +1,8 @@
 // What the gateway says about one connector, and what the panel should do about it.
 // Pure: no chrome.*, no fetch. The wire body is `unknown` until this guard has run.
 
+import { isPlainObject } from "./is-object.ts";
+
 /** Upstream's seven, plus this client's `unknown` for an unreadable or unrecognised answer. */
 export const CONNECTOR_STATES = [
   "healthy",
@@ -20,10 +22,6 @@ export interface ConnectorHealth {
   /** From `lastSuccessfulSync`. Absent when the connector has never synced, or
    *  when the value did not parse — never guessed. */
   readonly lastSuccessfulSyncMs?: number;
-}
-
-function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === "object" && v !== null && !Array.isArray(v);
 }
 
 const KNOWN: ReadonlySet<string> = new Set(CONNECTOR_STATES);
@@ -101,12 +99,12 @@ export function gatePolicy(state: ConnectorState): GatePolicy {
  * credential in it.
  */
 export function parseConnectorHealth(body: unknown): ReadonlyMap<string, ConnectorHealth> | null {
-  if (!isObject(body) || !Array.isArray(body["data"])) {
+  if (!isPlainObject(body) || !Array.isArray(body["data"])) {
     return null;
   }
   const out = new Map<string, ConnectorHealth>();
   for (const row of body["data"]) {
-    if (!isObject(row)) {
+    if (!isPlainObject(row)) {
       continue;
     }
     const id = row["connectorId"];

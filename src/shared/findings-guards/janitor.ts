@@ -1,8 +1,9 @@
 /** Guards for the `janitor` lane's answer. */
 
 import type { JanitorFindings } from "../findings.ts";
+import { isCount } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
-import { isCount, isNullableString } from "./values.ts";
+import { isNullableString } from "./values.ts";
 
 // The `janitor` guard rebuilds every object, so a touch's `peerId`, the echoed
 // `resourceRef` and `cleanupAction` never reach the projection; idempotent over

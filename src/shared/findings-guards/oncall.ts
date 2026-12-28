@@ -1,6 +1,7 @@
 /** Guards for the `oncall` lane's answer. */
 
 import type { OncallFindings } from "../findings.ts";
+import { isCount } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
 import {
   oncallChangeFrom,
@@ -10,7 +11,7 @@ import {
   oncallPriorsFrom,
   optionalOncallNow,
 } from "./oncall-parts.ts";
-import { isCount, isNullableNumber, isNullableString, isOneOf } from "./values.ts";
+import { isNullableNumber, isNullableString, isOneOf } from "./values.ts";
 
 const ONCALL_SYNC_REASONS = ["no_sync_record", "never_synced"] as const;
 

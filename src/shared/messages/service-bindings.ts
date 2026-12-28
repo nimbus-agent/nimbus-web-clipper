@@ -1,9 +1,8 @@
 /** The bindings between a repository and a Nimbus service: list, bind, unbind and check. */
 
-import { sendableId } from "../deploy.ts";
 import { isObject } from "../is-object.ts";
 import { isProduct } from "../origins.ts";
-import { isServiceBinding, type ServiceBinding } from "../services.ts";
+import { isServiceBinding, type ServiceBinding, sendableId } from "../services.ts";
 import type { Product } from "../types.ts";
 
 export interface ServiceBindingsListRequest {

@@ -166,7 +166,7 @@ dead branch and seed an empty input on the one outcome with the most to offer;
 case, and never indexes into `candidates` itself.
 
 Those properties are asserted at **two** boundaries, not one, and the two must
-not drift. `parseServiceResolution` (`shared/deploy.ts`) validates the wire
+not drift. `parseServiceResolution` (`shared/service-resolution.ts`) validates the wire
 body: every id bounded by `MAX_SERVICE_ID_LEN` and non-empty, `ambiguous`
 exactly when there are two or more candidates, and the nominated `service`
 among them. `isServiceResolutionOutcome` (`shared/messages/deploy.ts`) validates the
@@ -436,7 +436,7 @@ fetch and no new message kind.
 does re-run `parseDeployPreflight`, but over a parsed `risk` the wire parser
 finds no `verdict_escalated`, returns no member, and so would accept *any*
 value there. The parsed block therefore has its own guard, `isDeployRisk`
-(`src/shared/deploy.ts`), and a message whose `risk` fails it is rejected. The
+(`src/shared/deploy-risk.ts`), and a message whose `risk` fails it is rejected. The
 same re-parse is harmless for the checks, whose parsed and wire shapes
 coincide; it is not for any member the parser renames.
 

@@ -1,13 +1,12 @@
 /** Reading the incident lane's rows. */
 
-import { bool } from "../guard-primitives.ts";
+import { bool, isCount } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
 import {
   type Capped,
   capped,
   cutMark,
   EXCELLENCE_LIMITS,
-  isCount,
   rowList,
   type Tally,
   tokenOf,

@@ -2,15 +2,13 @@
 // The pure renderer for the deploy-readiness section (C10). No chrome.*, no
 // fetch, no DOM outside the fragment it returns — so it is unit-testable in
 // jsdom, like every other view in this folder.
+import type { DeployPreflightResult, PreflightGap, RefBasis } from "../../shared/deploy.ts";
 import type {
-  DeployPreflightResult,
   DeployRisk,
   DeployRiskFactor,
   ParsedRiskLevel,
-  PreflightGap,
-  RefBasis,
   RiskFactorId,
-} from "../../shared/deploy.ts";
+} from "../../shared/deploy-risk.ts";
 import type { ServiceResolutionOutcome } from "../../shared/messages.ts";
 import { scopeCommand } from "../../shared/scope-command.ts";
 import { MAX_SERVICE_ID_LEN } from "../../shared/services.ts";

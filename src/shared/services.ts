@@ -22,6 +22,17 @@ export const MAX_SERVICE_ID_LEN = 64;
 export const MAX_BRANCH_LEN = 255;
 
 /**
+ * A service id short enough that it could be sent back to the gateway: the one
+ * rule for a stored binding, an id read off the wire and an id crossing
+ * `chrome.runtime` alike. A guard that accepted a bare `string` where another
+ * demands a bounded id is how the panel ends up rendering an id it can never
+ * send back.
+ */
+export function sendableId(v: unknown): v is string {
+  return typeof v === "string" && v.length >= 1 && v.length <= MAX_SERVICE_ID_LEN;
+}
+
+/**
  * A branch this client can send as `target_ref`: a string within the route's
  * bounds, `1..MAX_BRANCH_LEN`. Never the empty string — `"" ?? "HEAD"` is `""`,
  * so an empty value would slip past every `??` fallback and fail the route's
@@ -108,9 +119,7 @@ export function isServiceBinding(v: unknown): v is ServiceBinding {
     typeof scope === "string" &&
     scope !== "" &&
     scope.length <= MAX_SCOPE_LEN &&
-    typeof serviceId === "string" &&
-    serviceId.length >= 1 &&
-    serviceId.length <= MAX_SERVICE_ID_LEN &&
+    sendableId(serviceId) &&
     // ABSENT or a sendable branch — never the empty string (see `isSendableBranch`).
     (branch === undefined || isSendableBranch(branch))
   );

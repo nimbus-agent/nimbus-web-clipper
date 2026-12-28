@@ -24,10 +24,6 @@ export type Tally = { -readonly [K in keyof ExcellenceOmitted]: number };
 
 export type Capped<T> = { readonly items: T[]; readonly dropped: number };
 
-export function isCount(v: unknown): v is number {
-  return typeof v === "number" && Number.isInteger(v) && v >= 0;
-}
-
 export function isToken(v: unknown): v is string {
   return str(v) && v.length <= EXCELLENCE_ID_MAX;
 }
