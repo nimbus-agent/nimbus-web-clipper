@@ -217,5 +217,6 @@ for. `RELATED_LIMIT` stays 10, and each heading carries its count
 (`service · n`), so a list that is all one service reads as that, not as a
 truncation. Grouping itself is still on trial: if real data shows the hits
 routinely landing one per group, the headings are noise and grouping should be
-dropped rather than tuned — the related-lane manual pass in
-[`development.md`](../development.md) is where that gets decided.
+dropped rather than tuned — the
+[related-lane manual pass](../manual-verification/panel.md#manual-verification--related-lane-richer-rows)
+is where that gets decided.

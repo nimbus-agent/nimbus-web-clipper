@@ -330,7 +330,8 @@ the injection and `store-listing.test.ts` is untouched.
 
 That `Alt+Shift+K` actually binds on a fresh Chrome and Firefox profile, and
 reaches the extension on GitHub, Jira and Confluence (which have shortcuts of
-their own), is human-only and lives in `development.md`.
+their own), is human-only and lives in the
+[palette checklist](../manual-verification/command-palette.md).
 
 ## Later, not now
 

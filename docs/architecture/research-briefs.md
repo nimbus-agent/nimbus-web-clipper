@@ -12,7 +12,8 @@ brief spans many tabs, so a lane would fight that invariant rather than extend
 it. The popup was ruled out on a harder mechanic: it is destroyed on blur, and a
 run outlives it. So `brief.html` is a normal extension page, reached from a popup
 button and an Options link — both click-driven, deliberately not a `commands`
-entry (see C1.5 on why a hotkey-only capability can vanish silently).
+entry (see [The shortcut readout](./panel-entry-points.md#the-shortcut-readout-exists-because-the-browser-will-not-tell-you-otherwise)
+on why a hotkey-only capability can vanish silently).
 
 **"Ask about this page" (Phase 1.1) is a third way in, from the palette.** (The
 panel answers the same question in place — see "Asking about one page from the
@@ -114,7 +115,7 @@ model call. `THIS_BINARY_COVERAGE.model` was `none` (`egress/egress-coverage.ts`
 without a local record the only disclosure (`Report.synthesis`) died with the
 run's 30-minute TTL.
 
-C4.1's caution — read the gateway's record rather than keep a private one that
+[The activity ledger](./activity-ledger.md)'s caution — read the gateway's record rather than keep a private one that
 could quietly disagree — binds wherever a gateway record exists. For this class
 none did, and a local record cannot disagree with one that was never written.
 

@@ -156,8 +156,9 @@ no special rule to one.
     permission for the frame's origin, and its content is someone else's, not
     the page the user chose to clip — so no permission changes and no
     `allFrames`. Verified 2026-12-15 in Chromium; Firefox, where a content
-    script reaches a frame's document through Xray wrappers, is a manual step in
-    `development.md` (the e2e harness is Chromium only).
+    script reaches a frame's document through Xray wrappers, is a manual step in the
+    [hard-pages checklist](../manual-verification/clip-content.md#manual-verification--hard-pages)
+    (the e2e harness is Chromium only).
   - **The origin check.** A `null` `contentDocument` is Chromium's guarantee,
     not Firefox's: there a content script's expanded principal can reach a
     frame on a host the extension holds permission for (`127.0.0.1`,

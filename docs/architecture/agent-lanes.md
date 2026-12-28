@@ -257,7 +257,8 @@ and `incident` rendered exactly what an unrecognised page's header does:
 nothing but header, freshness, Related and the `glossary` term lane.
 
 Phase C6 closed that for `issue` and `incident`: both now carry the three item
-lanes described below ("Capability discovery and the version floor"). `doc`
+lanes described in
+[Item lanes on an issue or an incident](./lanes-by-page.md#item-lanes-on-an-issue-or-an-incident-phase-c6). `doc`
 still carries none, and that is deliberate, not leftover — a Confluence page
 indexes upstream as `type: "page"`, which has no graph entity, and every one of
 these lanes answers from graph edges. Offering them on a `doc` page would mean

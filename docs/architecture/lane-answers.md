@@ -24,8 +24,9 @@ each is deliberately narrower than the one before it:
    type re-exported: it keeps only what this client persists and renders for
    that lane (dropping a request echo like `query`, which every lane's own
    answer already implies), and it copies a nested wire object through
-   **verbatim** rather than rebuilding it field-by-field — see the next
-   section for why that second rule exists.
+   **verbatim** rather than rebuilding it field-by-field — see
+   [the idempotence invariant](#the-sanitisestate-idempotence-invariant) for why
+   that second rule exists.
 2. **Guard** (`src/shared/findings-guards.ts`) — the SDK ships its own guards
    (`isWhyBrief` and friends), and they are dispatch-level only: `kind`,
    `agentVersion`, that `gaps` is an array, two numbers, and one bare

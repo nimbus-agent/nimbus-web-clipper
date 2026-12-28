@@ -61,8 +61,8 @@ manifest key changed.
   qualifies either. Cost if the check were defeated: a script that could produce
   a trusted click on the panel of a PDF tab could make the gateway download that
   tab's own URL, at most the gateway's PDF download limit (6 a minute) per token. Only a real Chrome PDF viewer can show the
-  reasoning holds, so a human checks it
-  ([`development.md`](../development.md), "Manual verification — PDF capture").
+  reasoning holds, so a human checks it (the
+  [PDF capture checklist](../manual-verification/clip-content.md#manual-verification--pdf-capture)).
   The panel's `capture` for a top-frame content script reads the tab, refuses a
   restricted or changed URL, probes, and answers `pdf` on `http(s)` (the panel then
   shows the PDF confirm), `local-pdf` on `file:` (the `PDF_LOCAL_TEXT` line,

@@ -215,16 +215,18 @@ page and a CircleCI pipeline, also indexed.
    returns `null` on anything that is not `found`, and an ambiguous resolve is
    not found — so each lane reports a gap that the URL is not
    an item it can answer about, under a header naming the item you just picked. This is a
-   known limitation, not fixed here — see
-   "Item lanes on an issue or an incident (Phase C6)" in [`lanes-by-page.md`](../architecture/lanes-by-page.md). Record what you actually see; do not change client code
-   to hide it.
+   known limitation, not fixed here — see "Known limitation: the URL-parametrised lanes
+   still ask about the page" in
+   [Lanes that take an input](../architecture/lanes-with-input.md). Record what you
+   actually see; do not change client code to hide it.
 5. **The miss:** open a Jira issue that is NOT indexed. → one honest "this
    page is not in your index" per lane, from the existing `not_resolved`
    copy — never an empty answer.
 6. **The negative check — Confluence and CircleCI:** open the Confluence page,
    then separately the CircleCI pipeline. → neither offers any item lane:
    Confluence by design (upstream F8 — no graph entity for a `type: "page"`
-   item; see "Item lanes on an issue or an incident" in [`lanes-by-page.md`](../architecture/lanes-by-page.md)),
+   item; see "One surface kind carries no lane" in
+   [The agent lanes](../architecture/agent-lanes.md#item-lanes-vs-service-lanes-phase-c23)),
    CircleCI because it is not an item surface `LANE_RULES` names at all.
 7. **The file surface — the suite covers the client half; this step is the
    other half.** `GET /v1/items/resolve-file` landed upstream in Nimbus#1447
@@ -243,7 +245,8 @@ page and a CircleCI pipeline, also indexed.
    `bitbucket.org`, and requires an `owner/name` path of exactly two segments,
    so a GitHub Enterprise blob URL or a GitLab subgroup project answers
    `remote_not_tracked` no matter what you have cloned. That is a real bound,
-   not a misconfiguration; see the C7 design's §4.5 note on it.
+   not a misconfiguration; see "The bound worth knowing before filing a bug" in
+   [The file surface](../architecture/lanes-by-page.md#the-file-surface-phase-c7).
 
 ## Manual verification — The file surface (C7)
 

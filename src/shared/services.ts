@@ -33,7 +33,7 @@ export function isSendableBranch(v: unknown): v is string {
 }
 /**
  * Our own bound on `scope` — the gateway has none, because `scope` never
- * crosses the wire (the C10 design's §3.1). It still has to be bounded HERE:
+ * crosses the wire (docs/architecture/deploy-readiness.md). It still has to be bounded HERE:
  * this is the one field a page-supplied message can carry into
  * `chrome.storage.local`, which is a quota shared with the clip queue and the
  * connection record, so an unbounded value is a way for a hostile page to evict

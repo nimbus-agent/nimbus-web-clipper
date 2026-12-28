@@ -3,7 +3,7 @@
 //
 // NOT `agents.preflight`. That agent is on EXTERNAL_EXCLUDED_AGENT_METHODS and
 // is never exposed on any external surface; this is a side-effect-free read on
-// the public read-only table. See the C10 design, §2.
+// the public read-only table. See docs/architecture/deploy-readiness.md.
 //
 // The optional advisory `risk` block (C11.1) is transcribed from
 // packages/gateway/src/preflight/deploy-risk.ts, same repo.

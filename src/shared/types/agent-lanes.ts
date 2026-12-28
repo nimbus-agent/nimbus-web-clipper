@@ -24,7 +24,7 @@ import type { SurfaceKind } from "./recognition.ts";
  * shape a browser can send, each returns an empty array on every gateway, forever.
  * Offering them would put a header promising an answer over a permanent blank, which
  * is the same reason a Confluence page gets no item lanes. This is a bound, not a
- * deferral: see the C7 design spec §4.7.
+ * deferral: see "The file surface" in docs/architecture/lanes-by-page.md.
  *
  * `glossary` is declared FIRST because order here is render order and it is the
  * only lane the user summons by name: it exists in a panel because they just

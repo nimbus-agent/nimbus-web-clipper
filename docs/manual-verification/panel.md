@@ -192,8 +192,9 @@ automatable but has no suite covering it yet, and the reason names what would.
 Prereq: paired, gateway running, a resolved GitHub pull request available.
 
 1. <!-- e2e:related-lane-1 --> Open the panel on any page — Related renders
-   whether or not the page is recognised (see "Lanes that take an input" step
-   4 for why): every hit the gateway returns is rendered as a row — none
+   whether or not the page is recognised (see step 4 of
+   [Lanes that take an input](./agent-lanes.md#manual-verification--lanes-that-take-an-input-c25--glossary--42)
+   for why): every hit the gateway returns is rendered as a row — none
    dropped client-side.
 2. <!-- e2e:related-lane-2 --> Each row has a kind chip.
 3. <!-- e2e:related-lane-3 --> Each row has an "Updated …" line.
