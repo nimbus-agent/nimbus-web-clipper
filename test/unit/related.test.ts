@@ -65,11 +65,11 @@ describe("buildRelatedQuery with itemId", () => {
 
 describe("buildRelatedQuery with pageUrl", () => {
   test("sends the page's address trimmed, and leaves a blank one out", () => {
-    expect(buildRelatedQuery({ pageUrl: " https://ex.com/p " })).toEqual({
+    expect(buildRelatedQuery({ pageUrl: " https://ex.com/p " })).toStrictEqual({
       pageUrl: "https://ex.com/p",
       limit: RELATED_LIMIT,
     });
-    expect(buildRelatedQuery({ pageUrl: "  " })).toEqual({ limit: RELATED_LIMIT });
+    expect(buildRelatedQuery({ pageUrl: "  " })).toStrictEqual({ limit: RELATED_LIMIT });
   });
 });
 
