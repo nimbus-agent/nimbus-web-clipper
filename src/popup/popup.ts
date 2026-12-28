@@ -236,6 +236,9 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("open-brief")?.addEventListener("click", () => {
     openExtensionPage("brief.html");
   });
+  document.getElementById("options-btn")?.addEventListener("click", () => {
+    openExtensionPage("options.html");
+  });
   document.getElementById("preview-confirm")?.addEventListener("click", () => {
     const p = pendingConfirm();
     hidePreview();

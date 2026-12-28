@@ -237,6 +237,23 @@ describe("popup with partial markup", () => {
 
     expect(opened).toEqual(["chrome-extension://abc/brief.html"]);
   });
+
+  test("Options opens the options page in a tab of its own", async () => {
+    const opened: string[] = [];
+    const chromeLike = globalThis as unknown as {
+      chrome: { tabs: Record<string, unknown>; runtime: Record<string, unknown> };
+    };
+    chromeLike.chrome.tabs["create"] = async (props: { url: string }) => {
+      opened.push(props.url);
+      return {};
+    };
+    chromeLike.chrome.runtime["getURL"] = (path: string) => `chrome-extension://abc/${path}`;
+    await rebootWith(`<button id="options-btn" type="button">Options</button>`);
+
+    click("options-btn");
+
+    expect(opened).toEqual(["chrome-extension://abc/options.html"]);
+  });
 });
 
 describe("transcript clips and the clip buttons", () => {

@@ -8,6 +8,11 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ## [Unreleased]
 
+### Added
+
+- **The popup has an Options button**, so a new user can get to pairing without looking for the
+  extension's options page in the browser.
+
 ### Changed
 
 - **Firefox 128 or later is required** (it was 121). Granting page access to a site, built-in or your
