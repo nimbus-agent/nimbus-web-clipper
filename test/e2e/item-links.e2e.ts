@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Item links (C9)".
+ * Covers `docs/manual-verification/agent-lanes.md` → "Manual verification — Item links (C9)".
  *
  * COVERS step 1 (id item-links-1): once a `catchup` run lands `done`, the
  * background worker resolves its evidence ids against

@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Delivery metrics
+ * Covers `docs/manual-verification/delivery.md` → "Manual verification — Delivery metrics
  * (C10.2)".
  *
  * COVERS `dora-from-options`: Options' "DORA metrics" button opens the page;

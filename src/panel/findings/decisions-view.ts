@@ -8,7 +8,7 @@
 // result URL straight off the wire (`evidence[].url`). Of the browser's eight
 // lanes, four do that — `why`, `decisions`, `glossary` and `oncall`; `catchup`
 // and `expert` carry item ids the worker resolves to URLs, and `impact` and
-// `ownership` carry neither (`docs/architecture.md`'s §4.6 link inventory).
+// `ownership` carry neither (`docs/architecture/lane-answers.md`'s §4.6 link inventory).
 import type { DecisionEvidence, DecisionsEntry, DecisionsFindings } from "../../shared/findings.ts";
 import { formatAge } from "../../shared/freshness.ts";
 import { findingLink, renderEmptyLine } from "./shared-view.ts";

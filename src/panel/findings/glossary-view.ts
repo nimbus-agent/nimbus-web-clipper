@@ -9,7 +9,7 @@
 // (`topSources[].url`). Of the browser's eleven lanes, four do that — `why`,
 // `decisions`, `glossary` and `oncall`; `catchup` and `expert` carry item ids the
 // worker resolves to URLs, and `impact`, `ownership`, `huddle`, `excellence` and `janitor` carry neither
-// (`docs/architecture.md`'s §4.6 link inventory).
+// (`docs/architecture/lane-answers.md`'s §4.6 link inventory).
 import type { GlossaryEntry, GlossaryFindings, GlossaryMatchedVia } from "../../shared/findings.ts";
 import { formatAge } from "../../shared/freshness.ts";
 import { findingLink, renderEmptyLine } from "./shared-view.ts";

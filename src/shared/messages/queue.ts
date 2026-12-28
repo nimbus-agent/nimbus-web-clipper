@@ -25,7 +25,7 @@ export interface UnpairRequest {
   readonly kind: "unpair";
 }
 
-/** Ask the service worker to find a local gateway (architecture.md § Discovery). */
+/** Ask the service worker to find a local gateway (docs/architecture/discovery.md § Discovery). */
 export interface DiscoverRequest {
   readonly kind: "discover";
 }

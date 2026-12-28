@@ -5,7 +5,7 @@
 // DOM children, so below a shadow host it misses the shadow content and reads
 // unassigned light children, and it never enters a frame; this reads those parts
 // piece by piece and leaves every other subtree to `innerText`. See
-// docs/architecture.md § Hard pages.
+// docs/architecture/hard-pages.md § Hard pages.
 import {
   composedChildrenOf,
   type FrameBudget,

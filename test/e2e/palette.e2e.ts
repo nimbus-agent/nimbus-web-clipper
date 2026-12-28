@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Command palette (3.1)".
+ * Covers `docs/manual-verification/command-palette.md` → "Manual verification — Command palette (3.1)".
  *
  * COVERS steps 1-9 (ids palette-1..9). Playwright cannot fire `chrome.commands`,
  * so each test opens the palette through `openPalette` (helpers.ts), which makes

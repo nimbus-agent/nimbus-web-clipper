@@ -99,7 +99,7 @@ function checkButton(): HTMLButtonElement | null {
 
 /**
  * Check every stored binding against the gateway's current config (C10.3
- * slice 2; see `docs/architecture.md`, "Checking a stored binding for
+ * slice 2; see `docs/architecture/deploy-readiness.md`, "Checking a stored binding for
  * staleness: two messages, not one") — USER-INITIATED ONLY, never on page
  * load. Options opens for several unrelated reasons (pairing, surfaces,
  * shortcuts, the brief log), and none of them should spend one request per
@@ -196,7 +196,7 @@ export async function onCheckBindings(keepStatus = false): Promise<void> {
 /**
  * The correction goes through the existing `service-bind` message, exactly
  * like the panel's bind form — so `handleServiceBind`'s preflight validation
- * still applies (`docs/architecture.md`, "The service binding, and the map the
+ * still applies (`docs/architecture/deploy-readiness.md`, "The service binding, and the map the
  * client keeps despite the gateway holding one too") and a proposed id the
  * gateway does not actually know is still refused. This never writes
  * `chrome.storage` directly; the worker is the sole writer of bindings.

@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
  * Its paragraphs are long enough for `isProbablyReaderable` to call it an
  * article, so a readable clip of it is Readability's article — two short
  * paragraphs alone would not be, and would be clipped as the page's text (see
- * docs/architecture.md, "Hard pages").
+ * docs/architecture/hard-pages.md, "Hard pages").
  */
 function samplePage(canonicalHref: string): string {
   return `<!doctype html>

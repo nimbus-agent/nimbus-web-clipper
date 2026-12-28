@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Capture as the last
+ * Covers `docs/manual-verification/panel.md` → "Manual verification — Capture as the last
  * resort (C3.2)", the full-page-vs-readable step (id capture-shape).
  *
  * The unit tests reach the page-side capture through jsdom; what only a real

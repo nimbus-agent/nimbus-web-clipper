@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Incident records (N8.2, N8.7, N8.8)".
+ * Covers `docs/manual-verification/delivery.md` → "Manual verification — Incident records (N8.2, N8.7, N8.8)".
  *
  * COVERS `incident-record`: on a PagerDuty incident page, a gateway that
  * answers `GET /v1/incidents` with a record renders a section headed "Incident

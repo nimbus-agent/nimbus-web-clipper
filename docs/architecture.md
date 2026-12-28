@@ -310,7 +310,7 @@ whatever registers listeners against the full `chrome.*` mock in
 `test/unit/helpers/chrome-mock.ts`. What no unit test can reach — the
 built extension in a real Chromium against a mock gateway — is the Playwright
 suite in `test/e2e/`, and what only a human in a real browser against a real
-gateway can prove is the checklist in [`development.md`](./development.md),
+gateway can prove is in the checklists that [`development.md`](./development.md) indexes,
 whose steps say which of the three covers them.
 
 ## An MV3 subtlety: synchronous listener registration

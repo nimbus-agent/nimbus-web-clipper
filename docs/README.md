@@ -9,9 +9,10 @@ Design reference for the Nimbus Companion.
   recognition, the agent lanes, …). Start here to understand the code. It is also where a delivered feature's durable design decisions — and the
   alternatives it rejected — end up. The forward-looking counterpart is
   [`../ROADMAP.md`](../ROADMAP.md).
-- **[`development.md`](./development.md)** — the dev-load steps and the
-  per-feature manual-verification checklists; a step an automated suite in
-  `test/e2e/` covers carries an `<!-- e2e:<id> -->` marker.
+- **[`development.md`](./development.md)** — the dev-load steps, how to read the
+  manual-verification checklists, and an index of them. They are in
+  [`manual-verification/`](./manual-verification/), one page per area; a step an
+  automated suite in `test/e2e/` covers carries an `<!-- e2e:<id> -->` marker.
 - **`superpowers/specs/`** — a workspace for design
   specs (and their reviews) still in flight, named by the date each was
   written. Today it holds nothing: the Phase C10 design and its review were pruned when

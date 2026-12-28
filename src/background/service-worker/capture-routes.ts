@@ -93,7 +93,7 @@ export const captureRoutes: RoutesFor<
 
 /**
  * The `clip-pdf-page` route: the in-page panel saving the PDF its own tab shows
- * (architecture.md § PDF capture, the sender gate's one exception). Anything but
+ * (docs/architecture/pdf-capture.md § PDF capture, the sender gate's one exception). Anything but
  * a top-frame content script gets no reply and causes no work (`false`, before
  * any await). Otherwise it always answers a `ClipPdfResponse`: a document the
  * re-probe does not find to be exactly `application/pdf` is `tab_changed` with no

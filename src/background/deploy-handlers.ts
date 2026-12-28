@@ -88,7 +88,7 @@ async function resolutionFor(
   if (service === null) {
     return { kind: "unclaimed" };
   }
-  // Seeded from `service`, NOT `candidates[0]` — see `docs/architecture.md`,
+  // Seeded from `service`, NOT `candidates[0]` — see `docs/architecture/deploy-readiness.md`,
   // "`services/resolve` seeds the bind form from the worker, never the panel".
   // The gateway already picked; the client does not re-derive the pick.
   return candidates.length > 1
@@ -235,7 +235,7 @@ export async function handleServiceBindingsList(
  * `unchecked` row rather than a failed check — the same rule the panel follows,
  * one surface up.
  *
- * FAN-OUT IS UNBOUNDED, deliberately for now (`docs/architecture.md`,
+ * FAN-OUT IS UNBOUNDED, deliberately for now (`docs/architecture/deploy-readiness.md`,
  * "Checking a stored binding for staleness: two messages, not one"): the
  * destination is loopback, this route is an unthrottled read, and bindings are
  * created by hand one page at a time. The fact that argues the other way is

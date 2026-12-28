@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Ask about this page in
+ * Covers `docs/manual-verification/briefs.md` → "Manual verification — Ask about this page in
  * the panel (1.1)", step 1 (id ask-panel-1).
  *
  * The whole chain against the mock: the panel's suggestion and Ask (real,

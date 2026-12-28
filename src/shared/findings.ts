@@ -3,14 +3,14 @@
 //
 // The gateway sends `findings` — the full typed brief — alongside the flattened
 // `brief` markdown on every agent run, and has since the route shipped. This
-// module is where those shapes are named. See `docs/architecture.md`, "The
+// module is where those shapes are named. See `docs/architecture/lane-answers.md`, "The
 // typed lane answer: projection, guard, renderer" — the phase's design spec
 // was pruned once C8 shipped and lives on in git history.
 //
 // Types come from @nimbus-dev/sdk. Every import from the SDK is `import type`,
 // and the re-export below is `export type … from`: a value import or re-export
 // would put SDK code into the shipped bundle, which the "bundled, no runtime
-// deps" rule forbids — see `docs/architecture.md` for how
+// deps" rule forbids — see `docs/architecture/lane-answers.md` for how
 // `scripts/check-build.mjs` enforces that at build time. The one
 // hand-declared type below, `DecisionsEntry`, is not a mirror standing in for
 // something the SDK does not publish (it publishes a wider `DecisionsEntry`
@@ -433,7 +433,7 @@ export type JanitorFindings = {
  * `CatchupItem`: a URL is a client-side enrichment of the answer, not part of
  * what the agent said, so folding it into `LaneFindings` would make the element
  * guards in `findings-guards.ts` grow a branch each and re-prove
- * `sanitiseState`'s idempotence for no reason — see `docs/architecture.md`,
+ * `sanitiseState`'s idempotence for no reason — see `docs/architecture/lane-answers.md`,
  * "What can be linked, and what cannot". The phase's design spec was pruned
  * once C9 shipped and lives on in git history.
  */

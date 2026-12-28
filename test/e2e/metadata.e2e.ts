@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Capture as the last
+ * Covers `docs/manual-verification/panel.md` → "Manual verification — Capture as the last
  * resort (C3.2)", the metadata step (id metadata-1).
  *
  * `readPageMeta` (src/capture/page-meta.ts), the merge in `capture-in-page.ts`

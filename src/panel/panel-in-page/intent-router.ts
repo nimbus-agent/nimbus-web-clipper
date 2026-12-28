@@ -12,7 +12,7 @@ import { recogniseUrl } from "./navigation-watch.ts";
 import type { PagePin } from "./page-pin.ts";
 import type { RelatedList } from "./related-list.ts";
 
-/** What the panel says when "still used?" cannot be asked here (architecture.md, "Resource lanes"). */
+/** What the panel says when "still used?" cannot be asked here (docs/architecture/lanes-with-input.md, "Resource lanes"). */
 const CANT_ANSWER_STILL_USED =
   "Nimbus can't answer “still used?” here — pair this browser with your gateway, or check that your gateway offers it.";
 

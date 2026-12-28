@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Related lane (richer rows)".
+ * Covers `docs/manual-verification/panel.md` → "Manual verification — Related lane (richer rows)".
  *
  * COVERS steps 1-5 (ids related-lane-1..5). Step 6 (host filtering shows items
  * from github.com) is human: that filtering is gateway-side business logic, and

@@ -278,7 +278,7 @@ export function termRefusal(term: TermState): string {
 /**
  * The C2 agent lanes' summary labels — each phrased as the question its
  * agent answers. The wording is load-bearing, not decorative: see
- * `docs/architecture.md`'s "The agent lanes" section, which is where that
+ * `docs/architecture/agent-lanes.md`'s "The agent lanes" section, which is where that
  * reasoning lives now that the design spec has been pruned.
  *
  * `Lane.title` (panel-view/state.ts) is caller-supplied by design, so the copy lives

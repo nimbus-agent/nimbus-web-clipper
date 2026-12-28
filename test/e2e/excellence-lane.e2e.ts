@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Command palette (3.1)",
+ * Covers `docs/manual-verification/command-palette.md` → "Manual verification — Command palette (3.1)",
  * the *How are my services doing?* step (palette step 17, the
  * `<!-- e2e:excellence-lane -->` step).
  *

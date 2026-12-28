@@ -261,7 +261,7 @@ export function createLaneRunner(deps: {
   function forget(lane: AgentLane): void {
     clearLanePoll(lane);
     // A run genuinely in flight for the OLD subject is not cancelled — there is
-    // nothing upstream to cancel (architecture.md, "Abort is deferred") — but its
+    // nothing upstream to cancel (docs/architecture/agent-lanes.md, "Abort is deferred") — but its
     // answer is dropped by the caller's generation or sequence bump, and clearing
     // the latch lets the lane be expanded straight away.
     laneInFlight.delete(lane);

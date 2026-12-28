@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Hard pages", the
+ * Covers `docs/manual-verification/clip-content.md` → "Manual verification — Hard pages", the
  * corpus step (id hard-pages): the ROADMAP's "Capture success" measure.
  *
  * A fixed local corpus of pages the readable-article step handles badly,

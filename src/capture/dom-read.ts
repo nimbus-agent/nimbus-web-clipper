@@ -15,7 +15,7 @@
 import { OWN_HOST_IDS } from "../shared/panel-host.ts";
 
 // Open shadow roots only. A closed root is never looked up — see
-// docs/architecture.md § Hard pages.
+// docs/architecture/hard-pages.md § Hard pages.
 
 /** The prototype's getter for `name`, called on `target`; `undefined` when there is none. */
 function viaGetter(proto: object, name: string, target: object): unknown {

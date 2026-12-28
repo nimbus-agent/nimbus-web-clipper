@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const CHECKLIST = resolve(ROOT, "docs/development.md");
+const CHECKLISTS_DIR = resolve(ROOT, "docs/manual-verification");
 const E2E_DIR = resolve(ROOT, "test/e2e");
 
 const MARKER = /<!--\s*e2e:([a-z0-9-]+)\s*-->/g;
@@ -15,9 +15,12 @@ const MARKER = /<!--\s*e2e:([a-z0-9-]+)\s*-->/g;
 // death spiral this slice exists to end.
 const DECLARED = /['"`]([a-z0-9-]+)['"`]/g;
 
-function markersInChecklist(): string[] {
-  const src = readFileSync(CHECKLIST, "utf8");
-  return [...src.matchAll(MARKER)].map((m) => m[1] ?? "");
+/** The markers of every checklist page, in one list, so an id used on two pages is a duplicate. */
+function markersInChecklists(): string[] {
+  return readdirSync(CHECKLISTS_DIR)
+    .filter((f) => f.endsWith(".md"))
+    .flatMap((f) => [...readFileSync(join(CHECKLISTS_DIR, f), "utf8").matchAll(MARKER)])
+    .map((m) => m[1] ?? "");
 }
 
 function idsDeclaredByTests(): string[] {
@@ -33,16 +36,16 @@ function idsDeclaredByTests(): string[] {
 }
 
 describe("e2e coverage markers stay in step with the suite", () => {
-  test("every marker in the checklist is declared by some e2e file", () => {
+  test("every marker in the checklists is declared by some e2e file", () => {
     const declared = new Set(idsDeclaredByTests());
-    const orphaned = markersInChecklist().filter((id) => !declared.has(id));
+    const orphaned = markersInChecklists().filter((id) => !declared.has(id));
     // A step claiming coverage that no test provides is the worse direction:
     // it reads as verified and is not.
     expect(orphaned).toEqual([]);
   });
 
-  test("every id an e2e file declares appears in the checklist", () => {
-    const markers = new Set(markersInChecklist());
+  test("every id an e2e file declares appears in a checklist", () => {
+    const markers = new Set(markersInChecklists());
     const unmarked = idsDeclaredByTests().filter((id) => !markers.has(id));
     // The other direction: a covered step still presented as manual sends a
     // human to re-do work a machine already does.
@@ -50,7 +53,7 @@ describe("e2e coverage markers stay in step with the suite", () => {
   });
 
   test("marker ids are unique — a duplicate hides a gap", () => {
-    const seen = markersInChecklist();
+    const seen = markersInChecklists();
     expect(seen).toHaveLength(new Set(seen).size);
   });
 

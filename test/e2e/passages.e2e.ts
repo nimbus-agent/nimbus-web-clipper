@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Passages as brief sources".
+ * Covers `docs/manual-verification/briefs.md` → "Manual verification — Passages as brief sources".
  *
  * COVERS steps 2-5 (ids passages-2..5). Step 1 (the right-click gesture itself)
  * is human: a browser context menu is OS-level chrome, outside the page, and

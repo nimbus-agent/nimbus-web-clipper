@@ -148,7 +148,7 @@ export interface AgentRunDecisionsFindingsWire {
  * own `CatchupFindings` projection keeps both nested objects VERBATIM rather
  * than flattening either, which is exactly what keeps this shape and the
  * projection's shape identical and the guard idempotent over its own output
- * (see `docs/architecture.md`'s "The `sanitiseState` idempotence invariant").
+ * (see `docs/architecture/lane-answers.md`'s "The `sanitiseState` idempotence invariant").
  */
 export interface AgentRunCatchupFindingsWire {
   readonly kind: "catchup";
@@ -200,7 +200,7 @@ export interface AgentRunSynthesisWire {
  * checked against the invoking lane (`laneFindingsFrom`, findings-guards.ts),
  * so only a `why` invoke ever parses this as structured; the other six lanes
  * fall back to `brief` exactly as before. This is what lets
- * `development.md`'s agent-lane manual step describe a real timeline instead
+ * `docs/manual-verification/agent-lanes.md`'s agent-lane manual step describe a real timeline instead
  * of only the flattened paragraph.
  */
 export interface AgentRunDoneResponse {

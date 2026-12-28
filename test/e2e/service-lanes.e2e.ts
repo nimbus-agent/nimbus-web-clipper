@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Service lanes (C2.3)".
+ * Covers `docs/manual-verification/agent-lanes.md` → "Manual verification — Service lanes (C2.3)".
  *
  * COVERS steps 1-4 (ids service-lanes-1..4): the dashboard header names the
  * surface and the scope; a service lane runs to a brief and is never empty;

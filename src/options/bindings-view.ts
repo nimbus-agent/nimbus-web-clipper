@@ -20,7 +20,7 @@ function cell(text: string): HTMLTableCellElement {
  * compile error until the new member is given words.
  *
  * This is the whole point of `CheckUncheckedReason` being finer-grained than
- * the bind form's single `silent` bucket (`docs/architecture.md`, "Checking a
+ * the bind form's single `silent` bucket (`docs/architecture/deploy-readiness.md`, "Checking a
  * stored binding for staleness: two messages, not one"): Options is where the
  * user came to manage bindings, so "your token lacks `resolve`", "this gateway
  * has no such route" and "you are being rate-limited" are worth the words.
@@ -55,7 +55,7 @@ const UNCHECKED_NOTE: Record<CheckUncheckedReason, string> = {
  * says the binding is wrong — a 403 or a rate limit is a fact about this
  * browser's token or this moment, not about the binding, and the bindings
  * table it decorates was already read successfully. The `unclaimed` wording is
- * the panel's wording again, verbatim (`docs/architecture.md`, "The
+ * the panel's wording again, verbatim (`docs/architecture/deploy-readiness.md`, "The
  * exact-comparison limitation: `service: null` does not mean unconfigured"):
  * upstream's match against `nimbus.toml` is an EXACT string comparison, so a
  * null answer also covers a repo configured under different casing or a

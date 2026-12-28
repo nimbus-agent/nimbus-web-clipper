@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Activity: what the
+ * Covers `docs/manual-verification/briefs.md` → "Manual verification — Activity: what the
  * gateway did for you (C4.1)", steps 1-4 (ids ledger-summary, ledger-page,
  * ledger-verify, ledger-old-gateway).
  *

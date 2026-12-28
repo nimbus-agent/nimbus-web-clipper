@@ -1,4 +1,4 @@
-// Zero-config gateway discovery (architecture.md § Discovery). Pure: the candidate list and the
+// Zero-config gateway discovery (docs/architecture/discovery.md § Discovery). Pure: the candidate list and the
 // pick decision only — the probing itself is gateway-client.ts's job, because it
 // touches the network.
 

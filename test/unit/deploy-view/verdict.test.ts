@@ -37,7 +37,7 @@ describe("GAP_NOTE", () => {
 
 describe("renderSectionFrame", () => {
   // The section is a sibling of the shell, so nothing above it labels it. The
-  // spec's §2 naming rule is the UI string, and Options and development.md both
+  // spec's §2 naming rule is the UI string, and Options and the checklist (delivery.md) both
   // tell the user to look for it.
   test("names the section, and hands back a separate body to repaint", () => {
     const { title, body } = renderSectionFrame(document);

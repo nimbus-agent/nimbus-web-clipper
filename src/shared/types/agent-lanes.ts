@@ -242,7 +242,7 @@ export function scopeForLane(lane: AgentLane, kind: SurfaceKind): LaneScope | nu
  * and whether a model wrote it.
  *
  * `itemUrls` is ALSO a sibling of `findings`, for the same shape of reason —
- * see `ItemUrlMap`'s own comment (findings.ts) and `docs/architecture.md`,
+ * see `ItemUrlMap`'s own comment (findings.ts) and `docs/architecture/lane-answers.md`,
  * "What can be linked, and what cannot". The phase's design spec was pruned
  * once C9 shipped and lives on in git history.
  * Unlike `gaps`/`synthesis` it is not universal: it is populated only for

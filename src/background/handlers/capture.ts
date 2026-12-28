@@ -31,7 +31,7 @@ function readPreviewEnabled(deps: CaptureDeps): Promise<boolean> {
 }
 
 /**
- * The top-frame half of the panel's save (architecture.md § PDF capture, the
+ * The top-frame half of the panel's save (docs/architecture/pdf-capture.md § PDF capture, the
  * sender gate's exception): when the tab's own document is exactly
  * `application/pdf`, answer the `pdf` arm — or `local-pdf` for a `file:` PDF —
  * instead of running capture.js. `null` means "not a PDF the gateway can fetch":

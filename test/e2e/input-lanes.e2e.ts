@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Lanes that take an
+ * Covers `docs/manual-verification/agent-lanes.md` → "Manual verification — Lanes that take an
  * input (C2.5 · glossary · 4.2)".
  *
  * COVERS steps 1-9 (ids input-lanes-1..9). Five of those steps — 1, 2, 3, 5

@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Capture as the last
+ * Covers `docs/manual-verification/panel.md` → "Manual verification — Capture as the last
  * resort (C3.2)".
  *
  * COVERS steps 1, 2, 3, 4, 6 and 7 (ids capture-1..4, capture-6, capture-7).
@@ -159,7 +159,7 @@ test("an SPA navigation before the offer is clicked refuses with url-changed, pr
     // 93) — the one that catches a navigation happening DURING the injected
     // capture's own round trip, after `runCapture` has already been called.
     // That branch is covered by test/unit/capture-tab.test.ts instead; see
-    // docs/development.md's capture-6 bracket for why.
+    // docs/manual-verification/panel.md's capture-6 bracket for why.
     await page.evaluate(() => history.pushState({}, "", "/sample-moved"));
 
     await offer.click();
@@ -215,7 +215,7 @@ test("with the confirm preview off, one click runs capture through to the termin
     // capture.js is read out of the page. That phase makes no request to the
     // mock gateway at all — it is `chrome.scripting.executeScript` plus a
     // local DOM read — so `delayMs` has nothing to hold open for it.
-    // docs/development.md's own step 8 (split out of what used to be a
+    // docs/manual-verification/panel.md's own step 8 (split out of what used to be a
     // second half of step 7) is left "not yet automated" for exactly this
     // reason.
     await expect(

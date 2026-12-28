@@ -3,7 +3,7 @@
 import type { PaletteAction } from "../palette-view.ts";
 
 /**
- * How the palette closed, which decides what it gives back to the page (`docs/architecture.md` § The command palette, "The overlay"):
+ * How the palette closed, which decides what it gives back to the page (`docs/architecture/command-palette.md` § The command palette, "The overlay"):
  *
  * - `dismiss` — Esc, Tab, the toggle, a URL change, focus going nowhere: restore
  *   the selection and refocus the element that had focus at mount.
@@ -36,7 +36,7 @@ interface SavedSelection {
 }
 
 /** Taken before the input is focused, because focusing it collapses the page
- *  selection that Clip selection and a freshly mounted panel both read (architecture.md, "The overlay"). */
+ *  selection that Clip selection and a freshly mounted panel both read (docs/architecture/command-palette.md, "The overlay"). */
 export function saveSelection(): SavedSelection {
   const sel = window.getSelection();
   if (sel === null) {

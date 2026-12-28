@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
@@ -38,18 +38,19 @@ function docsPages(): string[] {
     .map((entry) => join(docsDir, entry));
 }
 
+/** Every TypeScript file under one top-level folder. */
+function tsFiles(folder: string): string[] {
+  const dir = resolve(ROOT, folder);
+  return readdirSync(dir, { recursive: true, encoding: "utf8" })
+    .filter((entry) => entry.endsWith(".ts"))
+    .map((entry) => join(dir, entry));
+}
+
 /** Files that cite specs: the roadmap, the architecture reference, and source comments. */
 function filesThatCiteSpecs(): string[] {
   const out: string[] = [resolve(ROOT, "ROADMAP.md")];
   out.push(...docsPages());
-  const walk = (dir: string): void => {
-    for (const entry of readdirSync(dir)) {
-      const full = join(dir, entry);
-      if (statSync(full).isDirectory()) walk(full);
-      else if (entry.endsWith(".ts")) out.push(full);
-    }
-  };
-  walk(resolve(ROOT, "src"));
+  out.push(...tsFiles("src"));
   return out.filter((f) => existsSync(f));
 }
 
@@ -140,26 +141,51 @@ describe("links into ROADMAP.md resolve", () => {
   });
 });
 
+describe("the documents stay connected", () => {
+  test("every relative link names a real file, and its #anchor a real heading", () => {
+    const broken: string[] = [];
+    const rootPages = readdirSync(ROOT).filter((entry) => entry.endsWith(".md"));
+    for (const page of [...rootPages.map((entry) => join(ROOT, entry)), ...docsPages()]) {
+      for (const m of readFileSync(page, "utf8").matchAll(/\]\(([^)\s#]*)(?:#([^)\s]+))?\)/g)) {
+        const [link, path = "", anchor] = m;
+        if (/^[a-z]+:/.test(path)) continue;
+        const target = path === "" ? page : resolve(dirname(page), path);
+        const ok =
+          existsSync(target) &&
+          (anchor === undefined || headingSlugs(readFileSync(target, "utf8")).has(anchor));
+        if (!ok) broken.push(`${page.slice(ROOT.length + 1)} -> ${link}`);
+      }
+    }
+    expect(broken).toEqual([]);
+  });
+
+  test("every docs/….md path a code comment cites exists", () => {
+    // Specs are the exception, and the first block above checks those.
+    const missing: string[] = [];
+    for (const file of ["src", "test", "scripts"].flatMap(tsFiles)) {
+      for (const [path] of readFileSync(file, "utf8").matchAll(
+        /\bdocs\/(?!superpowers\/)[\w/-]+\.md\b/g,
+      )) {
+        if (!existsSync(resolve(ROOT, path)))
+          missing.push(`${file.slice(ROOT.length + 1)} -> ${path}`);
+      }
+    }
+    expect(missing).toEqual([]);
+  });
+});
+
 describe("code comments do not cite roadmap item numbers", () => {
   test("no `roadmap <number>` or `Roadmap Phase <number>` in src/ or test/", () => {
     // The roadmap holds only unbuilt work and was renumbered on 2026-11-30 (its
     // "1.1" is now a different feature from the old "1.1"), so a number cited
     // from code goes stale silently. Cite architecture.md for shipped work.
     const offenders: string[] = [];
-    const walk = (dir: string): void => {
-      for (const entry of readdirSync(dir)) {
-        const full = join(dir, entry);
-        if (statSync(full).isDirectory()) walk(full);
-        else if (entry.endsWith(".ts") && entry !== "doc-references.test.ts") {
-          const src = readFileSync(full, "utf8");
-          for (const m of src.matchAll(/roadmap(?: phase)? \d/gi)) {
-            offenders.push(`${full.slice(ROOT.length + 1)}: ${m[0]}`);
-          }
-        }
+    for (const file of [...tsFiles("src"), ...tsFiles("test")]) {
+      if (file.endsWith("doc-references.test.ts")) continue;
+      for (const m of readFileSync(file, "utf8").matchAll(/roadmap(?: phase)? \d/gi)) {
+        offenders.push(`${file.slice(ROOT.length + 1)}: ${m[0]}`);
       }
-    };
-    walk(resolve(ROOT, "src"));
-    walk(resolve(ROOT, "test"));
+    }
     expect(offenders).toEqual([]);
   });
 });

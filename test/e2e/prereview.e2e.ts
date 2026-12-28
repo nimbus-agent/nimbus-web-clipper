@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Pre-review on pull
+ * Covers `docs/manual-verification/delivery.md` → "Manual verification — Pre-review on pull
  * requests (N8.1)".
  *
  * COVERS `prereview-brief`: on a recognised pull request, a gateway that

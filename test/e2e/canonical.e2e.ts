@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Capture as the last
+ * Covers `docs/manual-verification/panel.md` → "Manual verification — Capture as the last
  * resort (C3.2)", steps 9 and 10 (ids canonical-1, canonical-2).
  *
  * `resolveCanonical` (src/shared/canonical.ts) and the two call sites that

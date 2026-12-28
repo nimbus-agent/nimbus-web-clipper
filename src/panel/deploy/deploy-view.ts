@@ -18,7 +18,7 @@ import { findingLink } from "../findings/shared-view.ts";
 
 /** "Deploy readiness" in the UI, `deploy-preflight` in code, never bare
  *  "preflight" — the design spec's §2 naming rule, and the string
- *  `development.md` and the Options page both tell the user to look for. */
+ *  `docs/manual-verification/delivery.md` and the Options page both tell the user to look for. */
 export const DEPLOY_SECTION_TITLE = "Deploy readiness";
 
 /**

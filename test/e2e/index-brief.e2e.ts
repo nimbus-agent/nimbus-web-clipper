@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Also search what
+ * Covers `docs/manual-verification/briefs.md` → "Manual verification — Also search what
  * Nimbus has indexed (C5.4)", steps 1-5 (ids index-brief-1..5).
  *
  * Every step is client-side — the composer checkbox, the preview disclosure,

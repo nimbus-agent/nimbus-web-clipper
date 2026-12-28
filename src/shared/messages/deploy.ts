@@ -57,7 +57,7 @@ export interface DeployPreflightRequest {
  * repo keeps everywhere else.
  *
  * `ambiguous` carries `serviceId` ALONGSIDE the candidates because the gateway
- * answers both (`docs/architecture.md`, "`services/resolve` seeds the bind form
+ * answers both (`docs/architecture/deploy-readiness.md`, "`services/resolve` seeds the bind form
  * from the worker, never the panel": `service` is `candidates[0]`, never null,
  * when ambiguous) — so no view ever indexes into `candidates` to find its seed.
  *

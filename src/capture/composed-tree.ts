@@ -4,7 +4,7 @@
 // every composed walk reads a frame's text where the frame sits. Cross-origin
 // frames are never reached: their `contentDocument` is `null` in Chromium, and
 // where an extension's principal can reach one anyway (Firefox, on a host it
-// holds permission for) the origin check refuses it; see docs/architecture.md
+// holds permission for) the origin check refuses it; see docs/architecture/hard-pages.md
 // § Hard pages.
 import {
   assignedNodesOf,

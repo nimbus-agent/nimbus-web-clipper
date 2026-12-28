@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Deploy readiness
+ * Covers `docs/manual-verification/delivery.md` → "Manual verification — Deploy readiness
  * (C10)".
  *
  * COVERS `deploy-bind`: on a repo with no service binding, the deploy-readiness
@@ -99,7 +99,7 @@ test("an unbound repo shows a seeded bind form, and binding reveals the verdict 
 
     // The section is a SIBLING of the shell, so nothing above it names it: it
     // carries its own heading, and that heading is the string Options and
-    // development.md both send the user looking for.
+    // docs/manual-verification/delivery.md both send the user looking for.
     await expect(page.locator(".nimbus-deploy__title")).toHaveText("Deploy readiness");
 
     // deploy-bind: the unbound state renders the bind form, its input seeded

@@ -14,12 +14,12 @@ description: >
 
 ## What this skill is not
 
-`docs/architecture.md` explains how the code fits together — the layer map, the clip
-pipeline, the two state machines, the invariant table. `docs/development.md` carries the
-manual checklists. Read those for design. This file is only the part that is costly to
-rediscover: what the gates do and do not prove, the sites that must move together with
-nothing to catch you, and the mechanics that live as a comment inside one file you have no
-reason to open.
+`docs/architecture.md` explains how the code fits together — the layer map, the two state
+machines, the invariant table, and an index of one page per subject in `docs/architecture/`.
+`docs/development.md` indexes the manual checklists in `docs/manual-verification/`. Read
+those for design. This file is only the part that is costly to rediscover: what the gates do
+and do not prove, the sites that must move together with nothing to catch you, and the
+mechanics that live as a comment inside one file you have no reason to open.
 
 ## The gate set
 
@@ -166,7 +166,7 @@ lane quietly disappear here rather than fail, and no gate in either repo notices
   `sender.tab?.id`.
 - **`activeTab`, deliberately not `tabs`.** Unit tests fake `chrome.tabs.query`, so a grant
   that fails to apply for one entry point (context menu vs hotkey) shows up only as an empty
-  `tab.url` in a real browser — `development.md` step 1 of the quick-clip checklist is the
+  `tab.url` in a real browser — step 1 of the quick-clip checklist (`docs/manual-verification/clipping.md`) is the
   only thing that catches it.
 
 ## Coupled sites nothing else will remind you of
@@ -256,7 +256,7 @@ Two more that cost real time to rediscover:
   leaves established keep-alive sockets serving, and Chromium holds one — `verify-setup.ts`
   calls `closeAllConnections()` first, or step 6 reports a false PASS.
 
-`bun run verify:setup` automates steps 1–6 of `development.md`'s "Setup that works". It is
+`bun run verify:setup` automates steps 1–6 of "Setup that works" (`docs/manual-verification/options.md`). It is
 **not in CI** and says so on screen: step 7 (Firefox) is impossible because Playwright cannot side-load an MV3 add-on
 into Firefox, step 8 needs real GitHub/Jira/Jenkins hostnames, and step 5's clip is
 synthesized (it sends the `clip` message, so it exercises `markClipSuccess` but does not
@@ -295,7 +295,7 @@ prove the popup button).
 
 ## What only a human in a real browser can prove
 
-`docs/development.md` holds the checklists. The ones unverifiable by construction, not
+`docs/manual-verification/` holds the checklists. The ones unverifiable by construction, not
 merely unwritten:
 
 - **Service-worker eviction.** The suite fakes the eviction net by calling the alarm handler

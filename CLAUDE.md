@@ -240,27 +240,29 @@ everything imports, and the parts live in `x/`, private to it.
 - `test/unit/` — Vitest unit tests (node env; DOM tests opt into jsdom via a docblock)
 - `test/e2e/` — Playwright suites (`bun run test:e2e`), run by the `e2e` job in
   `ci.yml`; `test/unit/e2e-coverage.test.ts` keeps their `COVERS` ids and
-  `development.md`'s `<!-- e2e:<id> -->` markers in step
+  the checklists' `<!-- e2e:<id> -->` markers (`docs/manual-verification/`) in step
 - `esbuild.mjs` — build (run via `bun`, imports the TS manifest module)
 - `scripts/` — `clean.mjs`, `check-build.mjs` (guards per-target completeness,
   and that no bundle pulls `@nimbus-dev/sdk` in at runtime),
   `package.mjs` (zips each target), `gen-icons.py` (reproducible extension icons),
   `gen-promo.ts` (store promo tiles), `verify-setup.ts` (drives steps 1–6 of
-  `development.md`'s "Setup that works"), `e2e/launch.ts` (the Playwright
+  `docs/manual-verification/options.md`'s "Setup that works"), `e2e/launch.ts` (the Playwright
   extension launcher), `screenshots/` (store screenshots driven against
   `mock-gateway.ts`, its routes under `mock-gateway/`, its canned replies under
   `gateway-fixtures/`)
 - `docs/` — `architecture.md` is the how-it's-built reference (load-bearing
   decisions, layer map, the offline-queue + rate-limit-pause state machines, and
-  an index of the one-subject pages in `docs/architecture/`) and is where a durable decision LIVES; `docs/superpowers/` is a
-  workspace for work in flight — specs, plans and review notes are all **pruned
-  once the feature ships** and live on in git history, so anything still true
+  an index of the one-subject pages in `docs/architecture/`) and is where a
+  durable decision LIVES; `docs/superpowers/` is a workspace for work in
+  flight — specs, plans and review notes are all **pruned once the feature
+  ships** and live on in git history, so anything still true
   after delivery must be written into `architecture.md` or its page (or this file) BEFORE
   its spec is deleted, never left only in the spec (between features the
   directory is empty);
-  `development.md` is the dev-load guide plus the per-feature
-  manual-verification checklists, whose steps are labelled — as each is
-  triaged — covered by an e2e suite, human-only, or not yet automated;
+  `development.md` is the dev-load guide and the index of the
+  manual-verification checklists (`docs/manual-verification/`), whose steps are
+  labelled — as each is triaged — covered by an e2e suite, human-only, or not
+  yet automated;
   `store/` holds the store listing + publishing docs
 - `ROADMAP.md` (repo root) — only what is not built yet: a coverage map of the
   gateway's capabilities and whether the browser reaches each, Phase 1 (gaps the
@@ -323,7 +325,7 @@ of the extension build): `bun run mock-gateway`, `bun run screenshots:setup`,
 `bun run screenshots`, `bun run promo`.
 
 Manual-pass automation (not in CI): `bun run verify:setup` drives steps 1–6 of
-`development.md`'s "Setup that works" against the mock gateway; steps 7–8 stay
+`docs/manual-verification/options.md`'s "Setup that works" against the mock gateway; steps 7–8 stay
 manual and it says so on screen.
 
 ## Conventions / non-negotiables

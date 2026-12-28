@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — The file surface (C7)".
+ * Covers `docs/manual-verification/agent-lanes.md` → "Manual verification — The file surface (C7)".
  *
  * COVERS steps 1-4 (ids file-lanes-1..4): a resolved file names itself and
  * offers the three lanes under file-specific titles; one lane runs to a brief;
@@ -15,7 +15,7 @@
  * SELF-HOSTED GitHub (the only way to reach a forge surface on loopback), and
  * upstream `parseRemoteUrl` accepts only `github.com`, `gitlab.com` and
  * `bitbucket.org`. Real-gateway resolution stays a manual step in
- * `development.md`, and reading a green run here as end-to-end proof is the
+ * `docs/manual-verification/agent-lanes.md`, and reading a green run here as end-to-end proof is the
  * mistake this paragraph exists to prevent.
  */
 import { expect, test } from "@playwright/test";

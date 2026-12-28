@@ -15,13 +15,13 @@ import type { PaletteInput } from "../palette-view.ts";
 interface OpenPanel {
   /** A panel is mounted (ours: only our own host carries the state hook). */
   readonly present: boolean;
-  /** Its pick, only when it is pinned to THIS item (architecture.md, "Reading an open panel"). */
+  /** Its pick, only when it is pinned to THIS item (docs/architecture/command-palette.md, "Reading an open panel"). */
   readonly chosenId: string | null;
 }
 
 /**
  * Is the open panel about the item this palette opened on? The panel's own
- * stale-pin rule (`applyIntent` in intent-router.ts; architecture.md, "The intent hook"), so the palette's
+ * stale-pin rule (`applyIntent` in intent-router.ts; docs/architecture/command-palette.md, "The intent hook"), so the palette's
  * lanes match what the panel would run: the same URL with the fragment
  * dropped, or failing that the same recognised item — a PR's Files changed tab
  * is a different URL and the same PR. A panel whose resolve has not landed

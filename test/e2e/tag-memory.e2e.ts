@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Tag memory", the
+ * Covers `docs/manual-verification/clipping.md` → "Manual verification — Tag memory", the
  * suggest-and-forget step (id tag-memory).
  *
  * COVERS `tag-memory`: a seeded tag history shows as chips under the popup's

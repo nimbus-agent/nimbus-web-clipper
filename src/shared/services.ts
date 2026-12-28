@@ -11,7 +11,7 @@
 // `nimbus.toml` is an EXACT string comparison that a live page's coordinate can
 // legitimately miss, and a binding is a local key (`origin` + `product` +
 // `scope`) the gateway never sees. The route makes the binding ACCURATE; it
-// does not remove the need for one. See `docs/architecture.md`, "The service
+// does not remove the need for one. See `docs/architecture/deploy-readiness.md`, "The service
 // binding, and the map the client keeps despite the gateway holding one too".
 import { isProduct } from "./origins.ts";
 import type { Product } from "./types.ts";

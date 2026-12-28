@@ -1,4 +1,4 @@
-// Automated run of docs/development.md's "Manual verification — Setup that works"
+// Automated run of docs/manual-verification/options.md's "Manual verification — Setup that works"
 // checklist (steps 1-6) against the built dist/chrome extension.
 //
 // Run: `bun run build && bun run verify:setup`

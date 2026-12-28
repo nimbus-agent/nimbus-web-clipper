@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — On-call brief (C11.2)".
+ * Covers `docs/manual-verification/agent-lanes.md` → "Manual verification — On-call brief (C11.2)".
  *
  * COVERS steps 1-3 (ids oncall-lane-1..3): on a PagerDuty incident page whose
  * paired gateway publishes `oncall` in its roster, the lane is offered under its

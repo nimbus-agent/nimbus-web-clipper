@@ -327,12 +327,12 @@ Propose through [CONTRIBUTING.md](./CONTRIBUTING.md#proposing-a-gateway-dependen
 | A text search over the index | Search from the toolbar; "continue reading" resurfacing | 8, Wave 7 (proposed) | **no** |
 | A read of pending suggestions and approvals | Show what is waiting, approved at the terminal | 8, Wave 7 (proposed) | **no** |
 | Narrower reads instead of the `data` scope: people, the audit trail, a browse filter | The person behind a finding; the audit trail beside the ledger | 8, Wave 7 (proposed) | **no** |
-| An `itemId` arm on the item agents (`why`, `impact`, `expert`, `ownership`) | Lanes that answer about the candidate picked on an ambiguous page, not the page URL again (see architecture.md, "Lanes that take an input") | 8, Wave 7 (proposed) | **no** |
+| An `itemId` arm on the item agents (`why`, `impact`, `expert`, `ownership`) | Lanes that answer about the candidate picked on an ambiguous page, not the page URL again (see docs/architecture/lanes-with-input.md, "Lanes that take an input") | 8, Wave 7 (proposed) | **no** |
 | Cancelling an agent run | A real Stop control on a running lane; a UI-only stop would lie | 8, Wave 7 (proposed) | **no** |
 | Deleting a just-made clip | One-press undo from the clip toast | 8, Wave 7 (proposed) | **no** |
 | A larger body cap for a clipped video transcript | A whole talk or meeting searchable, not only its first 16,384 characters (`BODY_MAX_PROSE`, about 20 minutes of speech); the client already sends up to 200,000 | 8, Wave 7 (proposed) | **no** |
-| `huddle` over HTTP discovers its namespaces from grants, and its gaps name no peer id or raw error | Team catch-up answers for a freshly paired owner, and an offline teammate is named, not identified (see architecture.md, "Summoned lanes") | 8, Wave 7 (proposed) | **no** |
-| `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see architecture.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** — the failed-peer half shipped in Nimbus#2278 (merged 2026-12-03) |
+| `huddle` over HTTP discovers its namespaces from grants, and its gaps name no peer id or raw error | Team catch-up answers for a freshly paired owner, and an offline teammate is named, not identified (see docs/architecture/lanes-with-input.md, "Summoned lanes") | 8, Wave 7 (proposed) | **no** |
+| `janitor` checks the owner's own index too, and counts a peer that answered with an error as not clear | "Is this resource still used?" no longer misses the asker's own mentions, or calls a failed peer clear (see docs/architecture/lanes-with-input.md, "Resource lanes") | 8, Wave 7 (proposed) | **no** — the failed-peer half shipped in Nimbus#2278 (merged 2026-12-03) |
 | A local-index mode for `ghost` and `conflicts` on a forge file | Who else is touching this file, without federation fan-out | 8, Wave 7 (proposed) | **no** |
 | Suggested tags and a summary in the ingest response | A clip arrives already filed | 8, Wave 7 (proposed) | **no** |
 | A topic-level relevance signal | "You've read N things about this" | 8, Wave 7 (proposed) | **no** |
@@ -363,13 +363,13 @@ stitched clip. A single stitched clip was deliberately not built.*
   feedback in Firefox's viewer, which cannot host an injected script.
 - **Video transcripts, the rest** — a page clip already saves a desktop YouTube
   watch page's transcript and a page `<video>`'s caption track (see
-  architecture.md, "Video transcripts"). Still to do: players inside another
+  docs/architecture/video-transcripts.md, "Video transcripts"). Still to do: players inside another
   site's iframe (Vimeo, Loom, Wistia, a YouTube embed), whose DOM needs host
   access to that origin; and mobile YouTube (`m.youtube.com`, different markup).
   A long transcript is cut by the gateway's web-clip cap — see the upstream ask.
 - **Hard pages, the rest** — a page clip already waits for a still-rendering
   page and falls back to the main section, then the visible page text, before a
-  bookmark, reading through open shadow roots (see architecture.md, "Hard
+  bookmark, reading through open shadow roots (see docs/architecture/hard-pages.md, "Hard
   pages"), and into same-origin iframes and framesets — a cross-origin frame is
   never read. Still to do: content that loads on scroll or behind a "load more"
   click. A connectored page is synced, never scraped harder.

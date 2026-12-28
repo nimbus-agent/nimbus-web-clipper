@@ -1,5 +1,5 @@
 /**
- * Covers `docs/development.md` → "Manual verification — Video transcripts",
+ * Covers `docs/manual-verification/clip-content.md` → "Manual verification — Video transcripts",
  * the caption-track step (id video-transcript).
  *
  * The unit tests fake `TextTrack` loading through a seam, because jsdom loads

@@ -257,7 +257,7 @@ const exclusively = createWriteChain();
 
 /**
  * The most findings — PLUS the resolved `itemUrls` map (see
- * `docs/architecture.md`, "What can be linked, and what cannot" — the
+ * `docs/architecture/lane-answers.md`, "What can be linked, and what cannot" — the
  * phase's design spec was pruned once C9 shipped and lives on in git
  * history) — we will persist for one run, in UTF-8 BYTES.
  *
