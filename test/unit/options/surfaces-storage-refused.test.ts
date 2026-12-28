@@ -153,4 +153,20 @@ describe("sites that cannot be read", () => {
     );
     expect(el("trust-hosts").textContent).toBe("unknown, because your sites couldn't be read");
   });
+
+  test("once are read again, and the status no longer asks for a reload", async () => {
+    freshChrome();
+    harness.grantedOrigins.add(GITHUB);
+    await bootOptions();
+
+    harness.storageSet.mockImplementationOnce(async () => {
+      harness.storageGet.mockRejectedValueOnce(new Error("storage is locked"));
+    });
+    clickFor("revoke", "github.com");
+    await flush();
+
+    expect(harness.grantedOrigins.has(GITHUB)).toBe(false);
+    expect(el("surface-status").textContent).toBe("");
+    expect(el("trust-hosts").textContent).toBe("no sites yet");
+  });
 });

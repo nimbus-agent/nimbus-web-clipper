@@ -125,12 +125,18 @@ function setTrustHosts(text: string): void {
   }
 }
 
-/** The rows, or null once the page says that they could not be read. */
+const READ_FAILED = "Couldn't read your sites — please reload this page.";
+
+/** The rows, or null once the page says that they could not be read. The next read that works takes that back. */
 async function readSurfaceRows(): Promise<SurfaceRow[] | null> {
   try {
-    return await surfaceRows();
+    const rows = await surfaceRows();
+    if (document.getElementById("surface-status")?.textContent === READ_FAILED) {
+      setSurfaceStatus("");
+    }
+    return rows;
   } catch {
-    setSurfaceStatus("Couldn't read your sites — please reload this page.");
+    setSurfaceStatus(READ_FAILED);
     // "no sites yet", the page's first text, would deny access that was granted.
     setTrustHosts("unknown, because your sites couldn't be read");
     return null;
