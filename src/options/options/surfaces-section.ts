@@ -23,6 +23,20 @@ function setSurfaceStatus(text: string): void {
 }
 
 /**
+ * Waits for a write, and says `refusal` when the browser did not store it. The handlers below are
+ * `void`-called, so a rejection would go unseen and the page would look as if the change was made.
+ */
+async function saved(write: Promise<void>, refusal: string): Promise<boolean> {
+  try {
+    await write;
+    return true;
+  } catch {
+    setSurfaceStatus(refusal);
+    return false;
+  }
+}
+
+/**
  * Serialize read-modify-write cycles on the origin list.
  *
  * Every mutation below is `getOrigins()` → transform → `setOrigins()`, and the
@@ -104,12 +118,22 @@ async function surfaceRows(): Promise<SurfaceRow[]> {
 }
 
 export async function refreshSurfaces(): Promise<void> {
-  const rows = await surfaceRows();
+  const hosts = document.getElementById("trust-hosts");
+  let rows: SurfaceRow[];
+  try {
+    rows = await surfaceRows();
+  } catch {
+    setSurfaceStatus("Couldn't read your sites — please reload this page.");
+    if (hosts !== null) {
+      // "no sites yet", the page's first text, would deny access that was granted.
+      hosts.textContent = "unknown, because your sites couldn't be read";
+    }
+    return;
+  }
   const list = document.getElementById("surface-list");
   if (list !== null) {
     list.replaceChildren(renderSurfaceList(document, rows));
   }
-  const hosts = document.getElementById("trust-hosts");
   if (hosts !== null) {
     const granted = rows.filter((r) => r.granted).map((r) => r.origin);
     // textContent, never innerHTML — these strings are user-supplied origins.
@@ -207,16 +231,52 @@ export async function addSurface(): Promise<void> {
   // Read inside the queued write, from the list that write changes: read before it, a second Add
   // overlapping the first saw no entry and reported "Added" for an address the first had listed.
   const seen: { before?: Product } = {};
-  await mutateOrigins((list) => {
+  const write = mutateOrigins((list) => {
     const before = list.find((o) => o.origin === entry.origin)?.product;
     if (before !== undefined) {
       seen.before = before;
     }
     return upsertOrigin(list, entry);
   });
+  if (!(await saved(write, "Couldn't save that site — please try again."))) {
+    return; // the address stays in the box
+  }
   originEl.value = "";
   setSurfaceStatus(addedNote(entry, seen.before));
   await refreshSurfaces();
+}
+
+async function removeSurface(origin: string): Promise<void> {
+  const write = mutateOrigins((list) => removeConfiguredOrigin(list, origin));
+  if (await saved(write, "Couldn't remove that site — please try again.")) {
+    setSurfaceStatus("");
+  }
+}
+
+/** Must be called inside the click handler: `chrome.permissions.request` needs the gesture. */
+async function grantAccess(pattern: string): Promise<void> {
+  const granted = await requestOrigin(pattern);
+  setSurfaceStatus(granted ? "" : "Page access was not granted.");
+}
+
+async function revokeAccess(pattern: string, origin: string): Promise<void> {
+  // Only claim the sibling entries were affected if the revoke actually
+  // happened — otherwise the note would say access was withdrawn from a host
+  // that still has it.
+  if (!(await removeOrigin(pattern))) {
+    setSurfaceStatus("Page access could not be revoked.");
+    return;
+  }
+  // Page access is what the cue runs on, so revoking it turns the cue off
+  // rather than leaving a stored "on" that cannot happen. Without this, a
+  // later re-grant would silently resurrect a preference the user last saw
+  // being withdrawn. Routed through mutateAmbient — same storage key the
+  // toggle handler writes, so it must go through the same chain.
+  const refusal =
+    "Page access was revoked, but the change to “Surface automatically” couldn't be saved.";
+  if (await saved(mutateAmbient(pattern, false), refusal)) {
+    setSurfaceStatus(sharedHostNote(await surfaceRows(), origin) ?? "");
+  }
 }
 
 export async function onSurfaceClick(event: Event): Promise<void> {
@@ -235,39 +295,28 @@ export async function onSurfaceClick(event: Event): Promise<void> {
   const builtIn = BUILT_IN_SURFACES.find((s) => s.label === origin);
   const pattern = builtIn?.pattern ?? hostPermissionPattern(origin);
   if (action === "remove" && builtIn === undefined) {
-    await mutateOrigins((list) => removeConfiguredOrigin(list, origin));
-    setSurfaceStatus("");
+    await removeSurface(origin);
   } else if (action === "grant" && pattern !== null) {
-    // Must run inside this click handler — chrome.permissions.request needs the gesture.
-    const granted = await requestOrigin(pattern);
-    setSurfaceStatus(granted ? "" : "Page access was not granted.");
+    await grantAccess(pattern);
   } else if (action === "revoke" && pattern !== null) {
-    // Only claim the sibling entries were affected if the revoke actually
-    // happened — otherwise the note would say access was withdrawn from a host
-    // that still has it.
-    if (await removeOrigin(pattern)) {
-      // Page access is what the cue runs on, so revoking it turns the cue off
-      // rather than leaving a stored "on" that cannot happen. Without this, a
-      // later re-grant would silently resurrect a preference the user last saw
-      // being withdrawn. Routed through mutateAmbient — same storage key the
-      // toggle handler writes, so it must go through the same chain.
-      await mutateAmbient(pattern, false);
-      setSurfaceStatus(sharedHostNote(await surfaceRows(), origin) ?? "");
-    } else {
-      setSurfaceStatus("Page access could not be revoked.");
-    }
+    await revokeAccess(pattern, origin);
   }
   await refreshSurfaces();
 }
 
-export function onAmbientChange(event: Event): Promise<void> {
+export async function onAmbientChange(event: Event): Promise<void> {
   const target = event.target;
   if (!(target instanceof HTMLInputElement) || target.dataset["action"] !== "ambient") {
-    return Promise.resolve();
+    return;
   }
   const pattern = target.dataset["pattern"] ?? "";
   if (pattern === "") {
-    return Promise.resolve();
+    return;
   }
-  return mutateAmbient(pattern, target.checked);
+  const write = mutateAmbient(pattern, target.checked);
+  if (await saved(write, "Couldn't save that change — please try again.")) {
+    setSurfaceStatus("");
+  } else {
+    await refreshSurfaces(); // the box goes back to what is stored
+  }
 }
