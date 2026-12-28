@@ -170,6 +170,20 @@ describe("readYoutubeTranscript", () => {
     expectNoLeaks();
   });
 
+  test("page changes that add no segment do not put off the end of the wait", async () => {
+    const pg = page({ panel: "closed", button: "visible", batches: [{ at: 100, texts: ["a"] }] });
+    const busy = setInterval(() => pg.panel()?.append(document.createElement("i")), 100);
+    let pieces: string[] | undefined;
+    const read = readYoutubeTranscript(document, opts).then((r) => {
+      pieces = r.pieces;
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(pieces).toEqual(["a"]);
+    clearInterval(busy);
+    await read;
+    expectNoLeaks();
+  });
+
   test("a thrown error yields nothing and still restores the description", async () => {
     const pg = page({ panel: "none", button: "collapsed" });
     const button = document.querySelector(

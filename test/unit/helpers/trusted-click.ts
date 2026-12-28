@@ -44,10 +44,21 @@ export function stopRecordingClickListeners(): void {
  * no-op, like `el?.click()`; a disabled button, like a real one, ignores it.
  */
 export function trustedClick(el: Element | null | undefined): void {
+  trustedClickWithin(el, el);
+}
+
+/**
+ * The same click as `container` hears it, for a view that listens once on its
+ * container and looks at the event's target.
+ */
+export function trustedClickWithin(
+  container: Element | null | undefined,
+  el: Element | null | undefined,
+): void {
   if (spy === null) {
     throw new Error("trustedClick: call recordClickListeners() first");
   }
-  if (el === null || el === undefined) {
+  if (container === null || container === undefined || el === null || el === undefined) {
     return;
   }
   if (el instanceof HTMLButtonElement && el.disabled) {
@@ -56,13 +67,13 @@ export function trustedClick(el: Element | null | undefined): void {
   const event = {
     type: "click",
     target: el,
-    currentTarget: el,
+    currentTarget: container,
     isTrusted: true,
     preventDefault: () => undefined,
     stopPropagation: () => undefined,
     stopImmediatePropagation: () => undefined,
   } as unknown as Event;
-  for (const listener of clickListeners.get(el) ?? []) {
-    listener.call(el, event);
+  for (const listener of clickListeners.get(container) ?? []) {
+    listener.call(container, event);
   }
 }

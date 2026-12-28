@@ -8,6 +8,7 @@ import {
   ARTICLE_CAPTURE,
   click,
   clipKinds,
+  confirmPreview,
   harness,
   previewSection,
   rebootWith,
@@ -259,6 +260,22 @@ describe("transcript clips and the clip buttons", () => {
     expect(previewSection().textContent).toContain("article (transcript)");
     click("preview-confirm");
     await vi.waitFor(() => expect(statusText()).toBe("Updated the video's transcript in Nimbus."));
+  });
+
+  test("a transcript saved for the first time is not called an update", async () => {
+    harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
+      .mockResolvedValueOnce([{ result: undefined }])
+      .mockResolvedValueOnce([{ result: TRANSCRIPT_CAPTURE }]);
+    harness.sendMessage.mockResolvedValueOnce({
+      kind: "clip",
+      ok: true,
+      status: "created",
+      bookmarked: false,
+    });
+    click("clip-page");
+    await confirmPreview();
+    await vi.waitFor(() => expect(statusText()).toBe("Saved the video's transcript to Nimbus."));
   });
 
   test("a fallback clip's preview and result line say which part was saved", async () => {

@@ -64,6 +64,10 @@ const trends = new Map<StatsMetricId, TrendState>();
  *  trend column is then hidden, including series that already loaded. */
 let trendsUnsupported = false;
 
+function setHeadlines(stateOf: (key: DoraMetricKey) => HeadlineState): void {
+  for (const k of DELIVERY_KEYS) headline[k] = stateOf(k);
+}
+
 function trendOf(m: StatsMetricId): TrendState {
   if (trendsUnsupported) return { kind: "hidden" };
   return trends.get(m) ?? { kind: "loading" };
@@ -136,18 +140,23 @@ async function readHeadline(gen: number, svc: string): Promise<Outcome> {
     raw = undefined;
   }
   if (gen !== generation) return "other";
-  if (!isDoraMetricsResponse(raw, svc) || !raw.ok) {
-    const unknown = isDoraMetricsResponse(raw, svc) && !raw.ok && raw.reason === "unknown_service";
-    for (const k of DELIVERY_KEYS) headline[k] = { kind: unknown ? "unknown_service" : "failed" };
+  if (!isDoraMetricsResponse(raw, svc)) {
+    setHeadlines(() => ({ kind: "failed" }));
     paint();
     // Only no answer at all, or the worker's own "unreachable", counts toward
     // the page-level state; a malformed reply is a failed row, not a dead gateway.
-    if (raw === undefined) return "unreachable";
-    return isDoraMetricsResponse(raw, svc) && !raw.ok ? refusalOutcome(raw.reason) : "other";
+    return raw === undefined ? "unreachable" : "other";
   }
-  for (const k of DELIVERY_KEYS) headline[k] = { kind: "loaded", value: raw.result.metrics[k] };
+  if (!raw.ok) {
+    const kind = raw.reason === "unknown_service" ? "unknown_service" : "failed";
+    setHeadlines(() => ({ kind }));
+    paint();
+    return refusalOutcome(raw.reason);
+  }
+  const { metrics, computed_at } = raw.result;
+  setHeadlines((k) => ({ kind: "loaded", value: metrics[k] }));
   if (footer !== null) {
-    footer.textContent = `Calculated ${new Date(raw.result.computed_at).toLocaleString()} by your local Nimbus gateway.`;
+    footer.textContent = `Calculated ${new Date(computed_at).toLocaleString()} by your local Nimbus gateway.`;
   }
   paint();
   return "ok";
@@ -187,7 +196,7 @@ async function readTrend(gen: number, svc: string, metric: StatsMetricId): Promi
 
 async function load(svc: string): Promise<void> {
   const gen = ++generation;
-  for (const k of DELIVERY_KEYS) headline[k] = { kind: "loading" };
+  setHeadlines(() => ({ kind: "loading" }));
   trends.clear();
   trendsUnsupported = false;
   setNotice(null);
