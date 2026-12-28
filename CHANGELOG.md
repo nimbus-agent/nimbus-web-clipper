@@ -28,6 +28,10 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **The PDF downloads this browser asked for show as yours on the Activity page**, as "PDF download".
   Infrastructure cost estimates and AWS credential requests are named too.
 - **The panel points at the right Options section** ("Your sites") on a page it does not recognise.
+- **Options says when a change to your sites was not saved.** When the browser refused to store it, the
+  page looked as if the site was added, removed or switched on.
+- **Options keeps the newest list of your sites.** After two quick clicks an older list could come back,
+  so a site whose page access you had just granted showed "Grant" again.
 
 ## [0.15.1] - 2026-12-25
 
