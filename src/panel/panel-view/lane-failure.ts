@@ -1,7 +1,8 @@
 /** What an agent lane says when its run failed or was refused, and whether it offers a Re-run. */
 
+import { paragraph } from "../../shared/dom.ts";
 import type { AgentError, LaneState } from "../../shared/types.ts";
-import { actionButton, appendScopeGuidance, line } from "./elements.ts";
+import { actionButton, appendScopeGuidance } from "./elements.ts";
 
 /** A reason whose whole body is one fixed sentence, with or without a Re-run. */
 interface Refusal {
@@ -109,7 +110,7 @@ export function renderFailedLaneBody(
     if (refusal === undefined) {
       return;
     }
-    box.append(line(doc, "nimbus-related__status", refusal.text));
+    box.append(paragraph(doc, "nimbus-related__status", refusal.text));
     if (refusal.rerun) {
       box.append(rerunButton(doc, onRerun));
     }
@@ -117,11 +118,11 @@ export function renderFailedLaneBody(
   }
   // The run reached the agent and it could not answer — the CALL succeeded, so
   // this must not read like `server_error`.
-  box.append(line(doc, "nimbus-related__status", "The agent couldn't finish this run."));
+  box.append(paragraph(doc, "nimbus-related__status", "The agent couldn't finish this run."));
   if (state.detail !== undefined) {
     // textContent, never parsed — this is free text from the gateway, same
     // no-parsing rule as the brief (lane.ts), and for the same reason.
-    box.append(line(doc, "nimbus-related__status", state.detail));
+    box.append(paragraph(doc, "nimbus-related__status", state.detail));
   }
   box.append(rerunButton(doc, onRerun));
 }

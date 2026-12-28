@@ -8,6 +8,7 @@
 // a correlation in merged history, never a requirement. Every string the gateway
 // sent — titles, paths, review text, terms — is set with `textContent`, and a
 // URL becomes an href only through `findingLink`.
+import { paragraph } from "../../shared/dom.ts";
 import type { PrereviewOutcome, PrereviewResponse } from "../../shared/messages.ts";
 import type {
   PrereviewBrief,
@@ -24,13 +25,6 @@ export const PREREVIEW_SECTION_TITLE = "Pre-review";
 /** A review-note body's cap, in characters, before the trailing `…`. */
 export const PREREVIEW_NOTE_MAX = 280;
 
-function para(doc: Document, className: string, text: string): HTMLElement {
-  const p = doc.createElement("p");
-  p.className = className;
-  p.textContent = text;
-  return p;
-}
-
 /**
  * The section's frame: the heading, and the body the controller repaints. The
  * heading lives outside the body so the section's name never blinks out while
@@ -42,7 +36,7 @@ export function renderPrereviewFrame(doc: Document): {
 } {
   const section = doc.createElement("section");
   section.className = "nimbus-prereview-section";
-  const title = para(doc, "nimbus-prereview__title", PREREVIEW_SECTION_TITLE);
+  const title = paragraph(doc, "nimbus-prereview__title", PREREVIEW_SECTION_TITLE);
   const body = doc.createElement("div");
   body.className = "nimbus-prereview__body";
   section.append(title, body);
@@ -50,7 +44,7 @@ export function renderPrereviewFrame(doc: Document): {
 }
 
 export function renderPrereviewLoading(doc: Document): HTMLElement {
-  return para(doc, "nimbus-prereview__status", "Asking Nimbus for a pre-review…");
+  return paragraph(doc, "nimbus-prereview__status", "Asking Nimbus for a pre-review…");
 }
 
 function sizeLine(s: PrereviewSize): string {
@@ -90,7 +84,7 @@ function coChangeRow(doc: Document, c: PrereviewCoChange): HTMLElement {
 function renderCoChanges(doc: Document, brief: PrereviewBrief): HTMLElement {
   const box = doc.createElement("div");
   box.className = "nimbus-prereview__group";
-  box.append(para(doc, "nimbus-prereview__group-title", "Usually changes together"));
+  box.append(paragraph(doc, "nimbus-prereview__group-title", "Usually changes together"));
   if (!brief.target.filesCovered) {
     box.append(
       renderEmptyLine(
@@ -157,14 +151,14 @@ function reviewNote(doc: Document, n: PrereviewReviewNote): HTMLElement {
     findingLink(doc, n.pr.title, n.pr.url),
     day === null ? ` — ${state}` : ` — ${state} on ${day}`,
   );
-  li.append(head, para(doc, "nimbus-prereview__note-body", capBody(n.body)));
+  li.append(head, paragraph(doc, "nimbus-prereview__note-body", capBody(n.body)));
   return li;
 }
 
 function renderReviews(doc: Document, brief: PrereviewBrief): HTMLElement {
   const box = doc.createElement("div");
   box.className = "nimbus-prereview__group";
-  box.append(para(doc, "nimbus-prereview__group-title", "Your past reviews here"));
+  box.append(paragraph(doc, "nimbus-prereview__group-title", "Your past reviews here"));
   const notes = brief.reviewNotes;
   if (notes === null) {
     box.append(renderEmptyLine(doc, "No review data is indexed for this service."));
@@ -182,11 +176,13 @@ function renderReviews(doc: Document, brief: PrereviewBrief): HTMLElement {
   box.append(list);
   const hidden = brief.counts.reviewsMatched - notes.length;
   if (hidden > 0) {
-    box.append(para(doc, "nimbus-prereview__more", `${hidden} more not shown.`));
+    box.append(paragraph(doc, "nimbus-prereview__more", `${hidden} more not shown.`));
   }
   if (brief.reviewTerms.length > 0) {
     const terms = brief.reviewTerms.map((t) => `${t.term} (${t.reviews})`).join(", ");
-    box.append(para(doc, "nimbus-prereview__terms", `Words that recur in your reviews: ${terms}`));
+    box.append(
+      paragraph(doc, "nimbus-prereview__terms", `Words that recur in your reviews: ${terms}`),
+    );
   }
   return box;
 }
@@ -196,7 +192,7 @@ export function renderPrereviewBrief(doc: Document, brief: PrereviewBrief): HTML
   const root = doc.createElement("div");
   root.className = "nimbus-prereview";
   if (brief.size !== null) {
-    root.append(para(doc, "nimbus-prereview__size", sizeLine(brief.size)));
+    root.append(paragraph(doc, "nimbus-prereview__size", sizeLine(brief.size)));
   }
   root.append(renderCoChanges(doc, brief), renderReviews(doc, brief));
   const gaps = renderGaps(doc, brief.gaps);
@@ -251,5 +247,5 @@ export function renderPrereviewFailure(
         });
   }
   const copy = PREREVIEW_FAILURE_COPY[res.reason === "unresolved" ? res.miss : res.reason];
-  return copy === null ? null : para(doc, "nimbus-prereview__status", copy);
+  return copy === null ? null : paragraph(doc, "nimbus-prereview__status", copy);
 }

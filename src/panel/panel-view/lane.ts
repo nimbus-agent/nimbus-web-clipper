@@ -1,5 +1,6 @@
 /** A lane: its collapsible frame and the body an agent run draws into it. */
 
+import { paragraph } from "../../shared/dom.ts";
 import type { ItemUrlMap, LaneFindings } from "../../shared/findings.ts";
 import type { AgentLane, LaneState } from "../../shared/types.ts";
 import { renderCatchupFindings } from "../findings/catchup-view.ts";
@@ -14,7 +15,6 @@ import { renderOncallFindings } from "../findings/oncall-view.ts";
 import { renderOwnershipFindings } from "../findings/ownership-view.ts";
 import { renderGaps, renderProvenance } from "../findings/shared-view.ts";
 import { renderWhyFindings } from "../findings/why-view.ts";
-import { line } from "./elements.ts";
 import { renderFailedLaneBody } from "./lane-failure.ts";
 import type { Lane } from "./state.ts";
 
@@ -99,7 +99,7 @@ function renderDoneLaneBody(
     // ("Consider cleanup." and the owner's cleanup command), and this extension
     // never proposes a cleanup. Without the typed answer there is no safe verdict
     // to give — only where to read one. Gaps still render below.
-    box.append(line(doc, "nimbus-related__status", JANITOR_UNREADABLE));
+    box.append(paragraph(doc, "nimbus-related__status", JANITOR_UNREADABLE));
   } else {
     const pre = doc.createElement("pre");
     pre.className = "nimbus-related__brief";
@@ -172,7 +172,7 @@ export function renderLaneBody(
   }
 
   if (state.kind === "running") {
-    box.append(line(doc, "nimbus-related__status", "Working…"));
+    box.append(paragraph(doc, "nimbus-related__status", "Working…"));
     return box;
   }
 

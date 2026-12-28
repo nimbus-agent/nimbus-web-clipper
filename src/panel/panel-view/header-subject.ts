@@ -1,11 +1,12 @@
 /** The header arms that describe a subject: an item, a candidate list, a product or a file. */
 
 import { gatePolicy } from "../../shared/connector-health.ts";
+import { paragraph } from "../../shared/dom.ts";
 import { formatAge } from "../../shared/freshness.ts";
 import { productCorpus, productName } from "../../shared/recognise/registry.ts";
 import { safeHttpUrl } from "../../shared/safe-url.ts";
 import type { ResolveCandidate } from "../../shared/types.ts";
-import { actionButton, line } from "./elements.ts";
+import { actionButton } from "./elements.ts";
 import { headerStatusLine } from "./header-status.ts";
 import type { HeaderState } from "./state.ts";
 
@@ -13,7 +14,7 @@ import type { HeaderState } from "./state.ts";
 export function candidateLine(doc: Document, c: ResolveCandidate): HTMLElement {
   const href = c.url !== null ? safeHttpUrl(c.url) : null;
   if (href === null) {
-    return line(doc, "nimbus-related__header-item", c.title);
+    return paragraph(doc, "nimbus-related__header-item", c.title);
   }
   const wrapper = doc.createElement("p");
   wrapper.className = "nimbus-related__header-item";
@@ -79,7 +80,7 @@ export function appendServiceHeader(
     // `{service}` spans the whole connector, so the answer covers every indexed
     // instance, not the one in the address bar.
     box.append(
-      line(
+      paragraph(
         doc,
         "nimbus-related__status",
         `Nimbus can answer across all indexed ${productCorpus(state.product)}.`,
@@ -88,7 +89,11 @@ export function appendServiceHeader(
   }
   if (policy.note !== null) {
     box.append(
-      line(doc, "nimbus-related__status", policy.note.replace("%s", productName(state.product))),
+      paragraph(
+        doc,
+        "nimbus-related__status",
+        policy.note.replace("%s", productName(state.product)),
+      ),
     );
   }
   // `unknown` never gets an age line, even when the gateway happened to include
@@ -102,7 +107,7 @@ export function appendServiceHeader(
     state.connector.lastSuccessfulSyncMs !== undefined
   ) {
     box.append(
-      line(
+      paragraph(
         doc,
         "nimbus-related__status",
         `Synced ${formatAge(state.connector.lastSuccessfulSyncMs, state.nowMs)}`,
@@ -123,7 +128,7 @@ export function appendResolvedHeader(
 ): void {
   box.append(candidateLine(doc, state.item));
   box.append(
-    line(
+    paragraph(
       doc,
       "nimbus-related__status",
       // "Updated", NOT "Indexed". `modifiedAt` is the ITEM's last-modified time
@@ -143,7 +148,11 @@ export function appendResolvedHeader(
   // discarding path segments, so it may be the parent of the page, not the page.
   if (state.matchKind === "path_trimmed") {
     box.append(
-      line(doc, "nimbus-related__status", "Closest match — this page's exact URL isn't indexed."),
+      paragraph(
+        doc,
+        "nimbus-related__status",
+        "Closest match — this page's exact URL isn't indexed.",
+      ),
     );
   }
 }
@@ -164,14 +173,18 @@ export function appendCapturedHeader(
 ): void {
   box.append(candidateLine(doc, state.item));
   box.append(
-    line(
+    paragraph(
       doc,
       "nimbus-related__status",
       `Updated ${formatAge(state.item.modifiedAt, state.ageNowMs)}`,
     ),
   );
   box.append(
-    line(doc, "nimbus-related__status", "This is a copy you saved, not data from a connector."),
+    paragraph(
+      doc,
+      "nimbus-related__status",
+      "This is a copy you saved, not data from a connector.",
+    ),
   );
   box.append(
     actionButton(doc, "nimbus-related__recapture", "Update this copy", () => onRecapture?.(), {
@@ -193,10 +206,10 @@ export function appendAmbiguousHeader(
   if (state.truncated) {
     // Upstream deliberately sends an EMPTY list when it would have to truncate:
     // a shortened menu implies the right answer is on it. Say so instead.
-    box.append(line(doc, "nimbus-related__status", headerStatusLine(state) ?? ""));
+    box.append(paragraph(doc, "nimbus-related__status", headerStatusLine(state) ?? ""));
     return;
   }
-  box.append(line(doc, "nimbus-related__status", "Several indexed items match this page:"));
+  box.append(paragraph(doc, "nimbus-related__status", "Several indexed items match this page:"));
   box.append(chooser(doc, state.candidates, onChoose));
 }
 
@@ -212,6 +225,6 @@ export function appendFileHeader(
 ): void {
   const banner = headerStatusLine(state);
   if (banner !== null) {
-    box.append(line(doc, "nimbus-related__status", banner));
+    box.append(paragraph(doc, "nimbus-related__status", banner));
   }
 }

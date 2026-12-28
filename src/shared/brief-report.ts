@@ -5,6 +5,7 @@
 // guard says otherwise — the same rule every other cross-boundary value here
 // follows.
 
+import { isStringArray } from "./guard-primitives.ts";
 import { isObject } from "./is-object.ts";
 
 export type BriefCitation = {
@@ -83,10 +84,6 @@ function isSynthesis(v: unknown): v is BriefSynthesis {
     typeof v["remote"] === "boolean" &&
     (v["disclosure"] === undefined || typeof v["disclosure"] === "string")
   );
-}
-
-function isStringArray(v: unknown): v is string[] {
-  return Array.isArray(v) && v.every((s) => typeof s === "string");
 }
 
 export function isBriefReport(v: unknown): v is BriefReport {

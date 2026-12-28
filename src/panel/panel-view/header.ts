@@ -1,8 +1,9 @@
 /** The panel header: one arm per `HeaderState`, never a silent blank. */
 
+import { paragraph } from "../../shared/dom.ts";
 import { productName } from "../../shared/recognise/registry.ts";
 import type { ResolveCandidate } from "../../shared/types.ts";
-import { appendCaptureLine, appendScopeGuidance, line } from "./elements.ts";
+import { appendCaptureLine, appendScopeGuidance } from "./elements.ts";
 import {
   appendCaptureOffer,
   appendFetchBlocked,
@@ -31,7 +32,7 @@ function appendErrorHeader(
   state: Extract<HeaderState, { kind: "error" }>,
 ): void {
   if (state.surface !== null) {
-    box.append(line(doc, "nimbus-related__surface", state.surface));
+    box.append(paragraph(doc, "nimbus-related__surface", state.surface));
   }
   appendCaptureLine(doc, box, headerStatusLine(state) ?? state.message, state.scopeGap);
 }
@@ -48,7 +49,7 @@ export function renderHeader(
   box.className = "nimbus-related__header-state";
 
   if (state.kind === "loading") {
-    box.append(line(doc, "nimbus-related__status", "Checking Nimbus…"));
+    box.append(paragraph(doc, "nimbus-related__status", "Checking Nimbus…"));
     return box;
   }
   if (state.kind === "captured") {
@@ -57,8 +58,8 @@ export function renderHeader(
   }
   if (state.kind === "unrecognised") {
     box.append(
-      line(doc, "nimbus-related__surface", "Not a recognised Nimbus surface"),
-      line(
+      paragraph(doc, "nimbus-related__surface", "Not a recognised Nimbus surface"),
+      paragraph(
         doc,
         "nimbus-related__status",
         "Add this site under Your sites in Options to recognise it.",
@@ -72,7 +73,7 @@ export function renderHeader(
     return box;
   }
 
-  box.append(line(doc, "nimbus-related__surface", state.surface));
+  box.append(paragraph(doc, "nimbus-related__surface", state.surface));
 
   if (state.kind === "service") {
     appendServiceHeader(doc, box, state);
@@ -105,7 +106,9 @@ export function renderHeader(
   }
 
   if (state.kind === "fetching") {
-    box.append(line(doc, "nimbus-related__status", `Fetching from ${productName(state.product)}…`));
+    box.append(
+      paragraph(doc, "nimbus-related__status", `Fetching from ${productName(state.product)}…`),
+    );
     return box;
   }
 

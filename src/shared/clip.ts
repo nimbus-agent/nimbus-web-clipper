@@ -1,4 +1,5 @@
 import { capBodyText, cleanText } from "./body-cap.ts";
+import { isStringArray } from "./guard-primitives.ts";
 import { safeHttpUrl } from "./safe-url.ts";
 import type { CaptureResult, ClipSource } from "./types.ts";
 
@@ -146,7 +147,7 @@ export function buildClipSource(raw: unknown): ClipSource | undefined {
 
 /** An optional `tags` field from another context: absent, or all strings. */
 export function isTagsField(v: unknown): boolean {
-  return v === undefined || (Array.isArray(v) && v.every((t) => typeof t === "string"));
+  return v === undefined || isStringArray(v);
 }
 
 /** Comma-split, trim, drop empties, dedupe (case-sensitive, multi-word kept). */

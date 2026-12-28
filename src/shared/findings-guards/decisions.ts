@@ -1,8 +1,9 @@
 /** Guards for the `decisions` lane's answer. */
 
 import type { DecisionEvidence, DecisionsEntry, DecisionsFindings } from "../findings.ts";
+import { isStringArray } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
-import { isNullableNumber, isNullableString, isStringArray } from "./values.ts";
+import { isNullableNumber, isNullableString } from "./values.ts";
 
 const EVIDENCE_KINDS = ["source", "pr", "commit", "migration", "iac", "adr"] as const;
 const EXTRACTION_SOURCES = ["llm", "snippet"] as const;

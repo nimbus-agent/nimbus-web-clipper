@@ -21,6 +21,10 @@ export function bool(v: unknown): v is boolean {
   return typeof v === "boolean";
 }
 
+export function isStringArray(v: unknown): v is string[] {
+  return Array.isArray(v) && v.every(str);
+}
+
 export function nullable<T>(v: unknown, ok: (x: unknown) => x is T): v is T | null {
   return v === null || ok(v);
 }

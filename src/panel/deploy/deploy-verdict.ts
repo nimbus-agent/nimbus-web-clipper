@@ -1,5 +1,6 @@
 // The deploy section's exchange with the worker, drawn into its body: the
 // verdict, the bind form, or a refusal.
+import { paragraph } from "../../shared/dom.ts";
 import {
   type DeployRefusal,
   isDeployPreflightResponse,
@@ -41,13 +42,6 @@ const PREFLIGHT_REFUSAL_NOTE: Record<
   malformed: MALFORMED_NOTE,
 };
 
-function statusParagraph(doc: Document, className: string, text: string): HTMLElement {
-  const p = doc.createElement("p");
-  p.className = className;
-  p.textContent = text;
-  return p;
-}
-
 /** Asks for `ctx`'s verdict and keeps `body` showing where that exchange stands. */
 export function showDeployVerdict(mount: {
   doc: Document;
@@ -60,13 +54,11 @@ export function showDeployVerdict(mount: {
   const { doc, body, ctx, send, isCurrent } = mount;
 
   function renderMalformed(): void {
-    body.replaceChildren(statusParagraph(doc, "nimbus-deploy__gap", MALFORMED_NOTE));
+    body.replaceChildren(paragraph(doc, "nimbus-deploy__gap", MALFORMED_NOTE));
   }
 
   function renderRefusal(reason: Exclude<DeployRefusal, "unbound" | "unknown_service">): void {
-    body.replaceChildren(
-      statusParagraph(doc, "nimbus-deploy__gap", PREFLIGHT_REFUSAL_NOTE[reason]),
-    );
+    body.replaceChildren(paragraph(doc, "nimbus-deploy__gap", PREFLIGHT_REFUSAL_NOTE[reason]));
   }
 
   function renderBindFormState(
@@ -138,12 +130,12 @@ export function showDeployVerdict(mount: {
     if (res.reason === "unknown_service") {
       // The two sentences an older gateway's all-`unknown_service` answer draws.
       body.replaceChildren(
-        statusParagraph(
+        paragraph(
           doc,
           "nimbus-deploy__verdict nimbus-deploy__verdict--warn",
           couldNotEvaluateLine(res.serviceId),
         ),
-        statusParagraph(doc, "nimbus-deploy__gap", GAP_NOTE.unknown_service),
+        paragraph(doc, "nimbus-deploy__gap", GAP_NOTE.unknown_service),
       );
       return;
     }
@@ -181,7 +173,7 @@ export function showDeployVerdict(mount: {
     renderBindFormState(serviceId, resolution, BIND_REFUSAL_NOTE[res.reason](serviceId));
   }
 
-  body.replaceChildren(statusParagraph(doc, "nimbus-deploy__status", "Checking deploy readiness…"));
+  body.replaceChildren(paragraph(doc, "nimbus-deploy__status", "Checking deploy readiness…"));
   ask().catch(() => {
     // Same reasoning as `submitBind`'s catch above: a rejected `send` means
     // nothing arrived to parse, so this is `unreachable`, not `malformed`.

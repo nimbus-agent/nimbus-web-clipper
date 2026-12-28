@@ -1,8 +1,9 @@
 /** The pieces of an on-call answer: shifts, sources, deployments, changes, CI runs and prior incidents. */
 
 import type { OncallFindings, OncallLink, OncallNow, OncallShiftView } from "../findings.ts";
+import { isStringArray } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
-import { isNullableNumber, isNullableString, isOneOf, isStringArray } from "./values.ts";
+import { isNullableNumber, isNullableString, isOneOf } from "./values.ts";
 
 // The `oncall` guard and its types are still local copies, although the SDK now publishes
 // `OncallBrief` (see ROADMAP.md).

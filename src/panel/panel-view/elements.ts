@@ -1,20 +1,11 @@
 /** The panel's small shared pieces: a status line, a button, and the scope-grant guidance. */
 
+import { paragraph } from "../../shared/dom.ts";
 import { scopeCommand } from "../../shared/scope-command.ts";
 import type { ScopeGap } from "../../shared/types.ts";
 
 export function renderError(doc: Document, message: string): HTMLElement {
-  const p = doc.createElement("p");
-  p.className = "nimbus-related__status";
-  p.textContent = message;
-  return p;
-}
-
-export function line(doc: Document, className: string, text: string): HTMLElement {
-  const el = doc.createElement("p");
-  el.className = className;
-  el.textContent = text;
-  return el;
+  return paragraph(doc, "nimbus-related__status", message);
 }
 
 /**
@@ -64,7 +55,7 @@ export function appendCaptureLine(
     appendScopeGuidance(doc, box, message, scopeGap);
     return;
   }
-  box.append(line(doc, "nimbus-related__status", message));
+  box.append(paragraph(doc, "nimbus-related__status", message));
 }
 
 /**
@@ -81,13 +72,13 @@ export function appendScopeGuidance(
   lead: string,
   scopeGap: ScopeGap | null,
 ): void {
-  box.append(line(doc, "nimbus-related__status", lead));
+  box.append(paragraph(doc, "nimbus-related__status", lead));
   // Null when the 403 carried no detail, OR when the device label is not safe to
   // put in a shell command. Both fall back to guidance that names the tool
   // without pretending to know the exact invocation.
   const cmd = scopeGap === null ? null : scopeCommand(scopeGap);
   box.append(
-    line(
+    paragraph(
       doc,
       "nimbus-related__status",
       cmd === null

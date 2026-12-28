@@ -16,10 +16,6 @@ export function optionalSubject<T>(v: unknown, is: (x: unknown) => x is T): T | 
   return is(v) ? v : undefined;
 }
 
-export function isStringArray(v: unknown): v is readonly string[] {
-  return Array.isArray(v) && v.every((s) => typeof s === "string");
-}
-
 export function isOneOf<T extends string>(list: readonly T[], v: unknown): v is T {
   return typeof v === "string" && (list as readonly string[]).includes(v);
 }

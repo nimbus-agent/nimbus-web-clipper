@@ -22,7 +22,7 @@ import type {
   IncidentRowView,
 } from "../../shared/excellence.ts";
 import { formatAge } from "../../shared/freshness.ts";
-import { renderEmptyLine } from "./shared-view.ts";
+import { itemRow, renderEmptyLine } from "./shared-view.ts";
 
 type LaneKey = "change" | "dora" | "flags" | "incidents";
 
@@ -151,13 +151,6 @@ function flagsLines(f: FlagsView): string[] {
   ];
 }
 
-function line(doc: Document, text: string): HTMLElement {
-  const row = doc.createElement("div");
-  row.className = "nimbus-findings__item";
-  row.textContent = text;
-  return row;
-}
-
 function moreLine(doc: Document, n: number): HTMLElement {
   const p = doc.createElement("p");
   p.className = "nimbus-findings__item-detail";
@@ -184,7 +177,7 @@ function appendLines(
   omitted: number,
 ): void {
   for (const text of lines) {
-    box.append(line(doc, text));
+    box.append(itemRow(doc, text));
   }
   if (omitted > 0) {
     box.append(moreLine(doc, omitted));

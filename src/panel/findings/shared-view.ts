@@ -38,6 +38,14 @@ export function findingLink(
   return link;
 }
 
+/** One row of a lane's answer that is plain text and nothing else. */
+export function itemRow(doc: Document, text: string): HTMLElement {
+  const row = doc.createElement("div");
+  row.className = "nimbus-findings__item";
+  row.textContent = text;
+  return row;
+}
+
 /**
  * Why a lane may be empty, and what to do about it.
  *

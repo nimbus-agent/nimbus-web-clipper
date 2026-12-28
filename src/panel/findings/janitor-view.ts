@@ -12,6 +12,7 @@
 // inconsistent answer can never read as "nobody uses it".
 //
 // Gaps are NOT rendered here: `renderDoneLaneBody` (panel-view/lane.ts) appends them.
+import { paragraph } from "../../shared/dom.ts";
 import type { JanitorFindings } from "../../shared/findings.ts";
 
 type Touch = JanitorFindings["peersTouched"][number];
@@ -28,13 +29,6 @@ function recency(days: number | null): string {
     return "today";
   }
   return `${plural(days, "day", "days")} ago`;
-}
-
-function line(doc: Document, className: string, text: string): HTMLElement {
-  const p = doc.createElement("p");
-  p.className = className;
-  p.textContent = text;
-  return p;
 }
 
 function renderTouch(doc: Document, touch: Touch): HTMLElement {
@@ -58,7 +52,7 @@ export function renderJanitorFindings(
   box.className = "nimbus-findings";
 
   if (findings.peersTouched.length > 0) {
-    box.append(line(doc, "nimbus-findings__verdict", "Still in use."));
+    box.append(paragraph(doc, "nimbus-findings__verdict", "Still in use."));
     for (const touch of findings.peersTouched) {
       box.append(renderTouch(doc, touch));
     }
@@ -71,9 +65,9 @@ export function renderJanitorFindings(
       findings.peersClear === 1
         ? `The one teammate asked hasn't had it in their Nimbus in the last ${window}. `
         : `None of the ${findings.peersClear} teammates asked has it in their Nimbus in the last ${window}. `;
-    box.append(line(doc, "nimbus-findings__verdict", "No teammate has mentioned it lately."));
+    box.append(paragraph(doc, "nimbus-findings__verdict", "No teammate has mentioned it lately."));
     box.append(
-      line(
+      paragraph(
         doc,
         "nimbus-findings__item-detail",
         who +
@@ -84,19 +78,19 @@ export function renderJanitorFindings(
     return box;
   }
 
-  box.append(line(doc, "nimbus-findings__verdict", "Can't tell."));
+  box.append(paragraph(doc, "nimbus-findings__verdict", "Can't tell."));
   // "Not every" only when some teammate DID answer: with nobody clear, the gateway's
   // own gap ("no paired peers", an offline peer) is the whole explanation.
   if (findings.proposalSuppressed && findings.peersClear > 0) {
     box.append(
-      line(
+      paragraph(
         doc,
         "nimbus-findings__item-detail",
         "Not every teammate could be asked, so Nimbus won't call it unused.",
       ),
     );
   } else if (findings.peersClear === 0 && !hasGaps) {
-    box.append(line(doc, "nimbus-findings__item-detail", "No teammate could be asked."));
+    box.append(paragraph(doc, "nimbus-findings__item-detail", "No teammate could be asked."));
   }
   return box;
 }

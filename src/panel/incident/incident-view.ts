@@ -9,6 +9,7 @@
 // gateway sent is set with `textContent`, and a URL becomes an href only
 // through `findingLink`. Relative times come from `formatAge` with one `nowMs`
 // per repaint.
+import { paragraph } from "../../shared/dom.ts";
 import { formatAge } from "../../shared/freshness.ts";
 import type {
   CiView,
@@ -35,17 +36,10 @@ export const INCIDENT_SECTION_TITLE = "Incident record";
 /** A connected source whose last sync is older than this gets a freshness line. */
 export const INCIDENT_STALE_MS = 24 * 60 * 60 * 1000;
 
-function para(doc: Document, className: string, text: string): HTMLElement {
-  const p = doc.createElement("p");
-  p.className = className;
-  p.textContent = text;
-  return p;
-}
-
 function group(doc: Document, lane: string, title: string): HTMLElement {
   const box = doc.createElement("div");
   box.className = `nimbus-incident__group nimbus-incident__${lane}`;
-  box.append(para(doc, "nimbus-incident__group-title", title));
+  box.append(paragraph(doc, "nimbus-incident__group-title", title));
   return box;
 }
 
@@ -86,7 +80,7 @@ export function renderIncidentFrame(doc: Document): {
 } {
   const section = doc.createElement("section");
   section.className = "nimbus-incident-section";
-  const title = para(doc, "nimbus-incident__title", INCIDENT_SECTION_TITLE);
+  const title = paragraph(doc, "nimbus-incident__title", INCIDENT_SECTION_TITLE);
   const body = doc.createElement("div");
   body.className = "nimbus-incident__body";
   section.append(title, body);
@@ -94,7 +88,7 @@ export function renderIncidentFrame(doc: Document): {
 }
 
 export function renderIncidentLoading(doc: Document): HTMLElement {
-  return para(doc, "nimbus-incident__status", "Asking Nimbus for the incident record…");
+  return paragraph(doc, "nimbus-incident__status", "Asking Nimbus for the incident record…");
 }
 
 const STATUS_WORD: Record<TriggerStatus, string> = {
@@ -143,9 +137,9 @@ function renderHeader(doc: Document, v: IncidentView, nowMs: number): HTMLElemen
   state.push(openedLine(v.trigger.opened, nowMs));
   head.append(
     title,
-    para(doc, "nimbus-incident__line", state.join(" · ")),
-    para(doc, "nimbus-incident__line", bindingLine(v.binding)),
-    para(
+    paragraph(doc, "nimbus-incident__line", state.join(" · ")),
+    paragraph(doc, "nimbus-incident__line", bindingLine(v.binding)),
+    paragraph(
       doc,
       "nimbus-incident__meta",
       `${v.trigger.service} · record v${v.version}, assembled ${formatAge(v.assembledAtMs, nowMs)}`,
@@ -162,7 +156,7 @@ function deploymentRow(doc: Document, d: DeploymentView): HTMLElement {
     d.conclusion,
     `${d.minutesBeforeOpen} min before it opened`,
   ]);
-  li.append(para(doc, "nimbus-incident__note", "Timing only, not a proven cause."));
+  li.append(paragraph(doc, "nimbus-incident__note", "Timing only, not a proven cause."));
   return li;
 }
 
@@ -219,14 +213,14 @@ function renderChange(doc: Document, c: IncidentChangeLane, nowMs: number): HTML
     box.append(changeRows(doc, c, nowMs));
   }
   if (c.graphCorrelated === true) {
-    box.append(para(doc, "nimbus-incident__note", "Corroborated by the change graph."));
+    box.append(paragraph(doc, "nimbus-incident__note", "Corroborated by the change graph."));
   }
   return box;
 }
 
 function moreLine(doc: Document, total: number, shown: number): HTMLElement | null {
   const hidden = total - shown;
-  return hidden > 0 ? para(doc, "nimbus-incident__more", `${hidden} more not shown.`) : null;
+  return hidden > 0 ? paragraph(doc, "nimbus-incident__more", `${hidden} more not shown.`) : null;
 }
 
 function concurrentRow(doc: Document, r: IncidentConcurrentView, nowMs: number): HTMLElement {
@@ -341,7 +335,7 @@ function renderFreshness(
   const box = doc.createElement("div");
   box.className = "nimbus-incident__freshness";
   for (const l of lines) {
-    box.append(para(doc, "nimbus-incident__stale", l));
+    box.append(paragraph(doc, "nimbus-incident__stale", l));
   }
   return box;
 }
@@ -415,5 +409,5 @@ export function renderIncidentFailure(
         });
   }
   const copy = INCIDENT_FAILURE_COPY[res.reason === "miss" ? res.miss : res.reason];
-  return copy === null ? null : para(doc, "nimbus-incident__status", copy);
+  return copy === null ? null : paragraph(doc, "nimbus-incident__status", copy);
 }

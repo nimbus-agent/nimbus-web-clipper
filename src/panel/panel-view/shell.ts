@@ -1,8 +1,9 @@
 /** The shell: header or confirm step, the notices, then the lanes. */
 
+import { paragraph } from "../../shared/dom.ts";
 import type { ResolveCandidate } from "../../shared/types.ts";
 import { renderCapturePreview, renderFetchPreview, renderPdfConfirm } from "./confirm.ts";
-import { actionButton, appendCaptureLine, line } from "./elements.ts";
+import { actionButton, appendCaptureLine } from "./elements.ts";
 import { renderHeader } from "./header.ts";
 import { renderLane } from "./lane.ts";
 import type { PanelState } from "./state.ts";
@@ -20,9 +21,9 @@ function renderNavAway(
   box.className = "nimbus-related__navaway";
   // The panel's subject no longer matches the tab, and nothing else announces it.
   box.setAttribute("role", "status");
-  box.append(line(doc, "nimbus-related__navaway-lead", "You've moved on."));
+  box.append(paragraph(doc, "nimbus-related__navaway-lead", "You've moved on."));
   box.append(
-    line(
+    paragraph(
       doc,
       "nimbus-related__status",
       navAway.pinnedRef === null

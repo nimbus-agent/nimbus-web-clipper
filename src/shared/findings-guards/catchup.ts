@@ -1,8 +1,9 @@
 /** Guards for the `catchup` lane's answer. */
 
 import type { CatchupFindings, CatchupItem, CatchupSection } from "../findings.ts";
+import { isStringArray } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
-import { isNullableString, isStringArray } from "./values.ts";
+import { isNullableString } from "./values.ts";
 
 function isCatchupItem(v: unknown): v is CatchupItem {
   return (

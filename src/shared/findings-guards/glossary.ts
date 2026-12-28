@@ -6,8 +6,9 @@ import type {
   GlossaryMatchedVia,
   GlossarySourceRef,
 } from "../findings.ts";
+import { isStringArray } from "../guard-primitives.ts";
 import { isObject } from "../is-object.ts";
-import { isNullableString, isStringArray } from "./values.ts";
+import { isNullableString } from "./values.ts";
 
 const GLOSSARY_MATCHED_VIA = ["exact", "synonym"] as const;
 const GLOSSARY_DEFINITION_SOURCES = ["llm", "snippet", "manual"] as const;

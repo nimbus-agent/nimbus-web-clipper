@@ -5,15 +5,9 @@
 // appears only when `scopeCommand` vouches for every gateway-supplied part of
 // it; otherwise the guidance names the tool and the scope without pretending to
 // know the device. The class names are pre-review's (N8.1's CSS styles them).
+import { paragraph } from "../shared/dom.ts";
 import { scopeCommand } from "../shared/scope-command.ts";
 import type { ScopeGap } from "../shared/types.ts";
-
-function para(doc: Document, className: string, text: string): HTMLElement {
-  const p = doc.createElement("p");
-  p.className = className;
-  p.textContent = text;
-  return p;
-}
 
 export function renderScopeHint(
   doc: Document,
@@ -26,7 +20,7 @@ export function renderScopeHint(
 ): HTMLElement {
   const box = doc.createElement("div");
   box.className = "nimbus-prereview__refusal";
-  box.append(para(doc, "nimbus-prereview__status", opts.lead));
+  box.append(paragraph(doc, "nimbus-prereview__status", opts.lead));
 
   const details = doc.createElement("details");
   details.className = "nimbus-prereview__grant";
@@ -36,14 +30,14 @@ export function renderScopeHint(
   const cmd = opts.gap === undefined ? null : scopeCommand(opts.gap);
   if (cmd === null) {
     details.append(
-      para(
+      paragraph(
         doc,
         "nimbus-prereview__grant-text",
         `On the gateway, run nimbus clip status to find this device, then nimbus clip scopes to add ${opts.scope} to its scopes.`,
       ),
     );
   } else {
-    const p = para(doc, "nimbus-prereview__grant-text", "Run this on the gateway:");
+    const p = paragraph(doc, "nimbus-prereview__grant-text", "Run this on the gateway:");
     const code = doc.createElement("code");
     code.textContent = cmd;
     p.append(doc.createElement("br"), code);

@@ -18,7 +18,9 @@
 //
 // `counts.priorIncidents` saturates: the gateway fetches one past its list cap,
 // so a count above the WIRE list's length means "at least", not exactly.
+
 import { formatDuration } from "../../dora/dora-format.ts";
+import { paragraph } from "../../shared/dom.ts";
 import type {
   OncallFindings,
   OncallLink,
@@ -26,7 +28,7 @@ import type {
   OncallShiftView,
 } from "../../shared/findings.ts";
 import { formatAge } from "../../shared/freshness.ts";
-import { findingLink, renderEmptyLine } from "./shared-view.ts";
+import { findingLink, itemRow, renderEmptyLine } from "./shared-view.ts";
 
 const MAX_ROWS = 3;
 
@@ -41,19 +43,12 @@ const EMPTY_STATUS_TEXT = {
   no_data: "No on-call shifts are indexed.",
 } as const;
 
-function note(doc: Document, className: string, text: string): HTMLElement {
-  const p = doc.createElement("p");
-  p.className = className;
-  p.textContent = text;
-  return p;
-}
-
 function heading(doc: Document, text: string): HTMLElement {
-  return note(doc, "nimbus-findings__group-title", text);
+  return paragraph(doc, "nimbus-findings__group-title", text);
 }
 
 function detail(doc: Document, text: string): HTMLElement {
-  return note(doc, "nimbus-findings__item-detail", text);
+  return paragraph(doc, "nimbus-findings__item-detail", text);
 }
 
 function group(doc: Document, title: string): HTMLElement {
@@ -104,7 +99,7 @@ function renderSync(doc: Document, f: OncallFindings, nowMs: number): HTMLElemen
   } else if (reason === "never_synced") {
     text = "PagerDuty has not finished a sync yet, so this may not be current.";
   }
-  return note(doc, "nimbus-findings__provenance", text);
+  return paragraph(doc, "nimbus-findings__provenance", text);
 }
 
 function sameLocalDay(a: number, b: number): boolean {
@@ -137,24 +132,17 @@ function shiftText(s: OncallShiftView, nowMs: number): string {
   return parts.join(" · ");
 }
 
-function shiftRow(doc: Document, text: string): HTMLElement {
-  const el = doc.createElement("div");
-  el.className = "nimbus-findings__item";
-  el.textContent = text;
-  return el;
-}
-
 function renderOnCallBody(doc: Document, box: HTMLElement, on: OncallNow, nowMs: number): void {
   if (on.status === "ok") {
     for (const s of on.shifts) {
-      box.append(shiftRow(doc, shiftText(s, nowMs)));
+      box.append(itemRow(doc, shiftText(s, nowMs)));
     }
     return;
   }
   box.append(renderEmptyLine(doc, EMPTY_STATUS_TEXT[on.status]));
   if (on.status === "none_on_call") {
     for (const s of on.next) {
-      box.append(shiftRow(doc, `Next: ${shiftText(s, nowMs)}`));
+      box.append(itemRow(doc, `Next: ${shiftText(s, nowMs)}`));
     }
   }
 }

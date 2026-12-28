@@ -1,8 +1,9 @@
 /** The header arms that offer to go and get the page: fetch it, retry, or save a copy. */
 
 import { offersCapture } from "../../shared/capture-offer.ts";
+import { paragraph } from "../../shared/dom.ts";
 import { productName } from "../../shared/recognise/registry.ts";
-import { actionButton, appendScopeGuidance, line } from "./elements.ts";
+import { actionButton, appendScopeGuidance } from "./elements.ts";
 import { headerStatusLine } from "./header-status.ts";
 import type { HeaderState } from "./state.ts";
 
@@ -19,14 +20,14 @@ export function appendFetchBlocked(
   state: Extract<HeaderState, { kind: "fetch-blocked" }>,
 ): void {
   if (state.reason === "unfetchable") {
-    box.append(line(doc, "nimbus-related__status", "Nimbus can't fetch this page."));
+    box.append(paragraph(doc, "nimbus-related__status", "Nimbus can't fetch this page."));
     return;
   }
   if (state.reason === "not-configured") {
     // Terminal on purpose: retrying will never work, so this arm stays
     // distinct rather than collapsing into generic guidance with a button.
     box.append(
-      line(
+      paragraph(
         doc,
         "nimbus-related__status",
         `No ${productName(state.product)} connector is configured on your gateway.`,
@@ -54,7 +55,7 @@ export function appendFetchRetry(
   if (state.reason === "rate-limited") {
     // rate_limited is returned before any outbound call happens, so retrying
     // is safe to send as a fresh fetch.
-    box.append(line(doc, "nimbus-related__status", "Rate limited — try again shortly."));
+    box.append(paragraph(doc, "nimbus-related__status", "Rate limited — try again shortly."));
     box.append(actionButton(doc, "nimbus-related__action", "Try again", () => onFetch?.("fetch")));
     return;
   }
@@ -62,7 +63,7 @@ export function appendFetchRetry(
   // completing the fetch. The retry must re-check via resolve, never fire a
   // second outbound provider request for work that may already be done.
   box.append(
-    line(
+    paragraph(
       doc,
       "nimbus-related__status",
       "Still working — your gateway may not have finished. Nothing was lost.",
@@ -110,7 +111,7 @@ export function appendNotIndexed(
   state: Extract<HeaderState, { kind: "not-indexed" }>,
   onFetch?: (action: "fetch" | "resolve") => void,
 ): void {
-  box.append(line(doc, "nimbus-related__status", headerStatusLine(state) ?? ""));
+  box.append(paragraph(doc, "nimbus-related__status", headerStatusLine(state) ?? ""));
   // The button appears only when the miss is fetchable — otherwise there is
   // nothing to offer.
   if (state.fetchable) {
