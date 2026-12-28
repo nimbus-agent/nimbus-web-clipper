@@ -2,6 +2,7 @@
 // Ask about this page, inside the panel.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { trustedClickWithin } from "../helpers/trusted-click.ts";
 import { advanceTimers, harness, headerText, loadPanel, shadow, usePanelHooks } from "./harness.ts";
 
 usePanelHooks();
@@ -29,6 +30,7 @@ describe("Ask about this page, in the panel (Phase 1.1)", () => {
 
   let sentLog: Array<Record<string, unknown>>;
   let latest: unknown;
+  let startReply: unknown;
   let holdResolve: Promise<void> | null;
 
   function route(): void {
@@ -49,6 +51,7 @@ describe("Ask about this page, in the panel (Phase 1.1)", () => {
         return { kind: "recognition", ok: true, recognition: recognitionFor(m.pageUrl ?? "") };
       }
       if (m.kind === "brief-panel-latest") return latest;
+      if (m.kind === "brief-panel-start") return startReply;
       if (m.kind === "brief-state") {
         return {
           run: {
@@ -86,6 +89,7 @@ describe("Ask about this page, in the panel (Phase 1.1)", () => {
 
   beforeEach(() => {
     latest = { run: null };
+    startReply = undefined;
     holdResolve = null;
     vi.useFakeTimers();
   });
@@ -177,6 +181,28 @@ describe("Ask about this page, in the panel (Phase 1.1)", () => {
     expect(askHost(root).querySelector('[data-ask="preview"]')?.textContent).toContain(
       "The other PR",
     );
+  });
+
+  it("Re-read this page on a moved-page refusal reads the new page", async () => {
+    const root = await mountOn("/acme/web/pull/482");
+    const host = askHost(root);
+    const click = (kind: string): void => {
+      const target = host.querySelector(`[data-ask="${kind}"]`);
+      expect(target).not.toBeNull();
+      trustedClickWithin(host, target);
+    };
+    await vi.waitFor(() => expect(host.querySelector('[data-ask="suggest"]')).not.toBeNull());
+    window.history.pushState({}, "", "/acme/web/pull/517");
+    startReply = { kind: "failed", reason: "url-changed" };
+    click("suggest");
+    click("ask");
+    await vi.waitFor(() => expect(host.querySelector('[data-ask="reread"]')).not.toBeNull());
+
+    click("reread");
+
+    await vi.waitFor(() => expect(sentKinds("brief-panel-latest")).toHaveLength(2));
+    expect(sentKinds("brief-panel-latest")[1]?.["pageUrl"]).toContain("/pull/517");
+    expect(askHost(root).querySelector('[data-ask="reread"]')).toBeNull();
   });
 
   it("closing the panel stops the ask poll", async () => {

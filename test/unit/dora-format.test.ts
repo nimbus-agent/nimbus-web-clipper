@@ -118,6 +118,12 @@ describe("trendSummary", () => {
     );
   });
 
+  test("a later, lower value is the low end of the range", () => {
+    expect(trendSummary([p(3), p(1), p(2)], RANGES["13w"])).toBe(
+      "3 weekly points, 3 with values, 1.0 / day to 3.0 / day",
+    );
+  });
+
   test("an all-null series says so", () => {
     expect(trendSummary([p(null, "low_sample")], RANGES["4w"])).toBe(
       "1 2-day point, none with values",

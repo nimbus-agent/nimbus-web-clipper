@@ -51,6 +51,15 @@ describe("a failing brief route", () => {
     expect(await reply(message)).toEqual(expected);
   });
 
+  it("answers the panel's Ask with server_error", async () => {
+    const pageUrl = "https://example.com/a";
+    harness.tabsGet.mockResolvedValue({ url: pageUrl });
+    const respond = vi.fn();
+    const message = { kind: "brief-panel-start", question: "why?", useIndex: false, pageUrl };
+    briefRoutes["brief-panel-start"].run(message, respond, { tabId: 1, isExtensionPage: false });
+    await vi.waitFor(() => expect(respond).toHaveBeenCalledWith(failed));
+  });
+
   it("answers the panel's read of its latest answer with server_error", async () => {
     const pageUrl = "https://example.com/a";
     harness.tabsGet.mockResolvedValue({ url: pageUrl });

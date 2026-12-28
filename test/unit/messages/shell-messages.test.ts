@@ -50,6 +50,10 @@ describe("isRelatedRequest", () => {
     expect(isRelatedRequest({ kind: "related", title: 1 })).toBe(false);
     expect(isRelatedRequest(null)).toBe(false);
   });
+  test.each(["canonicalUrl", "selection", "pageUrl"])("rejects a non-string %s", (field) => {
+    expect(isRelatedRequest({ kind: "related", [field]: "x" })).toBe(true);
+    expect(isRelatedRequest({ kind: "related", [field]: 7 })).toBe(false);
+  });
   test("isRelatedRequest accepts an itemId and rejects a non-string one", () => {
     expect(isRelatedRequest({ kind: "related", itemId: "gh:1" })).toBe(true);
     expect(isRelatedRequest({ kind: "related" })).toBe(true);

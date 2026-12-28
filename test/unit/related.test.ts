@@ -63,6 +63,16 @@ describe("buildRelatedQuery with itemId", () => {
   });
 });
 
+describe("buildRelatedQuery with pageUrl", () => {
+  test("sends the page's address trimmed, and leaves a blank one out", () => {
+    expect(buildRelatedQuery({ pageUrl: " https://ex.com/p " })).toStrictEqual({
+      pageUrl: "https://ex.com/p",
+      limit: RELATED_LIMIT,
+    });
+    expect(buildRelatedQuery({ pageUrl: "  " })).toStrictEqual({ limit: RELATED_LIMIT });
+  });
+});
+
 describe("isRelatedHit", () => {
   const hit = { id: "1", title: "T", service: "gmail", snippet: "s", url: "https://ex.com" };
   test("accepts a well-formed hit (url string)", () => {

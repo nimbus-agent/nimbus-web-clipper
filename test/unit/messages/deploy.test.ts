@@ -24,6 +24,11 @@ describe("C10 deploy messages", () => {
       }),
     ).toBe(true);
   });
+  test("a message of another kind is not a preflight request, whatever fields it has", () => {
+    const fields = { product: "github", origin: ORIGIN, scope: "acme/web" };
+    expect(isDeployPreflightRequest({ kind: "service-bind", ...fields })).toBe(false);
+    expect(isDeployPreflightRequest(null)).toBe(false);
+  });
   test("a missing or empty origin is rejected — it is part of the binding identity", () => {
     expect(
       isDeployPreflightRequest({ kind: "deploy-preflight", product: "github", scope: "acme/web" }),

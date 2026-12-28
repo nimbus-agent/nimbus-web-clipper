@@ -226,6 +226,16 @@ describe("isResolveResponse", () => {
     });
   });
 
+  it.each([
+    ["no title", { title: undefined }],
+    ["a numeric id", { id: 7 }],
+    ["a numeric url", { url: 7 }],
+  ])("rejects a found item with %s, even with a good modifiedAt", (_label, broken) => {
+    const item = { id: "i", service: "s", type: "t", title: "T", url: null, modifiedAt: 5 };
+    const outcome = { kind: "found", matchKind: "exact", item: { ...item, ...broken } };
+    expect(isResolveResponse({ kind: "resolve", ok: true, recognition, outcome })).toBe(false);
+  });
+
   it("rejects an item missing modifiedAt, an unknown outcome kind, and a bad candidate", () => {
     for (const outcome of [
       {

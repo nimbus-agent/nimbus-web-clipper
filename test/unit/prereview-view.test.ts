@@ -160,6 +160,19 @@ describe("renderPrereviewBrief — co-changes", () => {
     );
   });
 
+  test("a co-change with no example pull requests offers none", () => {
+    const el = renderPrereviewBrief(
+      document,
+      brief((b) => {
+        const row = b.coChanges[0];
+        if (row === undefined) throw new Error("fixture");
+        row.examples = [];
+      }),
+    );
+    const row = el.querySelector(".nimbus-prereview__cochange") as HTMLElement;
+    expect(text(row).endsWith("This pull request does not change it.")).toBe(true);
+  });
+
   test("an example PR with an https url is a link", () => {
     const el = renderPrereviewBrief(document, brief());
     const a = el.querySelector(".nimbus-prereview__cochange a");

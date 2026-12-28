@@ -82,6 +82,19 @@ describe("excellenceFindingsFrom", () => {
     expect(out.omitted.changeRows).toBe(8);
   });
 
+  it("gives a service listed twice its ranked place once, with its first row", () => {
+    const rows = [quiet("other"), active("pay"), quiet("pay")];
+    const out = parse(wire(okChange(rows, ["pay"])));
+    if (!out.change.ok) {
+      throw new Error("lane failed");
+    }
+    expect(out.change.value.rows.map((r) => [r.id, r.kind])).toEqual([
+      ["pay", "active"],
+      ["other", "quiet"],
+      ["pay", "quiet"],
+    ]);
+  });
+
   it("keeps disclosure change rows before clean ones", () => {
     const rows = [...ids("q", 50).map(quiet), notMeasurable("late")];
     const out = parse(wire(okChange(rows)));

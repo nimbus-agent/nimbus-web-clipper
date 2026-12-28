@@ -49,6 +49,16 @@ describe("Clip as PDF", () => {
 });
 
 describe("the never-clip-twice line", () => {
+  it("is never asked about a browser system page", async () => {
+    harness.tabsQuery.mockResolvedValue([{ id: 1, url: "chrome://settings" }]);
+    await boot();
+    await settle();
+    expect(document.getElementById("lookup")?.hidden).toBe(true);
+    expect(harness.sendMessage).not.toHaveBeenCalledWith(
+      expect.objectContaining({ kind: "clip-lookup" }),
+    );
+  });
+
   it("stays hidden when there is no active tab", async () => {
     harness.tabsQuery.mockRejectedValue(new Error("no window"));
     await boot();

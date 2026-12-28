@@ -3,6 +3,7 @@
 
 import "../../../src/options/options.ts";
 import { describe, expect, test, vi } from "vitest";
+import { addSurface, onAmbientChange } from "../../../src/options/options/surfaces-section.ts";
 import {
   boot,
   bootOptions,
@@ -407,5 +408,48 @@ describe("the ambient toggle", () => {
     }
 
     expect(harness.storage.get("ambient-hosts")).toEqual(["https://gitlab.com/*"]);
+  });
+});
+
+// The handlers are awaited directly here: a click drops their promise, so a test
+// could not tell when the refused write was over.
+describe("a write the browser's storage refuses", () => {
+  test("does not stop the next site from being added", async () => {
+    freshChrome();
+    await bootOptions();
+    select("surface-product").value = "jenkins";
+
+    harness.storageSet.mockRejectedValueOnce(new Error("quota exceeded"));
+    input("surface-origin").value = "https://one.example";
+    await addSurface().catch(() => undefined);
+    // Nothing was saved, so nothing claims to be and the address stays for a retry.
+    expect(el("surface-status").textContent).not.toContain("Added");
+    expect(input("surface-origin").value).toBe("https://one.example");
+
+    input("surface-origin").value = "https://two.example";
+    await addSurface();
+
+    expect(harness.storage.get("origins")).toEqual([
+      { origin: "https://two.example", product: "jenkins" },
+    ]);
+    expect(el("surface-status").textContent).toBe("Added https://two.example as Jenkins.");
+  });
+
+  test("does not stop the next cue toggle from being saved", async () => {
+    freshChrome();
+    harness.grantedOrigins.add("https://github.com/*");
+    await bootOptions();
+    const toggle = document.querySelector<HTMLInputElement>(
+      '[data-action="ambient"][data-pattern="https://github.com/*"]',
+    ) as HTMLInputElement;
+    const change = { target: toggle } as unknown as Event;
+
+    harness.storageSet.mockRejectedValueOnce(new Error("quota exceeded"));
+    toggle.checked = true;
+    await onAmbientChange(change).catch(() => undefined);
+    expect(harness.storage.get("ambient-hosts")).toBeUndefined();
+
+    await onAmbientChange(change);
+    expect(harness.storage.get("ambient-hosts")).toEqual(["https://github.com/*"]);
   });
 });

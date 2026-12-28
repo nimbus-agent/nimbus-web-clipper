@@ -251,6 +251,33 @@ describe("renderOncallFindings", () => {
     expect(t).not.toContain("0 files");
   });
 
+  test("a pull request with no added-line count still shows the other counts", () => {
+    const t = text(
+      findings({
+        deployment,
+        change: { ...link(2), additions: null, deletions: 3, changedFiles: 4 },
+      }),
+    );
+    expect(t).toContain("−3 4 files");
+    expect(t).not.toContain("+");
+  });
+
+  test("a pull request with no diff counts at all gets no count line", () => {
+    const rowOf = (additions: number | null) =>
+      renderOncallFindings(
+        document,
+        findings({
+          deployment,
+          change: { ...link(2), additions, deletions: null, changedFiles: null },
+        }),
+        NOW,
+      ).querySelector('a[href="https://example.com/2"]')?.parentElement;
+
+    // With one count the row has a second part; with none it is the link alone.
+    expect(rowOf(12)?.childElementCount).toBe(2);
+    expect(rowOf(null)?.childElementCount).toBe(1);
+  });
+
   test("prints all diff counts when present", () => {
     const t = text(
       findings({
