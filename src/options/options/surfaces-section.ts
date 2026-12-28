@@ -127,26 +127,37 @@ function setTrustHosts(text: string): void {
 
 const READ_FAILED = "Couldn't read your sites — please reload this page.";
 
-/** The rows, or null once the page says that they could not be read. The next read that works takes that back. */
+/** The rows, or null when the browser could not read them. */
 async function readSurfaceRows(): Promise<SurfaceRow[] | null> {
   try {
-    const rows = await surfaceRows();
-    if (document.getElementById("surface-status")?.textContent === READ_FAILED) {
-      setSurfaceStatus("");
-    }
-    return rows;
+    return await surfaceRows();
   } catch {
-    setSurfaceStatus(READ_FAILED);
-    // "no sites yet", the page's first text, would deny access that was granted.
-    setTrustHosts("unknown, because your sites couldn't be read");
     return null;
   }
 }
 
+/** Counts the refreshes, so that one can tell whether a newer one has started. */
+let newestRefresh = 0;
+
+/**
+ * Shows the stored list. Two quick clicks start two refreshes that overlap: only the newest one
+ * may change the page, or one that ends late would put an old list back.
+ */
 export async function refreshSurfaces(): Promise<void> {
+  newestRefresh += 1;
+  const refresh = newestRefresh;
   const rows = await readSurfaceRows();
-  if (rows === null) {
+  if (refresh !== newestRefresh) {
     return;
+  }
+  if (rows === null) {
+    setSurfaceStatus(READ_FAILED);
+    // "no sites yet", the page's first text, would deny access that was granted.
+    setTrustHosts("unknown, because your sites couldn't be read");
+    return;
+  }
+  if (document.getElementById("surface-status")?.textContent === READ_FAILED) {
+    setSurfaceStatus("");
   }
   const list = document.getElementById("surface-list");
   if (list !== null) {
@@ -292,10 +303,9 @@ async function revokeAccess(pattern: string, origin: string): Promise<void> {
   if (!(await saved(mutateAmbient(pattern, false), refusal))) {
     return;
   }
-  const rows = await readSurfaceRows();
-  if (rows !== null) {
-    setSurfaceStatus(sharedHostNote(rows, origin) ?? "");
-  }
+  // When the rows cannot be read, the refresh after every click says so.
+  const rows = (await readSurfaceRows()) ?? [];
+  setSurfaceStatus(sharedHostNote(rows, origin) ?? "");
 }
 
 export async function onSurfaceClick(event: Event): Promise<void> {
