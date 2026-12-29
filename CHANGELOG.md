@@ -17,6 +17,11 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 - **Firefox 128 or later is required** (it was 121). Granting page access to a site, built-in or your
   own, never worked on an older one.
+- **The privacy policy names three things it left out.** Where you switched on "Surface automatically",
+  the address of a page the extension recognises goes to your gateway without a click. Two questions,
+  "What has my team been doing?" and "Is this resource still used?", make your gateway ask your
+  teammates' gateways. And the extension stores two marks for hints you closed. Nothing about how the
+  extension works has changed.
 
 ### Fixed
 
@@ -34,7 +39,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **Deploy readiness and the delivery-metrics page explain four more reasons for missing data**
   instead of saying that this version doesn't know them.
 - **The PDF downloads this browser asked for show as yours on the Activity page**, as "PDF download".
-  Infrastructure cost estimates and AWS credential requests are named too.
+  Infrastructure cost estimates and AWS credential requests are named too, and so is each share your
+  gateway uploads, downloads or replays (gateway 12.27.0 or later).
 - **The panel points at the right Options section** ("Your sites") on a page it does not recognise.
 - **Options says when a change to your sites was not saved.** When the browser refused to store it, the
   page looked as if the site was added, removed or switched on.

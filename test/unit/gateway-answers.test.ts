@@ -151,6 +151,26 @@ describe("egress source types", () => {
     expect(actionLabel(ledgerRow(sourceType))).toBe(label);
   });
 
+  // The page does not show `method`, so the name has to say which way a share went.
+  test.each([
+    ["share.http.send", "Share upload"],
+    ["share.http.read", "Share download"],
+    ["share.replay.step", "Share replay step"],
+    ["share.not_yet_invented", "Other (share)"],
+  ])("a share row with method %s reads as %s", (method, label) => {
+    expect(actionLabel(ledgerRow("share", { method }))).toBe(label);
+  });
+
+  test("a share is not this browser's, whatever its source id says", () => {
+    const share = ledgerRow("share", { method: "share.http.send" });
+    const download = ledgerRow("share", { id: 2, method: "share.http.read", sourceId: null });
+    expect(partitionRows([share, download], "laptop")).toEqual({
+      ours: [],
+      others: [share, download],
+      unattributable: [],
+    });
+  });
+
   test("a PDF download under this browser's label is this browser's", () => {
     const mine = ledgerRow("clip_fetch", { method: "clip.pdf.fetch" });
     const theirs = ledgerRow("clip_fetch", { id: 2, sourceId: "other-browser" });

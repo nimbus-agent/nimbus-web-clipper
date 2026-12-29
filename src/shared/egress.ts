@@ -93,6 +93,9 @@ export type ActionClass =
   | "pdf-download"
   | "cost-estimate"
   | "credential-request"
+  | "share-upload"
+  | "share-download"
+  | "share-replay"
   | "federated-send"
   | "gateway-housekeeping"
   | "gateway-started"
@@ -406,8 +409,9 @@ export function splitOutcomes(rows: readonly EgressRow[]): {
 
 /**
  * The gateway's frozen `source_type` union, each to the class it records.
- * `sync` is absent because it splits on `method` (see `actionClass`), and
- * `outcome` because its rows never reach a renderer (`splitOutcomes`).
+ * `sync` and `share` are absent because they split on `method` (see
+ * `actionClass`), and `outcome` because its rows never reach a renderer
+ * (`splitOutcomes`).
  */
 // A Map, not an object literal: a gateway string such as "constructor" must not
 // find a prototype member.
@@ -430,17 +434,27 @@ const CLASS_BY_SOURCE_TYPE: ReadonlyMap<string, ActionClass> = new Map([
   ["prune", "retention-prune"],
 ]);
 
+/** What a `share` row records: the owner's share going out, someone's coming in, or a replayed step. */
+const CLASS_BY_SHARE_METHOD: ReadonlyMap<string, ActionClass> = new Map([
+  ["share.http.send", "share-upload"],
+  ["share.http.read", "share-download"],
+  ["share.replay.step", "share-replay"],
+]);
+
 /**
  * What KIND of action a row records — not who caused it.
  *
  * `method` separates a fetch someone asked for (`items.fetch`) from a scheduled
  * background sync (`sync.run`) upstream, which is what lets the panel classify a
- * row on a gateway too old to attribute it. Every other type maps through
- * `CLASS_BY_SOURCE_TYPE`; an unknown one is `"other"`.
+ * row on a gateway too old to attribute it. It also says which way a share went.
+ * Every other type maps through `CLASS_BY_SOURCE_TYPE`; an unknown one is `"other"`.
  */
 export function actionClass(row: EgressRow): ActionClass {
   if (row.sourceType === "sync") {
     return row.method === "items.fetch" ? "targeted-fetch" : "background-sync";
+  }
+  if (row.sourceType === "share") {
+    return CLASS_BY_SHARE_METHOD.get(row.method) ?? "other";
   }
   return CLASS_BY_SOURCE_TYPE.get(row.sourceType) ?? "other";
 }

@@ -1,6 +1,6 @@
 # Privacy Policy — Nimbus Companion
 
-_Last updated: 2026-12-25_
+_Last updated: 2026-12-29_
 
 Nimbus Companion is a local-first browser extension. It does not collect,
 transmit, sell, or share any personal data, and it contains no analytics or
@@ -35,6 +35,18 @@ request, a self-hosted Jira issue — without you clicking first. Nothing is
 granted at install: you grant a specific site from the Options page and can
 revoke it there. Granting a site does not make the extension send anything to
 it.
+
+You can also switch on *Surface automatically* for a site you granted. It is
+off until you do. While it is on, the extension sends the address of a page you
+are on there to your gateway without a click, when it recognises the page as,
+for example, a pull request or an issue. It asks only whether Nimbus has that
+item, so that it can show a small cue.
+
+Two questions reach further than your own gateway: "What has my team been
+doing?" and "Is this resource still used?". When you ask one of them, **your
+gateway** asks the gateways of the teammates you paired it with. With the second
+one, the name of the resource you asked about goes to them. The extension itself
+still contacts only your gateway.
 
 ## What is stored, and where
 
@@ -75,6 +87,9 @@ shared.
   page), the language you chose for video transcripts, the
   repositories you have bound to a Nimbus service for the deploy-readiness
   check, and your last-chosen range on the delivery metrics page.
+- **Hints you closed.** Two marks: one for the hint in the panel's incident
+  section and one for the hint in its pre-review section. You can show each hint
+  again in Options. Unpairing keeps the marks.
 
 Uninstalling the extension removes all of it.
 
