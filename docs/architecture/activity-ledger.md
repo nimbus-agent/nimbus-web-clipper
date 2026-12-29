@@ -18,9 +18,9 @@ names a caller.** `partitionRows` (`src/shared/egress.ts`) splits a window into
 *ours* / *other clients* / *not attributable*. What `sourceId` holds depends on
 the row's `sourceType`: a client label (`http`, `sync`, `clip_fetch`), an MCP client id
 (`mcp`), a session or an outside agent's `agent:<captureId>` (`task`) — or, for
-every other type but `clip_fetch` (a PDF clip's token label, not read here yet), something that
-is not a caller at all (a model name, a salted
-chat-channel hash, a tool id, a coverage vector, a boundary hash). So: a row whose
+every other type, something that is not a caller at all (a model name, a salted
+chat-channel hash, a tool id, a share's content hash, a coverage vector, a
+boundary hash). So: a row whose
 type bears no caller is in *others*, even with a null `sourceId` (*not
 attributable* presumes someone asked); and **only `http`, `sync` and `clip_fetch`
 rows can be ours**, because those are the only transports this browser originates. A session,
@@ -63,6 +63,9 @@ is a truncated view of the window.
 the gateway's source types it knows to a class (`Map`, not an object
 literal, so a gateway string like `constructor` finds nothing); `actionLabel`
 names it, and an unknown type is shown as `Other (<type>)`, never a bare "Other".
+The page does not show `method`, so the two types whose rows differ in kind split
+on it: `sync` (a targeted fetch or a background sync) and `share` (an upload, a
+download or a replayed step).
 The CSS modifier class comes only from the closed `ActionClass`, never from
 `sourceType`. The attribution cell is chosen by type: another client's label
 (`http`/`sync`/`clip_fetch`), `MCP client · id`, `Outside agent · <its own label>` (read from

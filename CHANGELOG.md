@@ -36,7 +36,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **Deploy readiness and the delivery-metrics page explain four more reasons for missing data**
   instead of saying that this version doesn't know them.
 - **The PDF downloads this browser asked for show as yours on the Activity page**, as "PDF download".
-  Infrastructure cost estimates and AWS credential requests are named too.
+  Infrastructure cost estimates and AWS credential requests are named too, and so is each share your
+  gateway uploads, downloads or replays (gateway 12.27.0 or later).
 - **The panel points at the right Options section** ("Your sites") on a page it does not recognise.
 - **Options says when a change to your sites was not saved.** When the browser refused to store it, the
   page looked as if the site was added, removed or switched on.
