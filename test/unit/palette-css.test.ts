@@ -23,3 +23,10 @@ describe("the palette beside an open panel", () => {
     expect(rule).toContain("width: min(480px, calc(100vw - 32px))");
   });
 });
+
+describe("keyboard focus outlines", () => {
+  it("shows a focus outline on the palette input", () => {
+    const rule = PALETTE_CSS.match(/\.nimbus-palette__input:focus-visible \{([^}]*)\}/);
+    expect(rule?.[1]).toContain("outline: 2px solid var(--nimbus-accent)");
+  });
+});

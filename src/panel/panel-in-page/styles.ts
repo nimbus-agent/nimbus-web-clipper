@@ -147,6 +147,12 @@ export const STYLES = `
 }
 .nimbus-related__fetch-send { background: var(--nimbus-accent); color: #fff; }
 .nimbus-related__fetch-cancel { background: var(--nimbus-border); color: var(--nimbus-fg); }
+.nimbus-related__close:focus-visible,
+.nimbus-related__fetch-send:focus-visible,
+.nimbus-related__fetch-cancel:focus-visible {
+  outline: 2px solid var(--nimbus-accent);
+  outline-offset: 2px;
+}
 ${FINDINGS_CSS}
 ${DEPLOY_CSS}
 ${PREREVIEW_CSS}

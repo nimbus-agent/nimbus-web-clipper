@@ -20,6 +20,9 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Fixed
 
+- **Keyboard focus is visible again** on the panel Close, Send and Cancel buttons and the palette
+  input, which previously showed no outline when tabbed to.
+
 - **A service id your gateway does not know is called unknown again**, in the bind form, under Deploy
   readiness and on the delivery-metrics page. With gateway 11.23.2 or later it showed as a server
   error.

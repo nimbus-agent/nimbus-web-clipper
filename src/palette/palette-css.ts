@@ -77,6 +77,10 @@ export const PALETTE_CSS = `
   color: inherit;
   border-bottom: 1px solid var(--nimbus-border);
 }
+.nimbus-palette__input:focus-visible {
+  outline: 2px solid var(--nimbus-accent);
+  outline-offset: -2px;
+}
 .nimbus-palette__input::placeholder { color: var(--nimbus-muted); }
 .nimbus-palette__list {
   list-style: none;
