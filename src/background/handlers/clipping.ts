@@ -109,9 +109,25 @@ export async function handleClip(
   }
   // Transient failures are queued and retried; 400/413 are terminal and are not.
   if (r.reason === "unreachable" || r.reason === "server_error" || r.reason === "rate_limited") {
-    await deps.updateQueue((q) => enqueue(q, { payload, queuedAt: deps.nowMs(), attempts: 0 }));
+    // Count after URL replacement. The store can trim more from the front
+    // for storage quota, so compare with this write's result, never a later read.
+    let total = 0;
+    let oldestTitle = "";
+    const stored = await deps.updateQueue((q) => {
+      const { queue, dropped } = enqueue(q, { payload, queuedAt: deps.nowMs(), attempts: 0 });
+      total = dropped.length + queue.length;
+      oldestTitle = (dropped[0] ?? queue[0])?.payload.title ?? "";
+      return queue;
+    });
+    const count = total - stored.length;
     await maybeRecordTags(deps, req.tags, rememberTags);
-    return { kind: "clip", ok: false, reason: r.reason, queued: true };
+    return {
+      kind: "clip",
+      ok: false,
+      reason: r.reason,
+      queued: true,
+      ...(count > 0 ? { dropped: { count, title: oldestTitle } } : {}),
+    };
   }
   return { kind: "clip", ok: false, reason: r.reason };
 }

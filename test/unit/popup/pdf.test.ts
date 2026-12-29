@@ -371,7 +371,13 @@ describe("PDF clips", () => {
       kind: "clip-pdf",
       ok: false,
       reason: "fetch_failed",
-      bookmark: { kind: "clip", ok: false, reason: "unreachable", queued: true },
+      bookmark: {
+        kind: "clip",
+        ok: false,
+        reason: "unreachable",
+        queued: true,
+        dropped: { title: "Old page", count: 3 },
+      },
     });
     harness.sendMessage.mockClear();
 
@@ -381,6 +387,9 @@ describe("PDF clips", () => {
       expect(harness.sendMessage).toHaveBeenCalledWith({ kind: "queue-list" }),
     );
     expect(button("clip-page").textContent).toBe("Update clip");
+    expect(statusText()).toContain(
+      "The queue was full, so the 3 oldest clips were removed, starting with “Old page”.",
+    );
   });
 
   test("a failure with no bookmark leaves the button alone", async () => {

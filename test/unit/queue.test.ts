@@ -28,20 +28,26 @@ function entry(url: string, overrides: Partial<QueuedClip> = {}): QueuedClip {
 
 describe("enqueue", () => {
   test("appends a new entry", () => {
-    expect(enqueue([], entry("a")).map((e) => e.payload.url)).toEqual(["a"]);
+    expect(enqueue([], entry("a")).queue.map((e) => e.payload.url)).toEqual(["a"]);
   });
   test("replaces an existing entry with the same url (dedup, last-write-wins)", () => {
-    const q = enqueue([entry("a"), entry("b")], entry("a", { attempts: 9 }));
+    const { queue: q } = enqueue([entry("a"), entry("b")], entry("a", { attempts: 9 }));
     expect(q.map((e) => e.payload.url)).toEqual(["b", "a"]);
     expect(q[1]?.attempts).toBe(9);
   });
-  test("evicts the oldest when over MAX_QUEUE", () => {
-    let q: QueuedClip[] = [];
-    for (let i = 0; i < MAX_QUEUE + 5; i++) {
-      q = enqueue(q, entry(`u${i}`));
-    }
-    expect(q).toHaveLength(MAX_QUEUE);
-    expect(q[0]?.payload.url).toBe("u5");
+  test.each([49, 50, 51])("reports the oldest only when save %i exceeds the cap", (n) => {
+    const before = Array.from({ length: n - 1 }, (_, i) => entry(`u${i}`));
+    const { queue, dropped } = enqueue(before, entry("new"));
+    expect(queue).toHaveLength(Math.min(n, MAX_QUEUE));
+    expect(queue[0]?.payload.url).toBe(n === 51 ? "u1" : "u0");
+    expect(queue.at(-1)?.payload.url).toBe("new");
+    expect(dropped).toEqual(n === 51 ? [before[0]] : []);
+  });
+  test("re-saving a URL at the cap moves it to the end without dropping a clip", () => {
+    const full = Array.from({ length: MAX_QUEUE }, (_, i) => entry(`u${i}`));
+    const { queue, dropped } = enqueue(full, entry("u0"));
+    expect(queue).toEqual([...full.slice(1), entry("u0")]);
+    expect(dropped).toEqual([]);
   });
 });
 

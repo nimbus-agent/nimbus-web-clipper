@@ -18,6 +18,20 @@ describe("isRestrictedUrl", () => {
 });
 
 describe("toToastState", () => {
+  test("warns when the queue fills without exposing another page's title to the tab", () => {
+    expect(
+      toToastState({
+        kind: "clip",
+        ok: false,
+        reason: "unreachable",
+        queued: true,
+        dropped: { title: "Old page", count: 1 },
+      }),
+    ).toEqual({
+      variant: "offline",
+      text: "Saved offline — will sync when Nimbus is back. The queue was full, so the oldest clip was removed.",
+    });
+  });
   test("maps clip responses to toast states", () => {
     expect(
       toToastState({ kind: "clip", ok: true, status: "created", bookmarked: false }).text,

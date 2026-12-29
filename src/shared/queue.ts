@@ -1,6 +1,5 @@
-// The offline retry queue's data model and pure operations. Every op is a
-// QueuedClip[] -> QueuedClip[] transform so it composes as a mutator passed to the
-// serialized updateQueue in clip-queue-store (each write applies to fresh state).
+// Pure operations on the offline retry queue. Apply them inside updateQueue
+// so each write and its result refer to the same fresh state.
 import { type ClipPayload, isSourceShape, isTagsField } from "./clip.ts";
 import { isObject } from "./is-object.ts";
 import { stripFragment } from "./pdf.ts";
@@ -26,10 +25,11 @@ export interface QueuedClipView {
 export const MAX_QUEUE = 50;
 
 /** Replace-by-URL (dedup, last-write-wins) then evict the oldest over the cap. */
-export function enqueue(queue: QueuedClip[], entry: QueuedClip): QueuedClip[] {
+export function enqueue(queue: QueuedClip[], entry: QueuedClip) {
   const deduped = queue.filter((e) => e.payload.url !== entry.payload.url);
   deduped.push(entry);
-  return deduped.length > MAX_QUEUE ? deduped.slice(deduped.length - MAX_QUEUE) : deduped;
+  const overflow = Math.max(0, deduped.length - MAX_QUEUE);
+  return { queue: deduped.slice(overflow), dropped: deduped.slice(0, overflow) };
 }
 
 export function removeFromQueue(queue: QueuedClip[], url: string): QueuedClip[] {

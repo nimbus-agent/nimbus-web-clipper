@@ -227,6 +227,24 @@ describe("isClipRequest", () => {
 });
 
 describe("isClipResponse", () => {
+  test("accepts a dropped title only on a queued response", () => {
+    const clip = { kind: "clip", ok: false, reason: "unreachable", queued: true };
+    const dropped = { title: "Oldest", count: 1 };
+    expect(isClipResponse({ ...clip, dropped })).toBe(true);
+    expect(isClipResponse({ ...clip, queued: false, dropped })).toBe(false);
+    expect(
+      isClipResponse({ kind: "clip", ok: true, status: "created", bookmarked: false, dropped }),
+    ).toBe(false);
+    for (const invalid of [
+      null,
+      "title",
+      { title: 42, count: 1 },
+      { title: "Oldest" },
+      ...[0, -1, 1.5, "1"].map((count) => ({ ...dropped, count })),
+    ]) {
+      expect(isClipResponse({ ...clip, dropped: invalid })).toBe(false);
+    }
+  });
   test("accepts ok and failure shapes", () => {
     expect(isClipResponse({ kind: "clip", ok: true, status: "created", bookmarked: false })).toBe(
       true,

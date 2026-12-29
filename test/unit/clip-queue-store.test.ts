@@ -34,7 +34,7 @@ describe("getQueue", () => {
 describe("updateQueue", () => {
   test("applies the mutator and persists", async () => {
     installChromeStub({ storage: { clipQueue: [] } });
-    const out = await updateQueue((q) => enqueue(q, entry("a")));
+    const out = await updateQueue((q) => enqueue(q, entry("a")).queue);
     expect(out.map((e) => e.payload.url)).toEqual(["a"]);
     expect((await getQueue()).map((e) => e.payload.url)).toEqual(["a"]);
   });
@@ -45,15 +45,15 @@ describe("updateQueue", () => {
     // or ["b"], never ["a","b"]. This assertion therefore fails the moment the
     // promise-chain lock is removed (a real regression guard, not just a happy path).
     installChromeStub({ storage: { clipQueue: [] } });
-    const p1 = updateQueue((q) => enqueue(q, entry("a")));
-    const p2 = updateQueue((q) => enqueue(q, entry("b")));
+    const p1 = updateQueue((q) => enqueue(q, entry("a")).queue);
+    const p2 = updateQueue((q) => enqueue(q, entry("b")).queue);
     await Promise.all([p1, p2]);
     expect((await getQueue()).map((e) => e.payload.url)).toEqual(["a", "b"]);
   });
 
   test("quota fail-safe: on a write rejection while growing, evicts oldest and retries", async () => {
     installChromeStub({ failFirstSet: true, storage: { clipQueue: [entry("a"), entry("b")] } });
-    const out = await updateQueue((q) => enqueue(q, entry("c")));
+    const out = await updateQueue((q) => enqueue(q, entry("c")).queue);
     expect(out.map((e) => e.payload.url)).toEqual(["b", "c"]);
     expect((await getQueue()).map((e) => e.payload.url)).toEqual(["b", "c"]);
   });
@@ -64,7 +64,7 @@ describe("updateQueue", () => {
     // Room for two small entries beside the big one, so three must go.
     const quota = JSON.stringify({ clipQueue: [entry("d"), entry("e"), big] }).length;
     installChromeStub({ setQuota: quota, storage: { clipQueue: old } });
-    const out = await updateQueue((q) => enqueue(q, big));
+    const out = await updateQueue((q) => enqueue(q, big).queue);
     expect(out.map((e) => e.payload.url)).toEqual(["d", "e", "z"]);
     expect((await getQueue()).map((e) => e.payload.url)).toEqual(["d", "e", "z"]);
   });
@@ -72,7 +72,9 @@ describe("updateQueue", () => {
   test("quota fail-safe: throws and leaves the stored queue intact when even the new entry alone does not fit", async () => {
     const big = bigEntry("z");
     installChromeStub({ setQuota: 500, storage: { clipQueue: [entry("a"), entry("b")] } });
-    await expect(updateQueue((q) => enqueue(q, big))).rejects.toThrow("clip queue write failed");
+    await expect(updateQueue((q) => enqueue(q, big).queue)).rejects.toThrow(
+      "clip queue write failed",
+    );
     expect((await getQueue()).map((e) => e.payload.url)).toEqual(["a", "b"]);
   });
 });

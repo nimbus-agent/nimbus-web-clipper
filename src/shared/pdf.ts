@@ -1,8 +1,7 @@
 import {
   CLIP_ERROR_TEXT,
   NOT_PAIRED_TEXT,
-  QUEUED_TEXT,
-  RATE_LIMITED_TEXT,
+  queuedClipMessage,
   UNAUTHORIZED_TEXT,
   UNREACHABLE_TEXT,
 } from "./clip-messages.ts";
@@ -222,24 +221,25 @@ export function pdfSuccessLine(s: PdfClipSuccess): string {
 }
 
 /** The bookmark's own outcome, in the order the clip wording is checked everywhere. */
-export function bookmarkOutcomeLine(res: ClipResponse): string {
+export function bookmarkOutcomeLine(res: ClipResponse, surface: "page" | "popup" = "page"): string {
   if (res.ok) {
     return res.status === "updated" ? "Updated the bookmark." : "Saved as a bookmark.";
   }
-  if (res.reason === "rate_limited") {
-    return RATE_LIMITED_TEXT;
-  }
-  if (res.queued === true) {
-    return QUEUED_TEXT;
-  }
-  return CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page.";
+  return (
+    queuedClipMessage(res, surface) ?? CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page."
+  );
 }
 
-export function pdfFailureLine(error: PdfClipError, bookmark: ClipResponse | null): string {
+export function pdfFailureLine(
+  error: PdfClipError,
+  bookmark: ClipResponse | null,
+  surface: "page" | "popup" = "page",
+): string {
   const row = PDF_CLIP_ERRORS[error];
   if (!row.bookmark) {
     return row.text;
   }
-  const outcome = bookmark === null ? "Couldn't save a bookmark." : bookmarkOutcomeLine(bookmark);
+  const outcome =
+    bookmark === null ? "Couldn't save a bookmark." : bookmarkOutcomeLine(bookmark, surface);
   return `${row.text} ${outcome}`;
 }

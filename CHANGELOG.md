@@ -25,6 +25,8 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 ### Fixed
 
+- **A full offline queue now warns you when it removes the oldest clip.** The popup
+  names the removed clip, including when Nimbus is busy or a PDF is saved as a bookmark.
 - **Keyboard focus is visible again** on the panel Close, Send and Cancel buttons and the palette
   input, which previously showed no outline when tabbed to.
 

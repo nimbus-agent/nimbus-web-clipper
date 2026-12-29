@@ -217,6 +217,13 @@ describe("bookmarkOutcomeLine / pdfFailureLine", () => {
     );
     expect(pdfFailureLine("auth_required", null)).toBe(`${reason} Couldn't save a bookmark.`);
   });
+  it("reports an eviction even for a rate-limited PDF bookmark", () => {
+    expect(
+      pdfFailureLine("auth_required", { ...busy, dropped: { title: "Old page", count: 1 } }),
+    ).toBe(
+      `This PDF needs a sign-in. ${RATE_LIMITED_TEXT} The queue was full, so the oldest clip was removed.`,
+    );
+  });
   it("a non-bookmark row is the whole line", () => {
     expect(pdfFailureLine("busy", created)).toBe(
       "Nimbus is reading another PDF — try again in a few seconds.",

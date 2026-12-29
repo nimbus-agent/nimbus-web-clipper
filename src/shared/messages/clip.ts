@@ -50,6 +50,8 @@ export type ClipResponse =
       readonly ok: false;
       readonly reason: ClipError;
       readonly queued?: boolean;
+      /** Number displaced and the oldest title. Never include clip bodies. */
+      readonly dropped?: { readonly count: number; readonly title: string };
     };
 
 export type ClipPdfResponse =
@@ -74,14 +76,23 @@ export function isClipResponse(v: unknown): v is ClipResponse {
   }
   if (v["ok"] === true) {
     return (
+      v["dropped"] === undefined &&
       (v["status"] === "created" || v["status"] === "updated") &&
       typeof v["bookmarked"] === "boolean"
     );
   }
+  const dropped = v["dropped"];
   return (
     v["ok"] === false &&
     typeof v["reason"] === "string" &&
-    (v["queued"] === undefined || typeof v["queued"] === "boolean")
+    (v["queued"] === undefined || typeof v["queued"] === "boolean") &&
+    (dropped === undefined ||
+      (v["queued"] === true &&
+        isObject(dropped) &&
+        typeof dropped["title"] === "string" &&
+        typeof dropped["count"] === "number" &&
+        Number.isSafeInteger(dropped["count"]) &&
+        dropped["count"] > 0))
   );
 }
 

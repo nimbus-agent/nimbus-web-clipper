@@ -240,6 +240,29 @@ describe("clip error mapping", () => {
     );
   });
 
+  test("a busy gateway still names the clip removed from a full queue", async () => {
+    harness.executeScript
+      .mockResolvedValueOnce([{ result: "text/html" }])
+      .mockResolvedValueOnce([{ result: undefined }])
+      .mockResolvedValueOnce([{ result: ARTICLE_CAPTURE }]);
+    harness.sendMessage
+      .mockResolvedValueOnce({
+        kind: "clip",
+        ok: false,
+        reason: "rate_limited",
+        queued: true,
+        dropped: { title: "Old page", count: 1 },
+      })
+      .mockResolvedValueOnce({ kind: "queue", items: [] });
+    click("clip-page");
+    await confirmPreview();
+    await vi.waitFor(() =>
+      expect(statusText()).toBe(
+        "Nimbus is busy — queued, will retry shortly. The queue was full, so the oldest clip was removed: “Old page”.",
+      ),
+    );
+  });
+
   test("queued:true reports Saved offline — will sync when Nimbus is back.", async () => {
     harness.executeScript
       .mockResolvedValueOnce([{ result: "text/html" }])

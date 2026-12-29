@@ -244,8 +244,12 @@ Persisted in `chrome.storage.local` via
 [`clip-queue-store.ts`](../src/background/clip-queue-store.ts); drained by
 [`queue-flush.ts`](../src/background/queue-flush.ts). Rules:
 
-- **An entry leaves the queue only on success.** A failure *marks* the attempt
+- **A flush removes only successful entries.** A failure *marks* the attempt
   (increments `attempts`, records `lastReason`) and **keeps** the entry.
+- **Saving a 51st distinct URL removes the oldest clip.** The save reports how
+  many clips it displaced, including any removed to fit the storage quota.
+  Only the extension popup names the oldest one, so the current page cannot
+  read another page's title from the panel or toast.
 - **Every mutation is a delta** applied through the serialized `updateQueue`, so a
   concurrent popup "remove" is never clobbered by the flush's own write.
 - **The token is never stored in the queue** — it is re-read from the connection

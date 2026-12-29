@@ -314,6 +314,26 @@ describe("panel-in-page capture state machine", () => {
     expect(headerText()).toContain("Saved offline — will sync when Nimbus is back.");
   });
 
+  it("warns about a dropped clip without putting its title on another page", async () => {
+    const panel = await mountPanelWithScript([], {
+      resolve: [UNFETCHABLE_MISS],
+      capture: [{ kind: "capture", ok: true, capture: CAPTURE, preview: null }],
+      clip: [
+        {
+          kind: "clip",
+          ok: false,
+          reason: "unreachable",
+          queued: true,
+          dropped: { title: "Old page", count: 1 },
+        },
+      ],
+    });
+    clickCapture(panel);
+    await flush();
+    expect(headerText()).toContain("The queue was full, so the oldest clip was removed.");
+    expect(headerText()).not.toContain("Old page");
+  });
+
   it("a rate-limited clip says busy, distinctly from the generic queued wording", async () => {
     const sent: string[] = [];
     const panel = await mountPanelWithScript(sent, {

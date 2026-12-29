@@ -63,6 +63,29 @@ describe("message routing — success shapes", () => {
     expect(harness.alarmsCreate).toHaveBeenCalledWith(FLUSH_ALARM, { periodInMinutes: 1 });
   });
 
+  test("two concurrent clips at the limit report the entries each actually displaced", async () => {
+    await load();
+    harness.storage.set(CONNECTION_KEY, conn);
+    const full = Array.from({ length: 50 }, (_, i) => queued(`old-${i}`));
+    harness.storage.set(QUEUE_KEY, full);
+    globalThis.fetch = vi.fn().mockRejectedValue(new Error("offline"));
+
+    const save = (url: string) =>
+      harness.emitMessage({ kind: "clip", capture: { ...capture, url } });
+    const urls = ["https://ex.com/first", "https://ex.com/second"];
+    const replies = await Promise.all(urls.map(save));
+
+    const stored = harness.storage.get(QUEUE_KEY) as QueuedClip[];
+    expect(stored).toHaveLength(50);
+    expect(stored.slice(0, 48)).toEqual(full.slice(2));
+    for (const [index, clip] of stored.slice(-2).entries()) {
+      expect(replies[urls.indexOf(clip.payload.url)]).toMatchObject({
+        queued: true,
+        dropped: { title: `old-${index}`, count: 1 },
+      });
+    }
+  });
+
   test("related: not paired → not_paired without a fetch", async () => {
     await load();
     globalThis.fetch = vi.fn();

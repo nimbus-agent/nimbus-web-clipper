@@ -1,7 +1,7 @@
 /** Sending a clip or a PDF, and wording how it went. */
 
 import { sendMessage } from "../../browser/runtime.ts";
-import { CLIP_ERROR_TEXT, QUEUED_TEXT, RATE_LIMITED_TEXT } from "../../shared/clip-messages.ts";
+import { CLIP_ERROR_TEXT, queuedClipMessage } from "../../shared/clip-messages.ts";
 import { FALLBACK_SAVED, FALLBACK_UPDATED } from "../../shared/fallback-wording.ts";
 import { type ClipResponse, isClipPdfResponse, isClipResponse } from "../../shared/messages.ts";
 import { PDF_DOWNLOADING_TEXT, pdfFailureLine, pdfSuccessLine } from "../../shared/pdf.ts";
@@ -30,15 +30,9 @@ function savedStatusMessage(
 }
 
 function failedStatusMessage(res: Extract<ClipResponse, { ok: false }>): string {
-  // rate_limited is queued too, but it must not read as "Nimbus is down" — so it
-  // is checked BEFORE the generic queued wording.
-  if (res.reason === "rate_limited") {
-    return RATE_LIMITED_TEXT;
-  }
-  if (res.queued === true) {
-    return QUEUED_TEXT;
-  }
-  return CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page.";
+  return (
+    queuedClipMessage(res, "popup") ?? CLIP_ERROR_TEXT[res.reason] ?? "Couldn't save this page."
+  );
 }
 
 export function send(capture: CaptureResult, tags: readonly string[] | undefined): Promise<void> {
@@ -116,7 +110,7 @@ async function downloadPdf(
     return;
   }
   const bookmark = res.bookmark ?? null;
-  setStatus(pdfFailureLine(res.reason, bookmark));
+  setStatus(pdfFailureLine(res.reason, bookmark, "popup"));
   if (res.reason === "insufficient_scope") {
     showScopeGuidance(res.scopeGap);
   }

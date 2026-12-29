@@ -61,6 +61,9 @@ the Options origin at an unused port) so clips fail with "Can't reach Nimbus".
 8. **Not-queued errors:** while paired but mid-session token loss (or a 400) → the
    clip reports its error and is **not** queued.
 9. Repeat 1–5 in Firefox.
+10. While offline, queue 50 distinct URLs. Save one again → no warning. Save a
+    new URL → the popup names the oldest clip removed. The panel and quick-clip
+    toast report the removal without exposing another page's title.
 
 ## Manual verification — Quick clip (context menu + hotkeys)
 

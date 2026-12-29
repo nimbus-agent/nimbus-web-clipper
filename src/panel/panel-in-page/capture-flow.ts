@@ -2,8 +2,9 @@
 // send the clip.
 
 import { sendMessage } from "../../browser/runtime.ts";
+import { queuedClipMessage } from "../../shared/clip-messages.ts";
 import { fallbackSavedInPanel } from "../../shared/fallback-wording.ts";
-import { type ClipResponse, isCaptureResponse } from "../../shared/messages.ts";
+import { isCaptureResponse, isClipResponse } from "../../shared/messages.ts";
 import { PDF_LOCAL_TEXT } from "../../shared/pdf.ts";
 import type { ClipPreview } from "../../shared/preview.ts";
 import { transcriptSavedInPanel } from "../../shared/transcript-wording.ts";
@@ -28,17 +29,6 @@ const CAPTURE_MESSAGES: Record<CaptureError, string> = {
   "local-pdf": PDF_LOCAL_TEXT,
 };
 
-/**
- * Narrows the worker's `clip` response for the capture flow, without
- * importing popup.ts's own private copy of the same check (that module keeps
- * its own for the same reason: neither owns the other). A kind check alone is
- * enough here — this file only ever reads `.ok`/`.reason` off the result,
- * never a field `messages.ts`'s exported guards would need to validate.
- */
-function isClipResponse(v: unknown): v is ClipResponse {
-  return typeof v === "object" && v !== null && (v as { kind?: unknown }).kind === "clip";
-}
-
 /** The Save line: a transcript or a fallback names what was saved; else "a copy". */
 function savedInPanel(capture: CaptureResult): string {
   if (capture.transcript !== undefined) {
@@ -48,19 +38,6 @@ function savedInPanel(capture: CaptureResult): string {
     return fallbackSavedInPanel(capture.fallback, capture.title);
   }
   return `Saved a copy of “${capture.title}” to Nimbus.`;
-}
-
-/**
- * The line a QUEUED clip gets — busy versus offline.
- *
- * Split out of the caller's condition rather than nested inside it: a queued
- * outcome is not a failure (the clip was not dropped), so the two readings of
- * "queued" deserve to be named where they are decided.
- */
-function queuedClipMessage(reason: string): string {
-  return reason === "rate_limited"
-    ? "Nimbus is busy — queued, will retry shortly."
-    : "Saved offline — will sync when Nimbus is back.";
 }
 
 export function createCaptureFlow(deps: {
@@ -191,25 +168,13 @@ export function createCaptureFlow(deps: {
       return;
     }
     if (!res.ok) {
-      // Mirrors popup.ts's own wording for the identical `ClipResponse` shape
-      // (see its `send()`): `rate_limited` is checked BEFORE the generic
-      // `queued` case so it never reads as "Nimbus is down", and `queued`
-      // itself must not read as a failure — the clip was NOT dropped, it is
-      // sitting in the offline queue and will be retried.
-      //
-      // A queued outcome stays on `board.captureState`, same as the terminal
-      // success line below — the clip was not dropped, so there is nothing to
-      // retry and no reason to hide the header behind it. Only a genuine,
-      // NON-queued failure is the refusal Finding 1 is about: it goes to
-      // `captureRefusal` instead, so the header — and its capture offer —
-      // stays reachable for a retry rather than stranding the panel.
-      const queued = res.reason === "rate_limited" || res.queued === true;
-      const message = queued ? queuedClipMessage(res.reason) : "Couldn't save this copy to Nimbus.";
-      if (queued) {
+      // A queued save is kept. Only a refusal needs the Save offer for a retry.
+      const message = queuedClipMessage(res);
+      if (message !== undefined) {
         slot.line(surface, message);
         slot.release();
       } else {
-        slot.refuse(message);
+        slot.refuse("Couldn't save this copy to Nimbus.");
       }
       paint();
       return;

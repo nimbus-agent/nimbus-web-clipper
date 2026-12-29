@@ -27,6 +27,21 @@ const capture = {
 };
 
 describe("handleClip", () => {
+  test("reports every oldest clip trimmed by storage quota before the queue reaches its cap", async () => {
+    const res = await handleClip(
+      {
+        getConnection: async () => conn,
+        postClip: async () => ({ ok: false, reason: "unreachable" }),
+        updateQueue: async (mutate) =>
+          mutate([queued("first"), queued("second"), queued("third")]).slice(2),
+        nowMs: () => 1,
+        recordTags: async () => undefined,
+      },
+      { kind: "clip", capture },
+      false,
+    );
+    expect(res).toMatchObject({ queued: true, dropped: { title: "first", count: 2 } });
+  });
   test("not paired → not_paired without posting", async () => {
     let called = false;
     const res = await handleClip(
