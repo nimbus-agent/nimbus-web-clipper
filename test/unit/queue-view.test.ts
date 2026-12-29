@@ -83,6 +83,23 @@ describe("renderQueueItem", () => {
   });
 });
 
+describe("accessible names", () => {
+  test("two rows get distinct Retry/Remove names naming title and host", () => {
+    const list = renderQueueList(
+      document,
+      [base, { ...base, url: "https://other.example/q", title: "Doc" }],
+      0,
+    );
+    const names = [...list.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+    expect(names).toEqual([
+      "Retry Doc (ex.com)",
+      "Remove Doc (ex.com)",
+      "Retry Doc (other.example)",
+      "Remove Doc (other.example)",
+    ]);
+  });
+});
+
 describe("renderQueueList", () => {
   test("renders one item per entry", () => {
     const list = renderQueueList(document, [base, { ...base, url: "https://ex.com/q" }], 0);

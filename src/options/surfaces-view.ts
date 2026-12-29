@@ -24,6 +24,7 @@ function button(doc: Document, action: string, origin: string, text: string): HT
   el.dataset["action"] = action;
   el.dataset["origin"] = origin;
   el.textContent = text;
+  el.setAttribute("aria-label", `${text} for ${origin}`);
   return el;
 }
 
@@ -52,6 +53,7 @@ function ambientToggle(doc: Document, row: SurfaceRow): HTMLLabelElement {
   // preference is separately cleared on the revoke path (surfaces-section.ts), so the two
   // cannot disagree; this rule additionally covers a revoke made from the
   // browser's own extension settings, which never reaches our click handler.
+  input.setAttribute("aria-label", `Surface automatically for ${row.origin}`);
   input.checked = row.ambient && !disabled;
   input.disabled = disabled;
 
