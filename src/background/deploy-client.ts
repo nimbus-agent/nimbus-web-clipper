@@ -169,8 +169,7 @@ export async function fetchDoraMetrics(
 }
 
 export type StatsResult =
-  | { ok: true; value: StatsSeries }
-  | { ok: false; reason: StatsReadFailure };
+  { ok: true; value: StatsSeries } | { ok: false; reason: StatsReadFailure };
 
 /**
  * One metric's series for one range. NOT routed through `getJson`, which

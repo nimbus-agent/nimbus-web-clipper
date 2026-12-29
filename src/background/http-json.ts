@@ -126,8 +126,7 @@ export async function scopeRefusal(res: Response): Promise<ScopeRefusal> {
 }
 
 export type ScopedRouteFailure =
-  | { ok: false; reason: "unauthorized" | "unsupported" | "server_error" }
-  | ScopeRefusal;
+  { ok: false; reason: "unauthorized" | "unsupported" | "server_error" } | ScopeRefusal;
 
 /**
  * The statuses every bearer-authed, scoped route maps the same way, and the
