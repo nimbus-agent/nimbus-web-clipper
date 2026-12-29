@@ -98,6 +98,11 @@ describe("accessible names", () => {
       "Remove Doc (other.example)",
     ]);
   });
+  test("a clip without a title names its host once, not twice", () => {
+    const el = renderQueueItem(document, { ...base, title: "" }, 0);
+    expect(el.querySelector(".queue__retry")?.getAttribute("aria-label")).toBe("Retry ex.com");
+    expect(el.querySelector(".queue__remove")?.getAttribute("aria-label")).toBe("Remove ex.com");
+  });
 });
 
 describe("renderQueueList", () => {

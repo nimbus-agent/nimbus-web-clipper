@@ -40,6 +40,9 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 - **Options keeps the newest list of your sites.** After two quick clicks an older list could come back,
   so a site whose page access you had just granted showed "Grant" again.
 
+- **Screen readers can tell the buttons of one row from the next.** Retry and Remove in the popup name
+  the clip, and the buttons and the switch in the list of your sites name the site.
+
 ## [0.15.1] - 2026-12-25
 
 ### Changed

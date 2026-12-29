@@ -73,13 +73,15 @@ export function renderQueueItem(doc: Document, item: QueuedClipView, nowMs: numb
   retry.className = "queue__retry";
   retry.dataset["url"] = item.url;
   retry.textContent = "Retry";
-  retry.setAttribute("aria-label", `Retry ${title.textContent} (${hostOf(item.url)})`);
+  const clipName =
+    item.title !== "" ? `${title.textContent} (${hostOf(item.url)})` : `${hostOf(item.url)}`;
+  retry.setAttribute("aria-label", `Retry ${clipName}`);
   const remove = doc.createElement("button");
   remove.type = "button";
   remove.className = "queue__remove";
   remove.dataset["url"] = item.url;
   remove.textContent = "Remove";
-  remove.setAttribute("aria-label", `Remove ${title.textContent} (${hostOf(item.url)})`);
+  remove.setAttribute("aria-label", `Remove ${clipName}`);
   actions.append(retry, remove);
   li.append(actions);
 
