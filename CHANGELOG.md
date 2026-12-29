@@ -17,6 +17,11 @@ Releases are tag-driven (`vX.Y.Z`); see [README](./README.md#releasing) and `pub
 
 - **Firefox 128 or later is required** (it was 121). Granting page access to a site, built-in or your
   own, never worked on an older one.
+- **The privacy policy names three things it left out.** Where you switched on "Surface automatically",
+  the address of a page the extension recognises goes to your gateway without a click. Two questions,
+  "What has my team been doing?" and "Is this resource still used?", make your gateway ask your
+  teammates' gateways. And the extension stores two marks for hints you closed. Nothing about how the
+  extension works has changed.
 
 ### Fixed
 
