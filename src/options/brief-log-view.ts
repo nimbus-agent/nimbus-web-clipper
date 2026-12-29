@@ -11,17 +11,17 @@ import { el } from "../shared/dom.ts";
 /** One entry in the user's words. `failed` still describes a real egress: the
  *  source text left before synthesis gave up. */
 function describeEntry(entry: BriefLogEntry): string {
-  const pages = `${entry.sourceCount} ${entry.sourceCount === 1 ? "page" : "pages"}`;
+  const sent = `${entry.sourceCount} ${entry.sourceCount === 1 ? "page was" : "pages were"} sent`;
   const shortened = entry.truncatedCount > 0 ? `, ${entry.truncatedCount} shortened to fit` : "";
   if (entry.failed === true) {
-    return `${pages} were sent${shortened}, but the brief didn't finish.`;
+    return `${sent}${shortened}, but the brief didn't finish.`;
   }
   if (entry.model === undefined) {
-    return `${pages} were sent${shortened}.`;
+    return `${sent}${shortened}.`;
   }
   return entry.remote === true
-    ? `${pages} were sent${shortened} and answered by a remote model (${entry.model}).`
-    : `${pages} were sent${shortened} and answered on your machine by ${entry.model}.`;
+    ? `${sent}${shortened} and answered by a remote model (${entry.model}).`
+    : `${sent}${shortened} and answered on your machine by ${entry.model}.`;
 }
 
 /**
