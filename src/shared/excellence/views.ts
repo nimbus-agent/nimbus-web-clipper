@@ -1,8 +1,7 @@
 /** The shapes the panel renders an `excellence` answer from. */
 
 export type LaneResult<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };
 
 export type ExcellenceOwnerView = { readonly value: string; readonly source: string };
 

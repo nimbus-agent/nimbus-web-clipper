@@ -51,6 +51,18 @@ describe("renderBriefLog", () => {
     expect(root.textContent?.toLowerCase()).toContain("on your machine");
   });
 
+  it("speaks of one page in the singular", () => {
+    const one = { at: 1, question: "q", sourceCount: 1, truncatedCount: 0 };
+    renderBriefLog(root, [
+      { ...one, runId: "a" },
+      { ...one, runId: "b", failed: true },
+      { ...one, runId: "c", model: "llama3", remote: false },
+      { ...one, runId: "d", model: "gpt-4", remote: true },
+    ]);
+    expect(root.textContent?.match(/1 page was sent/g)).toHaveLength(4);
+    expect(root.textContent).not.toContain("1 page were");
+  });
+
   it("shows a failed run — the source text still left", () => {
     renderBriefLog(root, [
       { runId: "r1", at: 1, question: "q", sourceCount: 2, truncatedCount: 0, failed: true },

@@ -372,5 +372,4 @@ export interface AgentRunExcellenceFindingsWire {
 }
 
 type ExcellenceLaneWire<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly reason: string };
+  { readonly ok: true; readonly value: T } | { readonly ok: false; readonly reason: string };

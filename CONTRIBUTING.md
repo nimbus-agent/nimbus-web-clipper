@@ -198,7 +198,11 @@ checks — the commands under [Pull requests](#pull-requests) plus
     flagged one, so expect a large `bun.lock` diff and run the full checks on it.
 - **Held advisories** — ones `bun audit` still reports after a bulk update, each
   with the date it was last checked. Delete an entry once `bun audit` drops it.
-  None at the 2026-11-24 sweep: `node-forge` 1.4.3 (via `web-ext`) fixed the one that was held, and `bun audit` reports no vulnerabilities.
+  Held on 2026-12-29, all in packages of `web-ext`, whose own ranges do not admit
+  the repaired version yet: `css-what` 6.2.2, `domutils` 3.2.2 and `parse5` 7.3.0
+  (`addons-linter` > `cheerio`), and `minimatch` 10.2.6 (`multimatch`). They can be
+  slowed down or crashed by hostile HTML, selectors or patterns; `web-ext` reads
+  only our own built extension here.
   - **Biome 2.6 formats Markdown and YAML.** `biome.json` excludes `**/*.md`, `**/*.yml` and `**/*.yaml` to keep the lint scope it had; do not reformat the docs to satisfy it.
 - **Read `bun outdated`'s Latest column, not just Update.** Update stays inside
   your range, and a caret range on a `0.x` package stops at the next minor

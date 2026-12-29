@@ -23,8 +23,7 @@ const EGRESS_TIMEOUT_MS = 10_000;
 /** `scopeGap` is the gateway's raw detail, label-free — `egress-handlers.ts`
  *  widens it with `withLabel`. */
 export type EgressResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; reason: EgressError; scopeGap?: RawScopeGap };
+  { ok: true; value: T } | { ok: false; reason: EgressError; scopeGap?: RawScopeGap };
 
 type FetchLike = typeof fetch;
 
