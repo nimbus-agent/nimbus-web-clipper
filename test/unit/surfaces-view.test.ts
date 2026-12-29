@@ -97,6 +97,20 @@ describe("renderSurfaceList", () => {
   });
 });
 
+describe("accessible names", () => {
+  test("each control names its origin, starting with the visible words", () => {
+    const list = renderSurfaceList(document, [jira, jenkins]);
+    const names = [...list.querySelectorAll("[data-action]")].map((b) =>
+      b.getAttribute("aria-label"),
+    );
+    expect(names).toContain("Grant page access for https://corp.example/jira");
+    expect(names).toContain("Revoke page access for https://corp.example/jenkins");
+    expect(names).toContain("Remove for https://corp.example/jira");
+    expect(names).toContain("Surface automatically for https://corp.example/jira");
+    expect(new Set(names).size).toBe(names.length);
+  });
+});
+
 describe("sharedHostNote", () => {
   test("warns when revoking a host would silence a sibling prefix", () => {
     expect(sharedHostNote([jira, jenkins], "https://corp.example/jira")).toContain(
